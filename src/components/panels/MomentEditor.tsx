@@ -56,7 +56,8 @@ export function MomentEditor({ laugh, cues, duration }: MomentEditorProps) {
           {isPlaying ? <Square size={14} /> : <Play size={14} />} {isPlaying ? "Stop" : "Play this"}
         </Button>
         <Button variant="secondary" size="bar" className="w-full !px-1" onClick={() => splitActiveMoment()} data-moment-split-panel>
-          <Scissors size={14} /> Split at playhead
+          {/* Two to a row: a longer label spills out of its button. */}
+          <Scissors size={14} /> Split here
         </Button>
         <Button variant="secondary" size="bar" className="w-full !px-1" onClick={() => deleteActiveMomentPiece()} data-moment-delete-panel>
           <Trash2 size={14} /> Delete piece
@@ -69,7 +70,7 @@ export function MomentEditor({ laugh, cues, duration }: MomentEditorProps) {
             <RotateCcw size={14} /> Start over
           </Button>
         )}
-        <Button variant="primary" size="bar" className="w-full !px-1" onClick={closeMoment} data-moment-done-panel>
+        <Button variant="primary" size="bar" className={edit === undefined ? "col-span-2 w-full !px-1" : "w-full !px-1"} onClick={closeMoment} data-moment-done-panel>
           <Check size={14} /> Done
         </Button>
       </div>

@@ -1,9 +1,9 @@
 "use client";
-import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { useEditor } from "@/store/editorStore";
 import { useRecap } from "@/lib/recap/recapStore";
 import { engine } from "@/lib/playback/engine";
-import { playStep, resizePiece, type MomentEdit } from "@/lib/recap/momentEdits";
+import { anchorTime, playStartFrom, playStep, resizePiece, type MomentEdit } from "@/lib/recap/momentEdits";
 import { clamp } from "@/lib/utils/math";
 import { cx } from "@/lib/utils/cx";
 import { CUE_H, RULER_H } from "./dockLayout";
@@ -33,6 +33,7 @@ function samePieces(a: MomentEdit, b: MomentEdit): boolean {
 export function MomentTrack({ pxPerSec, duration, width, height, scrollRef }: MomentTrackProps) {
   const moment = useActiveMoment();
   const selected = useRecap((s) => s.selectedPiece);
+  const focusNonce = useRecap((s) => s.focusNonce);
   const id = moment?.laugh.id ?? null;
   const drag = useRef<{ index: number; side: "start" | "end"; before: MomentEdit; moved: boolean } | null>(null);
   /** The zoom and scroll before the moment opened, put back when it closes. */
@@ -44,6 +45,14 @@ export function MomentTrack({ pxPerSec, duration, width, height, scrollRef }: Mo
     const r = el.getBoundingClientRect();
     return clamp((clientX - r.left + el.scrollLeft) / pxPerSec, 0, duration);
   };
+
+  // Zooming keeps the moment in view: the scroll position is recomputed from the anchored time.
+  useLayoutEffect(() => {
+    const m = activeMoment();
+    const el = scrollRef.current;
+    if (!m || !el) return;
+    el.scrollLeft = Math.max(0, anchorTime(m.edit, useEditor.getState().currentTime) * pxPerSec - el.clientWidth / 2);
+  }, [pxPerSec, scrollRef]);
 
   // Opening a moment zooms its pieces (plus 6 s on each side) to the visible width; closing puts the view back.
   useEffect(() => {
@@ -73,9 +82,9 @@ export function MomentTrack({ pxPerSec, duration, width, height, scrollRef }: Mo
       const node = scrollRef.current;
       if (node) node.scrollLeft = Math.max(0, (start - 6) * zoom);
     });
-  }, [id, scrollRef]);
+  }, [id, scrollRef, focusNonce]);
 
-  // Playing a moment skips its gaps and stops at its last piece. Playback started outside it is left alone.
+  // Playing always plays the moment.
   useEffect(() => {
     if (!id) return;
     let wasPlaying = false;
@@ -90,8 +99,11 @@ export function MomentTrack({ pxPerSec, duration, width, height, scrollRef }: Mo
       if (!wasPlaying) {
         wasPlaying = true;
         const m = activeMoment();
-        const pieces = m?.edit.pieces ?? [];
-        follow = pieces.length > 0 && currentTime >= pieces[0].start - 0.5 && currentTime <= pieces[pieces.length - 1].end + 0.5;
+        follow = !!m && m.edit.pieces.length > 0;
+        if (m && follow) {
+          const from = playStartFrom(m.edit, currentTime);
+          if (from !== null) useEditor.getState().seek(from);
+        }
         return;
       }
       if (!follow || stopped) return;
@@ -177,13 +189,16 @@ export function MomentTrack({ pxPerSec, duration, width, height, scrollRef }: Mo
             style={{ left: piece.start * pxPerSec, width: pieceW }}
             onPointerDown={(e) => onPieceDown(e, index)}
           >
-            <span className="pointer-events-none absolute inset-0 flex items-center justify-center px-3 text-[12px] font-semibold tabular-nums text-white">
-              {(piece.end - piece.start).toFixed(1)} s
-            </span>
+            {pieceW >= 48 && (
+              <span className="pointer-events-none absolute inset-0 flex items-center justify-center whitespace-nowrap px-3 text-[12px] font-semibold tabular-nums text-white">
+                {(piece.end - piece.start).toFixed(1)} s
+              </span>
+            )}
             <div
               role="presentation"
               data-moment-handle="start"
-              className="absolute inset-y-0 left-0 z-10 w-[14px] cursor-ew-resize touch-none border-r border-black/30 bg-sys-orange/80 hover:bg-sys-orange"
+              className="absolute inset-y-0 left-0 z-10 cursor-ew-resize touch-none border-r border-black/30 bg-sys-orange/80 hover:bg-sys-orange"
+              style={{ width: Math.min(14, Math.max(4, pieceW / 4)) }}
               onPointerDown={(e) => onHandleDown(e, index, "start")}
               onPointerMove={onHandleMove}
               onPointerUp={onHandleUp}
@@ -192,7 +207,8 @@ export function MomentTrack({ pxPerSec, duration, width, height, scrollRef }: Mo
             <div
               role="presentation"
               data-moment-handle="end"
-              className="absolute inset-y-0 right-0 z-10 w-[14px] cursor-ew-resize touch-none border-l border-black/30 bg-sys-orange/80 hover:bg-sys-orange"
+              className="absolute inset-y-0 right-0 z-10 cursor-ew-resize touch-none border-l border-black/30 bg-sys-orange/80 hover:bg-sys-orange"
+              style={{ width: Math.min(14, Math.max(4, pieceW / 4)) }}
               onPointerDown={(e) => onHandleDown(e, index, "end")}
               onPointerMove={onHandleMove}
               onPointerUp={onHandleUp}

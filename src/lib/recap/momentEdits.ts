@@ -100,6 +100,34 @@ export function editLength(edit: MomentEdit): number {
   return edit.pieces.reduce((sum, p) => sum + (p.end - p.start), 0);
 }
 
+export function playStartFrom(edit: MomentEdit, t: number): number | null {
+  const pieces = edit.pieces;
+  if (pieces.length === 0) return null;
+
+  const lastEnd = pieces[pieces.length - 1].end;
+  const firstStart = pieces[0].start;
+
+  // Treat t >= pieces[0].start - 0.05 and t < pieces[0].start as inside
+  if (t >= firstStart - 0.05 && t < firstStart) {
+    return null;
+  }
+
+  const idx = pieceAt(edit, t);
+  if (idx !== -1 && t < lastEnd - 0.1) {
+    return null;
+  }
+
+  // Check if t is in a gap between two pieces
+  for (let i = 0; i < pieces.length - 1; i++) {
+    if (t >= pieces[i].end && t < pieces[i + 1].start) {
+      return pieces[i + 1].start;
+    }
+  }
+
+  // Otherwise (before the first piece, or at/after the end)
+  return firstStart;
+}
+
 export function playStep(edit: MomentEdit, t: number): { seek: number } | "pause" | null {
   const pieces = edit.pieces;
   if (pieces.length === 0) return null;
@@ -122,6 +150,14 @@ export function playStep(edit: MomentEdit, t: number): { seek: number } | "pause
   }
 
   return null;
+}
+
+export function anchorTime(edit: MomentEdit, t: number): number {
+  if (edit.pieces.length === 0) return t;
+  const first = edit.pieces[0].start;
+  const last = edit.pieces[edit.pieces.length - 1].end;
+  if (first - 1 <= t && t <= last + 1) return t;
+  return (first + last) / 2;
 }
 
 export function keptRanges(

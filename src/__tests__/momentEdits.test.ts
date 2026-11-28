@@ -8,7 +8,9 @@ import {
   editPieces,
   editLength,
   playStep,
+  playStartFrom,
   keptRanges,
+  anchorTime,
   type MomentEdit,
 } from "@/lib/recap/momentEdits";
 
@@ -183,6 +185,80 @@ describe("playStep", () => {
     expect(playStep(edit, 2)).toBeNull();
     expect(playStep(edit, 16)).toBeNull();
     expect(playStep(edit, -1)).toBeNull();
+  });
+});
+
+describe("playStartFrom", () => {
+  const edit: MomentEdit = {
+    pieces: [
+      { start: 0, end: 5 },
+      { start: 10, end: 15 },
+    ],
+  };
+
+  it("returns null when inside a piece", () => {
+    expect(playStartFrom(edit, 2)).toBeNull();
+    expect(playStartFrom(edit, 12)).toBeNull();
+  });
+
+  it("returns null a hair before the start", () => {
+    expect(playStartFrom(edit, -0.04)).toBeNull();
+  });
+
+  it("returns first start at the end", () => {
+    expect(playStartFrom(edit, 15)).toBe(0);
+  });
+
+  it("returns first start just past the end", () => {
+    expect(playStartFrom(edit, 15.1)).toBe(0);
+  });
+
+  it("returns first start within the last 0.1 s", () => {
+    expect(playStartFrom(edit, 14.95)).toBe(0);
+  });
+
+  it("returns first start before the first piece", () => {
+    expect(playStartFrom(edit, -1)).toBe(0);
+  });
+
+  it("returns first start far after", () => {
+    expect(playStartFrom(edit, 100)).toBe(0);
+  });
+
+  it("returns next piece start in a gap", () => {
+    expect(playStartFrom(edit, 7)).toBe(10);
+  });
+
+  it("returns null when there are no pieces", () => {
+    expect(playStartFrom({ pieces: [] }, 5)).toBeNull();
+  });
+});
+
+describe("anchorTime", () => {
+  const edit: MomentEdit = {
+    pieces: [
+      { start: 0, end: 5 },
+      { start: 10, end: 15 },
+    ],
+  };
+
+  it("returns t when inside the pieces", () => {
+    expect(anchorTime(edit, 2)).toBe(2);
+    expect(anchorTime(edit, 12)).toBe(12);
+  });
+
+  it("returns t when just outside the pieces", () => {
+    expect(anchorTime(edit, -0.5)).toBe(-0.5);
+    expect(anchorTime(edit, 15.5)).toBe(15.5);
+  });
+
+  it("returns the midpoint when far outside the pieces", () => {
+    expect(anchorTime(edit, -10)).toBeCloseTo(7.5);
+    expect(anchorTime(edit, 100)).toBeCloseTo(7.5);
+  });
+
+  it("returns t when there are no pieces", () => {
+    expect(anchorTime({ pieces: [] }, 42)).toBe(42);
   });
 });
 

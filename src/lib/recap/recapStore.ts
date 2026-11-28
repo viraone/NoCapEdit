@@ -60,9 +60,13 @@ interface RecapState {
   selectedPiece: number | null;
   /** States of the open moment before each change, newest last (one drag is one entry). */
   history: MomentEdit[];
+  /** Incremented to re-zoom and scroll to the open moment. */
+  focusNonce: number;
   openMoment(id: string): void;
   closeMoment(): void;
   selectPiece(index: number | null): void;
+  /** Zooms and scrolls back to the open moment. */
+  showMoment(): void;
   /** Records a state to undo back to; a drag calls it once, before its first change. */
   pushHistory(edit: MomentEdit): void;
   /** Records the saved edit (or `fallback`, the moment's default) and then saves `next`. */
@@ -327,6 +331,7 @@ export const useRecap = create<RecapState>((set, get) => ({
   editingId: null,
   selectedPiece: null,
   history: [],
+  focusNonce: 0,
   openMoment: (id) => {
     set({ editingId: id, selectedPiece: null, history: [] });
   },
@@ -335,6 +340,9 @@ export const useRecap = create<RecapState>((set, get) => ({
   },
   selectPiece: (index) => {
     set({ selectedPiece: index });
+  },
+  showMoment: () => {
+    set((s) => ({ focusNonce: s.focusNonce + 1 }));
   },
   pushHistory: (edit) => {
     set((s) => ({ history: [...s.history, edit] }));

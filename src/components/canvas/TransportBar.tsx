@@ -1,5 +1,5 @@
 "use client";
-import { Play, Pause, SkipBack, ArrowRightToLine, ArrowLeftToLine, ArrowLeft, ArrowRight, Trash2, Film, Music, Undo2, Scissors, Check } from "lucide-react";
+import { Play, Pause, SkipBack, ArrowRightToLine, ArrowLeftToLine, ArrowLeft, ArrowRight, Trash2, Film, Music, Undo2, Scissors, Check, LocateFixed } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
 import { useTargetClip } from "@/components/panels/shared";
 import { engine } from "@/lib/playback/engine";
@@ -34,7 +34,12 @@ export function TransportBar() {
     const start = moment.edit.pieces[0]?.start ?? moment.laugh.start;
     return (
       <div className="grid h-11 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-3" data-moment-transport>
-        <span className="truncate text-[13px] font-semibold text-sys-orange">Editing a moment</span>
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-[13px] font-semibold text-sys-orange">Editing a moment</span>
+          <Button variant="secondary" size="md" onClick={() => useRecap.getState().showMoment()} title="Zoom and scroll back to the moment" data-moment-show>
+            <LocateFixed size={15} /> Show moment
+          </Button>
+        </div>
         <div className="flex items-center gap-1.5">
           <Button variant="secondary" size="md" onClick={() => splitActiveMoment()} title="Split the moment at the playhead (S)" data-moment-split>
             <Scissors size={15} /> Split

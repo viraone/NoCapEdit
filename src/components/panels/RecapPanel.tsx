@@ -10,11 +10,11 @@ import { PanelHeader, PanelSection, EmptyState } from "@/components/ui/Panel";
 import { Button } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { useRecap, recapKey } from "@/lib/recap/recapStore";
-import { playRange } from "@/lib/recap/laughMoments";
 import { totalLength } from "@/lib/recap/trailerRanges";
 import { layoutClips } from "@/lib/models/timeline";
 import { findSets, setAt, oneEach } from "@/lib/recap/performers";
-import { editPieces, keptRanges } from "@/lib/recap/momentEdits";
+import { keptRanges, defaultEdit, playStep, editPieces, editLength, type MomentEdit } from "@/lib/recap/momentEdits";
+import { formatTime as formatExact } from "@/lib/utils/time";
 import type { Laugh } from "@/lib/recap/findLaughs";
 import { MomentEditor } from "./MomentEditor";
 
@@ -43,7 +43,7 @@ export function RecapPanel() {
   const router = useRouter();
   const { key, laughs, job, error, run, cancel, kept, toggleKeep, making, trailerId, make, cancelMake, names, setName, closing, setClosing, keepOnly, opener, openerJob, openerError, loadOpener, addOpener, removeOpener, edits, titles, naming, namedBy, namingError, nameClips, editingId, openMoment, closeMoment } = useRecap();
   const [playingId, setPlayingId] = useState<string | null>(null);
-  const [playingRange, setPlayingRange] = useState<{ start: number; end: number } | null>(null);
+  const [playingEdit, setPlayingEdit] = useState<MomentEdit | null>(null);
   const [openerStart, setOpenerStart] = useState("0:00");
   const [openerSeconds, setOpenerSeconds] = useState(3.5);
   const [namesOpen, setNamesOpen] = useState(false);
@@ -77,40 +77,50 @@ export function RecapPanel() {
     if (playingId === laugh.id) {
       engine.pause();
       setPlayingId(null);
-      setPlayingRange(null);
+      setPlayingEdit(null);
       return;
     }
-    const range = playRange(laugh, duration, 8, 1);
-    // An edited moment starts where its first piece starts, so the words before the laugh are played too.
-    const edit = edits[laugh.id];
-    const pieces = edit ? editPieces(edit) : [];
-    if (pieces.length) range.start = Math.max(0, pieces[0].start);
-    useEditor.getState().seek(range.start);
-    // The engine plays; the store's isPlaying only mirrors it.
+    const edit = edits[laugh.id] ?? defaultEdit(laugh, cues, duration);
+    const first = edit.pieces[0];
+    if (!first) return;
+    if (editingId && editingId !== laugh.id) closeMoment();
+    useEditor.getState().seek(first.start);
     engine.play();
     setPlayingId(laugh.id);
-    setPlayingRange(range);
+    setPlayingEdit(edit);
   };
 
   useEffect(() => {
-    if (!playingId || !playingRange) return;
+    if (!playingId || !playingEdit) return;
 
     // Pausing changes the store, which calls this listener again before React unsubscribes it:
     // the flag stops it from pausing itself forever.
     let done = false;
     const unsub = useEditor.subscribe(({ currentTime, isPlaying }) => {
       if (done) return;
-      const reachedEnd = currentTime >= playingRange.end && currentTime <= playingRange.end + 0.5;
-      const movedAway = currentTime < playingRange.start - 0.5 || currentTime > playingRange.end + 0.5;
-      if (!reachedEnd && !movedAway && isPlaying) return;
-      done = true;
-      if (reachedEnd) engine.pause();
-      setPlayingId(null);
-      setPlayingRange(null);
+      const step = playStep(playingEdit, currentTime);
+      if (step === "pause") {
+        done = true;
+        engine.pause();
+        setPlayingId(null);
+        setPlayingEdit(null);
+        return;
+      }
+      if (isPlaying && step && typeof step === "object") {
+        useEditor.getState().seek(step.seek);
+        return;
+      }
+      const firstStart = playingEdit.pieces[0]?.start ?? 0;
+      const lastEnd = playingEdit.pieces[playingEdit.pieces.length - 1]?.end ?? 0;
+      if (!isPlaying || currentTime < firstStart - 0.5 || currentTime > lastEnd + 0.5) {
+        done = true;
+        setPlayingId(null);
+        setPlayingEdit(null);
+      }
     });
 
     return () => unsub();
-  }, [playingId, playingRange]);
+  }, [playingId, playingEdit]);
 
   return (
     <>
@@ -316,6 +326,10 @@ export function RecapPanel() {
                     const performerName = setIdx >= 0 ? (names[setIdx] ?? sets[setIdx].name) : "";
                     const title = titles[laugh.id] ?? "";
                     const hasEdit = edits[laugh.id] !== undefined;
+                    const edit = edits[laugh.id] ?? defaultEdit(laugh, cues, duration);
+                    const parts = editPieces(edit);
+                    const end = parts.length > 0 ? parts[parts.length - 1].end : 0;
+                    const length = editLength(edit);
                     const isOpen = editingId === laugh.id;
                     const toggleMoment = () => (isOpen ? closeMoment() : openMoment(laugh.id));
                     return (
@@ -342,7 +356,13 @@ export function RecapPanel() {
                           </span>
                           {title && performerName && <span className="mt-1 block text-[15px] text-white">{performerName}</span>}
                           <span className="mt-1 block text-[14px] text-label-2 tabular-nums">
-                            {formatTime(laugh.start)} · {seconds} s laugh{hasEdit ? " · edited" : ""}
+                            {formatTime(laugh.start)} · {seconds} s laugh
+                          </span>
+                          <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1" data-recap-card-edit>
+                            <span className={cx("rounded-md px-2 py-0.5 text-[14px] font-semibold", hasEdit ? "bg-sys-orange text-black" : "bg-sys-gray4 text-label-2")} data-recap-card-state>{hasEdit ? "Edited" : "Not edited"}</span>
+                            {parts.length > 0 && (
+                              <span className="text-[15px] text-white tabular-nums" data-recap-card-times>{formatExact(parts[0].start)} – {formatExact(end)} · {length.toFixed(1)} s{parts.length > 1 ? ` · ${parts.length} parts` : ""}</span>
+                            )}
                           </span>
                         </button>
                         <div className="grid grid-cols-3 gap-2">
