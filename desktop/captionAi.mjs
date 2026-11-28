@@ -9,6 +9,8 @@
 //
 // The Recap panel's moment names go to the Mac Studio (desktop/studioProxy.mjs) first, and to DeepSeek
 // only when the Studio does not answer: what is sent is the transcript text of each moment.
+// The trailer's hook (opening line and which moment to start with) goes to DeepSeek first, only when the
+// user presses Suggest, and to the Studio when DeepSeek cannot answer.
 //
 // DeepSeek can stand in when Gemini is too busy to answer (the same two jobs, so the notes or frames go
 // there instead). It is on only with its own config file, ~/.config/nocap-edit/deepseek.json:
@@ -22,6 +24,7 @@ import { captionRequest, captionFromReply, parseGeminiConfig } from "./lib/capti
 import { coverFromReply, coverRequest, validCoverFrames } from "./lib/coverAi.mjs";
 import { styleFromReply, styleRequest, validStyleAsk } from "./lib/styleAi.mjs";
 import { titleMessages, titlesFromReply, validTitleAsk } from "./lib/clipTitles.mjs";
+import { hookFromReply, hookMessages, validHookAsk } from "./lib/hookAi.mjs";
 import { studioChat } from "./studioProxy.mjs";
 import { asGeminiReply, keyFromFile, parseDeepseekConfig, toDeepseekRequest } from "./lib/deepseek.mjs";
 
@@ -195,6 +198,38 @@ async function titleClips(texts) {
   return { titles, by: "DeepSeek" };
 }
 
+/**
+ * Opening lines for the trailer and the moment to start with: DeepSeek, or the Mac Studio when it cannot.
+ * @param {{ text: string, seconds: number }[]} moments
+ */
+async function suggestHook(moments) {
+  const [system, user] = hookMessages(moments);
+  let why = "DeepSeek is not set up on this Mac.";
+  const spare = await loadSpare();
+  if (spare) {
+    try {
+      const reply = await askDeepseek(spare, {
+        systemInstruction: { parts: [{ text: system.content }] },
+        contents: [{ parts: [{ text: user.content }] }],
+        generationConfig: { responseMimeType: "application/json", temperature: 0.9, maxOutputTokens: 600 },
+      });
+      const hook = hookFromReply(/** @type {any} */ (reply)?.candidates?.[0]?.content?.parts?.[0]?.text, moments.length);
+      if (hook) return { ...hook, by: "DeepSeek" };
+      why = "DeepSeek's answer could not be used.";
+    } catch (e) {
+      why = e instanceof Error ? e.message : String(e);
+    }
+  }
+  console.error("[hook]", why);
+  try {
+    const hook = hookFromReply(await studioChat({ messages: [system, user], temperature: 0.9, max_tokens: 600 }, 60_000), moments.length);
+    if (hook) return { ...hook, by: "Mac Studio" };
+  } catch (e) {
+    console.error("[hook]", e instanceof Error ? e.message : e);
+  }
+  throw new Error(`${why} The Mac Studio did not answer either.`);
+}
+
 export function registerCaptionAi() {
   /** @param {string} channel @param {(...args: any[]) => unknown} fn */
   const handle = (channel, fn) =>
@@ -222,6 +257,10 @@ export function registerCaptionAi() {
   handle("caption:titles", (texts) => {
     if (!validTitleAsk(texts)) throw new Error("The moments' words could not be used.");
     return titleClips(/** @type {string[]} */ (texts));
+  });
+  handle("caption:hook", (moments) => {
+    if (!validHookAsk(moments)) throw new Error("The moments' words could not be used.");
+    return suggestHook(/** @type {{ text: string, seconds: number }[]} */ (moments));
   });
   handle("caption:style", (look) => {
     if (!validStyleAsk(look)) throw new Error("The words or the picture could not be used.");

@@ -27,9 +27,31 @@ export interface TrailerPiece {
   name: string;
 }
 
-/** Name tags (neighbouring same-name pieces joined) plus an optional closing line. */
-export function trailerOverlays(pieces: TrailerPiece[], closing: string): TextOverlay[] {
+/**
+ * Name tags (neighbouring same-name pieces joined) plus an optional closing line, and optional hook
+ * words near the top for the first three seconds. Pieces are in trailer order, which need not be
+ * time order: the opening moment can come from anywhere in the source.
+ */
+export function trailerOverlays(pieces: TrailerPiece[], closing: string, hookWords = ""): TextOverlay[] {
   const overlays: TextOverlay[] = [];
+
+  const hook = hookWords.trim();
+  const total = pieces.reduce((max, piece) => Math.max(max, piece.end), 0);
+  if (hook && total > 0) {
+    overlays.push({
+      ...createTextOverlay("title", 0, Math.min(3, total)),
+      text: hook,
+      color: "#ffffff",
+      background: null,
+      x: 0.5,
+      // Below the top safe area even when the line wraps to three rows, and well above the name tags.
+      y: 0.23,
+      fontSize: 0.034,
+      maxWidth: 0.78,
+      bold: true,
+    });
+  }
+
   let spanStart = 0;
   let spanEnd = 0;
   let spanName = "";

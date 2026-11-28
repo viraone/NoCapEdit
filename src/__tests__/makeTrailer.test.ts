@@ -196,6 +196,121 @@ describe("makeTrailer", () => {
     expect(closing!.start).toBeCloseTo(shift + firstShownLen, 1);
   });
 
+  it("shows only the first part of the opening shot when openerSeconds is shorter", async () => {
+    const source = makeSource();
+    const laughs = [{ start: 100, end: 102 }];
+    const result = await makeTrailer({
+      source,
+      laughs,
+      opener: new Blob(["opener"], { type: "video/mp4" }),
+      openerSeconds: 1.5,
+      nameAt: () => "A",
+      closing: "x",
+    });
+
+    expect(result.clips.length).toBe(2);
+    const openerClip = result.clips[0];
+    expect(openerClip.id).toBe("opener-clip");
+    expect(openerClip.outPoint - openerClip.inPoint).toBeCloseTo(1.5, 2);
+
+    const before = result.cues.find((c) => c.text === "before");
+    expect(before!.start).toBeCloseTo(1.5, 1);
+    const nameA = result.overlays.find((o) => o.kind === "text" && o.text === "A");
+    const closing = result.overlays.find((o) => o.kind === "text" && o.text === "x");
+    expect(nameA!.start).toBeCloseTo(1.5, 1);
+    expect(closing!.start).toBeCloseTo(1.5, 1);
+  });
+
+  it("leaves the opening shot out when openerSeconds is 0", async () => {
+    const source = makeSource();
+    const laughs = [{ start: 100, end: 102 }];
+    const result = await makeTrailer({
+      source,
+      laughs,
+      opener: new Blob(["opener"], { type: "video/mp4" }),
+      openerSeconds: 0,
+      nameAt: () => "A",
+      closing: "x",
+    });
+
+    expect(result.clips.length).toBe(1);
+    expect(result.clips[0].id).not.toBe("opener-clip");
+    const calls = (importVideo as ReturnType<typeof vi.fn>).mock.calls;
+    expect(calls.some((call) => (call[0] as File).name === "opener.mp4")).toBe(false);
+    expect(result.cues.find((c) => c.text === "before")!.start).toBeCloseTo(0, 1);
+    expect(result.overlays.find((o) => o.kind === "text" && o.text === "A")!.start).toBeCloseTo(0, 1);
+  });
+
+  it("puts hook words near the top for the first three seconds", async () => {
+    const source = makeSource();
+    const laughs = [
+      { start: 100, end: 102 },
+      { start: 200, end: 202 },
+    ];
+    const result = await makeTrailer({
+      source,
+      laughs,
+      hookWords: "Wait for it",
+      nameAt: (t) => (t < 150 ? "A" : "B"),
+      closing: "Follow us",
+    });
+
+    const hook = result.overlays.find((o) => o.kind === "text" && o.text === "Wait for it");
+    expect(hook).toBeDefined();
+    expect(hook!.start).toBe(0);
+    expect(hook!.end).toBe(3);
+    expect(hook!.y).toBeLessThan(0.5);
+    // The name tags and closing line keep their own places.
+    const nameA = result.overlays.find((o) => o.kind === "text" && o.text === "A");
+    const closing = result.overlays.find((o) => o.kind === "text" && o.text === "Follow us");
+    expect(nameA!.y).not.toBe(hook!.y);
+    expect(closing!.y).not.toBe(hook!.y);
+  });
+
+  it("ends hook words at the trailer's end when it is shorter than three seconds", async () => {
+    const source = makeSource();
+    const result = await makeTrailer({
+      source,
+      laughs: [{ start: 100, end: 101 }],
+      ranges: [{ start: 100, end: 101 }],
+      hookWords: "Short one",
+    });
+    const hook = result.overlays.find((o) => o.kind === "text" && o.text === "Short one");
+    expect(hook!.end).toBeCloseTo(1, 2);
+  });
+
+  it("builds clips, cues and name tags in the given order when ranges are not in time order", async () => {
+    const source = makeSource();
+    const result = await makeTrailer({
+      source,
+      laughs: [],
+      ranges: [
+        { start: 195, end: 202 },
+        { start: 95, end: 102 },
+      ],
+      nameAt: (t) => (t < 150 ? "A" : "B"),
+      closing: "Follow us",
+    });
+
+    expect(result.clips.length).toBe(2);
+    // Both clips are 7 s long (8 s before the range is cut away).
+    expect(result.clips[0].outPoint - result.clips[0].inPoint).toBeCloseTo(7, 1);
+    expect(result.clips[1].outPoint - result.clips[1].inPoint).toBeCloseTo(7, 1);
+
+    const pieces = (cutEach as ReturnType<typeof vi.fn>).mock.calls[0][1] as { start: number; seconds: number }[];
+    expect(pieces[0].start).toBeCloseTo(187, 1);
+    expect(pieces[1].start).toBeCloseTo(87, 1);
+
+    // The later moment plays first, so the cues follow that order.
+    expect(result.cues.find((c) => c.text === "second")!.start).toBeCloseTo(0, 1);
+    expect(result.cues.find((c) => c.text === "before")!.start).toBeCloseTo(7, 1);
+
+    const texts = result.overlays.filter((o) => o.kind === "text").map((o) => o.text);
+    expect(texts).toEqual(["B", "A", "Follow us"]);
+    expect(result.overlays.find((o) => o.kind === "text" && o.text === "B")!.start).toBeCloseTo(0, 1);
+    expect(result.overlays.find((o) => o.kind === "text" && o.text === "A")!.start).toBeCloseTo(7, 1);
+  });
+
   it("uses provided ranges when given", async () => {
     const source = makeSource();
     const result = await makeTrailer({

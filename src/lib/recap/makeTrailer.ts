@@ -23,6 +23,10 @@ export interface TrailerOptions {
   closing?: string;
   /** An already trimmed short video to play before the kept moments. */
   opener?: Blob;
+  /** Seconds of the opener to show from its start; 0 shows no opening shot at all. */
+  openerSeconds?: number;
+  /** Words shown near the top of the picture for the first three seconds. */
+  hookWords?: string;
   ranges?: { start: number; end: number }[];
 }
 
@@ -92,11 +96,18 @@ async function makeTrailerInner(o: TrailerOptions): Promise<VideoProject> {
 
   try {
     let openerClip: Clip | null = null;
-    if (o.opener) {
+    const openerWanted = o.openerSeconds;
+    if (o.opener && (openerWanted === undefined || openerWanted > 0)) {
       onProgress?.("Adding the opening shot", null);
       const openerFile = new File([o.opener], "opener.mp4", { type: "video/mp4" });
       const opened = await importVideo(openerFile, trailer.id, (m) => onProgress?.(m, null));
       openerClip = opened.clip;
+      if (openerWanted !== undefined) {
+        // Show the opener from its start, for no longer than asked or than the clip itself.
+        const from = openerClip.inPoint;
+        const wanted = Math.min(openerWanted, openerClip.outPoint - from);
+        openerClip = wanted > 0.05 ? { ...openerClip, inPoint: from, outPoint: from + wanted } : null;
+      }
     }
     // Everything after the opener starts this much later.
     const openerLength = openerClip ? Math.max(0, openerClip.outPoint - openerClip.inPoint) : 0;
@@ -182,7 +193,7 @@ async function makeTrailerInner(o: TrailerOptions): Promise<VideoProject> {
       const shownLen = c.outPoint - c.inPoint;
       return { start: places[i], end: places[i] + shownLen, name: o.nameAt?.(middle) ?? "" };
     });
-    trailer.overlays = trailerOverlays(trailerPieces, o.closing ?? "");
+    trailer.overlays = trailerOverlays(trailerPieces, o.closing ?? "", o.hookWords ?? "");
 
     await saveProject(trailer);
     if (clips.length > 0) {

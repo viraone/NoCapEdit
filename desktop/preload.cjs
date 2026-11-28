@@ -102,6 +102,8 @@ contextBridge.exposeInMainWorld("nocapDesktop", {
     style: (look) => ipcRenderer.invoke("caption:style", look),
     // Names for the Recap panel's moments: the Mac Studio, or DeepSeek when it does not answer.
     titles: (texts) => ipcRenderer.invoke("caption:titles", texts),
+    // The trailer's opening line and first moment, asked of DeepSeek only when the user presses Suggest.
+    hook: (moments) => ipcRenderer.invoke("caption:hook", moments),
   },
   // Exports saved straight into a folder the user picked (desktop/exportFolderHost.mjs). The page
   // gives a file name, never a path; the folder comes from the Mac's own folder window.

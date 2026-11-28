@@ -14,9 +14,11 @@ import { totalLength } from "@/lib/recap/trailerRanges";
 import { layoutClips } from "@/lib/models/timeline";
 import { findSets, setAt, oneEach } from "@/lib/recap/performers";
 import { keptRanges, defaultEdit, playStep, editPieces, editLength, type MomentEdit } from "@/lib/recap/momentEdits";
+import { openingId } from "@/lib/recap/hook";
 import { formatTime as formatExact } from "@/lib/utils/time";
 import type { Laugh } from "@/lib/recap/findLaughs";
 import { MomentEditor } from "./MomentEditor";
+import { HookStep } from "./HookStep";
 
 function formatTime(seconds: number): string {
   const s = Math.floor(seconds);
@@ -41,7 +43,7 @@ function StepHeading({ n, title }: { n: number; title: string }) {
 export function RecapPanel() {
   const project = useProject();
   const router = useRouter();
-  const { key, laughs, job, error, run, cancel, kept, toggleKeep, making, trailerId, make, cancelMake, names, setName, closing, setClosing, keepOnly, opener, openerJob, openerError, loadOpener, addOpener, removeOpener, edits, titles, naming, namedBy, namingError, nameClips, editingId, openMoment, closeMoment } = useRecap();
+  const { key, laughs, job, error, run, cancel, kept, toggleKeep, making, trailerId, make, cancelMake, names, setName, closing, setClosing, keepOnly, opener, openerJob, openerError, loadOpener, addOpener, removeOpener, edits, titles, naming, namedBy, namingError, nameClips, editingId, openMoment, closeMoment, opensWith, setOpensWith } = useRecap();
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [playingEdit, setPlayingEdit] = useState<MomentEdit | null>(null);
   const [openerStart, setOpenerStart] = useState("0:00");
@@ -72,6 +74,7 @@ export function RecapPanel() {
     ? Math.round(totalLength(keptRanges(keptLaughs, edits, cues, duration)))
     : 0;
   const sets = useMemo(() => findSets(cues, duration), [cues, duration]);
+  const openingMoment = openingId(laughs ?? [], kept, opensWith);
 
   const handlePlay = (laugh: Laugh) => {
     if (playingId === laugh.id) {
@@ -400,6 +403,18 @@ export function RecapPanel() {
                             {isKept ? <Check size={14} /> : <Plus size={14} />} {isKept ? "Added" : "Add"}
                           </Button>
                         </div>
+                        {isKept && (
+                          <Button
+                            variant={openingMoment === laugh.id ? "primary" : "secondary"}
+                            size="bar"
+                            className="w-full"
+                            onClick={() => setOpensWith(laugh.id)}
+                            data-recap-open-with
+                            aria-pressed={openingMoment === laugh.id}
+                          >
+                            {openingMoment === laugh.id ? "Opens the trailer" : "Open with this"}
+                          </Button>
+                        )}
                         {isOpen && (
                           <MomentEditor laugh={laugh} cues={cues} duration={duration} />
                         )}
@@ -414,7 +429,8 @@ export function RecapPanel() {
       </PanelSection>
 
       {showResults && laughs.length > 0 && (
-        <div data-recap-footer className="rf-recap sticky bottom-0 z-10 mt-auto shrink-0 space-y-2 border-t border-sys-gray4 bg-sys-gray6 px-4 py-3">
+        <div data-recap-footer className="rf-recap sticky bottom-0 z-10 mt-auto flex max-h-full shrink-0 flex-col gap-2 border-t border-sys-gray4 bg-sys-gray6 px-4 py-3">
+          {keptLaughs.length > 0 && <HookStep laughs={laughs} sets={sets} cues={cues} />}
           <p className="text-[14px] text-label-2">
             {kept.length === 0 ? "Add a moment to start your trailer" : `${kept.length} in the trailer, about ${keptSeconds} s`}
           </p>

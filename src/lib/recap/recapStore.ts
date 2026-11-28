@@ -4,12 +4,13 @@ import { makeTrailer } from "@/lib/recap/makeTrailer";
 import { useEditor } from "@/store/editorStore";
 import { findSets, setAt } from "@/lib/recap/performers";
 import { layoutClips } from "@/lib/models/timeline";
-import { loadRecap, saveRecap, saveTitles } from "@/lib/recap/recapNames";
+import { loadRecap, saveHook, saveRecap, saveTitles } from "@/lib/recap/recapNames";
 import { batches, isCleanTitle, matchTitles, momentText, titleKey } from "@/lib/recap/clipTitles";
 import { cutPieces } from "@/lib/recap/cutPieces";
 import { clearOpener, loadOpener as loadSavedOpener, parseClock, saveOpener, type Opener } from "@/lib/recap/opener";
 import { whileBusy } from "@/lib/utils/busy";
-import { keptRanges, type MomentEdit } from "@/lib/recap/momentEdits";
+import type { MomentEdit } from "@/lib/recap/momentEdits";
+import { DEFAULT_SHOT, hookAsk, trailerOrder } from "@/lib/recap/hook";
 
 export function recapKey(projectId: string, clips: { id: string; inPoint: number; outPoint: number; speed?: number }[]): string {
   const parts = [projectId];
@@ -21,10 +22,38 @@ export function recapKey(projectId: string, clips: { id: string; inPoint: number
 
 type Namer = (texts: string[]) => Promise<{ titles: string[]; by: "Mac Studio" | "DeepSeek" }>;
 
+export interface HookSuggestion {
+  lines: string[];
+  /** The laugh the model would open with, if it named one. */
+  openId: string | null;
+  why: string;
+  by: "DeepSeek" | "Mac Studio";
+}
+
+type HookSuggester = (
+  moments: { text: string; seconds: number }[],
+) => Promise<{ lines: string[]; open: number | null; why: string; by: "DeepSeek" | "Mac Studio" }>;
+
+function desktopCaption(): { titles?: Namer; hook?: HookSuggester } | undefined {
+  if (typeof window === "undefined") return undefined;
+  return (window as unknown as { nocapDesktop?: { caption?: { titles?: Namer; hook?: HookSuggester } } }).nocapDesktop
+    ?.caption;
+}
+
 /** The desktop app's naming call (desktop/captionAi.mjs); null on the website. */
 function namer(): Namer | null {
-  if (typeof window === "undefined") return null;
-  return (window as unknown as { nocapDesktop?: { caption?: { titles?: Namer } } }).nocapDesktop?.caption?.titles ?? null;
+  return desktopCaption()?.titles ?? null;
+}
+
+/** Whether the desktop app can suggest hook words; false on the website. */
+export function canSuggestHook(): boolean {
+  return !!desktopCaption()?.hook;
+}
+
+function plainError(e: unknown): string {
+  return e instanceof Error
+    ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "")
+    : String(e);
 }
 
 interface RecapState {
@@ -39,6 +68,20 @@ interface RecapState {
   closing: string;
   setClosing(text: string): void;
   keepOnly(ids: string[]): void;
+  /** The laugh the trailer should open with, or null to use the biggest added one. */
+  opensWith: string | null;
+  setOpensWith(id: string | null): void;
+  /** Words shown at the top of the trailer's first seconds. */
+  hookWords: string;
+  setHookWords(text: string): void;
+  /** Seconds of the opening shot to show, or 0 for none. */
+  shotSeconds: number;
+  setShotSeconds(seconds: number): void;
+  suggestion: HookSuggestion | null;
+  suggesting: boolean;
+  suggestError: string | null;
+  /** Asks the desktop app's model for hook words and an opening moment. */
+  suggestHook(): Promise<void>;
   /** The opening shot shared by every project, or null when none is saved. */
   opener: Opener | null;
   openerJob: { message: string; progress: number | null } | null;
@@ -122,6 +165,73 @@ export const useRecap = create<RecapState>((set, get) => ({
   keepOnly: (ids) => {
     set({ kept: ids });
   },
+  opensWith: null,
+  setOpensWith: (id) => {
+    set({ opensWith: id });
+  },
+  hookWords: "",
+  setHookWords: (text) => {
+    set((s) => {
+      const projectId = useEditor.getState().project?.id;
+      if (projectId) saveHook(projectId, { hookWords: text, shotSeconds: s.shotSeconds });
+      return { hookWords: text };
+    });
+  },
+  shotSeconds: DEFAULT_SHOT,
+  setShotSeconds: (seconds) => {
+    set((s) => {
+      const projectId = useEditor.getState().project?.id;
+      if (projectId) saveHook(projectId, { hookWords: s.hookWords, shotSeconds: seconds });
+      return { shotSeconds: seconds };
+    });
+  },
+  suggestion: null,
+  suggesting: false,
+  suggestError: null,
+  suggestHook: async () => {
+    const project = useEditor.getState().project;
+    const ask = desktopCaption()?.hook ?? null;
+    const laughs = get().laughs ?? [];
+    const kept = get().kept;
+    if (!ask || !project || !laughs.length || !kept.length || get().suggesting) return;
+    const cues = project.cues ?? [];
+    if (!cues.length) {
+      set({ suggestError: "Add captions in Subtitles first." });
+      return;
+    }
+
+    const askA = hookAsk(laughs, kept, (laugh) => momentText(laugh, cues));
+    if (!askA.moments.length) {
+      set({ suggestError: "There are no words in your added moments to use." });
+      return;
+    }
+
+    const myRunId = runId;
+    set({ suggesting: true, suggestError: null });
+    try {
+      const reply = await ask(askA.moments);
+      if (myRunId !== runId) return;
+      const lines = (Array.isArray(reply.lines) ? reply.lines : [])
+        .map((line) => (typeof line === "string" ? line.trim() : ""))
+        .filter((line) => line.length > 0 && isCleanTitle(line));
+      const why = typeof reply.why === "string" && isCleanTitle(reply.why) ? reply.why.trim() : "";
+      if (!lines.length) {
+        set({ suggesting: false, suggestError: "The suggestions could not be used. Try again." });
+        return;
+      }
+      const openId =
+        typeof reply.open === "number" && reply.open >= 0 && reply.open < askA.ids.length
+          ? askA.ids[reply.open]
+          : null;
+      set({
+        suggesting: false,
+        suggestion: { lines, openId, why, by: reply.by === "Mac Studio" ? "Mac Studio" : "DeepSeek" },
+      });
+    } catch (e) {
+      if (myRunId !== runId) return;
+      set({ suggesting: false, suggestError: plainError(e) });
+    }
+  },
   opener: null,
   openerJob: null,
   openerError: null,
@@ -175,8 +285,10 @@ export const useRecap = create<RecapState>((set, get) => ({
     const closing = get().closing;
     const opener = get().opener;
     const edits = get().edits;
+    const hookWords = get().hookWords.trim();
+    const shotSeconds = get().shotSeconds;
 
-    const ranges = keptRanges(keptLaughs, edits, project.cues ?? [], duration);
+    const ranges = trailerOrder(laughs, kept, edits, project.cues ?? [], duration, get().opensWith);
 
     const controller = new AbortController();
     makeController = controller;
@@ -200,6 +312,8 @@ export const useRecap = create<RecapState>((set, get) => ({
         },
         closing,
         opener: opener?.blob,
+        openerSeconds: shotSeconds,
+        hookWords,
       });
       if (myRunId !== makeRunId) return;
       set({ trailerId: result.id, making: null });
@@ -232,7 +346,7 @@ export const useRecap = create<RecapState>((set, get) => ({
     const myRunId = ++runId;
 
     const saved = loadRecap(project.id);
-    set({ key, job: { message: "Starting", progress: null }, error: null, laughs: null, kept: [], names: saved.names, closing: saved.closing ?? "Like and follow for the next show", trailerId: null, edits: {}, titles: {}, naming: null, namedBy: [], namingError: null, editingId: null, selectedPiece: null, history: [] });
+    set({ key, job: { message: "Starting", progress: null }, error: null, laughs: null, kept: [], names: saved.names, closing: saved.closing ?? "Like and follow for the next show", trailerId: null, edits: {}, titles: {}, naming: null, namedBy: [], namingError: null, editingId: null, selectedPiece: null, history: [], opensWith: null, hookWords: saved.hookWords, shotSeconds: saved.shotSeconds, suggestion: null, suggesting: false, suggestError: null });
 
     try {
       const laughs = await findLaughs({
@@ -312,7 +426,7 @@ export const useRecap = create<RecapState>((set, get) => ({
       set({ naming: null });
     } catch (e) {
       if (myRunId !== runId) return;
-      const why = e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : String(e);
+      const why = plainError(e);
       set({ naming: null, namingError: why });
     }
   },

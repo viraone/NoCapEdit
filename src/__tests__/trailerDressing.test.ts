@@ -66,4 +66,33 @@ describe("trailerOverlays", () => {
     const pieces: TrailerPiece[] = [{ start: 0, end: 1, name: "Alice" }];
     expect(trailerOverlays(pieces, "   ")).toHaveLength(1);
   });
+
+  it("puts hook words near the top for the first three seconds", () => {
+    const pieces: TrailerPiece[] = [
+      { start: 0, end: 10, name: "Alice" },
+      { start: 10, end: 20, name: "Bob" },
+    ];
+    const out = trailerOverlays(pieces, "The End", "Wait for it");
+    const hook = out[0];
+    expect(hook.text).toBe("Wait for it");
+    expect(hook.start).toBe(0);
+    expect(hook.end).toBe(3);
+    // Above the name tags (0.62) and captions (0.72), below the top edge.
+    expect(hook.y).toBeLessThan(0.5);
+    expect(hook.fontSize).toBeGreaterThan(0.026);
+    expect(hook.y).not.toBe(out[1].y);
+    expect(out[out.length - 1].text).toBe("The End");
+  });
+
+  it("ends the hook at the trailer's end when it is shorter than three seconds", () => {
+    const pieces: TrailerPiece[] = [{ start: 0, end: 1.2, name: "" }];
+    const out = trailerOverlays(pieces, "", "Short one");
+    expect(out).toHaveLength(1);
+    expect(out[0].end).toBeCloseTo(1.2, 3);
+  });
+
+  it("blank hook words add nothing", () => {
+    const pieces: TrailerPiece[] = [{ start: 0, end: 4, name: "" }];
+    expect(trailerOverlays(pieces, "", "   ")).toHaveLength(0);
+  });
 });
