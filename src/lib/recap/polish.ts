@@ -14,6 +14,7 @@ export interface PolishSettings {
   endCard: boolean;
   endDetails: string;
   music: boolean;
+  keepMine: boolean;
 }
 
 export const DEFAULT_POLISH: PolishSettings = {
@@ -24,6 +25,7 @@ export const DEFAULT_POLISH: PolishSettings = {
   endCard: true,
   endDetails: "",
   music: true,
+  keepMine: true,
 };
 
 export function parsePolish(raw: string | null): PolishSettings {
@@ -47,8 +49,18 @@ export function parsePolish(raw: string | null): PolishSettings {
   if (typeof obj.endCard === "boolean") base.endCard = obj.endCard;
   if (typeof obj.endDetails === "string") base.endDetails = obj.endDetails;
   if (typeof obj.music === "boolean") base.music = obj.music;
+  if (typeof obj.keepMine === "boolean") base.keepMine = obj.keepMine;
 
   return base;
+}
+
+export function fitEditsFor<T>(settings: { length: number; keepMine: boolean }, edits: Record<string, T>): Record<string, T> {
+  if (settings.length > 0 && !settings.keepMine) return {};
+  return edits;
+}
+
+export function ownCutIds(keptIds: string[], edits: Record<string, unknown>): string[] {
+  return keptIds.filter((id) => id in edits);
 }
 
 export function loadPolish(): PolishSettings {

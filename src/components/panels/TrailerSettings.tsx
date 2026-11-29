@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useRecap } from "@/lib/recap/recapStore";
-import { LENGTH_CHOICES, fitMoments, END_CARD_SECONDS } from "@/lib/recap/polish";
+import { LENGTH_CHOICES, fitEditsFor, fitMoments, ownCutIds, END_CARD_SECONDS } from "@/lib/recap/polish";
 import type { MomentEdit } from "@/lib/recap/momentEdits";
 import type { Cue } from "@/lib/recap/trailerRanges";
 import type { Laugh } from "@/lib/recap/findLaughs";
@@ -179,6 +179,7 @@ export function TrailerCount({
   fullSeconds: number;
 }) {
   const polish = useRecap((s) => s.polish);
+  const setPolish = useRecap((s) => s.setPolish);
   const shotSeconds = useRecap((s) => s.shotSeconds);
   const opener = useRecap((s) => s.opener);
 
@@ -193,14 +194,25 @@ export function TrailerCount({
   const extra = (opener && shotSeconds > 0 ? shotSeconds : 0) + (polish.endCard ? END_CARD_SECONDS : 0);
   const fit =
     polish.length > 0
-      ? fitMoments(kept, edits, cues, duration, polish.length, extra, openingMoment)
+      ? fitMoments(kept, fitEditsFor(polish, edits), cues, duration, polish.length, extra, openingMoment)
       : null;
+  const own = polish.length > 0 ? ownCutIds(kept.map((k) => k.id), edits).length : 0;
 
   return (
-    <p className="text-[14px] text-label-2" data-recap-count>
-      {fit
-        ? `${fit.ids.length} in the trailer, about ${Math.round(fit.seconds)} s${fit.dropped ? ` (${fit.dropped} left out to fit)` : ""}`
-        : `${kept.length} in the trailer, about ${Math.round(fullSeconds + extra)} s`}
-    </p>
+    <div className="space-y-1">
+      <p className="text-[14px] text-label-2" data-recap-count>
+        {fit
+          ? `${fit.ids.length} in the trailer, about ${Math.round(fit.seconds)} s${fit.dropped ? ` (${fit.dropped} left out to fit)` : ""}`
+          : `${kept.length} in the trailer, about ${Math.round(fullSeconds + extra)} s`}
+      </p>
+      {own > 0 && (
+        <p className="text-[14px] text-label-2" data-recap-own>
+          {polish.keepMine ? `${own} ${own === 1 ? "uses" : "use"} your own start and end, so ${polish.length} s leaves ${own === 1 ? "it" : "them"} alone.` : "Your own start and end are set aside, not deleted."}{" "}
+          <button type="button" className="font-semibold text-white underline" data-recap-own-toggle onClick={() => setPolish({ keepMine: !polish.keepMine })}>
+            {polish.keepMine ? "Shorten them too" : "Use mine again"}
+          </button>
+        </p>
+      )}
+    </div>
   );
 }

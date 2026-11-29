@@ -43,6 +43,10 @@ function StepHeading({ n, title }: { n: number; title: string }) {
   );
 }
 
+function isOneEach(best: string[], kept: string[]): boolean {
+  return best.length > 0 && best.length === kept.length && best.every((id) => kept.includes(id));
+}
+
 export function RecapPanel() {
   const project = useProject();
   const router = useRouter();
@@ -78,7 +82,12 @@ export function RecapPanel() {
   }, [projectId, currentKey, hasClips, isMaking, restore]);
   const savedSession = !showResults && projectId ? loadSession(projectId) : null;
   const outdated = !!savedSession && savedSession.key !== currentKey;
-  const trailerHome = !showResults && !job ? show : null;
+  // In a trailer the way back always shows; its own laugh search stays hidden unless asked for.
+  const [anywayFor, setAnywayFor] = useState<string | null>(null);
+  const anyway = anywayFor !== null && anywayFor === projectId;
+  const trailerHome = show;
+  const trailerOnly = !!show && !anyway && !job;
+  const results = showResults && !trailerOnly;
   const trailerName = trailers.find((t) => t.id === trailerId)?.name;
 
   const duration = layoutClips(clips).reduce((max, l) => Math.max(max, l.end), 0);
@@ -151,13 +160,11 @@ export function RecapPanel() {
           <EmptyState icon={<Smile size={22} />} title="No video yet" description="Import a recording in Clips first." />
         ) : (
           <>
-            {trailerHome && project ? (
-              <>
-                <TrailerHome show={trailerHome} name={project.name} />
-                <button type="button" className="text-[14px] text-label-2 underline" onClick={() => run()} data-recap-find>
-                  Find laughs in this video anyway
-                </button>
-              </>
+            {trailerHome && project && <TrailerHome show={trailerHome} name={project.name} />}
+            {trailerOnly ? (
+              <button type="button" className="text-[14px] text-label-2 underline" onClick={() => { setAnywayFor(projectId); if (!showResults) void run(); }} data-recap-find>
+                Find laughs in this video anyway
+              </button>
             ) : showResults && !job ? (
               <div className="flex items-center gap-2" data-recap-found>
                 <p className="flex min-w-0 flex-1 items-center gap-2 text-[15px] text-white">
@@ -194,11 +201,11 @@ export function RecapPanel() {
               </div>
             )}
             {error && <p className="rf-read-note rf-error">{error}</p>}
-            {showResults && laughs.length === 0 && (
+            {results && laughs && laughs.length === 0 && (
               <p className="rf-read-note">No laughs were found.</p>
             )}
 
-            {showResults && laughs.length > 0 && (
+            {results && laughs && laughs.length > 0 && (
               <>
                 {/* In the scrolling list, not the pinned footer: opened, it is taller than a short window. */}
                 <TrailerSettings />
@@ -215,9 +222,16 @@ export function RecapPanel() {
                     size="bar"
                     className="w-full"
                     onClick={() => keepOnly(oneEach(laughs ?? [], sets))}
+                    aria-pressed={isOneEach(oneEach(laughs ?? [], sets), kept)}
                     data-recap-one-each
                   >
-                    Pick the best of each performer
+                    {isOneEach(oneEach(laughs ?? [], sets), kept) ? (
+                      <>
+                        <Check size={16} /> Best of each performer picked
+                      </>
+                    ) : (
+                      "Pick the best of each performer"
+                    )}
                   </Button>
                 )}
                 {sets.length > 0 && (
@@ -462,7 +476,7 @@ export function RecapPanel() {
         )}
       </PanelSection>
 
-      {showResults && laughs.length > 0 && (
+      {results && laughs && laughs.length > 0 && (
         <div data-recap-footer className="rf-recap sticky bottom-0 z-10 mt-auto flex max-h-full shrink-0 flex-col gap-2 border-t border-sys-gray4 bg-sys-gray6 px-4 py-3">
           {keptLaughs.length > 0 && <HookStep laughs={laughs} sets={sets} cues={cues} />}
           <TrailerCount kept={keptLaughs} edits={edits} cues={cues} duration={duration} openingMoment={openingMoment} fullSeconds={keptSeconds} />

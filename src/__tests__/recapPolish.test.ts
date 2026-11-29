@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_POLISH,
+  fitEditsFor,
   fitMoments,
+  ownCutIds,
   parsePolish,
   punchTime,
   trimMoment,
@@ -28,11 +30,53 @@ describe("parsePolish", () => {
     expect(result.length).toBe(DEFAULT_POLISH.length);
     expect(result.punchy).toBe(false);
     expect(result.music).toBe(false);
+    expect(result.keepMine).toBe(true);
   });
 
   it("accepts a valid length", () => {
     const raw = JSON.stringify({ length: 15 });
     expect(parsePolish(raw).length).toBe(15);
+  });
+
+  it("reads keepMine false", () => {
+    const raw = JSON.stringify({ keepMine: false });
+    expect(parsePolish(raw).keepMine).toBe(false);
+  });
+
+  it("reads keepMine true", () => {
+    const raw = JSON.stringify({ keepMine: true });
+    expect(parsePolish(raw).keepMine).toBe(true);
+  });
+});
+
+describe("fitEditsFor", () => {
+  it("returns edits when length is 0", () => {
+    const edits = { a: 1, b: 2 };
+    expect(fitEditsFor({ length: 0, keepMine: false }, edits)).toEqual(edits);
+  });
+
+  it("returns {} when length > 0 and keepMine is false, leaving input unchanged", () => {
+    const edits = { a: 1, b: 2 };
+    const result = fitEditsFor({ length: 30, keepMine: false }, edits);
+    expect(result).toEqual({});
+    expect(edits).toEqual({ a: 1, b: 2 });
+  });
+
+  it("returns edits when keepMine is true", () => {
+    const edits = { a: 1, b: 2 };
+    expect(fitEditsFor({ length: 30, keepMine: true }, edits)).toEqual(edits);
+  });
+});
+
+describe("ownCutIds", () => {
+  it("returns ids in keptIds order that have an entry in edits", () => {
+    const keptIds = ["a", "b", "c", "d"];
+    const edits = { b: {}, d: {} };
+    expect(ownCutIds(keptIds, edits)).toEqual(["b", "d"]);
+  });
+
+  it("returns empty array when no ids match", () => {
+    expect(ownCutIds(["a", "b"], {})).toEqual([]);
   });
 });
 
