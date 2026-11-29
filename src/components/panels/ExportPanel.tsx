@@ -22,7 +22,8 @@ import { formatBytes, formatTime } from "@/lib/utils/time";
 import { PanelHeader, PanelSection } from "@/components/ui/Panel";
 import { phoneBridge } from "@/lib/phone/phoneBridge";
 import { usePhone } from "@/lib/phone/phoneStore";
-import { Button } from "@/components/ui/Button";
+import { calmPrimary, calmSecondary, CalmRow } from "@/components/ui/Calm";
+import { cx } from "@/lib/utils/cx";
 import { Field } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 import { Toggle } from "@/components/ui/Toggle";
@@ -70,12 +71,20 @@ export function ExportPanel() {
   const runGuard = useRef(false);
   /** A GIF, transparent video or timeline is being made in the section below. */
   const [moreBusy, setMoreBusy] = useState(false);
+  const [savingOpen, setSavingOpen] = useState(false);
   const preflight = usePreflight(project, { captionSource: opts.captionSource, includeCaptions: opts.includeCaptions, includeOverlays: opts.includeOverlays });
   const blocker = preflight.issues?.find((i) => i.severity === "error");
   const blocked = blocker ? `${blocker.title}. ${blocker.detail}` : null;
   const toDisk = toDiskChoice ?? disk;
   const setToDisk = setToDiskChoice;
   const folder = useExportFolder((s) => s.folder);
+  // A missing folder opens the Saving row once, so the warning and its buttons are not hidden.
+  const folderMissing = !!folder && !folder.ok;
+  const [wasMissing, setWasMissing] = useState(false);
+  if (folderMissing !== wasMissing) {
+    setWasMissing(folderMissing);
+    if (folderMissing) setSavingOpen(true);
+  }
 
   const format = getFormat(project.formatId);
   const duration = projectDuration(project.clips);
@@ -212,36 +221,17 @@ export function ExportPanel() {
 
   // The desktop app gets its own skin (globals.css); on the website the wrapper takes no part in layout.
   return (
-    <div className={phoneBridge() ? "rf-export-skin" : "contents"}>
+    <div className={phoneBridge() ? "rf-skin" : "contents"}>
       <PanelHeader
         title="Export"
         body={
-          <>
-            <ol className="rf-read rf-steps" data-export-steps>
-              <li>
-                <span>
-                  <b>Check</b> the settings below
-                </span>
-              </li>
-              <li>
-                <span>
-                  <b>Press</b> Export MP4
-                </span>
-              </li>
-              <li>
-                <span>
-                  <b>Save</b> the file when it&apos;s done
-                </span>
-              </li>
-            </ol>
-            <p className="rf-read-note mt-2.5">
-              Renders <b>on this device</b>. Long videos stream to disk piece by piece.
-            </p>
-          </>
+          <p className="rf-read-note" data-export-steps>Your video, made on this device.</p>
         }
       />
+      <PanelSection className="rf-calm">
+      <div>
       <ExportCheck state={preflight} />
-      <PanelSection title="Output">
+      <CalmRow id="video" title="Video" summary={`${frame.width}×${frame.height} · ${opts.fps} fps · ${opts.codec === "h264" ? "H.264" : "H.265"}`}>
         <Field label="Resolution" right={`${frame.width}×${frame.height}`}>
           <Select value={opts.resolution} onChange={(e) => set({ resolution: e.target.value as ExportOptions["resolution"] })} disabled={running}>
             {RESOLUTION_PRESETS.map((r) => (
@@ -251,7 +241,7 @@ export function ExportPanel() {
             ))}
           </Select>
         </Field>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="space-y-2.5">
           <Field label="Frame rate">
             <Select value={String(opts.fps)} onChange={(e) => set({ fps: Number(e.target.value) })} disabled={running}>
               <option value="24">24 fps</option>
@@ -293,8 +283,9 @@ export function ExportPanel() {
             <option value="passthrough">Never tone-map</option>
           </Select>
         </Field>
-      </PanelSection>
-      <PanelSection title="Layers">
+        <Toggle checked={opts.enhance} onChange={(v) => set({ enhance: v })} label="Enhance picture" description="Light denoise, sharper scaling and a touch of sharpening. Shows in the exported file only, not the preview. Slower." disabled={running} />
+      </CalmRow>
+      <CalmRow id="layers" title="Captions and text" summary={opts.includeCaptions && opts.includeOverlays ? "Captions, text, stickers" : opts.includeCaptions ? "Captions only" : opts.includeOverlays ? "Text and stickers only" : "None burned in"}>
         <Toggle checked={opts.includeCaptions} onChange={(v) => set({ includeCaptions: v })} label="Burn in captions" disabled={running} />
         {opts.includeCaptions && (
           <Field label="Caption language">
@@ -307,10 +298,15 @@ export function ExportPanel() {
           </Field>
         )}
         <Toggle checked={opts.includeOverlays} onChange={(v) => set({ includeOverlays: v })} label="Include text and stickers" disabled={running} />
-        <Toggle checked={opts.sidecars} onChange={(v) => set({ sidecars: v })} label="Also save .srt, .vtt and .txt" description="WebVTT includes word timings and speaker voices" disabled={running} />
-        <Toggle checked={opts.enhance} onChange={(v) => set({ enhance: v })} label="Enhance picture" description="Light denoise, sharper scaling and a touch of sharpening. Shows in the exported file only, not the preview. Slower." disabled={running} />
-      </PanelSection>
-      <PanelSection title="Delivery">
+      </CalmRow>
+      <CalmRow
+        id="saving"
+        title="Saving"
+        summary={folder ? (folder.ok ? `Saves to ${folder.name}` : <span className="text-sys-red">Folder not found: {folder.name}</span>) : toDisk ? "You choose where to save" : "Downloads when done"}
+        open={savingOpen}
+        onToggle={setSavingOpen}
+      >
+        <ExportFolderRow disabled={running} />
         {!folder && (
           <Toggle
             checked={toDisk}
@@ -320,6 +316,9 @@ export function ExportPanel() {
             disabled={running || !disk}
           />
         )}
+        <Toggle checked={opts.sidecars} onChange={(v) => set({ sidecars: v })} label="Also save .srt, .vtt and .txt" description="WebVTT includes word timings and speaker voices" disabled={running} />
+      </CalmRow>
+      <CalmRow id="advanced" title="Advanced" summary="Segments, render path">
         <Field
           label="Segment length"
           right={segmentSummary}
@@ -353,8 +352,6 @@ export function ExportPanel() {
             </Select>
           </Field>
         )}
-      </PanelSection>
-      <PanelSection className="rf-export-actions">
         <div className="rf-read-note space-y-1">
           <p className="flex items-center gap-1.5">
             <Cpu size={12} />
@@ -366,6 +363,15 @@ export function ExportPanel() {
                   ? "Multi-threaded engine available"
                   : "Single-threaded engine (page is not cross-origin isolated)"}
           </p>
+          <p className="flex items-center gap-1.5">
+            <Sparkles size={12} /> {webgl ? "WebGL2 transitions available" : "WebGL2 unavailable: GPU transitions fall back to xfade"}
+          </p>
+        </div>
+      </CalmRow>
+      <ExportMore project={project} assetUrls={assetUrls} opts={opts} busy={running || moreBusy} setBusy={setMoreBusy} blocked={blocked} />
+      </div>
+      <div data-calm-bar className="sticky bottom-0 z-10 max-h-[70vh] space-y-2 overflow-y-auto border-t border-white/15 bg-sys-gray6 pb-1 pt-2">
+        <div className="rf-read-note space-y-1">
           {singleThreadForced && (
             <p className="flex items-center gap-1.5 text-sys-orange">
               Multi-threaded engine is off after a stall.
@@ -375,31 +381,27 @@ export function ExportPanel() {
             </p>
           )}
           <p className="flex items-center gap-1.5">
-            <Sparkles size={12} /> {webgl ? "WebGL2 transitions available" : "WebGL2 unavailable: GPU transitions fall back to xfade"}
-          </p>
-          <p className="flex items-center gap-1.5">
             <HardDrive size={12} /> {formatTime(duration)} of video · {frame.width}×{frame.height} @ {opts.fps} fps · {segmentSummary}
           </p>
         </div>
-        <ExportFolderRow disabled={running} />
         {!running ? (
-          <Button variant="primary" className="rf-export-go w-full" onClick={run} disabled={!project.clips.length || moreBusy}>
-            <Download size={14} /> Export MP4
-          </Button>
+          <button type="button" className={calmPrimary} onClick={run} disabled={!project.clips.length || moreBusy}>
+            <Download size={16} /> Export MP4
+          </button>
         ) : (
-          <div className="space-y-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2.5">
+          <div className="space-y-2">
             <ProgressBar value={progress.stage === "loading" || progress.stage === "preparing" ? null : progress.progress} />
             <p className="rf-read-note">{progress.message}</p>
             {/* After the status line: the first <p> in this box is the live message. */}
             {progress.notice && <p className="rf-read-note rf-warn">{progress.notice}</p>}
-            <Button variant="outline" size="sm" onClick={() => abortRef.current?.abort()}>
+            <button type="button" className={cx(calmSecondary, "w-full")} onClick={() => abortRef.current?.abort()}>
               <Square size={12} /> Cancel
-            </Button>
+            </button>
           </div>
         )}
         {error && <p className="rf-read-note rf-error whitespace-pre-wrap">{error}</p>}
         {result && (
-          <div className="space-y-2 rounded-lg border border-sys-green/40 bg-sys-green/10 p-2.5">
+          <div className="space-y-2">
             <p className="rf-read-note rf-ok flex items-center gap-1.5">
               <CheckCircle2 size={15} className="shrink-0" /> Rendered in {result.seconds.toFixed(0)} s · {formatBytes(result.bytes)} · {result.segments} segment{result.segments === 1 ? "" : "s"}
               {result.streamed ? " · saved to disk" : ""}
@@ -411,35 +413,35 @@ export function ExportPanel() {
             )}
             <div className="flex flex-wrap gap-1.5">
               {folderSaved && (
-                <Button variant="secondary" size="xs" onClick={() => void exportFolderBridge()?.reveal(folderSaved.id)} data-export-reveal>
+                <button type="button" className={calmSecondary} onClick={() => void exportFolderBridge()?.reveal(folderSaved.id)} data-export-reveal>
                   <FolderOpen size={11} /> Show in Finder
-                </Button>
+                </button>
               )}
               {result.video && (
-                <Button variant="secondary" size="xs" onClick={() => void saveExportFile(result.video!, result.fileName)}>
+                <button type="button" className={calmSecondary} onClick={() => void saveExportFile(result.video!, result.fileName)}>
                   <Download size={11} /> MP4
-                </Button>
+                </button>
               )}
               {result.srt && (
-                <Button variant="secondary" size="xs" onClick={() => void saveExportFile(result.srt!, `${base}.srt`)}>
+                <button type="button" className={calmSecondary} onClick={() => void saveExportFile(result.srt!, `${base}.srt`)}>
                   <FileText size={11} /> SRT
-                </Button>
+                </button>
               )}
               {result.vtt && (
-                <Button variant="secondary" size="xs" onClick={() => void saveExportFile(result.vtt!, `${base}.vtt`)}>
+                <button type="button" className={calmSecondary} onClick={() => void saveExportFile(result.vtt!, `${base}.vtt`)}>
                   <FileText size={11} /> VTT
-                </Button>
+                </button>
               )}
               {result.txt && (
-                <Button variant="secondary" size="xs" onClick={() => void saveExportFile(result.txt!, `${base}.txt`)}>
+                <button type="button" className={calmSecondary} onClick={() => void saveExportFile(result.txt!, `${base}.txt`)}>
                   <FileText size={11} /> TXT
-                </Button>
+                </button>
               )}
             </div>
           </div>
         )}
+      </div>
       </PanelSection>
-      <ExportMore project={project} assetUrls={assetUrls} opts={opts} busy={running || moreBusy} setBusy={setMoreBusy} blocked={blocked} />
     </div>
   );
 }

@@ -8,7 +8,8 @@ import { projectDuration } from "@/lib/models/timeline";
 import { FONT_KEYS, FONT_LABELS, fontFamily } from "@/lib/captions/fonts";
 import { formatTime } from "@/lib/utils/time";
 import { cx } from "@/lib/utils/cx";
-import { PanelHeader, PanelSection, EmptyState } from "@/components/ui/Panel";
+import { PanelHeader, EmptyState } from "@/components/ui/Panel";
+import { CalmPanel, CalmGroup, CalmRow, calmPrimary, calmSecondary } from "@/components/ui/Calm";
 import { Button } from "@/components/ui/Button";
 import { Field, textareaClass } from "@/components/ui/Field";
 import { Slider } from "@/components/ui/Slider";
@@ -80,43 +81,26 @@ export function TextPanel() {
                 <ArrowLeft size={14} /> Back to Instagram
               </Button>
             )}
-            <ol className="rf-read rf-steps" data-text-steps>
-              <li>
-                <span>
-                  <b>Add</b> a title or banner below
-                </span>
-              </li>
-              <li>
-                <span>
-                  <b>Drag</b> it into place on the preview
-                </span>
-              </li>
-              <li>
-                <span>
-                  <b>Double-click</b> it to change the words
-                </span>
-              </li>
-            </ol>
-            <p className="rf-read-note mt-2.5">
-              New text starts <b>at the playhead</b>.
-            </p>
+            <p className="rf-read-note">Add a title or banner at the playhead. Drag it on the preview; double-click to change the words.</p>
           </>
         }
       />
+      <CalmPanel
+        bar={
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" className={calmPrimary} onClick={() => add("title")} disabled={!project.clips.length}>
+              <Plus size={14} /> Title
+            </button>
+            <button type="button" className={calmSecondary} onClick={() => add("banner")} disabled={!project.clips.length}>
+              <Plus size={14} /> Banner
+            </button>
+          </div>
+        }
+      >
       <AiStyleCard />
-      <PanelSection>
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="secondary" onClick={() => add("title")} disabled={!project.clips.length}>
-            <Plus size={14} /> Title
-          </Button>
-          <Button variant="secondary" onClick={() => add("banner")} disabled={!project.clips.length}>
-            <Plus size={14} /> Banner
-          </Button>
-        </div>
-      </PanelSection>
-      <PanelSection title="Layers">
+      <CalmGroup title="Layers">
         {texts.length === 0 ? (
-          <EmptyState icon={<Type size={20} />} title="No text yet" description="Press + Title or + Banner above." />
+          <EmptyState icon={<Type size={20} />} title="No text yet" description="Press + Title or + Banner below." />
         ) : (
           <ul className="space-y-1">
             {texts.map((t) => (
@@ -140,10 +124,10 @@ export function TextPanel() {
             ))}
           </ul>
         )}
-      </PanelSection>
+      </CalmGroup>
       {selected && (
         <>
-          <PanelSection title="Content" right={<Button variant="ghost" size="iconSm" className="text-sys-red" onClick={() => remove(selected.id)} title="Delete"><Trash2 size={13} /></Button>}>
+          <CalmRow key={`words-${selected.id}`} id="text-words" title="Words and look" defaultOpen>
             <textarea
               ref={textRef}
               data-content-editor="text"
@@ -195,8 +179,9 @@ export function TextPanel() {
             <Toggle checked={selected.layer === "behind"} onChange={(v) => edit((o) => void (o.layer = v ? "behind" : "front"))} label="Behind the subject" description="Needs a subject cut-out on the clip (Trim → Subject cut-out)" />
             <Slider label="Opacity" value={selected.opacity} min={0} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => edit((o) => void (o.opacity = v), false)} {...tx} />
             <Slider label="Rotation" value={selected.rotation} min={-45} max={45} step={0.5} format={(v) => `${v.toFixed(1)}°`} onChange={(v) => edit((o) => void (o.rotation = v), false)} {...tx} />
-          </PanelSection>
-          <PanelSection title="Timing">
+            <Button variant="danger" size="sm" className="w-full" onClick={() => remove(selected.id)} title="Delete"><Trash2 size={13} /> Delete this text</Button>
+          </CalmRow>
+          <CalmRow id="text-timing" title="Timing">
             <div className="grid grid-cols-2 gap-2">
               <Field label="Start" right={<button type="button" className="text-sys-blue hover:underline" onClick={() => edit((o) => void (o.start = Math.min(useEditor.getState().currentTime, o.end - 0.1)))}>playhead</button>}>
                 <NumberInput value={selected.start} min={0} max={selected.end - 0.1} suffix="s" onCommit={(v) => edit((o) => void (o.start = v))} />
@@ -205,12 +190,13 @@ export function TextPanel() {
                 <NumberInput value={selected.end} min={selected.start + 0.1} suffix="s" onCommit={(v) => edit((o) => void (o.end = v))} />
               </Field>
             </div>
-          </PanelSection>
-          <PanelSection title="Motion tracking">
+          </CalmRow>
+          <CalmRow id="text-tracking" title="Motion tracking">
             <TrackControls overlay={selected} />
-          </PanelSection>
+          </CalmRow>
         </>
       )}
+      </CalmPanel>
     </>
   );
 }

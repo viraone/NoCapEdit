@@ -12,10 +12,11 @@ import { captionsClearedNotice, duplicateClip, moveClip, removeClip, splitClipAt
 import { deleteAsset, listProjectAssets, listVersions } from "@/lib/storage/db";
 import { formatTime } from "@/lib/utils/time";
 import { cx } from "@/lib/utils/cx";
-import { PanelHeader, PanelSection, EmptyState } from "@/components/ui/Panel";
+import { PanelHeader, EmptyState } from "@/components/ui/Panel";
 import { FileDrop } from "@/components/ui/FileDrop";
 import { Button } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import { CalmPanel, CalmGroup } from "@/components/ui/Calm";
 import { StockSection } from "./StockSection";
 
 export function ClipsPanel() {
@@ -70,42 +71,18 @@ export function ClipsPanel() {
     <>
       <PanelHeader
         title="Clips"
-        body={
-          project.clips.length === 0 ? (
-            <ol className="rf-read rf-steps" data-clips-steps>
-              <li>
-                <span>
-                  <b>Import</b> recordings or images
-                </span>
-              </li>
-              <li>
-                <span>
-                  <b>Order</b> them in the sequence
-                </span>
-              </li>
-              <li>
-                <span>
-                  <b>Split</b> at the playhead
-                </span>
-              </li>
-            </ol>
-          ) : (
-            // Once there is a clip the list below is the thing to read, so the
-            // three steps shrink to one quiet line instead of pushing it down.
-            <p className="rf-read-note" data-clips-steps>
-              Import, order, then split at the playhead.
-            </p>
-          )
-        }
+        body={<p className="rf-read-note">Add videos, put them in order, split at the playhead.</p>}
       />
-      <PanelSection>
-        <FileDrop accept="video/*,image/*" multiple onFiles={onFiles} disabled={!!status} className="flex flex-col items-center gap-1.5">
-          <Upload size={18} className="text-label-2" />
-          <span className="text-[13px] font-semibold">Add video or image files</span>
-          <span className="rf-read-note text-center">
-            Drag & drop or click. <b>Stays on this device.</b>
-          </span>
-        </FileDrop>
+      <CalmPanel
+        bar={
+          <FileDrop accept="video/*,image/*" multiple onFiles={onFiles} disabled={!!status} className="rf-calm-drop">
+            <Upload size={18} className="text-label-2" />
+            <span className="text-[13px] font-semibold">Add video or image files</span>
+          </FileDrop>
+        }
+      >
+      <CalmGroup>
+        <p className="rf-read-note">Files stay on this device. You can also drop them on the white button.</p>
         {status && (
           <div>
             <ProgressBar value={null} />
@@ -122,11 +99,11 @@ export function ClipsPanel() {
           setRecording(false);
           onFiles([file]);
         }} />
-      </PanelSection>
-      <PanelSection
+      </CalmGroup>
+      <CalmGroup
         title="Sequence"
         right={
-          <Button variant="ghost" size="xs" onClick={splitAtPlayhead} disabled={!project.clips.length} title="Split the clip under the playhead (S)">
+          <Button variant="secondary" size="xs" onClick={splitAtPlayhead} disabled={!project.clips.length} title="Split the clip under the playhead (S)">
             <Scissors size={12} /> Split at playhead
           </Button>
         }
@@ -198,14 +175,15 @@ export function ClipsPanel() {
             })}
           </ul>
         )}
-      </PanelSection>
+      </CalmGroup>
       <StockSection onImport={onFiles} disabled={!!status} />
-      <PanelSection>
+      <CalmGroup>
         <Button variant="outline" size="sm" className="w-full" onClick={cleanup} disabled={!!status} title="Delete imported files that nothing in the project uses anymore">
           <Broom size={13} /> Clean up unused media
         </Button>
         {cleanupNote && <p className="rf-read-note">{cleanupNote}.</p>}
-      </PanelSection>
+      </CalmGroup>
+      </CalmPanel>
     </>
   );
 }

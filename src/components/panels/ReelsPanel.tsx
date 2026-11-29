@@ -31,11 +31,12 @@ import { resetMlWorker } from "@/lib/speech/mlClient";
 import type { VideoProject } from "@/lib/models/project";
 import { deleteProject, getProject, getProjectThumb, saveProject } from "@/lib/storage/db";
 import { formatTime, nowMs } from "@/lib/utils/time";
-import { PanelHeader, PanelSection, EmptyState } from "@/components/ui/Panel";
+import { PanelHeader, EmptyState } from "@/components/ui/Panel";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import { CalmPanel, CalmGroup, CalmRow, calmPrimary } from "@/components/ui/Calm";
 
 export function ReelsPanel() {
   const project = useProject();
@@ -423,53 +424,57 @@ export function ReelsPanel() {
             </>
           }
         />
-        {(isEmptyReel(project) || job || error || note) && (
-          <PanelSection title={isEmptyReel(project) ? "This reel is empty" : undefined}>
-            {isEmptyReel(project) && !job && (
-              <>
-                <p className="rf-read flex items-start gap-2" data-empty-reel>
-                  <AlertTriangle size={15} className="mt-[3px] shrink-0 text-sys-orange" />
-                  <span>
-                    <b>The cut didn&apos;t finish</b>, so there&apos;s no video here. Cut it again (no model needed), or delete it from the source&apos;s list.
-                  </span>
-                </p>
-                <Button variant="primary" size="sm" className="w-full" onClick={() => void recut(project)} data-recut-current>
-                  <RefreshCw size={13} /> Cut this reel again
+        <CalmPanel>
+          {(isEmptyReel(project) || job || error || note) && (
+            <CalmGroup title={isEmptyReel(project) ? "This reel is empty" : undefined}>
+              {isEmptyReel(project) && !job && (
+                <>
+                  <p className="rf-read flex items-start gap-2" data-empty-reel>
+                    <AlertTriangle size={15} className="mt-[3px] shrink-0 text-sys-orange" />
+                    <span>
+                      <b>The cut didn&apos;t finish</b>, so there&apos;s no video here. Cut it again (no model needed), or delete it from the source&apos;s list.
+                    </span>
+                  </p>
+                  <Button variant="primary" size="sm" className="w-full" onClick={() => void recut(project)} data-recut-current>
+                    <RefreshCw size={13} /> Cut this reel again
+                  </Button>
+                </>
+              )}
+              {jobBlock}
+              {error && <p className="whitespace-pre-wrap text-[11px] text-sys-red">{error}</p>}
+              {note && <p className="text-[11px] text-sys-green">{note}</p>}
+            </CalmGroup>
+          )}
+          <CalmRow id="reels-all" title={`All reels (${reels.length})`} defaultOpen>
+            {reels.length ? reelList() : <p className="rf-read-note">Loading…</p>}
+          </CalmRow>
+          {!isEmptyReel(project) && (
+            <CalmRow id="reels-captions" title="Captions" summary="Make them again from the source">
+              <p className="rf-read-note">
+                Captions out of step with the speech? <b>Copy them again</b> from the source video&apos;s transcript, for the part this reel shows.
+              </p>
+              <Button variant="secondary" size="sm" className="w-full" onClick={() => void recaptionCurrent()} disabled={!!job} data-recaption>
+                <Captions size={13} /> Captions again from the source
+              </Button>
+            </CalmRow>
+          )}
+          {canStretch && (canStretch.before > 0.05 || canStretch.after > 0.05) && (
+            <CalmRow id="reels-more" title="More video" summary="Add a little before or after">
+              <p className="rf-read-note" data-reel-stretch-hint>
+                The source still has <b className="rf-mono">{formatTime(canStretch.before)}</b> before this reel and <b className="rf-mono">{formatTime(canStretch.after)}</b> after. <b>Add some</b> here, or drag either end of the clip on the timeline.
+              </p>
+              <div className="flex gap-2">
+                <Button variant="secondary" size="sm" className="flex-1" disabled={!!job || canStretch.before < 0.5} onClick={() => useEditor.getState().requestStretch("before", Math.min(STRETCH_STEP, canStretch.before))} data-stretch-before>
+                  <ArrowLeft size={13} /> +{Math.round(Math.min(STRETCH_STEP, canStretch.before))} s before
                 </Button>
-              </>
-            )}
-            {jobBlock}
-            {error && <p className="whitespace-pre-wrap text-[11px] text-sys-red">{error}</p>}
-            {note && <p className="text-[11px] text-sys-green">{note}</p>}
-          </PanelSection>
-        )}
-        <PanelSection title={`All reels (${reels.length})`}>{reels.length ? reelList() : <p className="rf-read-note">Loading…</p>}</PanelSection>
-        {!isEmptyReel(project) && (
-          <PanelSection title="Captions">
-            <p className="rf-read-note">
-              Captions out of step with the speech? <b>Copy them again</b> from the source video&apos;s transcript, for the part this reel shows.
-            </p>
-            <Button variant="secondary" size="sm" className="w-full" onClick={() => void recaptionCurrent()} disabled={!!job} data-recaption>
-              <Captions size={13} /> Captions again from the source
-            </Button>
-          </PanelSection>
-        )}
-        {canStretch && (canStretch.before > 0.05 || canStretch.after > 0.05) && (
-          <PanelSection title="More video">
-            <p className="rf-read-note" data-reel-stretch-hint>
-              The source still has <b className="rf-mono">{formatTime(canStretch.before)}</b> before this reel and <b className="rf-mono">{formatTime(canStretch.after)}</b> after. <b>Add some</b> here, or drag either end of the clip on the timeline.
-            </p>
-            <div className="flex gap-2">
-              <Button variant="secondary" size="sm" className="flex-1" disabled={!!job || canStretch.before < 0.5} onClick={() => useEditor.getState().requestStretch("before", Math.min(STRETCH_STEP, canStretch.before))} data-stretch-before>
-                <ArrowLeft size={13} /> +{Math.round(Math.min(STRETCH_STEP, canStretch.before))} s before
-              </Button>
-              <Button variant="secondary" size="sm" className="flex-1" disabled={!!job || canStretch.after < 0.5} onClick={() => useEditor.getState().requestStretch("after", Math.min(STRETCH_STEP, canStretch.after))} data-stretch-after>
-                +{Math.round(Math.min(STRETCH_STEP, canStretch.after))} s after <ArrowRight size={13} />
-              </Button>
-            </div>
-            <p className="rf-read-note">The captions for the new part come from the source. Past the spare video the reel carries, it is cut again from the source; the timeline header shows the progress.</p>
-          </PanelSection>
-        )}
+                <Button variant="secondary" size="sm" className="flex-1" disabled={!!job || canStretch.after < 0.5} onClick={() => useEditor.getState().requestStretch("after", Math.min(STRETCH_STEP, canStretch.after))} data-stretch-after>
+                  +{Math.round(Math.min(STRETCH_STEP, canStretch.after))} s after <ArrowRight size={13} />
+                </Button>
+              </div>
+              <p className="rf-read-note">The captions for the new part come from the source. Past the spare video the reel carries, it is cut again from the source; the timeline header shows the progress.</p>
+            </CalmRow>
+          )}
+        </CalmPanel>
         {preview && <ReelPreview reel={preview} onClose={() => setPreview(null)} />}
       </>
     );
@@ -508,7 +513,19 @@ export function ReelsPanel() {
             </p>
           }
         />
-        <PanelSection>
+        <CalmPanel
+          bar={
+            studio ? (
+              <button type="button" className={calmPrimary} onClick={useStudio} data-use-studio>
+                <Clapperboard size={14} /> Use {studio.name}
+              </button>
+            ) : (
+              <button type="button" className={calmPrimary} onClick={() => enable()} data-use-ollama>
+                <Clapperboard size={14} /> Use Ollama
+              </button>
+            )
+          }
+        >
           {studio && (
             <div className="space-y-2.5 rounded-xl border border-sys-gray4 bg-sys-gray5/40 p-3" data-reels-option="studio">
               <p className="flex items-center justify-between gap-2 text-[13px] font-semibold text-white">
@@ -518,9 +535,6 @@ export function ReelsPanel() {
               <p className="rf-read-note">
                 The model <b className="[overflow-wrap:anywhere]">{studio.model}</b> on your {studio.name}. Only the <b>transcript</b> is sent, over your own network. Nothing to install.
               </p>
-              <Button variant="primary" size="md" className="w-full" onClick={useStudio} data-use-studio>
-                <Clapperboard size={14} /> Use {studio.name}
-              </Button>
             </div>
           )}
           <div className="space-y-2.5 rounded-xl border border-sys-gray4 bg-sys-gray5/40 p-3" data-reels-option="ollama">
@@ -552,9 +566,11 @@ export function ReelsPanel() {
             <Button variant="secondary" size="sm" className="w-full" onClick={() => navigator.clipboard?.writeText(command).then(() => setNote("Copied the command."))} title="Copy the command">
               <Copy size={13} /> Copy the command
             </Button>
-            <Button variant={studio ? "secondary" : "primary"} size="md" className="w-full" onClick={() => enable()} data-use-ollama>
-              <Clapperboard size={14} /> Use Ollama
-            </Button>
+            {studio && (
+              <Button variant="secondary" size="md" className="w-full" onClick={() => enable()} data-use-ollama>
+                <Clapperboard size={14} /> Use Ollama
+              </Button>
+            )}
           </div>
           <div className="space-y-2.5 rounded-xl border border-sys-gray4 bg-sys-gray5/40 p-3" data-reels-option="key">
             <p className="flex items-center justify-between gap-2 text-[13px] font-semibold text-white">
@@ -569,7 +585,7 @@ export function ReelsPanel() {
             </Button>
           </div>
           {note && <p className="rf-read-note rf-ok">{note}</p>}
-        </PanelSection>
+        </CalmPanel>
       </>
     );
   }
@@ -587,83 +603,90 @@ export function ReelsPanel() {
           </>
         }
       />
-      <PanelSection title="Cut reels">
-        <div className="grid grid-cols-2 gap-2">
-          <Field label="How many">
-            <Select value={String(settings.count)} onChange={(e) => updateSettings({ count: Number(e.target.value) as ReelSettings["count"] })} disabled={!!job} aria-label="Number of reels">
-              <option value="3">3 reels</option>
-              <option value="5">5 reels</option>
-              <option value="8">8 reels</option>
-              <option value="12">12 reels</option>
-              <option value="15">15 reels</option>
-            </Select>
-          </Field>
-          <Field label="Length">
-            <Select value={String(settings.targetSeconds)} onChange={(e) => updateSettings({ targetSeconds: Number(e.target.value) as ReelSettings["targetSeconds"] })} disabled={!!job} aria-label="Reel length">
-              <option value="15">about 15 s</option>
-              <option value="30">about 30 s</option>
-              <option value="60">about 60 s</option>
-            </Select>
-          </Field>
-        </div>
-        {captionJob ? (
-          // Step 1 of 2: the subtitles, made right here. The reel card takes over when they are done.
-          <div className="space-y-2.5 rounded-lg border border-sys-blue/60 bg-sys-blue/10 p-3" role="status" aria-live="polite" data-caption-job>
-            <StepStrip step={1} />
-            <p className="flex items-center gap-2 text-[15px] font-bold leading-snug text-white" data-job-headline>
-              <Loader2 size={16} className="shrink-0 animate-spin text-sys-blue" aria-hidden />
-              <span>Making the subtitles first</span>
-            </p>
-            <p className="text-[12px] leading-snug text-white/85">
-              The video has no subtitles yet, so they are being made now. <b className="text-white">The reels are cut right after, on their own.</b>
-            </p>
-            <div className="flex items-start justify-between gap-2 text-[12px]">
-              <span className="min-w-0 text-white [overflow-wrap:anywhere]">{captionJob.message}</span>
-              {captionJob.progress !== null && <span className="shrink-0 tabular-nums text-label-2">{Math.round(captionJob.progress * 100)}%</span>}
-            </div>
-            <ProgressBar value={captionJob.progress} />
-            {captionJob.partial && <p className="rf-read-note line-clamp-2 italic">{captionJob.partial}</p>}
-            <Button variant="outline" size="sm" onClick={cancelCaptions}>
-              <Square size={12} /> Cancel
-            </Button>
-          </div>
-        ) : !job ? (
-          <Button variant="primary" className="w-full" onClick={run} disabled={!project.clips.length} title={hasCues ? "Find the best moments and cut them into reels" : "Makes the subtitles first, then finds the best moments and cuts them into reels"}>
-            <Clapperboard size={14} /> Make reels
-          </Button>
-        ) : (
-          jobBlock
-        )}
-        {!hasCues && !captionJob && project.clips.length > 0 && (
-          <p className="rf-read-note flex items-start gap-2" data-reels-no-captions>
-            <Captions size={14} className="mt-[2px] shrink-0" />
-            <span>
-              <b>No subtitles yet.</b> Make reels will make them first, then cut the reels. To pick the model, language or speakers yourself, use the Subtitles tool before pressing it.
-            </span>
-          </p>
-        )}
-        {captionError && <p className="whitespace-pre-wrap text-[11px] text-sys-red">{captionError}</p>}
-        {error && <p className="whitespace-pre-wrap text-[11px] text-sys-red">{error}</p>}
-        {note && <p className="text-[11px] text-sys-green">{note}</p>}
-      </PanelSection>
-      <PanelSection title="Model">
-        <AiModelFields settings={aiSettings} onChange={updateAi} disabled={!!job} permissionHint={permissionHint} models={models} modelsError={modelsError} modelsPending={modelsPending} onRefresh={() => void refreshModels()} />
-        <p className="rf-read-note">
-          Default: <b>{DEFAULT_REEL_SETTINGS.count} reels</b> of about <b>{DEFAULT_REEL_SETTINGS.targetSeconds} s</b> each.
-        </p>
-      </PanelSection>
-      <PanelSection title={`Reels${reels.length ? ` (${reels.length})` : ""}`}>
-        {reels.length === 0 ? (
-          <EmptyState icon={<Clapperboard size={20} />} title="No reels yet" description="Press Make reels; each one shows up here and on the start screen. Double-click a reel to edit it, press its thumbnail to preview." />
-        ) : (
+      <CalmPanel
+        bar={
           <>
-            {reelList()}
-            <Button variant="secondary" size="sm" className="w-full" onClick={() => void recaptionAll()} disabled={!!job || !!captionJob} title="Replaces every reel's captions with this video's, for the part each reel shows" data-recaption-all>
-              <Captions size={13} /> Captions again on all reels
-            </Button>
+            {captionJob ? (
+              // Step 1 of 2: the subtitles, made right here. The reel card takes over when they are done.
+              <div className="space-y-2.5 rounded-lg border border-sys-blue/60 bg-sys-blue/10 p-3" role="status" aria-live="polite" data-caption-job>
+                <StepStrip step={1} />
+                <p className="flex items-center gap-2 text-[15px] font-bold leading-snug text-white" data-job-headline>
+                  <Loader2 size={16} className="shrink-0 animate-spin text-sys-blue" aria-hidden />
+                  <span>Making the subtitles first</span>
+                </p>
+                <p className="text-[12px] leading-snug text-white/85">
+                  The video has no subtitles yet, so they are being made now. <b className="text-white">The reels are cut right after, on their own.</b>
+                </p>
+                <div className="flex items-start justify-between gap-2 text-[12px]">
+                  <span className="min-w-0 text-white [overflow-wrap:anywhere]">{captionJob.message}</span>
+                  {captionJob.progress !== null && <span className="shrink-0 tabular-nums text-label-2">{Math.round(captionJob.progress * 100)}%</span>}
+                </div>
+                <ProgressBar value={captionJob.progress} />
+                {captionJob.partial && <p className="rf-read-note line-clamp-2 italic">{captionJob.partial}</p>}
+                <Button variant="outline" size="sm" onClick={cancelCaptions}>
+                  <Square size={12} /> Cancel
+                </Button>
+              </div>
+            ) : !job ? (
+              <button type="button" className={calmPrimary} onClick={run} disabled={!project.clips.length} title={hasCues ? "Find the best moments and cut them into reels" : "Makes the subtitles first, then finds the best moments and cuts them into reels"}>
+                <Clapperboard size={14} /> Make reels
+              </button>
+            ) : (
+              jobBlock
+            )}
+            {captionError && <p className="whitespace-pre-wrap text-[11px] text-sys-red">{captionError}</p>}
+            {error && <p className="whitespace-pre-wrap text-[11px] text-sys-red">{error}</p>}
+            {note && <p className="text-[11px] text-sys-green">{note}</p>}
           </>
-        )}
-      </PanelSection>
+        }
+      >
+        <CalmGroup title="Cut reels">
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="How many">
+              <Select value={String(settings.count)} onChange={(e) => updateSettings({ count: Number(e.target.value) as ReelSettings["count"] })} disabled={!!job} aria-label="Number of reels">
+                <option value="3">3 reels</option>
+                <option value="5">5 reels</option>
+                <option value="8">8 reels</option>
+                <option value="12">12 reels</option>
+                <option value="15">15 reels</option>
+              </Select>
+            </Field>
+            <Field label="Length">
+              <Select value={String(settings.targetSeconds)} onChange={(e) => updateSettings({ targetSeconds: Number(e.target.value) as ReelSettings["targetSeconds"] })} disabled={!!job} aria-label="Reel length">
+                <option value="15">about 15 s</option>
+                <option value="30">about 30 s</option>
+                <option value="60">about 60 s</option>
+              </Select>
+            </Field>
+          </div>
+          {!hasCues && !captionJob && project.clips.length > 0 && (
+            <p className="rf-read-note flex items-start gap-2" data-reels-no-captions>
+              <Captions size={14} className="mt-[2px] shrink-0" />
+              <span>
+                <b>No subtitles yet.</b> Make reels will make them first, then cut the reels. To pick the model, language or speakers yourself, use the Subtitles tool before pressing it.
+              </span>
+            </p>
+          )}
+        </CalmGroup>
+        <CalmRow id="reels-model" title="Model" summary="Which AI picks the moments">
+          <AiModelFields settings={aiSettings} onChange={updateAi} disabled={!!job} permissionHint={permissionHint} models={models} modelsError={modelsError} modelsPending={modelsPending} onRefresh={() => void refreshModels()} />
+          <p className="rf-read-note">
+            Default: <b>{DEFAULT_REEL_SETTINGS.count} reels</b> of about <b>{DEFAULT_REEL_SETTINGS.targetSeconds} s</b> each.
+          </p>
+        </CalmRow>
+        <CalmRow id="reels-list" title={`Reels${reels.length ? ` (${reels.length})` : ""}`} defaultOpen>
+          {reels.length === 0 ? (
+            <EmptyState icon={<Clapperboard size={20} />} title="No reels yet" description="Press Make reels; each one shows up here and on the start screen. Double-click a reel to edit it, press its thumbnail to preview." />
+          ) : (
+            <>
+              {reelList()}
+              <Button variant="secondary" size="sm" className="w-full" onClick={() => void recaptionAll()} disabled={!!job || !!captionJob} title="Replaces every reel's captions with this video's, for the part each reel shows" data-recaption-all>
+                <Captions size={13} /> Captions again on all reels
+              </Button>
+            </>
+          )}
+        </CalmRow>
+      </CalmPanel>
       {preview && <ReelPreview reel={preview} onClose={() => setPreview(null)} />}
     </>
   );

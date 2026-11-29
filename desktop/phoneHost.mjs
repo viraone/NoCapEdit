@@ -1540,7 +1540,8 @@ export async function postScheduledStory(job, hooks) {
   // Something else may be driving Instagram (the Story window): wait for it, up to the time limit.
   for (;;) {
     try {
-      return await gate.run(post);
+      // keep: the Story / Post windows' Stop must not stop this run (only stopScheduledStory does).
+      return await gate.run(post, { keep: true });
     } catch (err) {
       if (!(err instanceof Busy)) throw err;
       if (scheduledStop) return fail(STOPPED_BEFORE_SHARE);

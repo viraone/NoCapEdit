@@ -6,12 +6,22 @@ import { create } from "zustand";
 
 interface ScheduleWindowState {
   open: boolean;
+  /** A Story or Post / Reel window is open; Scheduled Stories must not open over it. */
+  held: boolean;
+  /** Someone asked for Schedule while held; the request was refused. */
+  refused: boolean;
   show(): void;
   hide(): void;
+  /** Mark a Story or Post / Reel window as open (true) or closed (false); clears refused. */
+  setHeld(held: boolean): void;
 }
 
 export const useScheduleWindow = create<ScheduleWindowState>((set) => ({
   open: false,
-  show: () => set({ open: true }),
+  held: false,
+  refused: false,
+  show: () =>
+    set((s) => (s.held ? { refused: true } : { open: true })),
   hide: () => set({ open: false }),
+  setHeld: (held) => set({ held, refused: false }),
 }));

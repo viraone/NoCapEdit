@@ -11,8 +11,8 @@ export class Busy extends Error {
 }
 
 /**
- * @typedef {{ cancelled: boolean }} Job
- * @typedef {<T>(work: (job: Job) => Promise<T>) => Promise<T>} RunFn
+ * @typedef {{ cancelled: boolean, keep?: boolean }} Job
+ * @typedef {<T>(work: (job: Job) => Promise<T>, options?: { keep?: boolean }) => Promise<T>} RunFn
  * @typedef {{ run: RunFn, cancel: () => void }} Gate
  */
 
@@ -29,11 +29,12 @@ export function createGate() {
   /**
    * @template T
    * @param {(job: Job) => Promise<T>} work
+   * @param {{ keep?: boolean }} [options]
    * @returns {Promise<T>}
    */
-  async function run(work) {
+  async function run(work, { keep = false } = {}) {
     /** @type {Job} */
-    const job = { cancelled: false };
+    const job = { cancelled: false, keep };
     waiting.add(job);
 
     while (current) {
@@ -61,14 +62,16 @@ export function createGate() {
   }
 
   /**
-   * Cancels the working job and every waiting job.
+   * Cancels the working job and every waiting job, except jobs started with keep: true.
    */
   function cancel() {
-    if (current) {
+    if (current && !current.job.keep) {
       current.job.cancelled = true;
     }
     for (const job of waiting) {
-      job.cancelled = true;
+      if (!job.keep) {
+        job.cancelled = true;
+      }
     }
   }
 

@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { Scissors, ArrowRightToLine, ArrowLeftToLine, ZoomOut, ZoomIn, Maximize, Minimize, ChevronDown, Wand2, Square, ScanFace, Undo2 } from "lucide-react";
+import { Scissors, ArrowRightToLine, ArrowLeftToLine, ZoomOut, ZoomIn, Maximize, Minimize, Wand2, Square, ScanFace, Undo2 } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
 import { useProject, useTargetClip, useSliderTx, useReelSlack } from "./shared";
 import { layoutClips, findLayout, toSourceTime } from "@/lib/models/timeline";
@@ -20,8 +20,8 @@ import { UserRoundMinus } from "lucide-react";
 import { Mic, Radio, Volume2, Music2, VolumeX, Palette, Upload, RotateCcw } from "lucide-react";
 import { uid } from "@/lib/utils/id";
 import { formatTime, nowMs } from "@/lib/utils/time";
-import { cx } from "@/lib/utils/cx";
 import { PanelHeader, PanelSection, EmptyState } from "@/components/ui/Panel";
+import { CalmPanel, CalmGroup, CalmRow, calmPrimary, calmSecondary } from "@/components/ui/Calm";
 import { Tile, TileGrid } from "@/components/ui/Tile";
 import { Field } from "@/components/ui/Field";
 import { Slider } from "@/components/ui/Slider";
@@ -113,7 +113,7 @@ export function TrimPanel() {
     return (
       <>
         <PanelHeader title="Trim" />
-        <PanelSection>
+        <PanelSection className="rf-calm">
           <EmptyState title="No clip to trim" description="Import a clip first, then select it on the timeline." />
         </PanelSection>
       </>
@@ -243,26 +243,38 @@ export function TrimPanel() {
           </span>
         }
         body={
-          <p className="rf-read" data-trim-steps>
+          <p className="rf-read-note" data-trim-steps>
             <b>Park the playhead</b> where you want the cut. Works on the <b>highlighted clip</b>.
           </p>
         }
       />
 
+      <CalmPanel
+        bar={
+          <>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" className={calmSecondary} onClick={doCutBefore}>
+                <ArrowRightToLine size={16} /> Cut before
+              </button>
+              <button type="button" className={calmSecondary} onClick={doCutAfter}>
+                <ArrowLeftToLine size={16} /> Cut after
+              </button>
+            </div>
+            <button type="button" className={calmPrimary} onClick={doSplit} title="Split the clip at the playhead (S)">
+              <Scissors size={16} /> Split
+            </button>
+          </>
+        }
+      >
       <StillLengthSection clip={clip} project={project} />
 
-      <PanelSection title="Cut at the playhead">
-        <TileGrid cols={3}>
-          <Tile icon={<Scissors size={16} />} label="Split" onClick={doSplit} title="Split the clip at the playhead (S)" />
-          <Tile icon={<ArrowRightToLine size={16} />} label="Cut before" onClick={doCutBefore} />
-          <Tile icon={<ArrowLeftToLine size={16} />} label="Cut after" onClick={doCutAfter} />
-        </TileGrid>
+      <CalmGroup>
         <p className="rf-read-note" data-trim-cut-hint>
           <b>Cut before</b> removes everything left of the playhead, <b>Cut after</b> everything to the right.
         </p>
-      </PanelSection>
+      </CalmGroup>
 
-      <PanelSection title="Magic Cut">
+      <CalmRow id="trim-magic" title="Magic Cut" summary="Fillers and dead air">
         <Toggle checked={mcFillers} onChange={setMcFillers} label="Filler words" description={project.cues.some((c) => c.words?.length) ? "um, uh, er, hmm… from the caption word timings" : "Generate captions first to detect fillers"} />
         {mcFillers && (
           <div className="ml-3 border-l border-sys-gray5 pl-2">
@@ -299,35 +311,35 @@ export function TrimPanel() {
             </div>
           </div>
         )}
-      </PanelSection>
+      </CalmRow>
 
-      <PanelSection title={`Speed  ${clip.speed}×`}>
+      <CalmRow id="trim-speed" title="Speed" summary={`${clip.speed}×`}>
         <TileGrid cols={4}>
           {SPEEDS.map((s) => (
             <Tile key={s.value} icon={s.icon} label={s.label} active={Math.abs(clip.speed - s.value) < 1e-6} onClick={() => edit((c) => void (c.speed = s.value), true, true)} />
           ))}
         </TileGrid>
-      </PanelSection>
+      </CalmRow>
 
-      <PanelSection title="Transition to the next clip">
+      <CalmRow id="trim-next" title="Transition to the next clip" summary={QUICK_TRANSITIONS.find((t) => t.id === clip.transition.type)?.label ?? "Cut"}>
         <TileGrid cols={3}>
           {QUICK_TRANSITIONS.map((t) => (
             <Tile key={t.id} icon={t.icon} label={t.label} active={quickTransition === t.id} disabled={!hasNext} onClick={() => edit((c) => void (c.transition.type = t.id), true, true)} />
           ))}
         </TileGrid>
         {!hasNext && <p className="rf-read-note">This is the last clip. Transitions apply between clips.</p>}
-      </PanelSection>
+      </CalmRow>
 
-      <PanelSection title={`Picture zoom  ${zoomLabel}`}>
+      <CalmRow id="trim-zoom" title="Picture zoom" summary={zoomLabel}>
         <TileGrid cols={4}>
           <Tile icon={<ZoomOut size={16} />} label="Out" onClick={() => edit((c) => void (c.zoom = Math.max(minZoom(fit), Math.round((c.zoom - 0.1) * 10) / 10)))} />
           <Tile icon={<ZoomIn size={16} />} label="In" onClick={() => edit((c) => void (c.zoom = Math.min(ZOOM_MAX, Math.round((c.zoom + 0.1) * 10) / 10)))} />
           <Tile icon={<Maximize size={16} />} label="Fill" active={Math.abs(clip.zoom - 1) < 1e-6} onClick={() => edit(fillFrame)} />
           <Tile icon={<Minimize size={16} />} label="Fit" active={Math.abs(clip.zoom - fit) < 1e-6} onClick={() => edit((c) => fitFrame(c, fit))} />
         </TileGrid>
-      </PanelSection>
+      </CalmRow>
 
-      <PanelSection title={`Sound  ${AUDIO_FX.find((f) => f.id === (clip.audioFx ?? "none"))?.label ?? "Off"}`}>
+      <CalmRow id="trim-sound" title="Sound" summary={AUDIO_FX.find((f) => f.id === (clip.audioFx ?? "none"))?.label ?? "Off"}>
         <TileGrid cols={5}>
           {AUDIO_FX.map((f) => {
             const icon = f.id === "none" ? <VolumeX size={15} /> : f.id === "voice" ? <Mic size={15} /> : f.id === "podcast" ? <Radio size={15} /> : f.id === "loud" ? <Volume2 size={15} /> : <Music2 size={15} />;
@@ -335,22 +347,18 @@ export function TrimPanel() {
           })}
         </TileGrid>
         <p className="rf-read-note">{AUDIO_FX.find((f) => f.id === (clip.audioFx ?? "none"))?.note}. The preview uses Web Audio; the export uses the matching ffmpeg filters.</p>
-      </PanelSection>
+      </CalmRow>
 
-      <PanelSection title="Mic feedback">
+      <CalmRow id="trim-feedback" title="Mic feedback" summary="Remove a whistle">
         <FeedbackSection key={clip.id} clip={clip} edit={edit} />
-      </PanelSection>
+      </CalmRow>
 
-      <PanelSection
-        title="Colour"
-        right={
-          !isNeutralLook(clip.look) && (
-            <Button variant="ghost" size="xs" onClick={() => edit((c) => void (c.look = null))}>
-              <RotateCcw size={11} /> Reset
-            </Button>
-          )
-        }
-      >
+      <CalmRow id="trim-colour" title="Colour" summary={isNeutralLook(clip.look) ? "As filmed" : "Changed"}>
+        {!isNeutralLook(clip.look) && (
+          <Button variant="secondary" size="xs" onClick={() => edit((c) => void (c.look = null))}>
+            <RotateCcw size={11} /> Reset
+          </Button>
+        )}
         <Slider label="Brightness" value={clip.look?.brightness ?? 0} min={-0.5} max={0.5} step={0.01} format={(v) => (v >= 0 ? "+" : "") + v.toFixed(2)} onChange={(v) => edit((c) => void (c.look = { ...(c.look ?? NEUTRAL_LOOK), brightness: v }), false)} {...tx} />
         <Slider label="Contrast" value={clip.look?.contrast ?? 1} min={0.5} max={1.5} step={0.01} format={(v) => v.toFixed(2)} onChange={(v) => edit((c) => void (c.look = { ...(c.look ?? NEUTRAL_LOOK), contrast: v }), false)} {...tx} />
         <Slider label="Saturation" value={clip.look?.saturation ?? 1} min={0} max={2} step={0.01} format={(v) => v.toFixed(2)} onChange={(v) => edit((c) => void (c.look = { ...(c.look ?? NEUTRAL_LOOK), saturation: v }), false)} {...tx} />
@@ -376,9 +384,9 @@ export function TrimPanel() {
         {lutError && <p className="rf-read-note rf-error">{lutError}</p>}
         <Toggle checked={showScopes} onChange={setShowScopes} label="Show scopes" description="Histogram and vectorscope of the preview" />
         {showScopes && <Scopes />}
-      </PanelSection>
+      </CalmRow>
 
-      <PanelSection title={`Background  ${clip.background === "#000000" ? "Black" : clip.background === "#ffffff" ? "White" : clip.background.toUpperCase()}`}>
+      <CalmRow id="trim-background" title="Background" summary={clip.background === "#000000" ? "Black" : clip.background === "#ffffff" ? "White" : clip.background.toUpperCase()}>
         <BackgroundPicker value={clip.background} onChange={(color) => edit((c) => void (c.background = color))} />
         <p className="rf-read-note">
           <b>Zoom Out past 1×</b> shrinks the picture and leaves bands above and below in this colour. On the feed, Instagram crops 9:16 to 4:5, so the bands mostly get cut off.
@@ -386,18 +394,12 @@ export function TrimPanel() {
         <p className="rf-read-note">
           The yellow bars on the timeline are the sound: tall where you&apos;re talking, flat in the gaps. <b>Cut in a gap.</b>
         </p>
-      </PanelSection>
+      </CalmRow>
 
-      <PanelSection>
-        <button type="button" className="flex w-full items-center justify-between rounded-lg px-1 py-1 text-[12px] text-label-2 hover:text-white" onClick={() => setMore((m) => !m)}>
-          <span>More options</span>
-          <ChevronDown size={14} className={cx("transition-transform", more && "rotate-180")} />
-        </button>
-      </PanelSection>
-
+      <CalmRow id="trim-more" title="More options" summary="Framing, audio, cut-out" open={more} onToggle={setMore}>
       {more && (
         <>
-          <PanelSection title="In / out points">
+          <CalmGroup title="In / out points">
             <div className="grid grid-cols-2 gap-2">
               <Field label="In" right={<button type="button" className="text-sys-blue hover:underline" onClick={() => setToPlayhead("in")}>playhead</button>}>
                 <NumberInput value={clip.inPoint} min={0} max={clip.outPoint - 0.1} suffix="s" onCommit={(v) => edit((c) => void (c.inPoint = v), true, true)} />
@@ -409,12 +411,12 @@ export function TrimPanel() {
             <p className="rf-read-note">
               Output length {formatTime((clip.outPoint - clip.inPoint) / clip.speed)}. Drag the block edges on the timeline for fine trimming{reelSlack ? "; drag them out past the ends to bring back more of the source video" : ""}.
             </p>
-          </PanelSection>
-          <PanelSection title="Speed & pitch">
+          </CalmGroup>
+          <CalmGroup title="Speed & pitch">
             <Slider label="Playback speed" value={clip.speed} min={SPEED_MIN} max={SPEED_MAX} step={0.05} format={(v) => `${v.toFixed(2)}×`} onChange={(v) => edit((c) => void (c.speed = v), false, true)} {...tx} />
             <Toggle checked={clip.preservePitch} onChange={(v) => edit((c) => void (c.preservePitch = v))} label="Preserve voice pitch" description="Off shifts the pitch with the speed" />
-          </PanelSection>
-          <PanelSection title="Framing">
+          </CalmGroup>
+          <CalmGroup title="Framing">
             <Slider
               label="Crop zoom"
               value={clip.zoom}
@@ -431,8 +433,8 @@ export function TrimPanel() {
             <Slider label="Pan X" value={manualPan(clip).x} min={-1} max={1} step={0.005} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => edit((c) => setManualPan(c, { ...manualPan(c), x: v }), false)} {...tx} />
             <Slider label="Pan Y" value={manualPan(clip).y} min={-1} max={1} step={0.005} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => edit((c) => setManualPan(c, { ...manualPan(c), y: v }), false)} {...tx} />
             <p className="rf-read-note">With the Trim tool active you can also drag the video in the preview to pan it.</p>
-          </PanelSection>
-          <PanelSection title="Transition">
+          </CalmGroup>
+          <CalmGroup title="Transition">
             <Field label="Type">
               <Select value={clip.transition.type} onChange={(e) => edit((c) => void (c.transition.type = e.target.value as TransitionType), true, true)} disabled={!hasNext}>
                 {TRANSITIONS.map((t) => (
@@ -443,8 +445,8 @@ export function TrimPanel() {
               </Select>
             </Field>
             <Slider label="Duration" value={clip.transition.duration} min={0.2} max={2} step={0.05} format={(v) => `${v.toFixed(2)} s`} onChange={(v) => edit((c) => void (c.transition.duration = v), false, true)} disabled={!hasNext || clip.transition.type === "none"} {...tx} />
-          </PanelSection>
-          <PanelSection title="Audio">
+          </CalmGroup>
+          <CalmGroup title="Audio">
             <Slider label="Clip volume" value={clip.volume} min={0} max={2} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => edit((c) => void (c.volume = v), false)} disabled={!clip.hasAudio} {...tx} />
             {clip.audioAssetId ? (
               <div className="flex items-center justify-between rf-read-face rounded-lg border border-sys-green/40 bg-sys-green/10 px-2 py-1.5 text-[13px] text-sys-green">
@@ -471,8 +473,8 @@ export function TrimPanel() {
                 )}
               </>
             )}
-          </PanelSection>
-          <PanelSection title="Subject cut-out">
+          </CalmGroup>
+          <CalmGroup title="Subject cut-out">
         {clip.matte ? (
           <div className="flex items-center justify-between rf-read-face rounded-lg border border-sys-green/40 bg-sys-green/10 px-2 py-1.5 text-[13px] text-sys-green">
             <span>Background removed ({clip.matte.count} masks @ {clip.matte.fps} fps)</span>
@@ -497,9 +499,9 @@ export function TrimPanel() {
           )
         )}
         <p className="rf-read-note">Removes the background from the person in the clip without a green screen. Then place text or stickers behind them (Text / Picture → “Behind the subject”), and pick a background colour above.</p>
-      </PanelSection>
+      </CalmGroup>
 
-      <PanelSection title="Auto-reframe">
+      <CalmGroup title="Auto-reframe">
             {clip.reframe ? (
               <div className="flex items-center justify-between rf-read-face rounded-lg border border-sys-green/40 bg-sys-green/10 px-2 py-1.5 text-[13px] text-sys-green">
                 <span>Following the subject ({clip.reframe.keyframes.length} keyframes)</span>
@@ -530,9 +532,11 @@ export function TrimPanel() {
               </div>
             )}
             {jobError && <p className="rf-read-note rf-error">{jobError}</p>}
-          </PanelSection>
+          </CalmGroup>
         </>
       )}
+      </CalmRow>
+      </CalmPanel>
     </>
   );
 }

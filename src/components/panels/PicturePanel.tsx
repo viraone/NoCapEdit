@@ -16,7 +16,8 @@ import { useImportClips } from "./useImportClips";
 import { STILL_SECONDS } from "@/lib/media/stillVideo";
 import { formatTime, nowMs } from "@/lib/utils/time";
 import { cx } from "@/lib/utils/cx";
-import { PanelHeader, PanelSection, EmptyState } from "@/components/ui/Panel";
+import { PanelHeader, EmptyState } from "@/components/ui/Panel";
+import { CalmPanel, CalmGroup, CalmRow } from "@/components/ui/Calm";
 import { FileDrop } from "@/components/ui/FileDrop";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
@@ -132,18 +133,19 @@ export function PicturePanel() {
       <PanelHeader
         title="Picture"
         body={
-          <p className="rf-read" data-picture-steps>
-            <b>Add</b> an image or a Lottie animation, <b>drag</b> it into place on the preview, and <b>resize</b> it with the corner handle.
-          </p>
+          <p className="rf-read-note">Add a picture, drag it into place, resize it by the corner.</p>
         }
       />
-      <PanelSection>
-        <FileDrop accept="image/*" multiple onFiles={onImages} disabled={clipImport.busy} className="flex flex-col items-center gap-1.5">
-          <Upload size={18} className="text-label-2" />
-          <span className="text-[13px] font-semibold">Add images</span>
-          <span className="text-[12px] text-white/70">PNG, JPG, WebP, GIF</span>
-          <span className="rf-read-note">GIFs show their first frame only.</span>
-        </FileDrop>
+      <CalmPanel
+        bar={
+          <FileDrop accept="image/*" multiple onFiles={onImages} disabled={clipImport.busy} className="rf-calm-drop">
+            <Upload size={18} className="text-label-2" />
+            <span className="text-[13px] font-semibold">Add images</span>
+          </FileDrop>
+        }
+      >
+        <CalmGroup>
+          <p className="rf-read-note">PNG, JPG, WebP or GIF (a GIF shows its first frame only). You can also drop files on the white button.</p>
         {noVideo && !clipImport.status && (
           <p className="rf-read-note" data-picture-novideo>
             <b>No video yet,</b> so images you add become <b>clips</b> ({STILL_SECONDS} s each). Once there is something to put them on, new images go on top as stickers.
@@ -166,10 +168,10 @@ export function PicturePanel() {
         </Button>
         {noVideo && <p className="rf-read-note">Animations need a clip to sit on: add an image or a video first.</p>}
         {error && <p className="rf-read-note rf-error">{error}</p>}
-      </PanelSection>
-      <PanelSection title="Stickers & animations">
+        </CalmGroup>
+      <CalmGroup title="Stickers & animations">
         {images.length === 0 ? (
-          <EmptyState icon={<ImageIcon size={20} />} title="No images yet" description="Press Add images or Add a Lottie animation above." />
+          <EmptyState icon={<ImageIcon size={20} />} title="No images yet" description="Press Add images or Add a Lottie animation." />
         ) : (
           <ul ref={listRef} className="space-y-1">
             {images.map((img) => (
@@ -200,10 +202,10 @@ export function PicturePanel() {
             ))}
           </ul>
         )}
-      </PanelSection>
+      </CalmGroup>
       {selected && (
         <>
-          <PanelSection title="Appearance" right={<Button variant="ghost" size="iconSm" className="text-sys-red" onClick={() => remove(selected.id)} title="Delete"><Trash2 size={13} /></Button>}>
+          <CalmRow key={`look-${selected.id}`} id="picture-look" title="Appearance" defaultOpen>
             <Slider label="Size" value={selected.width} min={OVERLAY_WIDTH_RANGE.min} max={OVERLAY_WIDTH_RANGE.max} step={OVERLAY_WIDTH_RANGE.step} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => edit((o) => void (o.width = v), false)} {...tx} />
             <Slider label="Opacity" value={selected.opacity} min={0} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => edit((o) => void (o.opacity = v), false)} {...tx} />
             <Slider label="Rotation" value={selected.rotation} min={-180} max={180} step={1} format={(v) => `${v.toFixed(0)}°`} onChange={(v) => edit((o) => void (o.rotation = v), false)} {...tx} />
@@ -234,8 +236,9 @@ export function PicturePanel() {
                   </p>
                 </>
               ))}
-          </PanelSection>
-          <PanelSection title="Timing">
+            <Button variant="danger" size="sm" className="w-full" onClick={() => remove(selected.id)} title="Delete"><Trash2 size={13} /> Delete this picture</Button>
+          </CalmRow>
+          <CalmRow id="picture-timing" title="Timing">
             <div className="grid grid-cols-2 gap-2">
               <Field label="Start" right={<button type="button" className="text-sys-blue hover:underline" onClick={() => edit((o) => void (o.start = Math.min(useEditor.getState().currentTime, o.end - 0.1)))}>playhead</button>}>
                 <NumberInput value={selected.start} min={0} max={selected.end - 0.1} suffix="s" onCommit={(v) => edit((o) => void (o.start = v))} />
@@ -244,12 +247,13 @@ export function PicturePanel() {
                 <NumberInput value={selected.end} min={selected.start + 0.1} suffix="s" onCommit={(v) => edit((o) => void (o.end = v))} />
               </Field>
             </div>
-          </PanelSection>
-          <PanelSection title="Motion tracking">
+          </CalmRow>
+          <CalmRow id="picture-tracking" title="Motion tracking">
             <TrackControls overlay={selected} />
-          </PanelSection>
+          </CalmRow>
         </>
       )}
+      </CalmPanel>
     </>
   );
 }

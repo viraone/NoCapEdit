@@ -5,7 +5,8 @@ import { useProject, useSliderTx } from "./shared";
 import { CAPTION_PRESETS, PRESET_CATEGORIES, getPreset, type CaptionPreset } from "@/lib/captions/presets";
 import { fontFamily } from "@/lib/captions/fonts";
 import { cx } from "@/lib/utils/cx";
-import { PanelHeader, PanelSection } from "@/components/ui/Panel";
+import { PanelHeader } from "@/components/ui/Panel";
+import { CalmPanel, CalmGroup, CalmRow } from "@/components/ui/Calm";
 import { Slider } from "@/components/ui/Slider";
 import { Toggle } from "@/components/ui/Toggle";
 import { ColorInput } from "@/components/ui/ColorInput";
@@ -46,19 +47,20 @@ export function StylePanel() {
     <>
       <PanelHeader
         title="Caption style"
-        body={
-          <>
-            <p className="rf-read" data-style-steps>
-              <b>Pick</b> one of {CAPTION_PRESETS.length} presets below, then <b>adjust</b> size, position and colours. It applies to <b>every caption</b>.
-            </p>
-            <p className="rf-read-note mt-2.5">
-              The <b>accent colour</b> marks the word being spoken.
-            </p>
-          </>
-        }
+        body={<p className="rf-read-note">Pick a look. It applies to every caption.</p>}
       />
-      {PRESET_CATEGORIES.map((cat) => (
-        <PanelSection key={cat.id} title={cat.name}>
+      <CalmPanel>
+      {PRESET_CATEGORIES.map((cat) => {
+        const catPresets = CAPTION_PRESETS.filter((p) => p.category === cat.id);
+        const chosen = catPresets.find((p) => p.id === style.presetId);
+        return (
+        <CalmRow
+          key={cat.id}
+          id={`style-${cat.id}`}
+          title={cat.name}
+          summary={chosen ? chosen.name : `${catPresets.length} looks`}
+          defaultOpen={!!chosen}
+        >
           <div className="grid grid-cols-3 gap-2">
             {CAPTION_PRESETS.filter((p) => p.category === cat.id).map((p) => (
               <button
@@ -79,9 +81,10 @@ export function StylePanel() {
               </button>
             ))}
           </div>
-        </PanelSection>
-      ))}
-      <PanelSection title="Adjust">
+        </CalmRow>
+        );
+      })}
+      <CalmRow id="style-adjust" title="Size and position" summary="Size, position, case">
         <Slider label="Size" value={style.sizeScale} min={SUBTITLE_SCALE_RANGE.min} max={SUBTITLE_SCALE_RANGE.max} step={SUBTITLE_SCALE_RANGE.step} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set((s) => void (s.sizeScale = v), false)} {...tx} />
         <Slider label="Vertical position" value={style.y} min={0.05} max={0.95} step={0.005} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set((s) => void (s.y = v), false)} {...tx} />
         <Slider label="Max width" value={style.maxWidth} min={0.4} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set((s) => void (s.maxWidth = v), false)} {...tx} />
@@ -93,12 +96,17 @@ export function StylePanel() {
             <option value="normal">As spoken</option>
           </Select>
         </Field>
+      </CalmRow>
+      <CalmRow id="style-colours" title="Colours and extras" summary="Colours, emoji, speakers">
         <ColorInput label="Accent colour" value={style.accentColor ?? preset.accent} onChange={(v) => set((s) => void (s.accentColor = v))} onReset={style.accentColor ? () => set((s) => void (s.accentColor = null)) : undefined} />
         <ColorInput label="Text colour" value={style.textColor ?? preset.color} onChange={(v) => set((s) => void (s.textColor = v))} onReset={style.textColor ? () => set((s) => void (s.textColor = null)) : undefined} />
         <Toggle checked={style.emoji ?? preset.emoji ?? false} onChange={(v) => set((s) => void (s.emoji = v))} label="Auto emoji" description="Appends an emoji to keywords like money, fire, idea" />
         <Toggle checked={style.speakerColors} onChange={(v) => set((s) => void (s.speakerColors = v))} label="Colour captions by speaker" description={project.cues.some((c) => c.speaker !== undefined) ? "Speakers were detected in this project" : "Run “Identify speakers” in Subtitles first"} />
+      </CalmRow>
+      <CalmGroup>
         <Toggle checked={project.captions.visible} onChange={(v) => update((p) => void (p.captions.visible = v))} label="Show captions" />
-      </PanelSection>
+      </CalmGroup>
+      </CalmPanel>
     </>
   );
 }

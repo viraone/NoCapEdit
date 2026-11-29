@@ -5,8 +5,9 @@ import { useEditor } from "@/store/editorStore";
 import { getAsset } from "@/lib/storage/db";
 import { browserPreflightEnv, runPreflight, type PreflightIssue, type PreflightOptions, type PreflightTarget } from "@/lib/export/preflight";
 import type { VideoProject } from "@/lib/models/project";
-import { PanelSection } from "@/components/ui/Panel";
+import { CalmRow, calmSecondary } from "@/components/ui/Calm";
 import { Button } from "@/components/ui/Button";
+import { cx } from "@/lib/utils/cx";
 
 export interface PreflightState {
   issues: PreflightIssue[] | null;
@@ -60,21 +61,22 @@ export function ExportCheck({ state }: { state: PreflightState }) {
   const errors = issues?.filter((i) => i.severity === "error").length ?? 0;
   const warnings = issues?.filter((i) => i.severity === "warning").length ?? 0;
   const summary = issues === null ? "Checking…" : errors ? `${errors} problem${errors === 1 ? "" : "s"} to fix` : warnings ? `${warnings} thing${warnings === 1 ? "" : "s"} to look at` : "Ready to export";
+  const [chosen, setChosen] = useState<boolean | null>(null);
 
   return (
-    <PanelSection
+    <CalmRow
+      id="check"
       title="Check before export"
-      right={
-        <Button variant="ghost" size="xs" onClick={run} disabled={checking} aria-label="Check again" title="Check again">
-          {checking ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />} Check again
-        </Button>
+      summary={
+        <span className={`flex items-center gap-1.5 text-[13px] font-semibold ${errors ? "text-sys-red" : warnings ? "text-sys-orange" : issues === null ? "text-label-2" : "text-sys-green"}`} aria-live="polite">
+          {issues === null ? <Loader2 size={14} className="animate-spin" /> : errors ? <XCircle size={14} /> : warnings ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />}
+          {summary}
+        </span>
       }
+      open={chosen ?? (errors + warnings > 0)}
+      onToggle={setChosen}
     >
       <div data-export-check data-check-state={issues === null ? "pending" : errors ? "error" : warnings ? "warning" : "ok"}>
-        <p className={`flex items-center gap-1.5 text-[13px] font-semibold ${errors ? "text-sys-red" : warnings ? "text-sys-orange" : issues === null ? "text-label-2" : "text-sys-green"}`} aria-live="polite">
-          {issues === null ? <Loader2 size={15} className="animate-spin" /> : errors ? <XCircle size={15} /> : warnings ? <AlertTriangle size={15} /> : <CheckCircle2 size={15} />}
-          {summary}
-        </p>
         {issues === null || issues.length === 0 ? (
           issues !== null && <p className="rf-read-note mt-1">Media is readable, fonts loaded, and no text runs past the edge of the picture.</p>
         ) : (
@@ -96,6 +98,9 @@ export function ExportCheck({ state }: { state: PreflightState }) {
           </ul>
         )}
       </div>
-    </PanelSection>
+      <button type="button" className={cx(calmSecondary, "w-full")} onClick={run} disabled={checking} aria-label="Check again" title="Check again">
+        {checking ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />} Check again
+      </button>
+    </CalmRow>
   );
 }

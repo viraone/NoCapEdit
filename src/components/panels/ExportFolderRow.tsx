@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useSyncExternalStore } from "react";
-import { Button } from "@/components/ui/Button";
+import { calmSecondary } from "@/components/ui/Calm";
+import { cx } from "@/lib/utils/cx";
 import { exportFolderBridge, useExportFolder } from "@/lib/utils/exportFolder";
 
 const noSubscription = () => () => undefined;
@@ -34,20 +35,20 @@ export function ExportFolderRow({ disabled = false }: { disabled?: boolean }) {
           </p>
           {!folder.ok && <p className="rf-read-note rf-error">That folder was not found. Choose another.</p>}
           <div className="flex flex-wrap gap-1.5">
-            <Button variant="secondary" size="xs" onClick={() => void choose()} disabled={disabled} data-export-folder-choose>
+            <button type="button" className={calmSecondary} onClick={() => void choose()} disabled={disabled} data-export-folder-choose>
               Change…
-            </Button>
-            <Button variant="ghost" size="xs" onClick={() => void clear()} disabled={disabled} data-export-folder-clear>
+            </button>
+            <button type="button" className={calmSecondary} onClick={() => void clear()} disabled={disabled} data-export-folder-clear>
               Ask each time
-            </Button>
+            </button>
           </div>
         </>
       ) : (
         <>
           <p className="rf-read-note">Saves where you pick each time.</p>
-          <Button variant="secondary" size="xs" onClick={() => void choose()} disabled={disabled} data-export-folder-choose>
+          <button type="button" className={cx(calmSecondary, "w-full")} onClick={() => void choose()} disabled={disabled} data-export-folder-choose>
             Choose a save folder…
-          </Button>
+          </button>
         </>
       )}
     </div>

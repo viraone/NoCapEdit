@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { X } from "lucide-react";
+import { useScheduleWindow } from "@/lib/schedule/scheduleStore";
 
 // The look shared by the Instagram windows (Story, Post / Reel).
 
@@ -41,6 +42,7 @@ export function SwitchRow({ checked, onChange, label, hint, data, disabled = fal
 }
 
 export function DialogHeader({ icon, title, onClose, closeData, subtitle = "Set it up, then press Go." }: { icon: ReactNode; title: string; onClose: () => void; closeData: Record<string, string>; subtitle?: string }) {
+  const refused = useScheduleWindow((s) => s.refused);
   return (
     <>
       <div className="h-1 shrink-0 bg-linear-to-r from-sys-purple via-sys-pink to-sys-orange" />
@@ -50,7 +52,11 @@ export function DialogHeader({ icon, title, onClose, closeData, subtitle = "Set 
         </span>
         <h3 className="min-w-0 flex-1">
           <span className="block text-[15px] font-bold tracking-wide text-white">{title}</span>
-          <span className="rf-read-face block text-[12px] font-normal text-white/55">{subtitle}</span>
+          {refused ? (
+            <span className="rf-read-face block text-[12px] font-normal text-sys-orange" data-schedule-waits>Close this window to open Scheduled Stories.</span>
+          ) : (
+            <span className="rf-read-face block text-[12px] font-normal text-white/55">{subtitle}</span>
+          )}
         </h3>
         <button type="button" onClick={onClose} className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/[0.06] text-white/60 transition-colors hover:bg-white/15 hover:text-white" aria-label="Close" {...closeData}>
           <X size={16} />

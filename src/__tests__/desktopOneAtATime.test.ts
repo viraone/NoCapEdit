@@ -189,4 +189,68 @@ describe("oneAtATime gate", () => {
     const secondResult = await gate.run(async () => "second");
     expect(secondResult).toBe("second");
   });
+
+  it("a working kept job is not cancelled by cancel(), and a second run() is refused as busy", async () => {
+    const gate = createGate();
+    let resolveWork: () => void;
+    const workPromise = new Promise<void>((resolve) => {
+      resolveWork = resolve;
+    });
+
+    let jobRef: { cancelled: boolean } | undefined;
+    const firstRun = gate.run(async (job) => {
+      jobRef = job;
+      await workPromise;
+      return "first";
+    }, { keep: true });
+
+    gate.cancel();
+    expect(jobRef?.cancelled).toBe(false);
+
+    let workCalled = false;
+    const secondRun = gate.run(async () => {
+      workCalled = true;
+      return "second";
+    });
+
+    await expect(secondRun).rejects.toBeInstanceOf(Busy);
+    expect(workCalled).toBe(false);
+
+    resolveWork!();
+    await firstRun;
+  });
+
+  it("a kept job waiting for a cancelled job is not cancelled by a second cancel()", async () => {
+    const gate = createGate();
+    let resolveWork1: () => void;
+    const workPromise1 = new Promise<void>((resolve) => {
+      resolveWork1 = resolve;
+    });
+
+    const firstRun = gate.run(async () => {
+      await workPromise1;
+      return "first";
+    });
+
+    gate.cancel();
+
+    let job2Ref: { cancelled: boolean } | undefined;
+    let work2Called = false;
+    const secondRun = gate.run(async (job) => {
+      job2Ref = job;
+      work2Called = true;
+      return "second";
+    }, { keep: true });
+
+    gate.cancel();
+
+    expect(work2Called).toBe(false);
+
+    resolveWork1!();
+    await firstRun;
+    await secondRun;
+    
+    expect(work2Called).toBe(true);
+    expect(job2Ref?.cancelled).toBe(false);
+  });
 });

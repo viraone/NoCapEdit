@@ -87,6 +87,14 @@ const tool = async (page, name) => {
   const button = rail(page).getByRole("button", { name, exact: true });
   await button.click();
   if (!(await page.locator("aside.rf-panel").count())) await button.click();
+  await openRows(page);
+};
+// Settings sit in tap-to-open rows; they are all opened so a test can reach any of them.
+const openRows = async (page) => {
+  await page.locator("aside.rf-panel").first().waitFor();
+  for (const row of await page.locator('aside.rf-panel [data-calm-row][aria-expanded="false"]').evaluateAll((rows) => rows.map((r) => r.dataset.calmRow))) {
+    await page.locator(`aside.rf-panel [data-calm-row="${row}"]`).click();
+  }
 };
 // The tool panel only: the editor also has chat, notes and phone side columns.
 const aside = (page) => page.locator("aside.rf-panel");
@@ -335,7 +343,7 @@ async function testEditor() {
       const s = window.__nocap.useEditor.getState();
       s.select({ kind: "clip", id: s.project.clips[0].id });
     });
-    await aside(page).getByRole("button", { name: /More options/ }).click();
+    await openRows(page); // includes More options
     await aside(page).getByLabel("Mask rate").selectOption("4");
     const t2 = Date.now();
     await aside(page).getByRole("button", { name: "Cut out the subject" }).click();
@@ -367,6 +375,7 @@ function validate(file) {
 
 async function runExport(page, console_, { label, resolution, segments, renderMode, preset = "ultrafast", enhance = false }) {
   await tool(page, "Export");
+  await openRows(page);
   await page.getByLabel("Resolution").selectOption(resolution);
   await page.getByLabel("Encoder speed").selectOption(preset);
   await page.getByLabel("Segment length").selectOption(String(segments));

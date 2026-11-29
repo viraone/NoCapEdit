@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { CalendarClock, CheckCircle2, ChevronRight, Clapperboard, FolderOpen, PlusCircle, Send, Share } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { cx } from "@/lib/utils/cx";
-import { PanelHeader, PanelSection } from "@/components/ui/Panel";
+import { PanelHeader } from "@/components/ui/Panel";
+import { CalmPanel, CalmGroup, calmPrimary, calmSecondary } from "@/components/ui/Calm";
 import { emulatorIsOff } from "@/lib/phone/emulatorStart";
+import { opensAsVideo } from "@/lib/phone/playable";
 import { phoneBridge, sendToPhone, type PhoneInfo, type StorySlot } from "@/lib/phone/phoneBridge";
 import { findStoryTitle, storyTitle } from "@/lib/phone/storyTitle";
 import { useStoryReturn } from "@/lib/phone/storyReturn";
@@ -29,25 +30,19 @@ const clean = (e: unknown, fallback: string) => (e instanceof Error ? e.message.
 type Action = "reel" | "story" | "send";
 
 /** One thing to do with the video: a tile with an icon, a name and a line saying what happens. */
-function ActionCard({ icon, title, text, hero = false, ...props }: { icon: ReactNode; title: string; text: string; hero?: boolean } & ButtonHTMLAttributes<HTMLButtonElement>) {
+function ActionCard({ icon, title, text, ...props }: { icon: ReactNode; title: string; text: string } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
       type="button"
-      className={cx(
-        "group flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition duration-200",
-        "focus:outline-none focus-visible:ring-2 focus-visible:ring-sys-pink/70 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100",
-        hero
-          ? "border-white/20 bg-linear-to-br from-sys-purple via-sys-pink to-sys-orange shadow-lg shadow-sys-pink/25 enabled:hover:brightness-110"
-          : "border-white/10 bg-white/[0.04] enabled:hover:border-white/25 enabled:hover:bg-white/[0.08]",
-      )}
+      className="group flex w-full items-center gap-3 rounded-[10px] border border-white/25 px-3 py-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 enabled:hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
       {...props}
     >
-      <span className={cx("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white", hero ? "bg-white/20" : "bg-white/[0.07] ring-1 ring-inset ring-white/10")}>{icon}</span>
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center text-white">{icon}</span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[14px] font-bold tracking-wide text-white">{title}</span>
-        <span className={cx("rf-read-face mt-0.5 block text-[12px] leading-snug", hero ? "text-white/90" : "text-white/60")}>{text}</span>
+        <span className="block text-[15px] font-semibold text-white">{title}</span>
+        <span className="rf-read-face mt-0.5 block text-[13px] leading-snug text-white/60">{text}</span>
       </span>
-      <ChevronRight size={16} className={cx("shrink-0 transition-transform group-enabled:group-hover:translate-x-0.5", hero ? "text-white" : "text-white/40")} />
+      <ChevronRight size={16} className="shrink-0 text-white/40" />
     </button>
   );
 }
@@ -102,6 +97,13 @@ function Body({ done }: { done: FinishedExport | null }) {
     useStoryReturn.getState().leave();
   }, []);
 
+  // Scheduled Stories must not open over a Story or Post window: it would cover the countdown's Cancel.
+  useEffect(() => {
+    if (!reelOpen && !storyOpen) return;
+    useScheduleWindow.getState().setHeld(true);
+    return () => useScheduleWindow.getState().setHeld(false);
+  }, [reelOpen, storyOpen]);
+
   if (!phoneBridge()) {
     return (
       <>
@@ -122,6 +124,7 @@ function Body({ done }: { done: FinishedExport | null }) {
     if (already?.video === from) return already.uri;
     const api = phoneBridge();
     if (!api) throw new Error("The phone connection is not available.");
+    if (!(await opensAsVideo(from))) throw new Error(`${fileName} does not open as a video, so it was not sent to the phone. Pick another file.`);
     onLabel("Sending the video to the phone");
     const { uri } = await sendToPhone(api, from, fileName);
     usePhone.getState().setSent({ video: from, uri });
@@ -192,6 +195,10 @@ function Body({ done }: { done: FinishedExport | null }) {
     if (!from) return;
     const video = from;
     if (what === "reel" || what === "story") {
+      if (useScheduleWindow.getState().open) {
+        setStatus({ text: "Close Scheduled Stories, then press the button again.", kind: "error" });
+        return;
+      }
       setStatus(null);
       setPosting({ video, name: fromName, fromProject });
       if (what === "reel") setReelOpen(true);
@@ -209,8 +216,24 @@ function Body({ done }: { done: FinishedExport | null }) {
 
   return (
     <>
+      <div className="rf-skin">
       <PanelHeader title="Instagram" description="Post it from the phone on the right." />
-      <PanelSection>
+      <CalmPanel bar={
+        <>
+        {status && (
+          <div className="flex items-center gap-2">
+            <p className={`rf-read-note ${status.kind === "ok" ? "rf-ok" : status.kind === "error" ? "rf-error" : ""}`} data-instagram-status>
+              {making !== null ? `${status.text}… ${making}%` : status.text}
+              {status.kind === "busy" && making === null ? "…" : ""}
+            </p>
+            {making !== null && (
+              <Button variant="outline" size="xs" onClick={() => abortRef.current?.abort()} data-instagram-stop-export>Stop</Button>
+            )}
+          </div>
+        )}
+        <button type="button" className={calmPrimary} disabled={!ready || !info?.instagram || busy} onClick={() => void act("reel")} title="Caption, location, tags." data-instagram-reel><Clapperboard size={18} /> Post / Reel</button>
+        </>
+      }>
         {info && emulatorIsOff(info) && (
           <EmulatorStart
             info={info}
@@ -219,16 +242,16 @@ function Body({ done }: { done: FinishedExport | null }) {
           />
         )}
         {picked?.chosen ? (
-          <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3" data-instagram-video>
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sys-blue/15 text-sys-blue"><FolderOpen size={17} /></span>
+          <div className="flex items-center gap-3 border-b border-white/10 py-3" data-instagram-video>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sys-blue"><FolderOpen size={17} /></span>
             <span className="min-w-0">
               <span className="rf-read-face block truncate text-[13.5px] font-semibold text-white" title={picked.name}>{picked.name}</span>
               <span className="rf-read-face block text-[12px] text-white/60">Your file · {formatBytes(picked.video.size)}</span>
             </span>
           </div>
         ) : current ? (
-          <div className="flex items-center gap-3 rounded-2xl border border-sys-green/30 bg-linear-to-br from-sys-green/15 to-sys-green/[0.03] p-3" data-instagram-video>
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sys-green/20 text-sys-green"><CheckCircle2 size={18} /></span>
+          <div className="flex items-center gap-3 border-b border-white/10 py-3" data-instagram-video>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sys-green"><CheckCircle2 size={18} /></span>
             <span className="min-w-0">
               <span className="rf-read-face block truncate text-[13.5px] font-semibold text-white" title={current.fileName}>{current.fileName}</span>
               <span className="rf-read-face block text-[12px] text-sys-green">Exported · {formatBytes(current.bytes)} · {current.inApp ? "kept in the app" : current.streamed ? "saved where you chose" : "saved to Downloads"}</span>
@@ -240,7 +263,7 @@ function Body({ done }: { done: FinishedExport | null }) {
             </span>
           </div>
         ) : (
-          <p className="rf-read-note rounded-2xl border border-dashed border-white/15 p-3" data-instagram-video>
+          <p className="rf-read-note border-b border-white/10 py-3" data-instagram-video>
             {done && done.project.id === project?.id
               ? "The project changed since the last video was made, so a new one is made when you press a button below."
               : "The buttons below use this project: the video is made first. Or pick a different video file below."}
@@ -262,7 +285,6 @@ function Body({ done }: { done: FinishedExport | null }) {
         />
 
         <div className="flex flex-col gap-2">
-          <ActionCard hero icon={<Clapperboard size={20} />} title="Post / Reel" text="Caption, location, tags." disabled={!ready || !info?.instagram || busy} onClick={() => void act("reel")} data-instagram-reel />
           <ActionCard icon={<PlusCircle size={20} />} title="Story" text="Link, text, Highlight." disabled={!ready || !info?.instagram || busy} onClick={() => void act("story")} data-instagram-story />
           {scheduleBridge() && (
             <ActionCard icon={<CalendarClock size={19} />} title="Schedule a Story" text="Pick a picture or video; the app posts it at the time you set." onClick={() => useScheduleWindow.getState().show()} data-instagram-schedule />
@@ -279,45 +301,23 @@ function Body({ done }: { done: FinishedExport | null }) {
           </p>
         )}
         {info?.available && !info.instagram && <p className="rf-read-note">Instagram is not installed on the emulator, so only Send to phone works.</p>}
-        {status && (
-          <div className="flex items-center gap-2">
-            <p className={`rf-read-note ${status.kind === "ok" ? "rf-ok" : status.kind === "error" ? "rf-error" : ""}`} data-instagram-status>
-              {making !== null ? `${status.text}… ${making}%` : status.text}
-              {status.kind === "busy" && making === null ? "…" : ""}
-            </p>
-            {making !== null && (
-              <Button variant="outline" size="xs" onClick={() => abortRef.current?.abort()} data-instagram-stop-export>Stop</Button>
+        <CalmGroup>
+          <div className="flex flex-col gap-2">
+            <button type="button" className={calmSecondary} disabled={busy} onClick={() => fileRef.current?.click()} data-instagram-pick>
+              <FolderOpen size={13} /> Another video
+            </button>
+            {picked?.chosen && current && (
+              <button type="button" className={calmSecondary} disabled={busy} onClick={() => setPicked(null)} data-instagram-unpick>
+                Back to the export
+              </button>
             )}
+            <button type="button" className={calmSecondary} onClick={() => setTool("export")} data-instagram-to-export>
+              <Share size={13} /> Export again
+            </button>
           </div>
-        )}
-      </PanelSection>
-
-      <PanelSection>
-        <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-white/10 pt-3">
-          <button
-            type="button"
-            className="rf-read-face inline-flex h-8 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 text-[12px] font-medium text-white/70 transition-colors enabled:hover:border-white/25 enabled:hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
-            disabled={busy}
-            onClick={() => fileRef.current?.click()}
-            data-instagram-pick
-          >
-            <FolderOpen size={13} /> Another video
-          </button>
-          {picked?.chosen && current && (
-            <Button variant="ghost" size="xs" disabled={busy} onClick={() => setPicked(null)} data-instagram-unpick>
-              Back to the export
-            </Button>
-          )}
-          <button
-            type="button"
-            className="rf-read-face inline-flex h-8 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 text-[12px] font-medium text-white/70 transition-colors enabled:hover:border-white/25 enabled:hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
-            onClick={() => setTool("export")}
-            data-instagram-to-export
-          >
-            <Share size={13} /> Export again
-          </button>
-        </div>
-      </PanelSection>
+        </CalmGroup>
+      </CalmPanel>
+      </div>
 
       {posting && (
         <PostReelDialog

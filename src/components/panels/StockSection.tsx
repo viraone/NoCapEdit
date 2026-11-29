@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { Search, Download, KeyRound, ExternalLink } from "lucide-react";
 import { getStockKey, setStockKey, searchStock, downloadStock, type StockProvider, type StockVideo } from "@/lib/stock/providers";
 import { formatTime } from "@/lib/utils/time";
-import { PanelSection } from "@/components/ui/Panel";
+import { CalmRow } from "@/components/ui/Calm";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, inputClass } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
@@ -80,14 +80,7 @@ export function StockSection({ onImport, disabled }: { onImport: (files: File[])
   };
 
   return (
-    <PanelSection
-      title="Stock footage"
-      right={
-        <Button variant="ghost" size="xs" onClick={() => setOpen((o) => !o)}>
-          {open ? "Hide" : "Search Pexels / Pixabay"}
-        </Button>
-      }
-    >
+    <CalmRow id="stock" title="Stock footage" summary="Search Pexels or Pixabay" open={open} onToggle={setOpen}>
       {open && (
         <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2">
@@ -160,6 +153,6 @@ export function StockSection({ onImport, disabled }: { onImport: (files: File[])
           )}
         </div>
       )}
-    </PanelSection>
+    </CalmRow>
   );
 }

@@ -25,12 +25,13 @@ import { parseSrt } from "@/lib/captions/srt";
 import { uid } from "@/lib/utils/id";
 import { formatTime, nowMs } from "@/lib/utils/time";
 import { cx } from "@/lib/utils/cx";
-import { PanelHeader, PanelSection, EmptyState } from "@/components/ui/Panel";
+import { PanelHeader, EmptyState } from "@/components/ui/Panel";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 import { Toggle } from "@/components/ui/Toggle";
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import { CalmPanel, CalmRow, calmPrimary, calmSecondary } from "@/components/ui/Calm";
 
 interface Job {
   kind: "transcribe" | "translate" | "dictate";
@@ -331,18 +332,36 @@ export function SubtitlesPanel() {
     <>
       <PanelHeader
         title="Subtitles"
-        body={
+        body={<p className="rf-read-note">Captions from speech, made on this device. Models download once.</p>}
+      />
+      <CalmPanel
+        bar={
           <>
-            <p className="rf-read" data-subtitles-steps>
-              <b>Generate</b> captions from speech, <b>translate</b> them if you need to, and <b>edit</b> any line in the list below.
-            </p>
-            <p className="rf-read-note mt-2.5">
-              Runs on this device. <b>Models download once</b>, then stay cached.
-            </p>
+            {!job ? (
+              <div className="flex gap-2">
+                <button type="button" className={calmPrimary} onClick={transcribe} disabled={!project.clips.length}>
+                  <Sparkles size={14} /> Generate captions
+                </button>
+                <Button variant="secondary" onClick={dictate} disabled={!project.clips.length || !isWebSpeechAvailable()} title="Fallback: Web Speech API listens through the microphone while the reel plays">
+                  <Mic size={14} />
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2.5">
+                <ProgressBar value={job.progress} />
+                <p className="rf-read-note">{job.message}</p>
+                {job.partial && <p className="rf-read-note max-h-16 overflow-hidden">{job.partial}</p>}
+                <Button variant="outline" size="sm" onClick={cancel}>
+                  <Square size={12} /> Cancel
+                </Button>
+              </div>
+            )}
+            {error && <p className="rf-read-note rf-error">{error}</p>}
+            {notice && <p className="rf-read-note rf-ok">{notice}</p>}
           </>
         }
-      />
-      <PanelSection title="Auto captions">
+      >
+      <CalmRow id="subs-settings" title="Caption settings" summary="Model, language, speakers">
         <div className="grid grid-cols-2 gap-2">
           <Field label="Model">
             <Select value={model} onChange={(e) => setModel(e.target.value)} disabled={busy}>
@@ -397,48 +416,8 @@ export function SubtitlesPanel() {
             </Select>
           </Field>
         )}
-        {!job ? (
-          <div className="grid grid-cols-[1fr_auto] gap-2">
-            <Button variant="primary" onClick={transcribe} disabled={!project.clips.length}>
-              <Sparkles size={14} /> Generate captions
-            </Button>
-            <Button variant="outline" onClick={dictate} disabled={!project.clips.length || !isWebSpeechAvailable()} title="Fallback: Web Speech API listens through the microphone while the reel plays">
-              <Mic size={14} />
-            </Button>
-          </div>
-        ) : (
-          <div className="space-y-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2.5">
-            <ProgressBar value={job.progress} />
-            <p className="rf-read-note">{job.message}</p>
-            {job.partial && <p className="rf-read-note max-h-16 overflow-hidden">{job.partial}</p>}
-            <Button variant="outline" size="sm" onClick={cancel}>
-              <Square size={12} /> Cancel
-            </Button>
-          </div>
-        )}
-        {error && <p className="rf-read-note rf-error">{error}</p>}
-        {notice && <p className="rf-read-note rf-ok">{notice}</p>}
-        <div className="flex items-center gap-2">
-          <label className="inline-flex cursor-pointer items-center gap-1 text-[11px] text-label-2 hover:text-white">
-            <FileUp size={12} /> Import .srt
-            <input type="file" accept=".srt,text/plain" className="hidden" onChange={(e) => {
-                const f = e.target.files?.[0];
-                // Reset so choosing the same file again fires change.
-                e.target.value = "";
-                if (f) importSrt(f);
-              }} />
-          </label>
-          <span className="text-sys-gray3">·</span>
-          <button type="button" className="text-[11px] text-label-2 hover:text-white" onClick={() => {
-              setError(null);
-              setNotice(null);
-              update((p) => void (p.cues = []));
-            }} disabled={!project.cues.length}>
-            Clear all
-          </button>
-        </div>
-      </PanelSection>
-      <PanelSection title="Highlights">
+      </CalmRow>
+      <CalmRow id="subs-highlights" title="Highlights" summary="Find the best moments">
         {aiAvailable && (
           <div className="grid grid-cols-2 gap-0.5 rounded-lg bg-sys-gray5 p-0.5" role="group" aria-label="Highlight finder">
             {(
@@ -533,8 +512,8 @@ export function SubtitlesPanel() {
             </div>
           </div>
         ))}
-      </PanelSection>
-      <PanelSection title="Translate">
+      </CalmRow>
+      <CalmRow id="subs-translate" title="Translate" summary="Another language">
         <div className="grid grid-cols-2 gap-2">
           <Field label="From">
             <Select value={sourceLang} onChange={(e) => update((p) => void (p.captions.sourceLanguage = e.target.value))} disabled={busy}>
@@ -560,15 +539,29 @@ export function SubtitlesPanel() {
         </Button>
         {!canTranslate(sourceLang, project.captions.targetLanguage) && <p className="rf-read-note">No on-device model for this language pair yet.</p>}
         <Toggle checked={project.captions.showTranslated} onChange={(v) => update((p) => void (p.captions.showTranslated = v))} label="Show translated captions" description="Applies to the preview and the export" />
-      </PanelSection>
-      <PanelSection
-        title={`Cues (${project.cues.length})`}
-        right={
-          <Button variant="ghost" size="xs" onClick={addCue} disabled={!project.clips.length}>
-            <Plus size={12} /> Add at playhead
-          </Button>
-        }
-      >
+      </CalmRow>
+      <CalmRow id="subs-cues" title={`Captions (${project.cues.length})`} defaultOpen>
+        <Button variant="secondary" size="xs" onClick={addCue} disabled={!project.clips.length}>
+          <Plus size={12} /> Add at playhead
+        </Button>
+        <div className="flex items-center gap-2">
+          <label className={cx(calmSecondary, "flex-1 cursor-pointer")}>
+            <FileUp size={12} /> Import .srt
+            <input type="file" accept=".srt,text/plain" className="hidden" onChange={(e) => {
+                const f = e.target.files?.[0];
+                // Reset so choosing the same file again fires change.
+                e.target.value = "";
+                if (f) importSrt(f);
+              }} />
+          </label>
+                    <button type="button" className={cx(calmSecondary, "flex-1")} onClick={() => {
+              setError(null);
+              setNotice(null);
+              update((p) => void (p.cues = []));
+            }} disabled={!project.cues.length}>
+            Clear all
+          </button>
+        </div>
         {sorted.length === 0 ? (
           <EmptyState title="No captions yet" description="Generate them from speech, import an .srt file or add cues by hand." />
         ) : (
@@ -594,7 +587,8 @@ export function SubtitlesPanel() {
             ))}
           </div>
         )}
-      </PanelSection>
+      </CalmRow>
+      </CalmPanel>
     </>
   );
 }

@@ -13,7 +13,8 @@ import { resetMlWorker } from "@/lib/speech/mlClient";
 import { uid } from "@/lib/utils/id";
 import { formatTime } from "@/lib/utils/time";
 import { cx } from "@/lib/utils/cx";
-import { PanelHeader, PanelSection, EmptyState } from "@/components/ui/Panel";
+import { PanelHeader, EmptyState } from "@/components/ui/Panel";
+import { CalmPanel, CalmGroup, CalmRow } from "@/components/ui/Calm";
 import { FileDrop } from "@/components/ui/FileDrop";
 import { Button } from "@/components/ui/Button";
 import { Slider } from "@/components/ui/Slider";
@@ -143,27 +144,93 @@ export function MusicPanel() {
         title="Music"
         body={
           <>
-            <p className="rf-read" data-music-steps>
-              <b>Add</b> a track or find free music, <b>mix</b> it under your voice, and <b>drop in</b> effects or a voice-over.
-            </p>
-            <p className="rf-read-note mt-2.5">
-              Music plays <b>under the clip audio</b>.
-            </p>
+            <p className="rf-read-note">Music plays under the clip audio. Effects and voice-over are here too.</p>
           </>
         }
       />
-      <PanelSection>
-        <FileDrop accept="audio/*,video/mp4,video/webm" onFiles={onFiles} className="flex flex-col items-center gap-1.5">
-          <Upload size={18} className="text-label-2" />
-          <span className="text-[13px] font-semibold">{music ? "Replace music" : "Add a music file"}</span>
-          <span className="text-[12px] text-white/70">MP3, WAV, M4A, OGG</span>
-        </FileDrop>
+      <CalmPanel
+        bar={
+          <FileDrop accept="audio/*,video/mp4,video/webm" onFiles={onFiles} className="rf-calm-drop">
+            <Upload size={18} className="text-label-2" />
+            <span className="text-[13px] font-semibold">{music ? "Replace music" : "Add a music file"}</span>
+          </FileDrop>
+        }
+      >
+      <CalmGroup>
+        <p className="rf-read-note">MP3, WAV, M4A or OGG. You can also drop a file on the white button.</p>
         {error && <p className="rf-read-note rf-error">{error}</p>}
-      </PanelSection>
-      <PanelSection title="Find free music">
+      </CalmGroup>
+      {!music ? (
+        <CalmGroup>
+          <EmptyState icon={<Music size={20} />} title="No music" description="Add a file with the white button, or find free music." />
+        </CalmGroup>
+      ) : (
+        <>
+          <CalmGroup title="Track">
+            <p className="rf-read-face truncate text-[15px] font-semibold text-white">{music.name}</p>
+            {music.credit && (
+              <div className="flex items-center justify-between gap-2 rounded-md border border-sys-gray4 bg-sys-gray5 px-2 py-1.5 text-[12px] text-white/70">
+                <span className="min-w-0 truncate" title={creditLine(music.credit)}>
+                  {licenseLabel(music.credit.license)} · {music.credit.artist}
+                </span>
+                <Button variant="secondary" size="xs" onClick={() => navigator.clipboard?.writeText(creditLine(music.credit!)).then(() => useEditor.getState().setNotice("Copied the music credit."))} title="Copy the attribution line for your caption">
+                  Copy credit
+                </Button>
+              </div>
+            )}
+            <p className="text-[12px] tabular-nums text-white/70">{formatTime(music.duration)}</p>
+            <Button variant="danger" size="sm" className="w-full" onClick={() => update((p) => void (p.music = null))} title="Remove"><Trash2 size={13} /> Remove music</Button>
+          </CalmGroup>
+          {lastStill && songLen > videoLen + 0.5 && (
+            <CalmGroup title="Song is longer">
+              <p className="rf-read-note" data-song-longer>
+                The song runs <b>{formatTime(songLen - videoLen)}</b> past your video, and the export stops where the video ends. The last clip is a picture, so it can simply stay on screen longer.
+              </p>
+              <Button variant="primary" size="md" className="h-auto min-h-9 w-full whitespace-normal py-2 text-center" disabled={stillLen.busy} onClick={() => void stillLen.run(lastClip.id, (lastClip.outPoint - lastClip.inPoint) / lastClip.speed + (songLen - videoLen))} data-stretch-picture>
+                {stillLen.busy ? "Stretching the picture…" : "Show the picture for the whole song"}
+              </Button>
+              {stillLen.busy && (
+                <div className="space-y-1.5">
+                  <ProgressBar value={null} />
+                  <p className="rf-read-note">{stillLen.status}</p>
+                </div>
+              )}
+              {stillLen.error && <p className="rf-read-note rf-error whitespace-pre-wrap">{stillLen.error}</p>}
+            </CalmGroup>
+          )}
+          <CalmRow id="music-mix" title="Mix" summary="Volume and fades">
+            <Slider label="Volume" value={music.volume} min={0} max={1.5} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => edit((m) => void (m.volume = v), false)} {...tx} />
+            <Slider label="Fade in" value={music.fadeIn} min={0} max={10} step={0.1} format={(v) => `${v.toFixed(1)} s`} onChange={(v) => edit((m) => void (m.fadeIn = v), false)} {...tx} />
+            <Slider label="Fade out" value={music.fadeOut} min={0} max={10} step={0.1} format={(v) => `${v.toFixed(1)} s`} onChange={(v) => edit((m) => void (m.fadeOut = v), false)} {...tx} />
+          </CalmRow>
+          <CalmRow id="music-trim" title="Trim the song" summary="Start, split, end, loop">
+            {trimmed && <Button variant="secondary" size="xs" onClick={() => edit((m) => { m.startOffset = 0; m.endTrim = 0; delete m.pieces; })} title="Play the whole song again" data-music-reset><RotateCcw size={12} /> Reset</Button>}
+            <p className="rf-read-note">
+              Drag either end of the green music block on the timeline to trim it. Click the block, then click it again to cut it there. Or cut at the playhead. Playing <b>{formatTime(songLen)}</b> of {formatTime(music.duration)}
+              {cut && <> in <b>{musicLayout(music).length} pieces</b></>}.
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              <Button variant="secondary" size="sm" disabled={!canStartHere} onClick={() => edit((m) => void cutMusicBefore(m, currentTime))} title="Cut away the song before the playhead" data-music-start-here>
+                <Scissors size={13} /> Start here
+              </Button>
+              <Button variant="secondary" size="sm" disabled={!canSplit} onClick={() => edit((m) => void splitMusicAt(m, currentTime))} title="Cut the song in two at the playhead. Then remove either piece from the timeline." data-music-split-here>
+                <Scissors size={13} /> Split
+              </Button>
+              <Button variant="secondary" size="sm" disabled={!canEndHere} onClick={() => edit((m) => void cutMusicAfter(m, currentTime))} title="Cut away the song after the playhead" data-music-end-here>
+                <Scissors size={13} /> End here
+              </Button>
+            </div>
+            {!cut && <SongPicker music={music} videoLen={videoLen} />}
+            <Slider label="Start in the song" value={musicStart(music)} min={0} max={Math.max(0, musicPieces(music)[0].to - MIN_MUSIC_SECONDS)} step={0.1} format={(v) => formatTime(v)} onChange={(v) => edit((m) => setMusicStart(m, v), false)} {...tx} />
+            <Slider label="Length played" value={songLen} min={Math.min(MIN_MUSIC_SECONDS, musicMaxSpan(music))} max={musicMaxSpan(music)} step={0.1} format={(v) => formatTime(v)} onChange={(v) => edit((m) => setMusicSpan(m, v), false)} {...tx} />
+            <Toggle checked={musicLoops(music)} disabled={(music.endTrim ?? 0) > 0 || cut} onChange={(v) => edit((m) => void (m.loop = v))} label="Loop to fill the reel" description={(music.endTrim ?? 0) > 0 || cut ? "Off while the music is cut or its end is trimmed. Reset the trim to loop." : undefined} />
+          </CalmRow>
+        </>
+      )}
+      <CalmRow id="music-find" title="Find free music" summary="Search Openverse and others">
         <MusicSearch />
-      </PanelSection>
-      <PanelSection title="Sound effects">
+      </CalmRow>
+      <CalmRow id="music-sfx" title="Sound effects" summary="Pops, clicks, whooshes">
         <TileGrid cols={4}>
           {SFX_LIBRARY.map((s) => (
             <Tile
@@ -194,13 +261,13 @@ export function MusicPanel() {
             <span className="rf-read-note">
               {sfxCount} effect{sfxCount === 1 ? "" : "s"} on the timeline
             </span>
-            <Button variant="ghost" size="xs" className="text-sys-red" onClick={() => update((p) => void (p.voiceovers = p.voiceovers.filter((v) => v.kind !== "sfx")))}>
+            <Button variant="secondary" size="xs" className="text-sys-red" onClick={() => update((p) => void (p.voiceovers = p.voiceovers.filter((v) => v.kind !== "sfx")))}>
               <Trash2 size={11} /> Remove all
             </Button>
           </div>
         )}
-      </PanelSection>
-      <PanelSection title="Voice-over (offline TTS)">
+      </CalmRow>
+      <CalmRow id="music-voice" title="Voice-over" summary="Type words, hear them spoken">
         <textarea className={textareaClass} rows={3} placeholder="Type the narration to synthesise…" value={voText} onChange={(e) => setVoText(e.target.value)} disabled={!!voJob} />
         <Field label="Voice / language" hint="MMS-TTS runs on this device via Transformers.js; the first use downloads the voice (~40 MB).">
           <Select value={voice} onChange={(e) => setVoice(e.target.value)} disabled={!!voJob}>
@@ -266,72 +333,8 @@ export function MusicPanel() {
             ))}
           </ul>
         )}
-      </PanelSection>
-      {!music ? (
-        <PanelSection>
-          <EmptyState icon={<Music size={20} />} title="No music" description="Add a file above, or find free music." />
-        </PanelSection>
-      ) : (
-        <>
-          <PanelSection title="Track" right={<Button variant="ghost" size="iconSm" className="text-sys-red" onClick={() => update((p) => void (p.music = null))} title="Remove"><Trash2 size={13} /></Button>}>
-            <p className="rf-read-face truncate text-[15px] font-semibold text-white">{music.name}</p>
-            {music.credit && (
-              <div className="flex items-center justify-between gap-2 rounded-md border border-sys-gray4 bg-sys-gray5 px-2 py-1.5 text-[12px] text-white/70">
-                <span className="min-w-0 truncate" title={creditLine(music.credit)}>
-                  {licenseLabel(music.credit.license)} · {music.credit.artist}
-                </span>
-                <Button variant="ghost" size="xs" onClick={() => navigator.clipboard?.writeText(creditLine(music.credit!)).then(() => useEditor.getState().setNotice("Copied the music credit."))} title="Copy the attribution line for your caption">
-                  Copy credit
-                </Button>
-              </div>
-            )}
-            <p className="text-[12px] tabular-nums text-white/70">{formatTime(music.duration)}</p>
-          </PanelSection>
-          {lastStill && songLen > videoLen + 0.5 && (
-            <PanelSection title="Song is longer" >
-              <p className="rf-read-note" data-song-longer>
-                The song runs <b>{formatTime(songLen - videoLen)}</b> past your video, and the export stops where the video ends. The last clip is a picture, so it can simply stay on screen longer.
-              </p>
-              <Button variant="primary" size="md" className="h-auto min-h-9 w-full whitespace-normal py-2 text-center" disabled={stillLen.busy} onClick={() => void stillLen.run(lastClip.id, (lastClip.outPoint - lastClip.inPoint) / lastClip.speed + (songLen - videoLen))} data-stretch-picture>
-                {stillLen.busy ? "Stretching the picture…" : "Show the picture for the whole song"}
-              </Button>
-              {stillLen.busy && (
-                <div className="space-y-1.5">
-                  <ProgressBar value={null} />
-                  <p className="rf-read-note">{stillLen.status}</p>
-                </div>
-              )}
-              {stillLen.error && <p className="rf-read-note rf-error whitespace-pre-wrap">{stillLen.error}</p>}
-            </PanelSection>
-          )}
-          <PanelSection title="Mix">
-            <Slider label="Volume" value={music.volume} min={0} max={1.5} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => edit((m) => void (m.volume = v), false)} {...tx} />
-            <Slider label="Fade in" value={music.fadeIn} min={0} max={10} step={0.1} format={(v) => `${v.toFixed(1)} s`} onChange={(v) => edit((m) => void (m.fadeIn = v), false)} {...tx} />
-            <Slider label="Fade out" value={music.fadeOut} min={0} max={10} step={0.1} format={(v) => `${v.toFixed(1)} s`} onChange={(v) => edit((m) => void (m.fadeOut = v), false)} {...tx} />
-          </PanelSection>
-          <PanelSection title="Trim" right={trimmed ? <Button variant="ghost" size="xs" onClick={() => edit((m) => { m.startOffset = 0; m.endTrim = 0; delete m.pieces; })} title="Play the whole song again" data-music-reset><RotateCcw size={12} /> Reset</Button> : undefined}>
-            <p className="rf-read-note">
-              Drag either end of the green music block on the timeline to trim it. Click the block, then click it again to cut it there. Or cut at the playhead. Playing <b>{formatTime(songLen)}</b> of {formatTime(music.duration)}
-              {cut && <> in <b>{musicLayout(music).length} pieces</b></>}.
-            </p>
-            <div className="grid grid-cols-3 gap-2">
-              <Button variant="secondary" size="sm" disabled={!canStartHere} onClick={() => edit((m) => void cutMusicBefore(m, currentTime))} title="Cut away the song before the playhead" data-music-start-here>
-                <Scissors size={13} /> Start here
-              </Button>
-              <Button variant="secondary" size="sm" disabled={!canSplit} onClick={() => edit((m) => void splitMusicAt(m, currentTime))} title="Cut the song in two at the playhead. Then remove either piece from the timeline." data-music-split-here>
-                <Scissors size={13} /> Split
-              </Button>
-              <Button variant="secondary" size="sm" disabled={!canEndHere} onClick={() => edit((m) => void cutMusicAfter(m, currentTime))} title="Cut away the song after the playhead" data-music-end-here>
-                <Scissors size={13} /> End here
-              </Button>
-            </div>
-            {!cut && <SongPicker music={music} videoLen={videoLen} />}
-            <Slider label="Start in the song" value={musicStart(music)} min={0} max={Math.max(0, musicPieces(music)[0].to - MIN_MUSIC_SECONDS)} step={0.1} format={(v) => formatTime(v)} onChange={(v) => edit((m) => setMusicStart(m, v), false)} {...tx} />
-            <Slider label="Length played" value={songLen} min={Math.min(MIN_MUSIC_SECONDS, musicMaxSpan(music))} max={musicMaxSpan(music)} step={0.1} format={(v) => formatTime(v)} onChange={(v) => edit((m) => setMusicSpan(m, v), false)} {...tx} />
-            <Toggle checked={musicLoops(music)} disabled={(music.endTrim ?? 0) > 0 || cut} onChange={(v) => edit((m) => void (m.loop = v))} label="Loop to fill the reel" description={(music.endTrim ?? 0) > 0 || cut ? "Off while the music is cut or its end is trimmed. Reset the trim to loop." : undefined} />
-          </PanelSection>
-        </>
-      )}
+      </CalmRow>
+      </CalmPanel>
     </>
   );
 }

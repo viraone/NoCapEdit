@@ -50,6 +50,7 @@ export function PhonePanel() {
   const dragRef = useRef<{ x: number; width: number } | null>(null);
   const pressRef = useRef<{ x: number; y: number; at: number } | null>(null);
   const typedRef = useRef<{ text: string; timer: ReturnType<typeof setTimeout> | null }>({ text: "", timer: null });
+  const sendingRef = useRef<Promise<unknown>>(Promise.resolve());
 
   // The live picture: the shell streams the phone's screen as H.264, decoded here onto the canvas.
   useEffect(() => {
@@ -161,8 +162,8 @@ export function PhonePanel() {
   const send = (action: Parameters<NonNullable<ReturnType<typeof phoneBridge>>["input"]>[0]) => {
     const api = phoneBridge();
     if (!api) return;
-    void api
-      .input(action)
+    sendingRef.current = sendingRef.current
+      .then(() => api.input(action))
       .then((r) => setNote(r.dropped?.length ? `The phone cannot type: ${r.dropped.join(" ")}` : null))
       .catch((e: unknown) => setNote(e instanceof Error ? e.message : "The emulator did not answer."));
   };
@@ -225,6 +226,10 @@ export function PhonePanel() {
   };
   const onKeyDown = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
     if (e.metaKey || e.ctrlKey) return; // leaves ⌘V (paste, below) and the app's own shortcuts alone
+    if (e.key === "Tab" && e.shiftKey) {
+      flushTyped();
+      return; // Shift+Tab moves back to the app; plain Tab still goes to the phone
+    }
     const named: Record<string, number> = { Enter: KEY.enter, Backspace: KEY.del, Tab: KEY.tab, ArrowUp: KEY.up, ArrowDown: KEY.down, ArrowLeft: KEY.left, ArrowRight: KEY.right, Escape: KEY.back };
     if (e.key in named) {
       e.preventDefault();
@@ -348,7 +353,7 @@ export function PhonePanel() {
                   onPointerUp={onPointerUp}
                   onKeyDown={onKeyDown}
                   onPaste={onPaste}
-                  aria-label="The phone's screen. Click to tap, drag to swipe, type to type."
+                  aria-label="The phone's screen. Click to tap, drag to swipe, type to type. Shift+Tab leaves it."
                   data-phone-screen
                 />
               )}

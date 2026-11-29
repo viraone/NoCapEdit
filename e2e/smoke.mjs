@@ -19,6 +19,14 @@ const baseUrl = remote ?? `http://localhost:${port}/`;
 const server = remote ? null : spawn(process.execPath, [join(here, "serve.mjs"), join(project, "out"), String(port)], { stdio: "inherit" });
 if (!remote) await new Promise((r) => setTimeout(r, 800));
 
+// Settings sit in tap-to-open rows; a test opens them all before it reaches for one.
+const openRows = async (page) => {
+  await page.locator("aside.rf-panel").first().waitFor();
+  for (const row of await page.locator('aside.rf-panel [data-calm-row][aria-expanded="false"]').evaluateAll((rows) => rows.map((r) => r.dataset.calmRow))) {
+    await page.locator(`aside.rf-panel [data-calm-row="${row}"]`).click();
+  }
+};
+
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const browser = await chromium.launch({
   headless: true,
@@ -63,18 +71,20 @@ try {
   const rail = page.getByRole("navigation", { name: "Tools" });
   // Crossfade between the clips.
   await rail.getByRole("button", { name: "Trim" }).click();
+  await openRows(page);
   await page.getByRole("button", { name: "Dissolve" }).click();
   await rail.getByRole("button", { name: "Clips" }).click();
 
   // Captions with Whisper tiny on WASM.
   await rail.getByRole("button", { name: "Subtitles" }).click();
+  await openRows(page);
   await page.getByLabel("Model").selectOption({ index: 0 });
   await page.getByLabel("Compute").selectOption("wasm");
   await page.getByRole("button", { name: "Generate captions", exact: true }).click();
   const started = Date.now();
-  await page.waitForFunction(() => /Cues \([1-9]\d*\)/i.test(document.body.innerText) || /Speech recognition error|failed|Error:/i.test(document.body.innerText), null, { timeout: 8 * 60_000 });
+  await page.waitForFunction(() => /Captions \([1-9]\d*\)/i.test(document.body.innerText) || /Speech recognition error|failed|Error:/i.test(document.body.innerText), null, { timeout: 8 * 60_000 });
   const cueText = await page.locator("[data-cue] input").first().inputValue();
-  const cueCount = await page.evaluate(() => Number(document.body.innerText.match(/Cues \((\d+)\)/i)?.[1] ?? 0));
+  const cueCount = await page.evaluate(() => Number(document.body.innerText.match(/Captions \((\d+)\)/i)?.[1] ?? 0));
   if (!cueCount) throw new Error(`no cues; panel says: ${await page.locator("aside.rf-panel").innerText()}`);
   log(`captions: ${cueCount} cues in ${Math.round((Date.now() - started) / 1000)}s, first: "${cueText}"`);
   const transcript = await page.evaluate(() => Array.from(document.querySelectorAll("[data-cue] input")).map((i) => i.value).join(" "));
@@ -83,6 +93,7 @@ try {
 
   // Export: 720p, fastest, 10 s segments (=> 2 fragmented segments), no disk streaming.
   await rail.getByRole("button", { name: "Export" }).click();
+  await openRows(page);
   await page.getByLabel("Resolution").selectOption("720");
   await page.getByLabel("Encoder speed").selectOption("ultrafast");
   await page.getByLabel("Segment length").selectOption("10");

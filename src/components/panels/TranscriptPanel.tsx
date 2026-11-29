@@ -9,6 +9,7 @@ import { formatTime } from "@/lib/utils/time";
 import { cx } from "@/lib/utils/cx";
 import { PanelHeader, PanelSection, EmptyState } from "@/components/ui/Panel";
 import { Button } from "@/components/ui/Button";
+import { calmPrimary } from "@/components/ui/Calm";
 
 const SPEAKER_COLORS = ["#0a84ff", "#ff9f0a", "#30d158", "#bf5af2", "#ff375f", "#64d2ff"];
 
@@ -95,7 +96,7 @@ export function TranscriptPanel() {
     return (
       <>
         <PanelHeader title="Transcript" />
-        <PanelSection>
+        <PanelSection className="rf-calm">
           <EmptyState
             icon={<Captions size={22} />}
             title="No words to edit yet"
@@ -113,12 +114,10 @@ export function TranscriptPanel() {
         title="Transcript"
         meta={`${words.length} words`}
         body={
-          <p className="rf-read-note">
-            Click a word to jump to it. <b>Drag</b> or <b>Shift+click</b> to select, then press <b>Delete</b>. The video closes the gap.
-          </p>
+          <p className="rf-read-note">Click a word to jump to it. Drag or Shift+click to select, then Delete.</p>
         }
         actions={
-          <Button variant="ghost" size="xs" onClick={() => useEditor.getState().undo()} disabled={!canUndo} title="Undo the last cut">
+          <Button variant="secondary" size="xs" onClick={() => useEditor.getState().undo()} disabled={!canUndo} title="Undo the last cut">
             <Undo2 size={12} /> Undo
           </Button>
         }
@@ -150,11 +149,11 @@ export function TranscriptPanel() {
           </div>
         ))}
       </div>
-      <div className="sticky bottom-0 border-t border-sys-gray5 bg-sys-gray6/95 px-4 py-3 backdrop-blur">
+      <div className="rf-calm sticky bottom-0 border-t border-white/15 bg-sys-gray6 px-4 py-3" data-calm-bar>
         {range ? (
-          <Button variant="danger" size="md" className="w-full" onClick={remove}>
+          <button type="button" className={calmPrimary} onClick={remove}>
             <Trash2 size={14} /> Cut {count} {count === 1 ? "word" : "words"} · {(range.end - range.start).toFixed(1)} s
-          </Button>
+          </button>
         ) : (
           <p className="rf-read-note text-center">Select words to cut them out of the video.</p>
         )}

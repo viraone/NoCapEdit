@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { CheckCircle2, ChevronDown, Clapperboard, Download, FileVideo, Film, Square } from "lucide-react";
+import { CheckCircle2, Clapperboard, Download, FileVideo, Film, Square } from "lucide-react";
 import { getAsset } from "@/lib/storage/db";
 import { loadImages } from "@/lib/export/images";
 import { DEFAULT_GIF_OPTIONS, DEFAULT_TRANSPARENT_OPTIONS, GIF_MAX_SECONDS, TRANSPARENT_MAX_SECONDS, exportGif, exportTransparent, gifProblem, transparentProblem, type GifOptions, type TransparentFormat } from "@/lib/export/altFormats";
@@ -13,8 +13,7 @@ import { safeFilename } from "@/lib/utils/download";
 import { exportFolderBridge, saveExportFile } from "@/lib/utils/exportFolder";
 import { formatBytes } from "@/lib/utils/time";
 import { cx } from "@/lib/utils/cx";
-import { PanelSection } from "@/components/ui/Panel";
-import { Button } from "@/components/ui/Button";
+import { CalmRow, calmSecondary } from "@/components/ui/Calm";
 import { Field } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 import { ProgressBar } from "@/components/ui/ProgressBar";
@@ -131,14 +130,10 @@ export function ExportMore({ project, assetUrls, opts, busy, setBusy, blocked }:
   const lock = busy || running;
 
   return (
-    <PanelSection>
-      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between gap-2 rounded-lg text-left">
-        <span className="caps">More ways to export</span>
-        <ChevronDown size={14} className={cx("shrink-0 transition-transform", open && "rotate-180")} />
-      </button>
+    <CalmRow id="more" title="More ways to export" summary="GIF, transparent, timeline" open={open} onToggle={setOpen}>
       {open && (
         <div className="space-y-3" data-export-more>
-          <div className="space-y-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2.5" data-export-gif>
+          <div className="space-y-2 border-t border-white/10 pt-3 first:border-t-0 first:pt-0" data-export-gif>
             <p className="flex items-center gap-1.5 text-[13px] font-semibold">
               <Film size={14} /> GIF
             </p>
@@ -161,12 +156,12 @@ export function ExportMore({ project, assetUrls, opts, busy, setBusy, blocked }:
               </Field>
             </div>
             {gifIssue && <p className="rf-read-note rf-warn">{gifIssue}</p>}
-            <Button variant="secondary" className="w-full" onClick={() => run("gif")} disabled={lock || !!gifIssue} data-export-gif-run>
+            <button type="button" className={cx(calmSecondary, "w-full")} onClick={() => run("gif")} disabled={lock || !!gifIssue} data-export-gif-run>
               <Download size={14} /> Make GIF
-            </Button>
+            </button>
           </div>
 
-          <div className="space-y-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2.5" data-export-transparent>
+          <div className="space-y-2 border-t border-white/10 pt-3 first:border-t-0 first:pt-0" data-export-transparent>
             <p className="flex items-center gap-1.5 text-[13px] font-semibold">
               <FileVideo size={14} /> Transparent video
             </p>
@@ -179,12 +174,12 @@ export function ExportMore({ project, assetUrls, opts, busy, setBusy, blocked }:
             </Field>
             <p className="rf-read-note">Uses the resolution and frame rate chosen above.</p>
             {clearIssue && <p className="rf-read-note rf-warn">{clearIssue}</p>}
-            <Button variant="secondary" className="w-full" onClick={() => run("transparent")} disabled={lock || !!clearIssue} data-export-transparent-run>
+            <button type="button" className={cx(calmSecondary, "w-full")} onClick={() => run("transparent")} disabled={lock || !!clearIssue} data-export-transparent-run>
               <Download size={14} /> Export transparent video
-            </Button>
+            </button>
           </div>
 
-          <div className="space-y-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2.5" data-export-timeline>
+          <div className="space-y-2 border-t border-white/10 pt-3 first:border-t-0 first:pt-0" data-export-timeline>
             <p className="flex items-center gap-1.5 text-[13px] font-semibold">
               <Clapperboard size={14} /> Editor timeline
             </p>
@@ -200,9 +195,9 @@ export function ExportMore({ project, assetUrls, opts, busy, setBusy, blocked }:
                 ))}
               </Select>
             </Field>
-            <Button variant="secondary" className="w-full" onClick={() => run("timeline")} disabled={lock || !project.clips.length} data-export-timeline-run>
+            <button type="button" className={cx(calmSecondary, "w-full")} onClick={() => run("timeline")} disabled={lock || !project.clips.length} data-export-timeline-run>
               <Download size={14} /> Export timeline (.zip)
-            </Button>
+            </button>
           </div>
         </div>
       )}
@@ -213,9 +208,9 @@ export function ExportMore({ project, assetUrls, opts, busy, setBusy, blocked }:
             {JOB_LABEL[job]}: {progress.message}
           </p>
           {progress.notice && <p className="rf-read-note rf-warn">{progress.notice}</p>}
-          <Button variant="outline" size="sm" onClick={() => abortRef.current?.abort()}>
+          <button type="button" className={cx(calmSecondary, "w-full")} onClick={() => abortRef.current?.abort()}>
             <Square size={12} /> Cancel
-          </Button>
+          </button>
         </div>
       )}
       {error && <p className="rf-read-note rf-error whitespace-pre-wrap">{error}</p>}
@@ -238,12 +233,12 @@ export function ExportMore({ project, assetUrls, opts, busy, setBusy, blocked }:
             </div>
           )}
           {done.blob && (
-            <Button variant="secondary" size="xs" onClick={() => void saveExportFile(done.blob!, done.fileName)}>
+            <button type="button" className={cx(calmSecondary, "w-full")} onClick={() => void saveExportFile(done.blob!, done.fileName)}>
               <Download size={11} /> Save again
-            </Button>
+            </button>
           )}
         </div>
       )}
-    </PanelSection>
+    </CalmRow>
   );
 }
