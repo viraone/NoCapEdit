@@ -16,6 +16,7 @@ import { PHOTO_SECONDS, panFor } from "@/lib/recap/photos";
 import { trailerRanges, type Range } from "./trailerRanges";
 import { cutEach } from "./cutPieces";
 import { endCardOverlays, oneWordCues, trailerOverlays } from "./trailerDressing";
+import { currentWords } from "@/lib/recap/captionWords";
 
 export const SPARE_SECONDS = 8;
 
@@ -26,6 +27,9 @@ export interface TrailerPolish {
   endCard: boolean;
   endDetails: string;
   music: Blob | null;
+  titleStyle?: string;
+  photosFirst?: boolean;
+  endStyle?: string;
 }
 
 export const PUNCHY_ZOOM = 1.25;
@@ -60,10 +64,12 @@ export function makeTrailer(o: TrailerOptions): Promise<VideoProject> {
 
 async function makeTrailerInner(o: TrailerOptions): Promise<VideoProject> {
   const { source, laughs, signal, onProgress } = o;
+  // Captions the user has corrected: the hidden word list still holds the old words.
+  const sourceCues = currentWords(source.cues);
 
   const layouts = layoutClips(source.clips);
   const duration = layouts[layouts.length - 1]?.end ?? 0;
-  const ranges = o.ranges && o.ranges.length > 0 ? o.ranges : trailerRanges(laughs, source.cues, duration);
+  const ranges = o.ranges && o.ranges.length > 0 ? o.ranges : trailerRanges(laughs, sourceCues, duration);
   if (!ranges.length) throw new Error("Keep at least one moment first.");
 
   const pieces: { start: number; seconds: number }[] = [];
@@ -217,11 +223,13 @@ async function makeTrailerInner(o: TrailerOptions): Promise<VideoProject> {
       if (signal?.aborted) throw abortError();
     }
 
-    trailer.clips = [...(openerClip ? [openerClip] : []), ...photoClips, ...clips];
+    const shot = openerClip ? [openerClip] : [];
+    const opening = o.polish?.photosFirst ? [...photoClips, ...shot] : [...shot, ...photoClips];
+    trailer.clips = [...opening, ...clips];
     const cues: CaptionCue[] = [];
     for (let i = 0; i < madeRanges.length; i++) {
       const range = madeRanges[i];
-      const pieceCues = cuesForRange(source.cues, range.start, range.end);
+      const pieceCues = cuesForRange(sourceCues, range.start, range.end);
       const off = places[i];
       for (const cue of pieceCues) {
         const copy = structuredClone(cue);
@@ -239,7 +247,7 @@ async function makeTrailerInner(o: TrailerOptions): Promise<VideoProject> {
       const shownLen = c.outPoint - c.inPoint;
       return { start: places[i], end: places[i] + shownLen, name: o.nameAt?.(middle) ?? "" };
     });
-    trailer.overlays = trailerOverlays(trailerPieces, o.polish?.endCard ? "" : (o.closing ?? ""), o.hookWords ?? "", o.polish?.punchy ?? false);
+    trailer.overlays = trailerOverlays(trailerPieces, o.polish?.endCard ? "" : (o.closing ?? ""), o.hookWords ?? "", o.polish?.punchy ?? false, o.polish?.titleStyle);
 
     // `place` is now the end of the last moment.
     let total = place;
@@ -251,7 +259,7 @@ async function makeTrailerInner(o: TrailerOptions): Promise<VideoProject> {
       const endClip: Clip = { ...made.clip, still: true };
       const length = endClip.outPoint - endClip.inPoint;
       trailer.clips = [...trailer.clips, endClip];
-      trailer.overlays = [...trailer.overlays, ...endCardOverlays(total, total + length, o.closing ?? "", o.polish.endDetails)];
+      trailer.overlays = [...trailer.overlays, ...endCardOverlays(total, total + length, o.closing ?? "", o.polish.endDetails, o.polish.endStyle)];
       total += length;
     }
 
@@ -260,7 +268,7 @@ async function makeTrailerInner(o: TrailerOptions): Promise<VideoProject> {
       const split = new Map<string, Clip[]>();
       clips.forEach((c, i) => {
         const range = madeRanges[i];
-        const t = punchTime(range, laughs, source.cues);
+        const t = punchTime(range, laughs, sourceCues);
         if (t === null) return;
         const at = c.inPoint + (t - range.start);
         if (at - c.inPoint < 0.5 || c.outPoint - at < 0.5) return;

@@ -2,11 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check } from "lucide-react";
+import { Scissors, Captions, Type, Music, Upload, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { engine } from "@/lib/playback/engine";
 import { listProjects } from "@/lib/storage/db";
+import { useEditor } from "@/store/editorStore";
 import { loadTrailers, recordedSource, trailerSource, trailersOf, type NamedProject, type TrailerEntry } from "@/lib/recap/recapSession";
+
+const EDITS = [
+  { tool: "clips", icon: Scissors, title: "Cut, move or delete clips", help: "Or drag them on the timeline below." },
+  { tool: "subtitles", icon: Captions, title: "Fix the captions", help: "Correct any wrong words." },
+  { tool: "text", icon: Type, title: "Change the words on screen", help: "Opening line, names and end card." },
+  { tool: "music", icon: Music, title: "Change the music", help: "Volume, or a different song." },
+] as const;
 
 export function useRecapHome(
   projectId: string | null,
@@ -49,28 +57,51 @@ export function useRecapHome(
 
 export function TrailerHome({ show, name }: { show: NamedProject; name: string }) {
   const router = useRouter();
+  const setTool = useEditor((s) => s.setTool);
   return (
     <div data-recap-trailer-home className="space-y-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-3">
-      <div className="flex items-center gap-2 text-[17px] font-bold text-white">
-        <Check size={16} />
-        This trailer is saved
-      </div>
-      <p className="text-[15px] text-label-2">
-        It is in Projects as “{name}”. Your laughs and picks are kept with the show it came from.
-      </p>
+      <p className="text-[18px] font-bold text-white">Edit this trailer</p>
+      <p className="text-[14px] text-label-2">“{name}” is saved. Your changes save as you make them.</p>
+      {EDITS.map(({ tool, icon: Icon, title, help }) => (
+        <button
+          key={tool}
+          type="button"
+          data-recap-edit-tool={tool}
+          onClick={() => { engine.pause(); setTool(tool); }}
+          className="flex w-full items-center gap-3 rounded-[10px] border border-white/50 bg-[#4a4a52] px-3 py-2 text-left text-white"
+        >
+          <Icon size={20} className="shrink-0" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold">{title}</span>
+            <span className="block text-[13px] text-white/70">{help}</span>
+          </span>
+        </button>
+      ))}
       <Button
         variant="primary"
         size="lg"
         className="w-full"
-        data-recap-back
-        onClick={() => {
-          engine.pause();
-          router.push(`/editor?id=${show.id}&tool=recap`);
-        }}
+        data-recap-edit-tool="export"
+        onClick={() => { engine.pause(); setTool("export"); }}
       >
-        Back to the show
+        <Upload size={16} /> Export the video
       </Button>
-      <p className="text-[14px] text-label-2">Show: {show.name}</p>
+      <p className="text-[14px] text-label-2">Come back here with the sparkle icon on the left.</p>
+      <div className="border-t border-sys-gray4 pt-2 space-y-1">
+        <Button
+          variant="outline"
+          size="bar"
+          className="w-full"
+          data-recap-back
+          onClick={() => {
+            engine.pause();
+            router.push(`/editor?id=${show.id}&tool=recap`);
+          }}
+        >
+          <ArrowLeft size={16} /> Back to the show
+        </Button>
+        <p className="text-[13px] text-label-2">To change comics, order or photos in “{show.name}”. Making again gives a new trailer, without edits made here.</p>
+      </div>
     </div>
   );
 }

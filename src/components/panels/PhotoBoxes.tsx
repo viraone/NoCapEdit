@@ -3,6 +3,7 @@ import { useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/Button";
 import { useRecap } from "@/lib/recap/recapStore";
 import { MAX_PHOTOS } from "@/lib/recap/photos";
+import { FileButton } from "./FileButton";
 
 function Thumb({ blob, name }: { blob: Blob; name: string }) {
   const url = useMemo(() => URL.createObjectURL(blob), [blob]);
@@ -28,7 +29,7 @@ export function OpeningPhotos() {
 
   return (
     <div className="space-y-1.5" data-recap-photos>
-      <p className="text-[15px] font-semibold text-white">Photos after the venue shot</p>
+      <p className="text-[15px] font-semibold text-white">Photos in the opening</p>
       {photos.map((photo, i) => (
         <div key={photo.name} className="flex items-center gap-2" data-recap-photo>
           <Thumb blob={photo.blob} name={photo.name} />
@@ -39,13 +40,12 @@ export function OpeningPhotos() {
         </div>
       ))}
       {photos.length < MAX_PHOTOS && (
-        <input
-          type="file"
+        <FileButton
+          label={photos.length ? "Add another photo" : "Add photos"}
           accept="image/jpeg,image/png,image/webp"
           multiple
           data-recap-photo-file
           aria-label="Add photos"
-          className="w-full text-[14px] text-label-2"
           onChange={(e) => {
             const files = Array.from(e.target.files ?? []);
             e.target.value = "";
@@ -80,12 +80,11 @@ export function EndPhoto() {
           </Button>
         </div>
       ) : (
-        <input
-          type="file"
+        <FileButton
+          label="Add a photo"
           accept="image/jpeg,image/png,image/webp"
           data-recap-endphoto-file
           aria-label="Add end card photo"
-          className="w-full text-[14px] text-label-2"
           onChange={(e) => {
             const file = e.target.files?.[0];
             e.target.value = "";

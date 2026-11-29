@@ -9,6 +9,8 @@ import { type PerformerSet } from "@/lib/recap/performers";
 import type { Laugh } from "@/lib/recap/findLaughs";
 import type { Cue } from "@/lib/recap/trailerRanges";
 import { OpeningPhotos } from "./PhotoBoxes";
+import { FileButton } from "./FileButton";
+import { LookPicker } from "./LookPicker";
 
 export interface HookStepProps {
   laughs: Laugh[];
@@ -39,6 +41,9 @@ export function HookStep({ laughs, cues }: HookStepProps) {
     opener,
   } = useRecap();
   const photoCount = useRecap((s) => s.photos.length);
+  const styleId = useRecap((s) => s.polish.titleStyle);
+  const photosFirst = useRecap((s) => s.polish.photosFirst);
+  const setPolish = useRecap((s) => s.setPolish);
   const [open, setOpen] = useState(false);
   const answerRef = useRef<HTMLDivElement>(null);
   // The answer can land below what is on screen: bring it into view.
@@ -55,7 +60,10 @@ export function HookStep({ laughs, cues }: HookStepProps) {
   const hasCues = cues.length > 0;
 
   const words = hookWords.trim();
-  const summary = `${shotSeconds === 0 ? "No venue shot" : `Venue shot ${shotSeconds} s`}${photoCount ? ` · ${photoCount} photo${photoCount === 1 ? "" : "s"}` : ""} · ${words ? `Says: “${words}”` : "No words"}`;
+  const venuePart = shotSeconds === 0 ? "No venue shot" : `Venue shot ${shotSeconds} s`;
+  const photoPart = photoCount ? `${photoCount} photo${photoCount === 1 ? "" : "s"}` : "";
+  const openingParts = photosFirst && photoPart ? [photoPart, venuePart] : [venuePart, photoPart].filter(Boolean);
+  const summary = `${openingParts.join(" · ")} · ${words ? `Says: “${words}”` : "No words"}`;
 
   const suggestedRank = suggestion ? rankOf(laughs, suggestion.openId) : 0;
   const suggestedLaugh =
@@ -84,7 +92,7 @@ export function HookStep({ laughs, cues }: HookStepProps) {
 
       {open && (
         <div className="space-y-3 rounded-[10px] border border-sys-gray4 bg-sys-gray5/60 p-3">
-          <p className="text-[14px] text-label-2">Number 1 in Trailer order plays first.</p>
+          <p className="text-[14px] text-label-2">Your moments play after this, in the order of your list.</p>
 
           <div className="space-y-1.5">
             <p className="text-[15px] font-semibold text-white">Venue shot at the start</p>
@@ -103,10 +111,20 @@ export function HookStep({ laughs, cues }: HookStepProps) {
                 </Button>
               ))}
             </div>
-            {!opener && <p className="text-[14px] text-label-2">Add one under Closing line and opening shot.</p>}
+            <FileButton label={opener ? "Replace venue video" : "Choose venue video"} accept="video/*" data-recap-opener-file aria-label="Opening shot video" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void useRecap.getState().addOpener(f, "0:00", 3.5); }} />
           </div>
 
           <OpeningPhotos />
+
+          {photoCount > 0 && shotSeconds > 0 && opener && (
+            <div className="space-y-1.5" data-recap-first>
+              <p className="text-[15px] font-semibold text-white">Plays first</p>
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant={photosFirst ? "secondary" : "primary"} size="bar" className="w-full !px-1" aria-pressed={!photosFirst} data-recap-first-video onClick={() => setPolish({ photosFirst: false })}>Venue video</Button>
+                <Button variant={photosFirst ? "primary" : "secondary"} size="bar" className="w-full !px-1" aria-pressed={photosFirst} data-recap-first-photos onClick={() => setPolish({ photosFirst: true })}>{photoCount > 1 ? "Photos" : "Photo"}</Button>
+              </div>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <label htmlFor="recap-hook-words" className="block text-[15px] font-semibold text-white">
@@ -121,6 +139,9 @@ export function HookStep({ laughs, cues }: HookStepProps) {
               onChange={(e) => setHookWords(e.target.value)}
               className="h-[40px] w-full rounded-[10px] border border-sys-gray4 bg-sys-gray5 px-3 text-[15px] text-white placeholder:text-label-2"
             />
+            <div className="space-y-1.5 pt-1" data-recap-title-styles>
+              <LookPicker value={styleId} onPick={(id) => setPolish({ titleStyle: id })} attr="data-recap-title-style" />
+            </div>
             {desktop && (
               <>
                 <Button

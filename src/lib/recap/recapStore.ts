@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { findLaughs, type Laugh } from "@/lib/recap/findLaughs";
 import { makeTrailer } from "@/lib/recap/makeTrailer";
 import { useEditor } from "@/store/editorStore";
-import { findSets, setAt } from "@/lib/recap/performers";
+import { findSets, setAt, oneEach } from "@/lib/recap/performers";
 import { layoutClips } from "@/lib/models/timeline";
 import { loadRecap, saveHook, saveRecap, saveTitles } from "@/lib/recap/recapNames";
 import { batches, isCleanTitle, matchTitles, momentText, titleKey } from "@/lib/recap/clipTitles";
@@ -11,10 +11,13 @@ import { clearOpener, loadOpener as loadSavedOpener, parseClock, saveOpener, typ
 import { PHOTO_SECONDS, MAX_PHOTOS } from "@/lib/recap/photos";
 import { whileBusy } from "@/lib/utils/busy";
 import type { MomentEdit } from "@/lib/recap/momentEdits";
+import { defaultEdit } from "@/lib/recap/momentEdits";
 import { DEFAULT_SHOT, hookAsk, trailerOrder, openingId } from "@/lib/recap/hook";
 import { loadSession, saveSession, recordTrailer } from "@/lib/recap/recapSession";
-import { END_CARD_SECONDS, fitEditsFor, fitMoments, loadPolish, savePolish, type PolishSettings } from "@/lib/recap/polish";
+import { END_CARD_SECONDS, fitMoments, loadPolish, savePolish, type PolishSettings } from "@/lib/recap/polish";
 import { currentOrder, moveId, orderedRanges } from "@/lib/recap/order";
+import { snapshotCuts, activeCuts } from "@/lib/recap/setAside";
+import { oneLengthEach, fitTo } from "@/lib/recap/simple";
 
 export function recapKey(projectId: string, clips: { id: string; inPoint: number; outPoint: number; speed?: number }[]): string {
   const parts = [projectId];
@@ -122,6 +125,10 @@ interface RecapState {
   cancel(): void;
   edits: Record<string, MomentEdit>;
   setEdit(id: string, edit: MomentEdit | null): void;
+  /** Earlier cuts the length setting ignores (laugh id -> the cut as it was). A cut changed afterwards counts again. */
+  setAside: Record<string, string>;
+  shortenOwnCuts(): void;
+  useOwnCuts(): void;
   /** The moment opened for editing on the timeline, if any. */
   editingId: string | null;
   /** The piece of the open moment selected on the timeline, by index. */
@@ -130,8 +137,11 @@ interface RecapState {
   history: MomentEdit[];
   /** Incremented to re-zoom and scroll to the open moment. */
   focusNonce: number;
+  /** Choices for the open moment: what the trailer plays, and the user's own cut. */
+  versions: { trailer: { start: number; end: number }[] | null; mine: { start: number; end: number }[] | null } | null;
   openMoment(id: string): void;
   closeMoment(): void;
+  pickVersion(which: "trailer" | "mine"): void;
   selectPiece(index: number | null): void;
   /** Zooms and scrolls back to the open moment. */
   showMoment(): void;
@@ -150,12 +160,41 @@ interface RecapState {
   nameClips(): Promise<void>;
   /** Puts back what was saved for this project. `key` is recapKey() of its clips now. */
   restore(projectId: string, key: string): void;
+  /** Cuts as they were before "Fit to 30 s", for its undo. */
+  beforeFit: Record<string, MomentEdit> | null;
+  /** Gives every picked moment its one length. */
+  prepare(): void;
+  fitAll(seconds: number): void;
+  undoFit(): void;
+  setOrder(ids: string[]): void;
 }
 
 let currentController: AbortController | null = null;
 let runId = 0;
 let makeController: AbortController | null = null;
 let makeRunId = 0;
+let beforeEdit: { id: string; edit: MomentEdit | undefined; shown: string } | null = null;
+
+function trailerCutFor(s: RecapState, id: string): { start: number; end: number }[] | null {
+  const project = useEditor.getState().project;
+  const laughs = s.laughs ?? [];
+  if (!project || s.polish.length <= 0 || !s.kept.includes(id)) return null;
+  const duration = layoutClips(project.clips).reduce((max, l) => Math.max(max, l.end), 0);
+  const extra = (s.opener && s.shotSeconds > 0 ? s.shotSeconds : 0) + s.photos.length * PHOTO_SECONDS + (s.polish.endCard ? END_CARD_SECONDS : 0);
+  // As if this moment had no cut of its own.
+  const cuts = { ...activeCuts(s.edits, s.setAside) };
+  delete cuts[id];
+  const fit = fitMoments(laughs.filter((l) => s.kept.includes(l.id)), cuts, project.cues ?? [], duration, s.polish.length, extra, openingId(laughs, s.kept, s.opensWith));
+  return fit.edits[id]?.pieces.map((p) => ({ ...p })) ?? null;
+}
+
+function showInfo(s: RecapState) {
+  const project = useEditor.getState().project;
+  if (!project) return null;
+  const duration = layoutClips(project.clips).reduce((max, l) => Math.max(max, l.end), 0);
+  const extra = (s.opener && s.shotSeconds > 0 ? s.shotSeconds : 0) + s.photos.length * PHOTO_SECONDS + (s.polish.endCard ? END_CARD_SECONDS : 0);
+  return { project, duration, extra, cues: project.cues ?? [] };
+}
 
 export const useRecap = create<RecapState>((set, get) => ({
   key: "",
@@ -163,11 +202,41 @@ export const useRecap = create<RecapState>((set, get) => ({
   job: null,
   error: null,
   kept: [],
+  beforeFit: null,
   toggleKeep: (id) => {
-    set((s) => ({
-      kept: s.kept.includes(id) ? s.kept.filter((k) => k !== id) : [...s.kept, id],
-    }));
+    const s = get();
+    if (s.kept.includes(id)) {
+      set({ kept: s.kept.filter((k) => k !== id), beforeFit: null });
+      return;
+    }
+    const info = showInfo(s);
+    const laugh = s.laughs?.find((l) => l.id === id);
+    const edits = s.edits[id] || !info || !laugh ? s.edits : { ...s.edits, [id]: defaultEdit(laugh, info.cues, info.duration) };
+    set({ kept: [...s.kept, id], edits, beforeFit: null });
   },
+  prepare: () => {
+    const s = get();
+    const info = showInfo(s);
+    if (!info || !s.laughs) return;
+    const done = s.polish.length === 0 && Object.keys(s.setAside).length === 0 && s.kept.every((id) => s.edits[id]);
+    if (done) return;
+    const edits = oneLengthEach(s.laughs, s.kept, s.edits, s.setAside, info.cues, info.duration, s.polish.length, info.extra, openingId(s.laughs, s.kept, s.opensWith));
+    const polish = { ...s.polish, length: 0 as const };
+    savePolish(polish);
+    set({ edits, setAside: {}, polish });
+  },
+  fitAll: (seconds) => {
+    const s = get();
+    const info = showInfo(s);
+    if (!info || !s.laughs) return;
+    const fit = fitTo(s.laughs, s.kept, info.cues, info.duration, seconds, info.extra, openingId(s.laughs, s.kept, s.opensWith));
+    set({ beforeFit: s.edits, edits: { ...s.edits, ...fit.edits } });
+  },
+  undoFit: () => {
+    const before = get().beforeFit;
+    if (before) set({ edits: before, beforeFit: null });
+  },
+  setOrder: (ids) => set({ order: ids, opensWith: ids[0] ?? null }),
   names: {},
   setName: (index, name) => {
     set((s) => {
@@ -382,7 +451,7 @@ export const useRecap = create<RecapState>((set, get) => ({
     const polish = get().polish;
     const song = get().song;
     // The user's own cuts are only set aside when asked; they are never deleted.
-    const cuts = fitEditsFor(polish, edits);
+    const cuts = polish.length > 0 ? activeCuts(edits, get().setAside) : edits;
     const photos = get().photos;
     const endPhoto = get().endPhoto;
     const extra = (opener && shotSeconds > 0 ? shotSeconds : 0) + photos.length * PHOTO_SECONDS + (polish.endCard ? END_CARD_SECONDS : 0);
@@ -428,6 +497,9 @@ export const useRecap = create<RecapState>((set, get) => ({
           punchIn: polish.punchIn,
           endCard: polish.endCard,
           endDetails: polish.endDetails,
+          titleStyle: polish.titleStyle,
+          photosFirst: polish.photosFirst,
+          endStyle: polish.endStyle,
           music: polish.music && song ? song.blob : null,
         },
       });
@@ -464,7 +536,7 @@ export const useRecap = create<RecapState>((set, get) => ({
 
     const previous = loadSession(project.id);
     const saved = loadRecap(project.id);
-    set({ key, job: { message: "Starting", progress: null }, error: null, laughs: null, kept: [], names: saved.names, closing: saved.closing ?? "Like and follow for the next show", trailerId: null, edits: {}, titles: {}, naming: null, namedBy: [], namingError: null, editingId: null, selectedPiece: null, history: [], opensWith: null, hookWords: saved.hookWords, shotSeconds: saved.shotSeconds, suggestion: null, suggesting: false, suggestError: null, order: [] });
+    set({ key, job: { message: "Starting", progress: null }, error: null, laughs: null, kept: [], names: saved.names, closing: saved.closing ?? "Like and follow for the next show", trailerId: null, edits: {}, setAside: {}, titles: {}, naming: null, namedBy: [], namingError: null, editingId: null, selectedPiece: null, history: [], opensWith: null, hookWords: saved.hookWords, shotSeconds: saved.shotSeconds, suggestion: null, suggesting: false, suggestError: null, order: [] });
 
     try {
       const laughs = await findLaughs({
@@ -485,7 +557,16 @@ export const useRecap = create<RecapState>((set, get) => ({
         edits: same ? Object.fromEntries(Object.entries(same.edits).filter(([id]) => ids.has(id))) : {},
         opensWith: same?.opensWith && ids.has(same.opensWith) ? same.opensWith : null,
         order: same?.order?.filter((id) => ids.has(id)) ?? [],
+        setAside: same?.setAside ?? {},
       });
+      // Start done: one moment from each comic, or the six biggest.
+      if (!get().kept.length) {
+        const info = showInfo(get());
+        const sets = info ? findSets(info.cues, info.duration) : [];
+        const best = sets.length ? oneEach(laughs, sets) : laughs.slice(0, 6).map((l) => l.id);
+        for (const id of best) get().toggleKeep(id);
+      }
+      get().prepare();
       void get().nameClips();
     } catch (e) {
       if (myRunId !== runId) return;
@@ -521,7 +602,13 @@ export const useRecap = create<RecapState>((set, get) => ({
     if (!match && s.laughs && s.key.split("|")[0] === projectId) return;
     runId++;
     const saved = loadRecap(projectId);
-    set({ key: match ? match.key : "", laughs: match ? match.laughs : null, kept: match ? match.kept : [], edits: match ? match.edits : {}, opensWith: match ? match.opensWith : null, names: saved.names, closing: saved.closing ?? "Like and follow for the next show", hookWords: saved.hookWords, shotSeconds: saved.shotSeconds, titles: match ? matchTitles(match.laughs, saved.titles) : {}, error: null, trailerId: null, naming: null, namedBy: [], namingError: null, editingId: null, selectedPiece: null, history: [], suggestion: null, suggesting: false, suggestError: null, order: match?.order ?? [] });
+    set({ key: match ? match.key : "", laughs: match ? match.laughs : null, kept: match ? match.kept : [], edits: match ? match.edits : {}, opensWith: match ? match.opensWith : null, names: saved.names, closing: saved.closing ?? "Like and follow for the next show", hookWords: saved.hookWords, shotSeconds: saved.shotSeconds, titles: match ? matchTitles(match.laughs, saved.titles) : {}, error: null, trailerId: null, naming: null, namedBy: [], namingError: null, editingId: null, selectedPiece: null, history: [], suggestion: null, suggesting: false, suggestError: null, order: match?.order ?? [], setAside: match?.setAside ?? {} });
+    // Before this was per show, "Shorten them too" was one switch for everything: carry it over once.
+    if (match && !match.setAside && !get().polish.keepMine) {
+      const polish = { ...get().polish, keepMine: true };
+      savePolish(polish);
+      set({ polish, setAside: snapshotCuts(Object.keys(match.edits), match.edits) });
+    }
   },
   titles: {},
   naming: null,
@@ -575,6 +662,12 @@ export const useRecap = create<RecapState>((set, get) => ({
     }
   },
   edits: {},
+  setAside: {},
+  shortenOwnCuts: () => {
+    const s = get();
+    set({ setAside: { ...s.setAside, ...snapshotCuts(s.kept, s.edits) } });
+  },
+  useOwnCuts: () => set({ setAside: {} }),
   setEdit: (id, edit) => {
     set((s) => {
       const edits = { ...s.edits };
@@ -590,11 +683,43 @@ export const useRecap = create<RecapState>((set, get) => ({
   selectedPiece: null,
   history: [],
   focusNonce: 0,
+  versions: null,
   openMoment: (id) => {
-    set({ editingId: id, selectedPiece: null, history: [] });
+    if (get().editingId && get().editingId !== id) get().closeMoment();
+    const s = get();
+    const trailer = trailerCutFor(s, id);
+    const own = s.edits[id];
+    const mine = own ? own.pieces.map((p) => ({ ...p })) : null;
+    const set_aside = own !== undefined && activeCuts(s.edits, s.setAside)[id] === undefined;
+    // No cut of their own in use: show what the trailer plays, so that is what gets changed.
+    const edits = trailer && (!own || set_aside) ? { ...s.edits, [id]: { pieces: trailer.map((p) => ({ ...p })) } } : s.edits;
+    const shown = edits[id];
+    beforeEdit = edits !== s.edits && shown ? { id, edit: own, shown: JSON.stringify(shown.pieces) } : null;
+    set({ editingId: id, selectedPiece: null, history: [], edits, versions: { trailer, mine } });
   },
   closeMoment: () => {
-    set({ editingId: null, selectedPiece: null, history: [] });
+    const s = get();
+    const b = beforeEdit;
+    beforeEdit = null;
+    let edits = s.edits;
+    // Opened on the trailer's version and left as it was: put back what was there.
+    if (b && b.id === s.editingId && edits[b.id] && JSON.stringify(edits[b.id].pieces) === b.shown) {
+      edits = { ...edits };
+      if (b.edit) edits[b.id] = b.edit;
+      else delete edits[b.id];
+    }
+    set({ editingId: null, selectedPiece: null, history: [], versions: null, edits });
+  },
+  pickVersion: (which) => {
+    const s = get();
+    const id = s.editingId;
+    const pieces = s.versions?.[which];
+    if (!id || !pieces) return;
+    const current = s.edits[id];
+    const setAside = { ...s.setAside };
+    // Picking a version means using it, even if it was set aside before.
+    delete setAside[id];
+    set({ edits: { ...s.edits, [id]: { pieces: pieces.map((p) => ({ ...p })) } }, setAside, history: current ? [...s.history, current] : s.history });
   },
   selectPiece: (index) => {
     set({ selectedPiece: index });
@@ -627,6 +752,6 @@ export const useRecap = create<RecapState>((set, get) => ({
 // Everything chosen is written down as it changes, so closing the app loses nothing.
 useRecap.subscribe((s, prev) => {
   if (!s.laughs || !s.key) return;
-  if (s.key === prev.key && s.laughs === prev.laughs && s.kept === prev.kept && s.edits === prev.edits && s.opensWith === prev.opensWith && s.order === prev.order) return;
-  saveSession(s.key.split("|")[0], { key: s.key, laughs: s.laughs, kept: s.kept, edits: s.edits, opensWith: s.opensWith, order: s.order });
+  if (s.key === prev.key && s.laughs === prev.laughs && s.kept === prev.kept && s.edits === prev.edits && s.opensWith === prev.opensWith && s.order === prev.order && s.setAside === prev.setAside) return;
+  saveSession(s.key.split("|")[0], { key: s.key, laughs: s.laughs, kept: s.kept, edits: s.edits, opensWith: s.opensWith, order: s.order, setAside: s.setAside });
 });

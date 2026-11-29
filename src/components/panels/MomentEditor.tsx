@@ -22,11 +22,17 @@ export function MomentEditor({ laugh, cues, duration }: MomentEditorProps) {
   const closeMoment = useRecap((s) => s.closeMoment);
   const canUndo = useRecap((s) => s.history.length > 0);
   const isPlaying = useEditor((s) => s.isPlaying);
+  const versions = useRecap((s) => s.versions);
+  const pickVersion = useRecap((s) => s.pickVersion);
 
   const current = edit ?? defaultEdit(laugh, cues, duration);
   const pieces = current.pieces;
   const first = pieces[0];
   const last = pieces[pieces.length - 1];
+
+  const lengthOf = (ps: { start: number; end: number }[]) => ps.reduce((sum, p) => sum + (p.end - p.start), 0);
+  const same = (ps: { start: number; end: number }[]) => JSON.stringify(ps) === JSON.stringify(pieces);
+  const choice = versions?.trailer && versions.mine && JSON.stringify(versions.trailer) !== JSON.stringify(versions.mine) ? versions : null;
 
   const togglePlay = () => {
     if (isPlaying) {
@@ -40,6 +46,16 @@ export function MomentEditor({ laugh, cues, duration }: MomentEditorProps) {
 
   return (
     <div className="space-y-2 rounded-lg border border-sys-gray4 bg-sys-gray5/80 p-3" data-moment-editor>
+      {choice && (
+        <div className="grid grid-cols-2 gap-2" data-moment-versions>
+          <Button variant={same(choice.trailer!) ? "primary" : "secondary"} size="bar" className="w-full !px-1" aria-pressed={same(choice.trailer!)} onClick={() => pickVersion("trailer")} data-moment-version="trailer">
+            Trailer {lengthOf(choice.trailer!).toFixed(1)} s
+          </Button>
+          <Button variant={same(choice.mine!) ? "primary" : "secondary"} size="bar" className="w-full !px-1" aria-pressed={same(choice.mine!)} onClick={() => pickVersion("mine")} data-moment-version="mine">
+            Mine {lengthOf(choice.mine!).toFixed(1)} s
+          </Button>
+        </div>
+      )}
       <p className="text-[15px] text-white">
         Edit on the timeline below: drag the orange edges. Split at the playhead, then delete the dull part.
       </p>

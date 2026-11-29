@@ -15,6 +15,9 @@ export interface PolishSettings {
   endDetails: string;
   music: boolean;
   keepMine: boolean;
+  titleStyle: string;
+  photosFirst: boolean;
+  endStyle: string;
 }
 
 export const DEFAULT_POLISH: PolishSettings = {
@@ -26,6 +29,9 @@ export const DEFAULT_POLISH: PolishSettings = {
   endDetails: "",
   music: true,
   keepMine: true,
+  titleStyle: "marquee",
+  photosFirst: false,
+  endStyle: "plain",
 };
 
 export function parsePolish(raw: string | null): PolishSettings {
@@ -50,6 +56,9 @@ export function parsePolish(raw: string | null): PolishSettings {
   if (typeof obj.endDetails === "string") base.endDetails = obj.endDetails;
   if (typeof obj.music === "boolean") base.music = obj.music;
   if (typeof obj.keepMine === "boolean") base.keepMine = obj.keepMine;
+  if (typeof obj.titleStyle === "string") base.titleStyle = obj.titleStyle;
+  if (typeof obj.photosFirst === "boolean") base.photosFirst = obj.photosFirst;
+  if (typeof obj.endStyle === "string") base.endStyle = obj.endStyle;
 
   return base;
 }

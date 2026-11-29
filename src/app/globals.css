@@ -296,6 +296,15 @@ body {
 /* The skin pads the bottom of the panel: the pinned footer sits flush over it. */
 .rf-skin > [data-recap-footer] { bottom: -10px; margin-bottom: -10px; }
 
+/* The highlight reel panel: one calm surface, thin dividers, one white button per screen. */
+.rf-panel .rf-recap [data-recap-hook-toggle] { border: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.1); border-radius: 0; background: transparent; padding: 10px 0; }
+.rf-panel .rf-recap [data-recap-hook-toggle] > span > span:first-child { font-size: 15px; }
+.rf-panel .rf-recap input[type="text"] { background: #000; border: 1px solid rgba(255, 255, 255, 0.4); }
+.rf-panel .rf-recap input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--color-sys-blue); }
+.rf-panel .rf-recap button.underline { color: var(--color-sys-teal); font-weight: 600; }
+/* The pinned bar hides the list under it, down to the panel's edge. */
+.rf-panel .rf-recap [data-reel-bar] { box-shadow: 0 28px 0 0 var(--color-sys-gray6); }
+
 
 /* Reading text: sentences people are meant to read and remember, as opposed
    to labels, controls and numbers, which stay monospace.

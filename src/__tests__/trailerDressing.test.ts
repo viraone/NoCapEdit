@@ -143,4 +143,25 @@ describe("endCardOverlays", () => {
     const out = endCardOverlays(10, 15, "   ", "Details");
     expect(out[0].text).toBe("Follow for the next show");
   });
+
+  it("applies style to headline and font to details", () => {
+    const out = endCardOverlays(10, 15, "Headline", "Details", "marquee");
+    expect(out[0].fontFamily).toBe("bangers");
+    expect(out[0].background).toBe("#ffde00");
+    expect(out[1].fontFamily).toBe("bangers");
+    expect(out[1].color).toBe("#fde047");
+  });
+
+  it("plain style matches no style", () => {
+    const withPlain = endCardOverlays(10, 15, "Headline", "Details", "plain");
+    const without = endCardOverlays(10, 15, "Headline", "Details");
+    expect(withPlain[0].fontFamily).toBe(without[0].fontFamily);
+    expect(withPlain[0].color).toBe(without[0].color);
+    expect(withPlain[0].background).toBe(without[0].background);
+    expect(withPlain[0].fontSize).toBe(without[0].fontSize);
+    expect(withPlain[1].fontFamily).toBe(without[1].fontFamily);
+    expect(withPlain[1].color).toBe(without[1].color);
+    expect(withPlain[1].background).toBe(without[1].background);
+    expect(withPlain[1].fontSize).toBe(without[1].fontSize);
+  });
 });

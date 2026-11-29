@@ -1,6 +1,7 @@
 import type { CaptionCue, TextOverlay, WordTiming } from "@/lib/models/project";
 import { createTextOverlay } from "@/lib/models/project";
 import { buildCues, CAPTION_RULES } from "@/lib/speech/captionBuilder";
+import { titleStyle } from "@/lib/recap/titleStyles";
 
 /** Re-groups cues into one word per cue, in start order. Input is not mutated. */
 export function oneWordCues(cues: CaptionCue[]): CaptionCue[] {
@@ -32,24 +33,30 @@ export interface TrailerPiece {
  * words near the top for the first three seconds. Pieces are in trailer order, which need not be
  * time order: the opening moment can come from anywhere in the source.
  */
-export function trailerOverlays(pieces: TrailerPiece[], closing: string, hookWords = "", punchy = false): TextOverlay[] {
+export function trailerOverlays(pieces: TrailerPiece[], closing: string, hookWords = "", punchy = false, styleId?: string): TextOverlay[] {
   const overlays: TextOverlay[] = [];
 
   const hook = hookWords.trim();
   const total = pieces.reduce((max, piece) => Math.max(max, piece.end), 0);
   if (hook && total > 0) {
-    overlays.push({
+    const style = styleId ? titleStyle(styleId) : null;
+    const overlay: TextOverlay = {
       ...createTextOverlay("title", 0, Math.min(3, total)),
       text: hook,
-      color: "#ffffff",
-      background: punchy ? "#000000" : null,
+      color: style ? style.color : "#ffffff",
+      background: style ? style.background : (punchy ? "#000000" : null),
       x: 0.5,
       // Below the top safe area even when the line wraps to three rows, and well above the name tags.
       y: punchy ? 0.2 : 0.23,
-      fontSize: punchy ? 0.048 : 0.034,
+      fontSize: style ? style.fontSize : (punchy ? 0.048 : 0.034),
       maxWidth: 0.78,
       bold: true,
-    });
+    };
+    if (style) {
+      overlay.fontFamily = style.fontFamily;
+      overlay.animation = style.animation;
+    }
+    overlays.push(overlay);
   }
 
   let spanStart = 0;
@@ -107,7 +114,7 @@ export function trailerOverlays(pieces: TrailerPiece[], closing: string, hookWor
   return overlays;
 }
 
-export function endCardOverlays(start: number, end: number, headline: string, details: string): TextOverlay[] {
+export function endCardOverlays(start: number, end: number, headline: string, details: string, styleId?: string): TextOverlay[] {
   const overlays: TextOverlay[] = [];
   const trimmedHeadline = headline.trim() || "Follow for the next show";
   overlays.push({
@@ -135,6 +142,19 @@ export function endCardOverlays(start: number, end: number, headline: string, de
       maxWidth: 0.85,
       bold: true,
     });
+  }
+
+  if (styleId && styleId !== "plain") {
+    const style = titleStyle(styleId);
+    const headlineOverlay = overlays[0];
+    headlineOverlay.fontFamily = style.fontFamily;
+    headlineOverlay.color = style.color;
+    headlineOverlay.background = style.background;
+    headlineOverlay.fontSize = style.fontSize;
+    headlineOverlay.animation = style.animation;
+    if (overlays.length > 1) {
+      overlays[1].fontFamily = style.fontFamily;
+    }
   }
 
   return overlays;
