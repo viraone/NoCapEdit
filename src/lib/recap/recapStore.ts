@@ -7,11 +7,12 @@ import { layoutClips } from "@/lib/models/timeline";
 import { loadRecap, saveHook, saveRecap, saveTitles } from "@/lib/recap/recapNames";
 import { batches, isCleanTitle, matchTitles, momentText, titleKey } from "@/lib/recap/clipTitles";
 import { cutPieces } from "@/lib/recap/cutPieces";
-import { clearOpener, loadOpener as loadSavedOpener, parseClock, saveOpener, type Opener } from "@/lib/recap/opener";
+import { clearOpener, loadOpener as loadSavedOpener, parseClock, saveOpener, type Opener, clearSong, loadSong as loadSavedSong, saveSong, type SavedSong } from "@/lib/recap/opener";
 import { whileBusy } from "@/lib/utils/busy";
 import type { MomentEdit } from "@/lib/recap/momentEdits";
-import { DEFAULT_SHOT, hookAsk, trailerOrder } from "@/lib/recap/hook";
+import { DEFAULT_SHOT, hookAsk, trailerOrder, openingId } from "@/lib/recap/hook";
 import { loadSession, saveSession, recordTrailer } from "@/lib/recap/recapSession";
+import { END_CARD_SECONDS, fitMoments, loadPolish, savePolish, type PolishSettings } from "@/lib/recap/polish";
 
 export function recapKey(projectId: string, clips: { id: string; inPoint: number; outPoint: number; speed?: number }[]): string {
   const parts = [projectId];
@@ -90,6 +91,15 @@ interface RecapState {
   loadOpener(): Promise<void>;
   addOpener(file: File, startText: string, seconds: number): Promise<void>;
   removeOpener(): Promise<void>;
+  /** How the trailer is cut, styled and mixed. Kept for every project. */
+  polish: PolishSettings;
+  setPolish(patch: Partial<PolishSettings>): void;
+  /** The background song shared by every project, or null. */
+  song: SavedSong | null;
+  songError: string | null;
+  loadSong(): Promise<void>;
+  addSong(file: File): Promise<void>;
+  removeSong(): Promise<void>;
   making: { message: string; progress: number | null } | null;
   trailerId: string | null;
   make(): Promise<void>;
@@ -271,6 +281,31 @@ export const useRecap = create<RecapState>((set, get) => ({
     await clearOpener();
     set({ opener: null, openerError: null });
   },
+  polish: loadPolish(),
+  setPolish: (patch) => {
+    const polish = { ...get().polish, ...patch };
+    savePolish(polish);
+    set({ polish });
+  },
+  song: null,
+  songError: null,
+  loadSong: async () => {
+    set({ song: await loadSavedSong() });
+  },
+  addSong: async (file) => {
+    const song: SavedSong = { name: file.name, blob: file };
+    try {
+      await saveSong(song);
+      set({ song, songError: null, polish: { ...get().polish, music: true } });
+      savePolish(get().polish);
+    } catch (e) {
+      set({ songError: e instanceof Error ? e.message : String(e) });
+    }
+  },
+  removeSong: async () => {
+    await clearSong();
+    set({ song: null, songError: null });
+  },
   making: null,
   trailerId: null,
   make: async () => {
@@ -291,7 +326,15 @@ export const useRecap = create<RecapState>((set, get) => ({
     const hookWords = get().hookWords.trim();
     const shotSeconds = get().shotSeconds;
 
-    const ranges = trailerOrder(laughs, kept, edits, project.cues ?? [], duration, get().opensWith);
+    const polish = get().polish;
+    const song = get().song;
+    const extra = (opener && shotSeconds > 0 ? shotSeconds : 0) + (polish.endCard ? END_CARD_SECONDS : 0);
+    // A chosen length trims the moments, and drops the weakest when they cannot all fit.
+    const fit = polish.length > 0
+      ? fitMoments(keptLaughs, edits, project.cues ?? [], duration, polish.length, extra, openingId(laughs, kept, get().opensWith))
+      : null;
+    const ids = fit ? fit.ids : kept;
+    const ranges = trailerOrder(laughs, ids, fit ? { ...edits, ...fit.edits } : edits, project.cues ?? [], duration, get().opensWith);
 
     const controller = new AbortController();
     makeController = controller;
@@ -302,7 +345,7 @@ export const useRecap = create<RecapState>((set, get) => ({
     try {
       const result = await makeTrailer({
         source: project,
-        laughs: keptLaughs.map((l) => ({ start: l.start, end: l.end })),
+        laughs: keptLaughs.filter((l) => ids.includes(l.id)).map((l) => ({ start: l.start, end: l.end })),
         ranges,
         signal: controller.signal,
         onProgress: (message, progress) => {
@@ -317,6 +360,14 @@ export const useRecap = create<RecapState>((set, get) => ({
         opener: opener?.blob,
         openerSeconds: shotSeconds,
         hookWords,
+        polish: {
+          punchy: polish.punchy,
+          evenVolume: polish.evenVolume,
+          punchIn: polish.punchIn,
+          endCard: polish.endCard,
+          endDetails: polish.endDetails,
+          music: polish.music && song ? song.blob : null,
+        },
       });
       recordTrailer(project.id, result.id, Date.now());
       if (myRunId !== makeRunId) return;

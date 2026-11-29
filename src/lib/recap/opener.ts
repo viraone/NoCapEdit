@@ -12,13 +12,19 @@ export interface Opener {
   seconds: number;
 }
 
+export interface SavedSong {
+  name: string;
+  blob: Blob;
+}
+
 interface RecapDB extends DBSchema {
-  opener: { key: string; value: Opener };
+  opener: { key: string; value: Opener | SavedSong };
 }
 
 const DB_NAME = "nocap-recap";
 const STORE = "opener";
 const KEY = "current";
+const MUSIC_KEY = "music";
 
 let dbPromise: Promise<IDBPDatabase<RecapDB>> | null = null;
 
@@ -54,8 +60,8 @@ export async function loadOpener(): Promise<Opener | null> {
     const db = await recapDb();
     const value = await db.get(STORE, KEY);
     if (!value || typeof value !== "object") return null;
-    if (typeof value.name !== "string" || typeof value.seconds !== "number" || !(value.blob instanceof Blob)) return null;
-    return value;
+    if (typeof value.name !== "string" || typeof (value as Opener).seconds !== "number" || !(value.blob instanceof Blob)) return null;
+    return value as Opener;
   } catch {
     return null;
   }
@@ -66,6 +72,37 @@ export async function clearOpener(): Promise<void> {
   try {
     const db = await recapDb();
     await db.delete(STORE, KEY);
+  } catch {
+    /* nothing stored, or no database to reach */
+  }
+}
+
+/** Saves one background song, replacing any earlier one. */
+export async function saveSong(song: SavedSong): Promise<void> {
+  if (!hasIndexedDb()) throw new Error("This browser cannot keep a song.");
+  const db = await recapDb();
+  await db.put(STORE, song, MUSIC_KEY);
+}
+
+/** The saved background song, or null when none is saved or it can't be read back. */
+export async function loadSong(): Promise<SavedSong | null> {
+  if (!hasIndexedDb()) return null;
+  try {
+    const db = await recapDb();
+    const value = await db.get(STORE, MUSIC_KEY);
+    if (!value || typeof value !== "object") return null;
+    if (typeof value.name !== "string" || !(value.blob instanceof Blob)) return null;
+    return value as SavedSong;
+  } catch {
+    return null;
+  }
+}
+
+/** Forgets the background song. */
+export async function clearSong(): Promise<void> {
+  try {
+    const db = await recapDb();
+    await db.delete(STORE, MUSIC_KEY);
   } catch {
     /* nothing stored, or no database to reach */
   }

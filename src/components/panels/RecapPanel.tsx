@@ -19,6 +19,7 @@ import { formatTime as formatExact } from "@/lib/utils/time";
 import type { Laugh } from "@/lib/recap/findLaughs";
 import { MomentEditor } from "./MomentEditor";
 import { HookStep } from "./HookStep";
+import { TrailerSettings, TrailerCount } from "./TrailerSettings";
 import { loadSession } from "@/lib/recap/recapSession";
 import { useRecapHome, TrailerHome, SavedTrailers } from "./RecapSaved";
 
@@ -199,6 +200,8 @@ export function RecapPanel() {
 
             {showResults && laughs.length > 0 && (
               <>
+                {/* In the scrolling list, not the pinned footer: opened, it is taller than a short window. */}
+                <TrailerSettings />
                 <div className="pt-3">
                   <StepHeading n={2} title="Pick your moments" />
                 </div>
@@ -462,9 +465,7 @@ export function RecapPanel() {
       {showResults && laughs.length > 0 && (
         <div data-recap-footer className="rf-recap sticky bottom-0 z-10 mt-auto flex max-h-full shrink-0 flex-col gap-2 border-t border-sys-gray4 bg-sys-gray6 px-4 py-3">
           {keptLaughs.length > 0 && <HookStep laughs={laughs} sets={sets} cues={cues} />}
-          <p className="text-[14px] text-label-2">
-            {kept.length === 0 ? "Add a moment to start your trailer" : `${kept.length} in the trailer, about ${keptSeconds} s`}
-          </p>
+          <TrailerCount kept={keptLaughs} edits={edits} cues={cues} duration={duration} openingMoment={openingMoment} fullSeconds={keptSeconds} />
           {!making && (
             <Button
               variant="primary"

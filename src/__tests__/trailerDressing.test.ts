@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CaptionCue } from "@/lib/models/project";
-import { oneWordCues, trailerOverlays, type TrailerPiece } from "@/lib/recap/trailerDressing";
+import { oneWordCues, trailerOverlays, endCardOverlays, type TrailerPiece } from "@/lib/recap/trailerDressing";
 
 function cue(start: number, end: number, text: string, words?: { text: string; start: number; end: number }[]): CaptionCue {
   return { id: `c${start}`, start, end, text, words };
@@ -94,5 +94,53 @@ describe("trailerOverlays", () => {
   it("blank hook words add nothing", () => {
     const pieces: TrailerPiece[] = [{ start: 0, end: 4, name: "" }];
     expect(trailerOverlays(pieces, "", "   ")).toHaveLength(0);
+  });
+
+  it("punchy mode adjusts sizes and backgrounds", () => {
+    const pieces: TrailerPiece[] = [
+      { start: 0, end: 10, name: "Alice" },
+      { start: 10, end: 20, name: "Bob" },
+    ];
+    const out = trailerOverlays(pieces, "The End", "Wait for it", true);
+    
+    const hook = out[0];
+    expect(hook.text).toBe("Wait for it");
+    expect(hook.fontSize).toBe(0.048);
+    expect(hook.y).toBe(0.2);
+    expect(hook.background).toBe("#000000");
+
+    const nameTag = out[1];
+    expect(nameTag.text).toBe("Alice");
+    expect(nameTag.fontSize).toBe(0.036);
+
+    const closing = out[out.length - 1];
+    expect(closing.text).toBe("The End");
+    expect(closing.fontSize).toBe(0.036);
+    expect(closing.background).toBe("#000000");
+  });
+});
+
+describe("endCardOverlays", () => {
+  it("returns one overlay when details are empty", () => {
+    const out = endCardOverlays(10, 15, "Headline", "   ");
+    expect(out).toHaveLength(1);
+    expect(out[0].text).toBe("Headline");
+    expect(out[0].y).toBe(0.4);
+    expect(out[0].fontSize).toBe(0.06);
+  });
+
+  it("returns two overlays when details are present", () => {
+    const out = endCardOverlays(10, 15, "Headline", "Details");
+    expect(out).toHaveLength(2);
+    expect(out[0].text).toBe("Headline");
+    expect(out[1].text).toBe("Details");
+    expect(out[1].y).toBe(0.58);
+    expect(out[1].fontSize).toBe(0.042);
+    expect(out[1].color).toBe("#fde047");
+  });
+
+  it("uses default headline when empty", () => {
+    const out = endCardOverlays(10, 15, "   ", "Details");
+    expect(out[0].text).toBe("Follow for the next show");
   });
 });

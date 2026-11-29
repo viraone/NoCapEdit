@@ -32,7 +32,7 @@ export interface TrailerPiece {
  * words near the top for the first three seconds. Pieces are in trailer order, which need not be
  * time order: the opening moment can come from anywhere in the source.
  */
-export function trailerOverlays(pieces: TrailerPiece[], closing: string, hookWords = ""): TextOverlay[] {
+export function trailerOverlays(pieces: TrailerPiece[], closing: string, hookWords = "", punchy = false): TextOverlay[] {
   const overlays: TextOverlay[] = [];
 
   const hook = hookWords.trim();
@@ -42,11 +42,11 @@ export function trailerOverlays(pieces: TrailerPiece[], closing: string, hookWor
       ...createTextOverlay("title", 0, Math.min(3, total)),
       text: hook,
       color: "#ffffff",
-      background: null,
+      background: punchy ? "#000000" : null,
       x: 0.5,
       // Below the top safe area even when the line wraps to three rows, and well above the name tags.
-      y: 0.23,
-      fontSize: 0.034,
+      y: punchy ? 0.2 : 0.23,
+      fontSize: punchy ? 0.048 : 0.034,
       maxWidth: 0.78,
       bold: true,
     });
@@ -66,7 +66,7 @@ export function trailerOverlays(pieces: TrailerPiece[], closing: string, hookWor
         background: "#ffffff",
         x: 0.5,
         y: 0.62,
-        fontSize: 0.026,
+        fontSize: punchy ? 0.036 : 0.026,
         maxWidth: 0.8,
         bold: true,
       });
@@ -95,11 +95,44 @@ export function trailerOverlays(pieces: TrailerPiece[], closing: string, hookWor
       ...createTextOverlay("title", last.start, last.end),
       text,
       color: "#ffffff",
-      background: null,
+      background: punchy ? "#000000" : null,
       x: 0.5,
       y: 0.52,
-      fontSize: 0.026,
+      fontSize: punchy ? 0.036 : 0.026,
       maxWidth: 0.8,
+      bold: true,
+    });
+  }
+
+  return overlays;
+}
+
+export function endCardOverlays(start: number, end: number, headline: string, details: string): TextOverlay[] {
+  const overlays: TextOverlay[] = [];
+  const trimmedHeadline = headline.trim() || "Follow for the next show";
+  overlays.push({
+    ...createTextOverlay("title", start, end),
+    text: trimmedHeadline,
+    color: "#ffffff",
+    background: null,
+    x: 0.5,
+    y: 0.4,
+    fontSize: 0.06,
+    maxWidth: 0.85,
+    bold: true,
+  });
+
+  const trimmedDetails = details.trim();
+  if (trimmedDetails) {
+    overlays.push({
+      ...createTextOverlay("title", start, end),
+      text: trimmedDetails,
+      color: "#fde047",
+      background: null,
+      x: 0.5,
+      y: 0.58,
+      fontSize: 0.042,
+      maxWidth: 0.85,
       bold: true,
     });
   }

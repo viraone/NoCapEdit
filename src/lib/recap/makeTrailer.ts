@@ -3,16 +3,32 @@ import { getFormat } from "@/lib/models/formats";
 import { layoutClips, locateFrame, toSourceTime } from "@/lib/models/timeline";
 import { fitZoom } from "@/lib/models/clipOps";
 import { deleteProject, getAsset, saveProject } from "@/lib/storage/db";
-import { importVideo, updateProjectThumbnail } from "@/lib/media/import";
+import { importAudio, importVideo, updateProjectThumbnail } from "@/lib/media/import";
+import { imageToStillVideo } from "@/lib/media/stillVideo";
 import { autoReframe } from "@/lib/tracking/autoReframe";
 import { uid } from "@/lib/utils/id";
 import { whileBusy } from "@/lib/utils/busy";
 import { cuesForRange } from "@/lib/edit/reelMaker";
+import { END_CARD_SECONDS, punchTime } from "@/lib/recap/polish";
+import { evenGains } from "@/lib/recap/audioPolish";
+import { clipLevel, endCardPicture, musicTrackFile } from "@/lib/recap/trailerExtras";
 import { trailerRanges, type Range } from "./trailerRanges";
 import { cutEach } from "./cutPieces";
-import { oneWordCues, trailerOverlays } from "./trailerDressing";
+import { endCardOverlays, oneWordCues, trailerOverlays } from "./trailerDressing";
 
 export const SPARE_SECONDS = 8;
+
+export interface TrailerPolish {
+  punchy: boolean;
+  evenVolume: boolean;
+  punchIn: boolean;
+  endCard: boolean;
+  endDetails: string;
+  music: Blob | null;
+}
+
+export const PUNCHY_ZOOM = 1.25;
+export const PUNCH_IN_ZOOM = 1.18;
 
 export interface TrailerOptions {
   source: VideoProject;
@@ -28,6 +44,7 @@ export interface TrailerOptions {
   /** Words shown near the top of the picture for the first three seconds. */
   hookWords?: string;
   ranges?: { start: number; end: number }[];
+  polish?: TrailerPolish;
 }
 
 const abortError = () => new DOMException("Cancelled", "AbortError");
@@ -92,6 +109,7 @@ async function makeTrailerInner(o: TrailerOptions): Promise<VideoProject> {
   trailer.safeZone = source.safeZone;
   trailer.subtitleStyle = structuredClone(source.subtitleStyle);
   trailer.captions = structuredClone(source.captions);
+  if (o.polish?.punchy) trailer.subtitleStyle = { ...trailer.subtitleStyle, presetId: "hormozi", sizeScale: 1, textColor: null, accentColor: null, uppercase: null, emoji: false };
   // Not tagged with sourceProjectId: that marks a reel, which the start screen files away under its source.
 
   try {
@@ -136,6 +154,7 @@ async function makeTrailerInner(o: TrailerOptions): Promise<VideoProject> {
         ...(sourceClip.look ? { look: structuredClone(sourceClip.look) } : {}),
         background: sourceClip.background,
       };
+      if (o.polish?.punchy) c.zoom = c.zoom * PUNCHY_ZOOM;
       clips.push(c);
       clipBlobs.push(clipBlob);
       places.push(place);
@@ -171,6 +190,14 @@ async function makeTrailerInner(o: TrailerOptions): Promise<VideoProject> {
       }
     }
 
+    if (o.polish?.evenVolume) {
+      onProgress?.("Evening out the volume", null);
+      const levels = [];
+      for (let i = 0; i < clips.length; i++) levels.push(await clipLevel(clipBlobs[i], clips[i].inPoint, clips[i].outPoint));
+      evenGains(levels).forEach((gain, i) => { clips[i].volume = gain; });
+      if (signal?.aborted) throw abortError();
+    }
+
     trailer.clips = openerClip ? [openerClip, ...clips] : clips;
     const cues: CaptionCue[] = [];
     for (let i = 0; i < madeRanges.length; i++) {
@@ -193,7 +220,51 @@ async function makeTrailerInner(o: TrailerOptions): Promise<VideoProject> {
       const shownLen = c.outPoint - c.inPoint;
       return { start: places[i], end: places[i] + shownLen, name: o.nameAt?.(middle) ?? "" };
     });
-    trailer.overlays = trailerOverlays(trailerPieces, o.closing ?? "", o.hookWords ?? "");
+    trailer.overlays = trailerOverlays(trailerPieces, o.polish?.endCard ? "" : (o.closing ?? ""), o.hookWords ?? "", o.polish?.punchy ?? false);
+
+    // `place` is now the end of the last moment.
+    let total = place;
+    if (o.polish?.endCard) {
+      onProgress?.("Making the end card", null);
+      const picture = await endCardPicture(frame.width, frame.height);
+      const stillFile = await imageToStillVideo(picture, { seconds: END_CARD_SECONDS });
+      const made = await importVideo(stillFile, trailer.id, (m) => onProgress?.(m, null), undefined, true);
+      const endClip: Clip = { ...made.clip, still: true };
+      const length = endClip.outPoint - endClip.inPoint;
+      trailer.clips = [...trailer.clips, endClip];
+      trailer.overlays = [...trailer.overlays, ...endCardOverlays(total, total + length, o.closing ?? "", o.polish.endDetails)];
+      total += length;
+    }
+
+    if (o.polish?.punchIn) {
+      // A snap zoom as the joke lands: the moment's clip is cut at the punchline and the second half is closer.
+      const split = new Map<string, Clip[]>();
+      clips.forEach((c, i) => {
+        const range = madeRanges[i];
+        const t = punchTime(range, laughs, source.cues);
+        if (t === null) return;
+        const at = c.inPoint + (t - range.start);
+        if (at - c.inPoint < 0.5 || c.outPoint - at < 0.5) return;
+        const reframe = c.reframe ? { ...c.reframe, zoom: c.zoom } : c.reframe;
+        split.set(c.id, [
+          { ...c, outPoint: at, reframe },
+          { ...c, id: uid("clip"), inPoint: at, zoom: c.zoom * PUNCH_IN_ZOOM, reframe: reframe ? structuredClone(reframe) : reframe },
+        ]);
+      });
+      trailer.clips = trailer.clips.flatMap((c) => split.get(c.id) ?? [c]);
+    }
+
+    if (o.polish?.music) {
+      onProgress?.("Adding the music", null);
+      // Up during the opening shot and the end card (or the last moment's tail), low under talking.
+      const loud = [
+        ...(openerLength > 0 ? [{ start: 0, end: openerLength }] : []),
+        { start: o.polish.endCard ? place : Math.max(0, total - 1.5), end: total },
+      ];
+      const track = await musicTrackFile(o.polish.music, total, loud);
+      const music = await importAudio(track, trailer.id);
+      trailer.music = { assetId: music.assetId, name: "Trailer music", duration: music.duration, volume: 1, fadeIn: 0, fadeOut: 0, startOffset: 0, loop: false };
+    }
 
     await saveProject(trailer);
     if (clips.length > 0) {
