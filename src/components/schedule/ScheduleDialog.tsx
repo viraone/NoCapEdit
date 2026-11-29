@@ -14,6 +14,7 @@ import { useEditor } from "@/store/editorStore";
 import { fromLocalInput, nextHour, statusLabel, summaryLines, toLocalInput, whenText } from "@/lib/schedule/scheduleForm";
 import { useScheduleWindow } from "@/lib/schedule/scheduleStore";
 import { Card, DialogHeader, SwitchRow, dialogClass, goButtonClass, segment, segmentRow } from "@/components/phone/dialogParts";
+import { SongSuggestions } from "./SongSuggestions";
 
 const clean = (e: unknown, fallback: string) => (e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : fallback);
 
@@ -587,6 +588,7 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
               <Field label="Artist" hint={halfSong ? "Type both the song and the artist." : wantsSong ? "Picked only if Instagram has exactly this song by this artist. If not, nothing is shared and you pick it in the phone panel." : "One artist is enough, e.g. Pitbull."}>
                 <Input value={musicArtist} onChange={(e) => setMusicArtist(e.target.value)} placeholder="Artist, e.g. Pitbull" maxLength={80} data-schedule-artist />
               </Field>
+              <SongSuggestions artist={musicArtist} song={musicTitle} onPick={(s) => { setMusicTitle(s.title); setMusicArtist(s.artist); }} />
             </Card>
 
             <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.035] p-3">

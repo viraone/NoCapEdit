@@ -277,7 +277,7 @@ function norm(s) {
  * @param {string} artist
  * @returns {{ title: string, artist: string } | null} the title and artist text as Instagram wrote them, or null when it is another song
  */
-export function sameTrack(desc, title, artist) {
+function exactTrack(desc, title, artist) {
   const nTitle = norm(title);
   const nArtist = norm(artist);
   if (!nTitle || !nArtist) return null;
@@ -314,6 +314,116 @@ export function sameTrack(desc, title, artist) {
 }
 
 /**
+ * Whether an Instagram music description is the song with this title and artist, allowing the
+ * "(feat. …)" part to be written differently (e.g. "(feat. A, B)" vs "(feat. A & B)").
+ * @param {string} desc
+ * @param {string} title
+ * @param {string} artist
+ * @returns {{ title: string, artist: string } | null}
+ */
+function looseTrack(desc, title, artist) {
+  const nTitle = norm(title);
+  const nArtist = norm(artist);
+  if (!nTitle || !nArtist) return null;
+
+  const prefixLower = "select track ";
+  if (!desc.toLowerCase().startsWith(prefixLower)) return null;
+
+  const rest = desc.slice(prefixLower.length).trim();
+  const stripped = rest.replace(/(?:,\s*explicit)?(?:,\s*\d+:\d{2})?\s*$/i, "");
+  const normRemaining = norm(stripped);
+
+  const want = splitFeatured(nTitle);
+  if (!want.base) return null;
+
+  let idx = 0;
+  while (true) {
+    idx = normRemaining.indexOf(" by ", idx);
+    if (idx === -1) break;
+
+    const rowTitle = normRemaining.slice(0, idx);
+    const rowArtists = normRemaining.slice(idx + 4);
+    if (!rowArtists) { idx += 4; continue; }
+
+    const row = splitFeatured(rowTitle);
+
+    // a) base titles match
+    if (row.base !== want.base) { idx += 4; continue; }
+
+    // b) artist rule: norm(artist) equals rowArtists, or is one of rowArtists.split(", ")
+    const artistsList = rowArtists.split(", ").map((s) => s.trim());
+    if (nArtist !== rowArtists && !artistsList.includes(nArtist)) { idx += 4; continue; }
+
+    // c) every name in row.featured is in want.featured
+    if (!row.featured.every((f) => want.featured.includes(f))) { idx += 4; continue; }
+
+    // d) every name in want.featured is in row.featured or in rowArtists.split(", ")
+    if (!want.featured.every((f) => row.featured.includes(f) || artistsList.includes(f))) { idx += 4; continue; }
+
+    // Return title and artist in the same way exactTrack does
+    const lastBy = stripped.toLowerCase().lastIndexOf(" by ");
+    const originalArtists = lastBy === -1 ? "" : stripped.slice(lastBy + 4);
+    const asWritten = originalArtists !== "" && norm(originalArtists) === rowArtists;
+    const returnTitle = asWritten ? stripped.slice(0, lastBy) : title.trim();
+    const returnArtist = asWritten ? originalArtists : rowArtists;
+
+    return { title: returnTitle, artist: returnArtist };
+  }
+
+  return null;
+}
+
+/**
+ * Whether an Instagram music description ("Select track <title> by <artists>[,explicit],<m:ss>") is the
+ * song with exactly this title by this artist. The artist may be the whole artist text or one of the
+ * artists in it (they are separated by ", "). Letter case, accents, curly quotes and extra spaces do not count.
+ * A differently written "(feat. …)" is accepted.
+ * @param {string} desc
+ * @param {string} title
+ * @param {string} artist
+ * @returns {{ title: string, artist: string } | null} the title and artist text as Instagram wrote them, or null when it is another song
+ */
+export function sameTrack(desc, title, artist) {
+  return exactTrack(desc, title, artist) ?? looseTrack(desc, title, artist);
+}
+
+const FEATURED = /[([]\s*(?:featuring|feat\.?|ft\.?)\s+([^)\]]*)[)\]]/i;
+
+/**
+ * Split a song title into its base name and any featured artists listed in parentheses or brackets.
+ * @param {string} title
+ * @returns {{ base: string, featured: string[] }}
+ */
+export function splitFeatured(title) {
+  const match = title.match(FEATURED);
+  const base = match ? title.replace(match[0], "").replace(/\s+/g, " ").trim() : title.trim();
+  const featured = match
+    ? match[1].split(/\s*(?:,|&|\band\b)\s*/i).map((s) => s.trim()).filter(Boolean)
+    : [];
+  return { base, featured };
+}
+
+/**
+ * What to type into Instagram's music search: its box cuts the text at about 43 characters.
+ * @param {string} title
+ * @param {string} artist
+ * @param {number} [max]
+ * @returns {string}
+ */
+export function songQuery(title, artist, max = 40) {
+  const base = splitFeatured(title).base;
+  const full = `${base} ${artist}`.replace(/\s+/g, " ").trim();
+  if (full.length <= max) return full;
+
+  const words = base.split(" ");
+  while (words.length > 1 && `${words.join(" ")} ${artist}`.length > max) words.pop();
+  const cut = `${words.join(" ")} ${artist}`;
+  if (cut.length <= max) return cut;
+
+  return full.slice(0, max).trim();
+}
+
+/**
  * The row to tap in Instagram's music list for this song. `count` is how many rows are that song;
  * anything but exactly one means it cannot be picked safely. `seen` lists every song on screen.
  * @param {UiNode[]} nodes
@@ -329,11 +439,34 @@ export function findTrack(nodes, title, artist) {
   });
 
   const seen = rows.map((n) => n.desc.slice(prefixLower.length).trim());
-  const hits = rows.filter((n) => sameTrack(n.desc, title, artist) !== null);
+
+  let candidates = rows.filter((n) => exactTrack(n.desc, title, artist) !== null);
+  if (candidates.length === 0) {
+    candidates = rows.filter((n) => looseTrack(n.desc, title, artist) !== null);
+  }
+
+  const isExplicit = (/** @type {UiNode} */ n) => /,\s*explicit\b(?=(,\s*\d+:\d{2})?\s*$)/i.test(n.desc);
+  const sameSongKey = (/** @type {UiNode} */ n) =>
+    n.desc
+      .toLowerCase()
+      .replace(/,\s*explicit\b(?=(,\s*\d+:\d{2})?\s*$)/i, "")
+      .replace(/,\s*\d+:\d{2}\s*$/, "")
+      .trim();
+
+  if (candidates.length > 1) {
+    const keys = candidates.map(sameSongKey);
+    const allSame = keys.every((k) => k === keys[0]);
+    if (allSame) {
+      const nonExplicit = candidates.filter((n) => !isExplicit(n));
+      if (nonExplicit.length === 1) {
+        candidates = [nonExplicit[0]];
+      }
+    }
+  }
 
   return {
-    row: hits.length === 1 ? hits[0] : null,
-    count: hits.length,
+    row: candidates.length === 1 ? candidates[0] : null,
+    count: candidates.length,
     seen,
   };
 }

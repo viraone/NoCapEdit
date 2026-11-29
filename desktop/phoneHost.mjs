@@ -38,6 +38,7 @@ import {
   restoreSetting,
   screenSize,
   shellQuote,
+  songQuery,
   storyAgeMinutes,
   storyOwner,
   STORY_SLOTS,
@@ -799,7 +800,8 @@ const isTextSticker = (/** @type {import("./lib/phone.mjs").UiNode} */ n) => n.d
 // ---- A song from Instagram's own music list ---------------------------------------------------
 // Instagram silences well-known songs that are part of an uploaded video, so the song is added with
 // Instagram's Music button instead. Nothing here is guessed: the song is picked only when exactly one
-// row in the search results is that title by that artist, and the player bar then names the same song.
+// row in the search results is that title by that artist (of an explicit and clean pair, the clean one),
+// and the player bar then names the same song.
 
 /**
  * The song asked for: null for none, "half" when only the title or only the artist was given.
@@ -825,7 +827,8 @@ function wantedSong(raw) {
 async function pickSong(serial, want, mine) {
   const label = `"${want.title}" by ${want.artist}`;
   const no = (/** @type {string} */ why) => /** @type {const} */ ({ ok: false, why });
-  const query = typeable(`${want.title} ${want.artist}`).lines.join(" ").trim();
+  // Without "(feat. …)", which Instagram writes its own way, and short enough for its search box.
+  const query = typeable(songQuery(want.title, want.artist)).lines.join(" ").trim();
   if (!query) return no(`The phone cannot type ${label}, so no song was added.`);
   if (!(await waitFor(serial, { id: "row_search_edit_text" }, 15_000))) return no(`Instagram's music list did not open, so ${label} was not added.`);
   if (!(await typeChecked(serial, "row_search_edit_text", query))) return no(`The song's name did not type correctly into Instagram's music search, so ${label} was not added.`);
