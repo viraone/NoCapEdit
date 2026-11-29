@@ -13,6 +13,7 @@ import type { MomentEdit } from "@/lib/recap/momentEdits";
 import { DEFAULT_SHOT, hookAsk, trailerOrder, openingId } from "@/lib/recap/hook";
 import { loadSession, saveSession, recordTrailer } from "@/lib/recap/recapSession";
 import { END_CARD_SECONDS, fitEditsFor, fitMoments, loadPolish, savePolish, type PolishSettings } from "@/lib/recap/polish";
+import { currentOrder, moveId, orderedRanges } from "@/lib/recap/order";
 
 export function recapKey(projectId: string, clips: { id: string; inPoint: number; outPoint: number; speed?: number }[]): string {
   const parts = [projectId];
@@ -73,6 +74,10 @@ interface RecapState {
   /** The laugh the trailer should open with, or null to use the biggest added one. */
   opensWith: string | null;
   setOpensWith(id: string | null): void;
+  /** The user's own trailer order (laugh ids); empty means the automatic order. */
+  order: string[];
+  moveMoment(id: string, delta: -1 | 1): void;
+  resetOrder(): void;
   /** Words shown at the top of the trailer's first seconds. */
   hookWords: string;
   setHookWords(text: string): void;
@@ -180,8 +185,18 @@ export const useRecap = create<RecapState>((set, get) => ({
   },
   opensWith: null,
   setOpensWith: (id) => {
-    set({ opensWith: id });
+    const s = get();
+    const order = id && s.order.length ? [id, ...currentOrder(s.order, s.laughs ?? [], s.kept, s.opensWith).filter((other) => other !== id)] : s.order;
+    set({ opensWith: id, order });
   },
+  order: [],
+  moveMoment: (id, delta) => {
+    const s = get();
+    const next = moveId(currentOrder(s.order, s.laughs ?? [], s.kept, s.opensWith), id, delta);
+    // Whatever is first opens the trailer.
+    set({ order: next, opensWith: next[0] ?? null });
+  },
+  resetOrder: () => set({ order: [], opensWith: null }),
   hookWords: "",
   setHookWords: (text) => {
     set((s) => {
@@ -336,7 +351,10 @@ export const useRecap = create<RecapState>((set, get) => ({
       ? fitMoments(keptLaughs, cuts, project.cues ?? [], duration, polish.length, extra, openingId(laughs, kept, get().opensWith))
       : null;
     const ids = fit ? fit.ids : kept;
-    const ranges = trailerOrder(laughs, ids, fit ? { ...cuts, ...fit.edits } : edits, project.cues ?? [], duration, get().opensWith);
+    const custom = get().order;
+    const ranges = custom.length
+      ? orderedRanges(currentOrder(custom, laughs, ids, get().opensWith), laughs, fit ? { ...cuts, ...fit.edits } : edits, project.cues ?? [], duration)
+      : trailerOrder(laughs, ids, fit ? { ...cuts, ...fit.edits } : edits, project.cues ?? [], duration, get().opensWith);
 
     const controller = new AbortController();
     makeController = controller;
@@ -404,7 +422,7 @@ export const useRecap = create<RecapState>((set, get) => ({
 
     const previous = loadSession(project.id);
     const saved = loadRecap(project.id);
-    set({ key, job: { message: "Starting", progress: null }, error: null, laughs: null, kept: [], names: saved.names, closing: saved.closing ?? "Like and follow for the next show", trailerId: null, edits: {}, titles: {}, naming: null, namedBy: [], namingError: null, editingId: null, selectedPiece: null, history: [], opensWith: null, hookWords: saved.hookWords, shotSeconds: saved.shotSeconds, suggestion: null, suggesting: false, suggestError: null });
+    set({ key, job: { message: "Starting", progress: null }, error: null, laughs: null, kept: [], names: saved.names, closing: saved.closing ?? "Like and follow for the next show", trailerId: null, edits: {}, titles: {}, naming: null, namedBy: [], namingError: null, editingId: null, selectedPiece: null, history: [], opensWith: null, hookWords: saved.hookWords, shotSeconds: saved.shotSeconds, suggestion: null, suggesting: false, suggestError: null, order: [] });
 
     try {
       const laughs = await findLaughs({
@@ -424,6 +442,7 @@ export const useRecap = create<RecapState>((set, get) => ({
         kept: same ? same.kept.filter((id) => ids.has(id)) : [],
         edits: same ? Object.fromEntries(Object.entries(same.edits).filter(([id]) => ids.has(id))) : {},
         opensWith: same?.opensWith && ids.has(same.opensWith) ? same.opensWith : null,
+        order: same?.order?.filter((id) => ids.has(id)) ?? [],
       });
       void get().nameClips();
     } catch (e) {
@@ -460,7 +479,7 @@ export const useRecap = create<RecapState>((set, get) => ({
     if (!match && s.laughs && s.key.split("|")[0] === projectId) return;
     runId++;
     const saved = loadRecap(projectId);
-    set({ key: match ? match.key : "", laughs: match ? match.laughs : null, kept: match ? match.kept : [], edits: match ? match.edits : {}, opensWith: match ? match.opensWith : null, names: saved.names, closing: saved.closing ?? "Like and follow for the next show", hookWords: saved.hookWords, shotSeconds: saved.shotSeconds, titles: match ? matchTitles(match.laughs, saved.titles) : {}, error: null, trailerId: null, naming: null, namedBy: [], namingError: null, editingId: null, selectedPiece: null, history: [], suggestion: null, suggesting: false, suggestError: null });
+    set({ key: match ? match.key : "", laughs: match ? match.laughs : null, kept: match ? match.kept : [], edits: match ? match.edits : {}, opensWith: match ? match.opensWith : null, names: saved.names, closing: saved.closing ?? "Like and follow for the next show", hookWords: saved.hookWords, shotSeconds: saved.shotSeconds, titles: match ? matchTitles(match.laughs, saved.titles) : {}, error: null, trailerId: null, naming: null, namedBy: [], namingError: null, editingId: null, selectedPiece: null, history: [], suggestion: null, suggesting: false, suggestError: null, order: match?.order ?? [] });
   },
   titles: {},
   naming: null,
@@ -566,6 +585,6 @@ export const useRecap = create<RecapState>((set, get) => ({
 // Everything chosen is written down as it changes, so closing the app loses nothing.
 useRecap.subscribe((s, prev) => {
   if (!s.laughs || !s.key) return;
-  if (s.key === prev.key && s.laughs === prev.laughs && s.kept === prev.kept && s.edits === prev.edits && s.opensWith === prev.opensWith) return;
-  saveSession(s.key.split("|")[0], { key: s.key, laughs: s.laughs, kept: s.kept, edits: s.edits, opensWith: s.opensWith });
+  if (s.key === prev.key && s.laughs === prev.laughs && s.kept === prev.kept && s.edits === prev.edits && s.opensWith === prev.opensWith && s.order === prev.order) return;
+  saveSession(s.key.split("|")[0], { key: s.key, laughs: s.laughs, kept: s.kept, edits: s.edits, opensWith: s.opensWith, order: s.order });
 });

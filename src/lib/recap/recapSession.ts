@@ -7,6 +7,7 @@ export interface RecapSession {
   kept: string[];
   edits: Record<string, MomentEdit>;
   opensWith: string | null;
+  order?: string[];
 }
 
 export interface TrailerRecord {
@@ -91,7 +92,14 @@ export function parseSession(raw: string | null): RecapSession | null {
   const opensWith =
     typeof obj.opensWith === "string" && laughIds.has(obj.opensWith) ? obj.opensWith : null;
 
-  return { key: obj.key, laughs, kept, edits, opensWith };
+  let order: string[] = [];
+  if (Array.isArray(obj.order)) {
+    order = obj.order.filter((id): id is string => typeof id === "string" && laughIds.has(id));
+  }
+
+  const session: RecapSession = { key: obj.key, laughs, kept, edits, opensWith };
+  if (order.length) session.order = order;
+  return session;
 }
 
 export function loadSession(projectId: string): RecapSession | null {

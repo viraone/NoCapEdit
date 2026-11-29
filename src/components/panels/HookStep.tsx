@@ -1,10 +1,11 @@
 "use client";
-import { useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { ChevronDown, ChevronUp, Check } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useRecap, canSuggestHook } from "@/lib/recap/recapStore";
-import { openingId, SHOT_CHOICES } from "@/lib/recap/hook";
-import { setAt, type PerformerSet } from "@/lib/recap/performers";
+import { SHOT_CHOICES } from "@/lib/recap/hook";
+import { currentOrder } from "@/lib/recap/order";
+import { type PerformerSet } from "@/lib/recap/performers";
 import type { Laugh } from "@/lib/recap/findLaughs";
 import type { Cue } from "@/lib/recap/trailerRanges";
 
@@ -24,6 +25,7 @@ export function HookStep({ laughs, sets, cues }: HookStepProps) {
   const {
     kept,
     opensWith,
+    order,
     setOpensWith,
     hookWords,
     setHookWords,
@@ -34,25 +36,20 @@ export function HookStep({ laughs, sets, cues }: HookStepProps) {
     suggestError,
     suggestHook,
     opener,
-    names,
-    titles,
   } = useRecap();
   const [open, setOpen] = useState(false);
+  const answerRef = useRef<HTMLDivElement>(null);
+  // The answer can land below what is on screen: bring it into view.
+  useEffect(() => {
+    if (open && (suggestion || suggestError)) answerRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [open, suggestion, suggestError]);
 
   // The panel only gets here after the user pressed Find, so this is already the browser.
   const desktop = typeof window !== "undefined" && canSuggestHook();
   const hasCues = cues.length > 0;
 
-  const opening = openingId(laughs, kept, opensWith);
-  const openRank = rankOf(laughs, opening);
-  const openLaugh = openRank > 0 ? laughs[openRank - 1] : null;
-  const openSet = openLaugh ? setAt(sets, openLaugh.start) : -1;
-  const openPerformer = openLaugh && openSet >= 0 ? (names[openSet] ?? sets[openSet].name) : "";
-  const openTitle = openLaugh ? titles[openLaugh.id] || openPerformer || "Laugh" : "";
-
-  // Short enough to fit the button: a cut-off summary says nothing.
-  const shotText = shotSeconds === 0 ? "no shot" : `${shotSeconds} s shot`;
-  const summary = `#${openRank || 1} first · ${shotText}${hookWords.trim() ? " · words" : ""}`;
+  const words = hookWords.trim();
+  const summary = `${shotSeconds === 0 ? "No venue shot" : `Venue shot ${shotSeconds} s`} · ${words ? `Says: “${words}”` : "No words"}`;
 
   const suggestedRank = suggestion ? rankOf(laughs, suggestion.openId) : 0;
   const suggestedLaugh =
@@ -61,26 +58,27 @@ export function HookStep({ laughs, sets, cues }: HookStepProps) {
       : null;
 
   return (
-    <div className="flex min-h-0 flex-col gap-2" data-recap-hook>
+    <div className="flex flex-col gap-2" data-recap-hook>
       <button
         type="button"
         data-recap-hook-toggle
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="flex h-[40px] w-full shrink-0 items-center justify-between gap-2 rounded-[10px] border border-sys-gray4 bg-sys-gray5 px-3 text-[15px] font-semibold text-white"
+        className="flex w-full shrink-0 items-center gap-3 rounded-[10px] border border-sys-gray4 bg-sys-gray5 px-3 py-2 text-left text-white"
       >
-        <span className="min-w-0 flex-1 truncate text-left">Hook: {summary}</span>
-        {open ? <ChevronUp size={16} className="shrink-0" /> : <ChevronDown size={16} className="shrink-0" />}
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold">Opening: the first seconds</span>
+          <span className="block break-words text-[14px] text-label-2">{summary}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-1 text-[14px] font-semibold text-sys-blue">
+          {open ? "Close" : "Change"}
+          {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+        </span>
       </button>
 
       {open && (
-        <div className="min-h-0 space-y-3 overflow-y-auto rounded-[10px] border border-sys-gray4 bg-sys-gray5/60 p-3">
-          <div className="space-y-1">
-            <p className="text-[15px] text-white">
-              Opens with <span className="font-semibold">#{openRank || 1} — {openTitle || "Laugh"}</span>
-            </p>
-            <p className="text-[14px] text-label-2">Change it with “Open with this” on a card.</p>
-          </div>
+        <div className="space-y-3 rounded-[10px] border border-sys-gray4 bg-sys-gray5/60 p-3">
+          <p className="text-[14px] text-label-2">Number 1 in Trailer order plays first.</p>
 
           <div className="space-y-1.5">
             <p className="text-[15px] font-semibold text-white">Venue shot at the start</p>
@@ -125,51 +123,55 @@ export function HookStep({ laughs, sets, cues }: HookStepProps) {
                   onClick={() => void suggestHook()}
                   disabled={suggesting || !hasCues}
                 >
-                  {suggesting ? "Asking…" : "Suggest with DeepSeek"}
+                  {suggesting ? "Asking DeepSeek… a few seconds" : "Suggest with DeepSeek"}
                 </Button>
+                <div ref={answerRef} aria-live="polite" className="space-y-2">
+                  {suggestError && <p className="rf-read-note rf-error">{suggestError}</p>}
+                  {suggestion && (
+                    <div className="space-y-2" data-recap-hook-suggestions>
+                      <p className="flex items-center gap-2 text-[15px] font-semibold text-white" data-recap-hook-status>
+                        <Check size={16} className="shrink-0" />
+                        {suggestion.by === "Mac Studio" ? "The Mac Studio" : "DeepSeek"} suggested {suggestion.lines.length} {suggestion.lines.length === 1 ? "line" : "lines"}. Tap one to use it.
+                      </p>
+                      {suggestion.lines.map((line) => (
+                        <Button
+                          key={line}
+                          variant={words === line ? "primary" : "outline"}
+                          size="bar"
+                          className="!h-auto min-h-[40px] w-full py-2"
+                          data-recap-hook-line
+                          aria-pressed={words === line}
+                          onClick={() => setHookWords(line)}
+                        >
+                          {words === line && <Check size={16} className="shrink-0" />}
+                          <span className="w-full min-w-0 whitespace-normal break-words text-[15px]">{line}</span>
+                        </Button>
+                      ))}
+                      {suggestedLaugh && (
+                        <div className="space-y-1.5">
+                          <p className="text-[15px] text-white">
+                            Suggested opening: #{suggestedRank}
+                            {suggestion.why ? ` — ${suggestion.why}` : ""}
+                          </p>
+                          <Button
+                            variant="secondary"
+                            size="bar"
+                            className="w-full"
+                            data-recap-hook-use-open
+                            onClick={() => setOpensWith(suggestedLaugh.id)}
+                          >
+                            {currentOrder(order, laughs, kept, opensWith)[0] === suggestedLaugh.id ? "✓ That moment plays first" : "Put that moment first"}
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
                 <p className="text-[14px] text-label-2">Sends the words of your added moments to DeepSeek.</p>
                 {!hasCues && <p className="text-[14px] text-label-2">Add captions in Subtitles first.</p>}
               </>
             )}
-            {suggestError && <p className="rf-read-note rf-error">{suggestError}</p>}
           </div>
-
-          {suggestion && (
-            <div className="space-y-2" data-recap-hook-suggestions>
-              {suggestion.lines.map((line) => (
-                <Button
-                  key={line}
-                  variant="outline"
-                  size="bar"
-                  className="!h-auto min-h-[40px] w-full py-2"
-                  data-recap-hook-line
-                  onClick={() => setHookWords(line)}
-                >
-                  <span className="w-full min-w-0 whitespace-normal break-words text-[15px]">{line}</span>
-                </Button>
-              ))}
-              {suggestedLaugh && (
-                <div className="space-y-1.5">
-                  <p className="text-[15px] text-white">
-                    Suggested opening: #{suggestedRank}
-                    {suggestion.why ? ` — ${suggestion.why}` : ""}
-                  </p>
-                  <Button
-                    variant="secondary"
-                    size="bar"
-                    className="w-full"
-                    data-recap-hook-use-open
-                    onClick={() => setOpensWith(suggestedLaugh.id)}
-                  >
-                    Open with that one
-                  </Button>
-                </div>
-              )}
-              <p className="text-[14px] text-label-2">
-                Suggested by {suggestion.by === "Mac Studio" ? "the Mac Studio" : "DeepSeek"}
-              </p>
-            </div>
-          )}
         </div>
       )}
     </div>
