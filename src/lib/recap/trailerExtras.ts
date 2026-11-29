@@ -27,28 +27,37 @@ export async function musicTrackFile(song: Blob, seconds: number, loud: Span[]):
   return new File([encodeStereoWav(l, r, buffer.sampleRate)], "trailer-music.wav", { type: "audio/wav" });
 }
 
-export async function endCardPicture(width: number, height: number): Promise<File> {
+export async function endCardPicture(width: number, height: number, photo?: Blob): Promise<File> {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas context unavailable");
 
-  const gradient = ctx.createLinearGradient(0, 0, 0, height);
-  gradient.addColorStop(0, "#2a0a3d");
-  gradient.addColorStop(0.55, "#12061f");
-  gradient.addColorStop(1, "#3a0b16");
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, width, height);
+  if (photo) {
+    const bmp = await createImageBitmap(photo);
+    const k = Math.max(width / bmp.width, height / bmp.height);
+    ctx.drawImage(bmp, (width - bmp.width * k) / 2, (height - bmp.height * k) / 2, bmp.width * k, bmp.height * k);
+    bmp.close();
+    ctx.fillStyle = "rgba(0,0,0,0.6)";
+    ctx.fillRect(0, 0, width, height);
+  } else {
+    const gradient = ctx.createLinearGradient(0, 0, 0, height);
+    gradient.addColorStop(0, "#2a0a3d");
+    gradient.addColorStop(0.55, "#12061f");
+    gradient.addColorStop(1, "#3a0b16");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, width, height);
 
-  const cx = width / 2;
-  const cy = height * 0.45;
-  const radius = width * 0.8;
-  const radial = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-  radial.addColorStop(0, "rgba(236,72,153,0.28)");
-  radial.addColorStop(1, "rgba(236,72,153,0)");
-  ctx.fillStyle = radial;
-  ctx.fillRect(0, 0, width, height);
+    const cx = width / 2;
+    const cy = height * 0.45;
+    const radius = width * 0.8;
+    const radial = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+    radial.addColorStop(0, "rgba(236,72,153,0.28)");
+    radial.addColorStop(1, "rgba(236,72,153,0)");
+    ctx.fillStyle = radial;
+    ctx.fillRect(0, 0, width, height);
+  }
 
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((b) => {

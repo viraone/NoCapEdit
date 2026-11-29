@@ -17,14 +17,21 @@ export interface SavedSong {
   blob: Blob;
 }
 
+export interface SavedPhoto {
+  name: string;
+  blob: Blob;
+}
+
 interface RecapDB extends DBSchema {
-  opener: { key: string; value: Opener | SavedSong };
+  opener: { key: string; value: Opener | SavedSong | SavedPhoto[] | SavedPhoto };
 }
 
 const DB_NAME = "nocap-recap";
 const STORE = "opener";
 const KEY = "current";
 const MUSIC_KEY = "music";
+const PHOTOS_KEY = "photos";
+const END_PHOTO_KEY = "endPhoto";
 
 let dbPromise: Promise<IDBPDatabase<RecapDB>> | null = null;
 
@@ -59,8 +66,8 @@ export async function loadOpener(): Promise<Opener | null> {
   try {
     const db = await recapDb();
     const value = await db.get(STORE, KEY);
-    if (!value || typeof value !== "object") return null;
-    if (typeof value.name !== "string" || typeof (value as Opener).seconds !== "number" || !(value.blob instanceof Blob)) return null;
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    if (typeof (value as Opener).name !== "string" || typeof (value as Opener).seconds !== "number" || !((value as Opener).blob instanceof Blob)) return null;
     return value as Opener;
   } catch {
     return null;
@@ -90,8 +97,8 @@ export async function loadSong(): Promise<SavedSong | null> {
   try {
     const db = await recapDb();
     const value = await db.get(STORE, MUSIC_KEY);
-    if (!value || typeof value !== "object") return null;
-    if (typeof value.name !== "string" || !(value.blob instanceof Blob)) return null;
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    if (typeof (value as SavedSong).name !== "string" || !((value as SavedSong).blob instanceof Blob)) return null;
     return value as SavedSong;
   } catch {
     return null;
@@ -105,6 +112,57 @@ export async function clearSong(): Promise<void> {
     await db.delete(STORE, MUSIC_KEY);
   } catch {
     /* nothing stored, or no database to reach */
+  }
+}
+
+/** Saves opening photos, replacing any earlier ones. */
+export async function savePhotos(photos: SavedPhoto[]): Promise<void> {
+  if (!hasIndexedDb()) throw new Error("This browser cannot keep photos.");
+  const db = await recapDb();
+  await db.put(STORE, photos, PHOTOS_KEY);
+}
+
+/** The saved opening photos, or [] when none are saved or they can't be read back. */
+export async function loadPhotos(): Promise<SavedPhoto[]> {
+  if (!hasIndexedDb()) return [];
+  try {
+    const db = await recapDb();
+    const value = await db.get(STORE, PHOTOS_KEY);
+    if (!Array.isArray(value)) return [];
+    return value.filter(
+      (item): item is SavedPhoto =>
+        !!item &&
+        typeof item === "object" &&
+        typeof (item as SavedPhoto).name === "string" &&
+        (item as SavedPhoto).blob instanceof Blob,
+    );
+  } catch {
+    return [];
+  }
+}
+
+/** Saves one end photo, or deletes it if null. */
+export async function saveEndPhoto(photo: SavedPhoto | null): Promise<void> {
+  if (!hasIndexedDb()) throw new Error("This browser cannot keep photos.");
+  const db = await recapDb();
+  if (photo === null) {
+    await db.delete(STORE, END_PHOTO_KEY);
+  } else {
+    await db.put(STORE, photo, END_PHOTO_KEY);
+  }
+}
+
+/** The saved end photo, or null when none is saved or it can't be read back. */
+export async function loadEndPhoto(): Promise<SavedPhoto | null> {
+  if (!hasIndexedDb()) return null;
+  try {
+    const db = await recapDb();
+    const value = await db.get(STORE, END_PHOTO_KEY);
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    if (typeof (value as SavedPhoto).name !== "string" || !((value as SavedPhoto).blob instanceof Blob)) return null;
+    return value as SavedPhoto;
+  } catch {
+    return null;
   }
 }
 

@@ -134,7 +134,7 @@ describe("endCardOverlays", () => {
     expect(out).toHaveLength(2);
     expect(out[0].text).toBe("Headline");
     expect(out[1].text).toBe("Details");
-    expect(out[1].y).toBe(0.58);
+    expect(out[1].y).toBe(0.64);
     expect(out[1].fontSize).toBe(0.042);
     expect(out[1].color).toBe("#fde047");
   });

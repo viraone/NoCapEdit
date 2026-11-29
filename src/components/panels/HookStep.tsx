@@ -8,6 +8,7 @@ import { currentOrder } from "@/lib/recap/order";
 import { type PerformerSet } from "@/lib/recap/performers";
 import type { Laugh } from "@/lib/recap/findLaughs";
 import type { Cue } from "@/lib/recap/trailerRanges";
+import { OpeningPhotos } from "./PhotoBoxes";
 
 export interface HookStepProps {
   laughs: Laugh[];
@@ -21,7 +22,7 @@ function rankOf(laughs: Laugh[], id: string | null): number {
   return index < 0 ? 0 : index + 1;
 }
 
-export function HookStep({ laughs, sets, cues }: HookStepProps) {
+export function HookStep({ laughs, cues }: HookStepProps) {
   const {
     kept,
     opensWith,
@@ -37,6 +38,7 @@ export function HookStep({ laughs, sets, cues }: HookStepProps) {
     suggestHook,
     opener,
   } = useRecap();
+  const photoCount = useRecap((s) => s.photos.length);
   const [open, setOpen] = useState(false);
   const answerRef = useRef<HTMLDivElement>(null);
   // The answer can land below what is on screen: bring it into view.
@@ -44,12 +46,16 @@ export function HookStep({ laughs, sets, cues }: HookStepProps) {
     if (open && (suggestion || suggestError)) answerRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [open, suggestion, suggestError]);
 
+  useEffect(() => {
+    void useRecap.getState().loadPhotos();
+  }, []);
+
   // The panel only gets here after the user pressed Find, so this is already the browser.
   const desktop = typeof window !== "undefined" && canSuggestHook();
   const hasCues = cues.length > 0;
 
   const words = hookWords.trim();
-  const summary = `${shotSeconds === 0 ? "No venue shot" : `Venue shot ${shotSeconds} s`} · ${words ? `Says: “${words}”` : "No words"}`;
+  const summary = `${shotSeconds === 0 ? "No venue shot" : `Venue shot ${shotSeconds} s`}${photoCount ? ` · ${photoCount} photo${photoCount === 1 ? "" : "s"}` : ""} · ${words ? `Says: “${words}”` : "No words"}`;
 
   const suggestedRank = suggestion ? rankOf(laughs, suggestion.openId) : 0;
   const suggestedLaugh =
@@ -99,6 +105,8 @@ export function HookStep({ laughs, sets, cues }: HookStepProps) {
             </div>
             {!opener && <p className="text-[14px] text-label-2">Add one under Closing line and opening shot.</p>}
           </div>
+
+          <OpeningPhotos />
 
           <div className="space-y-1.5">
             <label htmlFor="recap-hook-words" className="block text-[15px] font-semibold text-white">

@@ -130,7 +130,7 @@ export function endCardOverlays(start: number, end: number, headline: string, de
       color: "#fde047",
       background: null,
       x: 0.5,
-      y: 0.58,
+      y: 0.64,
       fontSize: 0.042,
       maxWidth: 0.85,
       bold: true,

@@ -12,6 +12,7 @@ import { cuesForRange } from "@/lib/edit/reelMaker";
 import { END_CARD_SECONDS, punchTime } from "@/lib/recap/polish";
 import { evenGains } from "@/lib/recap/audioPolish";
 import { clipLevel, endCardPicture, musicTrackFile } from "@/lib/recap/trailerExtras";
+import { PHOTO_SECONDS, panFor } from "@/lib/recap/photos";
 import { trailerRanges, type Range } from "./trailerRanges";
 import { cutEach } from "./cutPieces";
 import { endCardOverlays, oneWordCues, trailerOverlays } from "./trailerDressing";
@@ -41,6 +42,10 @@ export interface TrailerOptions {
   opener?: Blob;
   /** Seconds of the opener to show from its start; 0 shows no opening shot at all. */
   openerSeconds?: number;
+  /** Photos shown after the opening shot, each moving slowly. */
+  openingPhotos?: Blob[];
+  /** A photo behind the end card. */
+  endPhoto?: Blob;
   /** Words shown near the top of the picture for the first three seconds. */
   hookWords?: string;
   ranges?: { start: number; end: number }[];
@@ -130,11 +135,25 @@ async function makeTrailerInner(o: TrailerOptions): Promise<VideoProject> {
     // Everything after the opener starts this much later.
     const openerLength = openerClip ? Math.max(0, openerClip.outPoint - openerClip.inPoint) : 0;
 
+    const frameSize = getFormat(trailer.formatId);
+    const photoClips: Clip[] = [];
+    for (const [i, photo] of (o.openingPhotos ?? []).entries()) {
+      if (signal?.aborted) throw abortError();
+      onProgress?.("Adding your photos", null);
+      const file = new File([photo], `photo-${i + 1}.jpg`, { type: photo.type || "image/jpeg" });
+      const stillFile = await imageToStillVideo(file, { seconds: PHOTO_SECONDS });
+      const made = await importVideo(stillFile, trailer.id, (m) => onProgress?.(m, null), undefined, true);
+      const keyframes = panFor(made.clip.width, made.clip.height, frameSize.width, frameSize.height, PHOTO_SECONDS);
+      photoClips.push({ ...made.clip, still: true, reframe: { keyframes, label: "Photo pan" } });
+    }
+    // The moments start after the opening shot and the photos.
+    const openingLength = openerLength + photoClips.reduce((sum, c) => sum + (c.outPoint - c.inPoint), 0);
+
     const clips: Clip[] = [];
     const clipBlobs: Blob[] = [];
     const places: number[] = [];
     const madeRanges: Range[] = [];
-    let place = openerLength;
+    let place = openingLength;
 
     for (let i = 0; i < pieces.length; i++) {
       const { shownIn, shown } = rangeLayouts[i];
@@ -198,7 +217,7 @@ async function makeTrailerInner(o: TrailerOptions): Promise<VideoProject> {
       if (signal?.aborted) throw abortError();
     }
 
-    trailer.clips = openerClip ? [openerClip, ...clips] : clips;
+    trailer.clips = [...(openerClip ? [openerClip] : []), ...photoClips, ...clips];
     const cues: CaptionCue[] = [];
     for (let i = 0; i < madeRanges.length; i++) {
       const range = madeRanges[i];
@@ -226,7 +245,7 @@ async function makeTrailerInner(o: TrailerOptions): Promise<VideoProject> {
     let total = place;
     if (o.polish?.endCard) {
       onProgress?.("Making the end card", null);
-      const picture = await endCardPicture(frame.width, frame.height);
+      const picture = await endCardPicture(frame.width, frame.height, o.endPhoto);
       const stillFile = await imageToStillVideo(picture, { seconds: END_CARD_SECONDS });
       const made = await importVideo(stillFile, trailer.id, (m) => onProgress?.(m, null), undefined, true);
       const endClip: Clip = { ...made.clip, still: true };
@@ -258,7 +277,7 @@ async function makeTrailerInner(o: TrailerOptions): Promise<VideoProject> {
       onProgress?.("Adding the music", null);
       // Up during the opening shot and the end card (or the last moment's tail), low under talking.
       const loud = [
-        ...(openerLength > 0 ? [{ start: 0, end: openerLength }] : []),
+        ...(openingLength > 0 ? [{ start: 0, end: openingLength }] : []),
         { start: o.polish.endCard ? place : Math.max(0, total - 1.5), end: total },
       ];
       const track = await musicTrackFile(o.polish.music, total, loud);

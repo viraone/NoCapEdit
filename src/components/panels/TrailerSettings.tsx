@@ -4,9 +4,11 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useRecap } from "@/lib/recap/recapStore";
 import { LENGTH_CHOICES, fitEditsFor, fitMoments, ownCutIds, END_CARD_SECONDS } from "@/lib/recap/polish";
+import { PHOTO_SECONDS } from "@/lib/recap/photos";
 import type { MomentEdit } from "@/lib/recap/momentEdits";
 import type { Cue } from "@/lib/recap/trailerRanges";
 import type { Laugh } from "@/lib/recap/findLaughs";
+import { EndPhoto } from "./PhotoBoxes";
 
 export function TrailerSettings() {
   const [open, setOpen] = useState(false);
@@ -117,6 +119,7 @@ export function TrailerSettings() {
                 className="h-[40px] w-full rounded-[10px] border border-sys-gray4 bg-sys-gray5 px-3 text-[15px] text-white placeholder:text-label-2"
               />
               <p className="text-[14px] text-label-2">The closing line is its headline.</p>
+              <EndPhoto />
             </div>
           )}
 
@@ -182,6 +185,7 @@ export function TrailerCount({
   const setPolish = useRecap((s) => s.setPolish);
   const shotSeconds = useRecap((s) => s.shotSeconds);
   const opener = useRecap((s) => s.opener);
+  const photos = useRecap((s) => s.photos);
 
   if (kept.length === 0) {
     return (
@@ -191,7 +195,7 @@ export function TrailerCount({
     );
   }
 
-  const extra = (opener && shotSeconds > 0 ? shotSeconds : 0) + (polish.endCard ? END_CARD_SECONDS : 0);
+  const extra = (opener && shotSeconds > 0 ? shotSeconds : 0) + photos.length * PHOTO_SECONDS + (polish.endCard ? END_CARD_SECONDS : 0);
   const fit =
     polish.length > 0
       ? fitMoments(kept, fitEditsFor(polish, edits), cues, duration, polish.length, extra, openingMoment)

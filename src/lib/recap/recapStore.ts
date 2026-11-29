@@ -7,7 +7,8 @@ import { layoutClips } from "@/lib/models/timeline";
 import { loadRecap, saveHook, saveRecap, saveTitles } from "@/lib/recap/recapNames";
 import { batches, isCleanTitle, matchTitles, momentText, titleKey } from "@/lib/recap/clipTitles";
 import { cutPieces } from "@/lib/recap/cutPieces";
-import { clearOpener, loadOpener as loadSavedOpener, parseClock, saveOpener, type Opener, clearSong, loadSong as loadSavedSong, saveSong, type SavedSong } from "@/lib/recap/opener";
+import { clearOpener, loadOpener as loadSavedOpener, parseClock, saveOpener, type Opener, clearSong, loadSong as loadSavedSong, saveSong, type SavedSong, loadPhotos as loadSavedPhotos, savePhotos, loadEndPhoto, saveEndPhoto, type SavedPhoto } from "@/lib/recap/opener";
+import { PHOTO_SECONDS, MAX_PHOTOS } from "@/lib/recap/photos";
 import { whileBusy } from "@/lib/utils/busy";
 import type { MomentEdit } from "@/lib/recap/momentEdits";
 import { DEFAULT_SHOT, hookAsk, trailerOrder, openingId } from "@/lib/recap/hook";
@@ -105,6 +106,14 @@ interface RecapState {
   loadSong(): Promise<void>;
   addSong(file: File): Promise<void>;
   removeSong(): Promise<void>;
+  /** Photos shown after the opening shot, and one behind the end card. Kept for every project. */
+  photos: SavedPhoto[];
+  endPhoto: SavedPhoto | null;
+  photoError: string | null;
+  loadPhotos(): Promise<void>;
+  addPhotos(files: File[]): Promise<void>;
+  removePhoto(index: number): Promise<void>;
+  setEndPhoto(file: File | null): Promise<void>;
   making: { message: string; progress: number | null } | null;
   trailerId: string | null;
   make(): Promise<void>;
@@ -321,6 +330,35 @@ export const useRecap = create<RecapState>((set, get) => ({
     await clearSong();
     set({ song: null, songError: null });
   },
+  photos: [],
+  endPhoto: null,
+  photoError: null,
+  loadPhotos: async () => {
+    set({ photos: await loadSavedPhotos(), endPhoto: await loadEndPhoto() });
+  },
+  addPhotos: async (files) => {
+    const photos = [...get().photos, ...files.map((f) => ({ name: f.name, blob: f as Blob }))].slice(0, MAX_PHOTOS);
+    try {
+      await savePhotos(photos);
+      set({ photos, photoError: null });
+    } catch (e) {
+      set({ photoError: e instanceof Error ? e.message : String(e) });
+    }
+  },
+  removePhoto: async (index) => {
+    const photos = get().photos.filter((_, i) => i !== index);
+    await savePhotos(photos);
+    set({ photos, photoError: null });
+  },
+  setEndPhoto: async (file) => {
+    const endPhoto = file ? { name: file.name, blob: file as Blob } : null;
+    try {
+      await saveEndPhoto(endPhoto);
+      set({ endPhoto, photoError: null });
+    } catch (e) {
+      set({ photoError: e instanceof Error ? e.message : String(e) });
+    }
+  },
   making: null,
   trailerId: null,
   make: async () => {
@@ -345,7 +383,9 @@ export const useRecap = create<RecapState>((set, get) => ({
     const song = get().song;
     // The user's own cuts are only set aside when asked; they are never deleted.
     const cuts = fitEditsFor(polish, edits);
-    const extra = (opener && shotSeconds > 0 ? shotSeconds : 0) + (polish.endCard ? END_CARD_SECONDS : 0);
+    const photos = get().photos;
+    const endPhoto = get().endPhoto;
+    const extra = (opener && shotSeconds > 0 ? shotSeconds : 0) + photos.length * PHOTO_SECONDS + (polish.endCard ? END_CARD_SECONDS : 0);
     // A chosen length trims the moments, and drops the weakest when they cannot all fit.
     const fit = polish.length > 0
       ? fitMoments(keptLaughs, cuts, project.cues ?? [], duration, polish.length, extra, openingId(laughs, kept, get().opensWith))
@@ -380,6 +420,8 @@ export const useRecap = create<RecapState>((set, get) => ({
         opener: opener?.blob,
         openerSeconds: shotSeconds,
         hookWords,
+        openingPhotos: photos.map((p) => p.blob),
+        endPhoto: endPhoto?.blob,
         polish: {
           punchy: polish.punchy,
           evenVolume: polish.evenVolume,
