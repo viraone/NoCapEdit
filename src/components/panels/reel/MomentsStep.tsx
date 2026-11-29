@@ -65,7 +65,7 @@ export function MomentsStep({ onNext }: { onNext: () => void }) {
   return (
     <div className="space-y-2">
       <p className="text-[16px] font-semibold text-white">Your moments</p>
-      <p className="text-[13px] text-white/60">Tap one to adjust. Drag to reorder.</p>
+      <p className="text-[13px] text-white/60">{laughs?.length === 0 ? "No laughs were found in this video." : "Tap one to adjust. Drag to reorder."}</p>
       {ids.map((id, idx) => {
         const l = (laughs ?? []).find((x) => x.id === id);
         if (!l) return null;
@@ -121,7 +121,7 @@ export function MomentsStep({ onNext }: { onNext: () => void }) {
       <button type="button" data-recap-find onClick={run} className="text-[13px] font-semibold text-sys-teal underline">Find the laughs again</button>
       <div data-reel-bar className="sticky bottom-0 z-10 space-y-2 border-t border-white/15 bg-sys-gray6 pb-1 pt-2">
         <div className="flex items-center gap-2">
-          <span data-reel-total className="flex-1 text-[14px] text-white">{ids.length} moments, {Math.round(total)} seconds</span>
+          <span data-reel-total className="flex-1 text-[14px] text-white">{ids.length} moment{ids.length === 1 ? "" : "s"}, {Math.round(total)} second{Math.round(total) === 1 ? "" : "s"}</span>
           <button
             type="button"
             data-reel-fit

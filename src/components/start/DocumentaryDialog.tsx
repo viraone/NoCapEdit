@@ -240,7 +240,7 @@ export function DocumentaryDialog({ link, pasted = null, onClose, onOpenProject 
               <h3 id="doc-transcript-title" className="text-base font-semibold text-white [overflow-wrap:anywhere]">
                 {transcript.title}
               </h3>
-              <span className="text-xs text-label-3">{transcript.cues.length} caption lines</span>
+              <span className="text-xs text-label-3">{transcript.cues.length} caption line{transcript.cues.length === 1 ? "" : "s"}</span>
             </div>
             <div className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded-xl border border-sys-gray4 bg-sys-gray5/50 p-3 text-[13px] leading-relaxed text-label-1" tabIndex={0} aria-label="Transcript text" data-documentary-text>
               {text}

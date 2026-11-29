@@ -126,8 +126,8 @@ export function EditorNotes() {
     <>
       {/* Hidden, not unmounted, so closing the column keeps a half-typed note. */}
       <aside className={open ? "flex w-[18rem] shrink-0 flex-col" : "hidden"} data-editor-notes>
-        <section className="flex h-full min-h-0 flex-col rounded-xl border border-sys-gray4 bg-sys-gray5/40" aria-label="Notes">
-          <h4 className="flex items-center gap-2 border-b border-sys-gray4 px-3 py-2 text-[13px] font-semibold text-white">
+        <section className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-sys-gray4 bg-sys-gray5/40" aria-label="Notes">
+          <h4 className="flex shrink-0 items-center gap-2 border-b border-sys-gray4 px-3 py-2 text-[13px] font-semibold text-white">
             <NotebookPen size={15} aria-hidden /> Notes
             <span className="ml-auto flex items-center gap-1">
               {sheetUrl && (
@@ -150,7 +150,8 @@ export function EditorNotes() {
           </h4>
 
           {setup && (
-            <div className="space-y-2 border-b border-sys-gray4 px-3 py-3 text-[12px] text-label-2" data-editor-notes-setup>
+            // A short window scrolls the setup steps instead of pushing the note box out over the timeline.
+            <div className="min-h-0 space-y-2 overflow-y-auto border-b border-sys-gray4 px-3 py-3 text-[12px] text-label-2" data-editor-notes-setup>
               <p className="font-semibold text-white">{url ? "Connected to your Google Sheet" : "Connect your Google Sheet"}</p>
               <ol className="list-decimal space-y-1 pl-5">
                 <li>Open the sheet in Google Sheets, then Extensions, Apps Script.</li>
@@ -209,7 +210,7 @@ export function EditorNotes() {
               e.preventDefault();
               void add();
             }}
-            className="space-y-1.5 border-t border-sys-gray4 px-3 py-3"
+            className="shrink-0 space-y-1.5 border-t border-sys-gray4 px-3 py-3"
           >
             {waiting > 0 && url && (
               <p className="text-[11px] text-label-3">

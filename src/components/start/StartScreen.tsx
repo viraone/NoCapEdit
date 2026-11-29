@@ -78,6 +78,7 @@ export function StartScreen() {
 
   const backup = async (p: VideoProject) => {
     setError(null);
+    setNotice(null);
     const name = `${safeFilename(p.name)}.nocap`;
     try {
       const sink = (await requestDiskSink(name).catch(() => null)) ?? createBlobSink(name, "application/zip");
@@ -94,6 +95,7 @@ export function StartScreen() {
 
   const restore = async (file: File) => {
     setError(null);
+    setNotice(null);
     try {
       const id = await importBackup(file, setBusy);
       setBusy(null);
@@ -107,6 +109,7 @@ export function StartScreen() {
 
   const backupAll = async () => {
     setError(null);
+    setNotice(null);
     if (!supportsBackupFolder()) {
       setError("Back up all needs Chrome or Edge on a computer. In this browser, back up each project with its own Backup button.");
       return;
@@ -196,6 +199,7 @@ export function StartScreen() {
 
   const quickImport = async (files: File[]) => {
     setError(null);
+    setNotice(null);
     const first = files[0];
     // A flyer or poster becomes an Instagram post: 4:5 frame, whole image visible.
     const stillFirst = isImageFile(first);
@@ -221,6 +225,8 @@ export function StartScreen() {
       openProject(project.id);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      // Nothing came in (a broken or non-video file): leave no empty "0 clips" project behind.
+      if (!project.clips.length) await deleteProject(project.id);
       setBusy(null);
       refresh();
     }
@@ -430,14 +436,6 @@ export function StartScreen() {
           <div className="min-w-0 flex-1 text-left">
             <p className="text-base font-semibold text-white">Drop a recording or a flyer here to start a new reel</p>
             <p className="text-[13px] text-label-3">MP4, MOV or WebM, or an image, which becomes a {STILL_SECONDS} s Instagram post. Files never leave this device.</p>
-            {busy && (
-              <div className="mt-2 max-w-sm">
-                <ProgressBar value={null} className="h-1.5" />
-                <p className="mt-1 text-xs text-label-2">{busy}</p>
-              </div>
-            )}
-            {error && <p className="mt-1 text-[13px] text-sys-red">{error}</p>}
-            {notice && <p className="mt-1 text-[13px] text-label-2" role="status">{notice}</p>}
           </div>
         </FileDrop>
         <p className="flex flex-wrap items-center gap-x-5 gap-y-1 px-1 text-[13px] text-label-3">
@@ -460,10 +458,38 @@ export function StartScreen() {
         Projects, clips and models are stored in this browser only. Clearing site data removes them.
       </footer>
 
+      {(busy || error || notice) && (
+        <div data-start-status className="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-xl items-start gap-3 rounded-2xl border border-sys-gray3 bg-sys-gray5 px-4 py-3 shadow-2xl">
+          <div className="min-w-0 flex-1">
+            {busy && (
+              <div>
+                <ProgressBar value={null} className="h-1.5" />
+                <p className="mt-1 text-xs text-label-2">{busy}</p>
+              </div>
+            )}
+            {error && <p className="text-[13px] text-sys-red [overflow-wrap:anywhere]" role="alert">{error}</p>}
+            {notice && <p className="text-[13px] text-label-2" role="status">{notice}</p>}
+          </div>
+          {!busy && (
+            <button
+              type="button"
+              aria-label="Dismiss"
+              className="shrink-0 rounded-lg p-1 text-label-3 hover:bg-sys-gray4 hover:text-white"
+              onClick={() => {
+                setError(null);
+                setNotice(null);
+              }}
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+      )}
+
       <Modal open={newOpen} onClose={() => setNewOpen(false)} title="New project">
         <div className="space-y-4">
           <Field label="Name">
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Untitled reel" />
+            <Input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && void createNew()} placeholder="Untitled reel" />
           </Field>
           <Field label="Frame format">
             <div className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto pr-1">
