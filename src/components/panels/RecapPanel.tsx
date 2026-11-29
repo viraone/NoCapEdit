@@ -19,6 +19,8 @@ import { formatTime as formatExact } from "@/lib/utils/time";
 import type { Laugh } from "@/lib/recap/findLaughs";
 import { MomentEditor } from "./MomentEditor";
 import { HookStep } from "./HookStep";
+import { loadSession } from "@/lib/recap/recapSession";
+import { useRecapHome, TrailerHome, SavedTrailers } from "./RecapSaved";
 
 function formatTime(seconds: number): string {
   const s = Math.floor(seconds);
@@ -43,7 +45,7 @@ function StepHeading({ n, title }: { n: number; title: string }) {
 export function RecapPanel() {
   const project = useProject();
   const router = useRouter();
-  const { key, laughs, job, error, run, cancel, kept, toggleKeep, making, trailerId, make, cancelMake, names, setName, closing, setClosing, keepOnly, opener, openerJob, openerError, loadOpener, addOpener, removeOpener, edits, titles, naming, namedBy, namingError, nameClips, editingId, openMoment, closeMoment, opensWith, setOpensWith } = useRecap();
+  const { key, laughs, job, error, run, cancel, kept, toggleKeep, making, trailerId, make, cancelMake, names, setName, closing, setClosing, keepOnly, opener, openerJob, openerError, loadOpener, addOpener, removeOpener, edits, titles, naming, namedBy, namingError, nameClips, editingId, openMoment, closeMoment, opensWith, setOpensWith, restore } = useRecap();
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [playingEdit, setPlayingEdit] = useState<MomentEdit | null>(null);
   const [openerStart, setOpenerStart] = useState("0:00");
@@ -65,6 +67,18 @@ export function RecapPanel() {
   const clips = project?.clips ?? [];
   const currentKey = project ? recapKey(project.id, clips) : "";
   const showResults = key === currentKey && laughs !== null;
+  const projectId = project?.id ?? null;
+  const { show, trailers } = useRecapHome(projectId, project?.name ?? "", trailerId);
+  const hasClips = clips.length > 0;
+  const isMaking = !!making;
+  // Puts back what was saved for this project, so nothing has to be found twice.
+  useEffect(() => {
+    if (projectId && hasClips) restore(projectId, currentKey);
+  }, [projectId, currentKey, hasClips, isMaking, restore]);
+  const savedSession = !showResults && projectId ? loadSession(projectId) : null;
+  const outdated = !!savedSession && savedSession.key !== currentKey;
+  const trailerHome = !showResults && !job ? show : null;
+  const trailerName = trailers.find((t) => t.id === trailerId)?.name;
 
   const duration = layoutClips(clips).reduce((max, l) => Math.max(max, l.end), 0);
   const keptLaughs = (laughs ?? []).filter((l) => kept.includes(l.id));
@@ -136,19 +150,36 @@ export function RecapPanel() {
           <EmptyState icon={<Smile size={22} />} title="No video yet" description="Import a recording in Clips first." />
         ) : (
           <>
-            <StepHeading n={1} title="Find the laughs" />
-            {!job && (
-              <Button
-                variant={laughs ? "outline" : "primary"}
-                size="lg"
-                className="w-full"
-                onClick={() => run()}
-                disabled={!!job || !clips.length}
-                data-recap-find
-              >
-                <Smile size={15} /> {laughs ? "Find again" : "Find the laughs"}
-              </Button>
+            {trailerHome && project ? (
+              <>
+                <TrailerHome show={trailerHome} name={project.name} />
+                <button type="button" className="text-[14px] text-label-2 underline" onClick={() => run()} data-recap-find>
+                  Find laughs in this video anyway
+                </button>
+              </>
+            ) : showResults && !job ? (
+              <div className="flex items-center gap-2" data-recap-found>
+                <p className="flex min-w-0 flex-1 items-center gap-2 text-[15px] text-white">
+                  <Check size={16} className="shrink-0" /> {laughs.length} laughs found and saved
+                </p>
+                <Button variant="outline" size="bar" onClick={() => run()} data-recap-find>
+                  Find again
+                </Button>
+              </div>
+            ) : (
+              <>
+                <StepHeading n={1} title="Find the laughs" />
+                {outdated && !job && (
+                  <p className="rf-read-note">The video was changed after the laughs were found. Find them again.</p>
+                )}
+                {!job && (
+                  <Button variant="primary" size="lg" className="w-full" onClick={() => run()} disabled={!clips.length} data-recap-find>
+                    <Smile size={15} /> Find the laughs
+                  </Button>
+                )}
+              </>
             )}
+            {!job && !trailerHome && <SavedTrailers trailers={trailers} />}
             {job && (
               <div className="space-y-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2.5" data-recap-status>
                 <p className="text-[15px] font-semibold text-white">{job.message}</p>
@@ -460,7 +491,10 @@ export function RecapPanel() {
           )}
           {trailerId && (
             <>
-              <p className="text-[14px] text-label-2">Trailer made.</p>
+              <p className="flex items-center gap-2 text-[15px] text-white" data-recap-made>
+                <Check size={16} className="shrink-0" />
+                {trailerName ? `Saved in Projects as "${trailerName}"` : "Trailer made and saved in Projects"}
+              </p>
               <Button
                 variant="primary"
                 size="bar"

@@ -11,6 +11,7 @@ import { clearOpener, loadOpener as loadSavedOpener, parseClock, saveOpener, typ
 import { whileBusy } from "@/lib/utils/busy";
 import type { MomentEdit } from "@/lib/recap/momentEdits";
 import { DEFAULT_SHOT, hookAsk, trailerOrder } from "@/lib/recap/hook";
+import { loadSession, saveSession, recordTrailer } from "@/lib/recap/recapSession";
 
 export function recapKey(projectId: string, clips: { id: string; inPoint: number; outPoint: number; speed?: number }[]): string {
   const parts = [projectId];
@@ -123,6 +124,8 @@ interface RecapState {
   namingError: string | null;
   /** Names the moments that have none yet. Needs captions and the desktop app. */
   nameClips(): Promise<void>;
+  /** Puts back what was saved for this project. `key` is recapKey() of its clips now. */
+  restore(projectId: string, key: string): void;
 }
 
 let currentController: AbortController | null = null;
@@ -315,6 +318,7 @@ export const useRecap = create<RecapState>((set, get) => ({
         openerSeconds: shotSeconds,
         hookWords,
       });
+      recordTrailer(project.id, result.id, Date.now());
       if (myRunId !== makeRunId) return;
       set({ trailerId: result.id, making: null });
     } catch (e) {
@@ -345,6 +349,7 @@ export const useRecap = create<RecapState>((set, get) => ({
     currentController = controller;
     const myRunId = ++runId;
 
+    const previous = loadSession(project.id);
     const saved = loadRecap(project.id);
     set({ key, job: { message: "Starting", progress: null }, error: null, laughs: null, kept: [], names: saved.names, closing: saved.closing ?? "Like and follow for the next show", trailerId: null, edits: {}, titles: {}, naming: null, namedBy: [], namingError: null, editingId: null, selectedPiece: null, history: [], opensWith: null, hookWords: saved.hookWords, shotSeconds: saved.shotSeconds, suggestion: null, suggesting: false, suggestError: null });
 
@@ -358,14 +363,25 @@ export const useRecap = create<RecapState>((set, get) => ({
         },
       });
       if (myRunId !== runId) return;
-      set({ laughs, job: null });
+      const same = previous && previous.key === key ? previous : null;
+      const ids = new Set(laughs.map((l) => l.id));
+      set({
+        laughs,
+        job: null,
+        kept: same ? same.kept.filter((id) => ids.has(id)) : [],
+        edits: same ? Object.fromEntries(Object.entries(same.edits).filter(([id]) => ids.has(id))) : {},
+        opensWith: same?.opensWith && ids.has(same.opensWith) ? same.opensWith : null,
+      });
       void get().nameClips();
     } catch (e) {
       if (myRunId !== runId) return;
       if (e instanceof DOMException && e.name === "AbortError") {
         set({ job: null });
+        get().restore(project.id, key);
       } else {
-        set({ error: e instanceof Error ? e.message : String(e), job: null });
+        set({ job: null });
+        get().restore(project.id, key);
+        set({ error: e instanceof Error ? e.message : String(e) });
       }
     } finally {
       if (myRunId === runId) {
@@ -378,6 +394,20 @@ export const useRecap = create<RecapState>((set, get) => ({
     // The cancelled run may still report progress (its sound is still being read): ignore it from here.
     runId++;
     set({ job: null });
+    const key = get().key;
+    get().restore(key.split("|")[0], key);
+  },
+  restore: (projectId, key) => {
+    const s = get();
+    if (s.job || s.making) return;
+    if (s.key === key && s.laughs) return;
+    const session = loadSession(projectId);
+    const match = session && session.key === key ? session : null;
+    // The same video, changed since: keep what is in memory, the panel says it is out of date.
+    if (!match && s.laughs && s.key.split("|")[0] === projectId) return;
+    runId++;
+    const saved = loadRecap(projectId);
+    set({ key: match ? match.key : "", laughs: match ? match.laughs : null, kept: match ? match.kept : [], edits: match ? match.edits : {}, opensWith: match ? match.opensWith : null, names: saved.names, closing: saved.closing ?? "Like and follow for the next show", hookWords: saved.hookWords, shotSeconds: saved.shotSeconds, titles: match ? matchTitles(match.laughs, saved.titles) : {}, error: null, trailerId: null, naming: null, namedBy: [], namingError: null, editingId: null, selectedPiece: null, history: [], suggestion: null, suggesting: false, suggestError: null });
   },
   titles: {},
   naming: null,
@@ -479,3 +509,10 @@ export const useRecap = create<RecapState>((set, get) => ({
     });
   },
 }));
+
+// Everything chosen is written down as it changes, so closing the app loses nothing.
+useRecap.subscribe((s, prev) => {
+  if (!s.laughs || !s.key) return;
+  if (s.key === prev.key && s.laughs === prev.laughs && s.kept === prev.kept && s.edits === prev.edits && s.opensWith === prev.opensWith) return;
+  saveSession(s.key.split("|")[0], { key: s.key, laughs: s.laughs, kept: s.kept, edits: s.edits, opensWith: s.opensWith });
+});
