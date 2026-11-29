@@ -11,7 +11,7 @@ import { scheduleBridge, uploadForSchedule, type ScheduleDraft, type ScheduleOpt
 import { projectVideo } from "@/lib/schedule/projectVideo";
 import { bakedMusicName, shouldWarnBakedMusic } from "@/lib/phone/bakedMusic";
 import { useEditor } from "@/store/editorStore";
-import { fromLocalInput, nextHour, statusLabel, summaryLines, toLocalInput, whenText } from "@/lib/schedule/scheduleForm";
+import { DEFAULT_LINK_URL, fromLocalInput, nextHour, statusLabel, summaryLines, toLocalInput, whenText } from "@/lib/schedule/scheduleForm";
 import { useScheduleWindow } from "@/lib/schedule/scheduleStore";
 import { Card, DialogHeader, SwitchRow, dialogClass, goButtonClass, segment, segmentRow } from "@/components/phone/dialogParts";
 import { SongSuggestions } from "./SongSuggestions";
@@ -186,7 +186,7 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
       setHighlight(item.highlight);
     } else {
       setAtText(toLocalInput(nextHour(Date.now())));
-      setLinkUrl("");
+      setLinkUrl(DEFAULT_LINK_URL);
       setLinkLabel("");
       setLinkAt("bottom");
       setOverlay("");

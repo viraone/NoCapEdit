@@ -8,6 +8,9 @@ import type { ScheduleStatus, ScheduleWanted, ScheduledItem } from "./scheduleBr
 /** The next full hour is at least this far away; also the banner's heads-up. */
 export const HEADS_UP_MS = 5 * 60_000;
 
+/** The link a new Story starts with; clear the box to post without a link sticker. */
+export const DEFAULT_LINK_URL = "https://stagetimepnw.tapandlaunch.com/";
+
 /** The next local full hour (minutes and seconds zero) that is at least 5 minutes from `now`. */
 export function nextHour(now: number): number {
   const next = new Date(now);
