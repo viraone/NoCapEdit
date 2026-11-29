@@ -5,6 +5,7 @@ import { isImageFile, toClipFile } from "@/lib/media/stillVideo";
 import { uid } from "@/lib/utils/id";
 import { importErrorText } from "@/lib/media/importFeedback";
 import { pictureFit } from "@/lib/models/pictureFit";
+import { getFormat } from "@/lib/models/formats";
 import { useStillLength } from "./useStillLength";
 
 /**
@@ -28,6 +29,8 @@ export function useImportClips() {
     const failures: { name: string; reason: string }[] = [];
     let added = 0;
     state.setImportStatus(`Reading ${files[0]?.name ?? ""} (1/${files.length})`);
+    // A Story fills the whole 9:16 screen, so a picture of another shape is rebuilt to fit rather than cropped.
+    const frame = project.formatId === "ig-story" ? getFormat(project.formatId) : undefined;
     try {
       for (const [i, raw] of files.entries()) {
         // Protect the asset from "Clean up unused media" from the moment it is
@@ -37,7 +40,7 @@ export function useImportClips() {
         try {
           const status = (s: string) => current() && state.setImportStatus(`${s} (${i + 1}/${files.length})`);
           // Images (flyers, posters) become STILL_SECONDS-long still clips.
-          const file = await toClipFile(raw, status);
+          const file = await toClipFile(raw, status, frame);
           const { clip, blob } = await importVideo(file, project.id, status, assetId, isImageFile(raw));
           if (!current()) continue;
           state.registerAsset(assetId, blob);
