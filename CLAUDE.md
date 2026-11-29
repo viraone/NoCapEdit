@@ -2,11 +2,21 @@
 
 # Local workers (added 2026-11-03)
 
-Routine typing goes to the gateway worker, which is Qwen3.8-Flash-Next on the Mac Studio, on live trial since 2026-11-21, with DeepSeek V4-Flash kept there as the fallback (the one line to go back is in `.gateway.toml`; Claude does not switch models on its own) (the `qwen-gateway` MCP tools, a historical name; config in `.gateway.toml`, which is local-only and never committed) or to cloud DeepSeek (`/pass-to-deepseek`). Claude writes the spec and reviews the diff.
+Routine typing goes to the gateway worker, which is Qwen3.8-Flash-Next on the Mac Studio, on live trial since 2026-11-21, with DeepSeek V4-Flash kept there as the fallback (the one line to go back is in `.gateway.toml`; Claude does not switch models on its own) (the `qwen-gateway` MCP tools, a historical name; config in `.gateway.toml`, which is local-only and never committed) or, only as a fallback, to cloud DeepSeek (`/pass-to-deepseek`). Claude writes the spec and reviews the diff.
 The rules are the ones in `~/Developer/beezer/CLAUDE.md` ("Qwen Gateway — operating rules"); this is what differs here.
 
+## Mac Studio first
+- Claude plans, writes the spec and reviews the diff. The Studio does everything else it can.
+- Code questions: the Studio, not opening files: `~/qwen-gateway/.venv/bin/python ~/qwen-gateway/studio_ask.py --project . -q "<question>" FILE...` Use it for a first bug check of a finished diff too.
+- Typing: the `qwen-gateway` tools, one small task at a time (about 3 files). Paste the types and name an example file.
+- Claude types only the files this document names as Claude's, and fixes of a line or two.
+- Cloud DeepSeek (paid) only after the same task fails twice, and say so.
+- Never switch the Studio model. Never commit `.gateway.toml`.
+- Report each task in one line: first time, after a retry, or failed.
+- Start a new session for each new stage.
+
 ## Who gets what
-- **Studio worker** (free, runs on the Mac Studio, about 35 s plus 45 s per 60 KB of listed files): up to about six files with a pattern to copy. A test in
+- **Studio worker** (free, runs on the Mac Studio, about 35 s plus 45 s per 60 KB of listed files): about three files at a time, with a pattern to copy; split bigger work into several tasks. A test in
   `src/__tests__`, a pure helper in `src/lib`, a copy or string change, a CSS tweak in one component. Since
   2026-11-04 it edits files with SEARCH/REPLACE blocks instead of rewriting them, so a small, well-specified
   change in `src/components/mobile/MobileEditor.tsx` (67 KB) or `src/components/timeline/TimelineDock.tsx`
@@ -17,9 +27,7 @@ The rules are the ones in `~/Developer/beezer/CLAUDE.md` ("Qwen Gateway — oper
   instead). Since 2026-11-28 a second task for the same project waits for the first, and a result can be "partial": the checks pass and the edits are kept, but the reply was cut off inside an edit or names it added are never used, so the work is not finished (key `unfinished`). `cd ~/qwen-gateway && .venv/bin/python stats.py --since <date>` tallies passes and causes. A spec
   pastes any type the worker must match but cannot be shown (for example from `src/lib/ffmpeg`) and lists one
   similar file to copy.
-- **DeepSeek** (`run.sh`): routine work bigger than two files, or that needs reading around the code. Its ask mode
-  (`~/.claude/skills/pass-to-deepseek/ask.sh ~/Desktop/Projects/reelflowWeb "<question>"`, read-only) answers
-  "where is X / how does Y work" so Claude does not read source to write a spec.
+- **Cloud DeepSeek** (`~/.claude/skills/pass-to-deepseek/run.sh`): the paid fallback, only after the same task fails twice on the Studio.
 - **Claude or cloud DeepSeek, never the Studio worker:** `src/lib/mobile` (WebCodecs export, colour, the GPU compositor: Safari
   behaviour learned on the phone, not in any model's training), `src/lib/gl`, `src/lib/export`, `src/lib/color`,
   `src/lib/ffmpeg`, the `e2e/` scripts, anything under `src/app`, and anything that must be checked on the iPhone.
