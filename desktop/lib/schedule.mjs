@@ -302,3 +302,13 @@ export function parseQueue(text) {
     items,
   };
 }
+
+/**
+ * The label for a video the page handed over. It is only shown to the user, never used as a file name.
+ * @param {unknown} raw @returns {string}
+ */
+export function draftName(raw) {
+  const text = typeof raw === "string" ? raw : "";
+  const clean = text.replace(/[\u0000-\u001f\u007f/\\]+/g, " ").trim().slice(0, 100).trim();
+  return clean || "This project";
+}

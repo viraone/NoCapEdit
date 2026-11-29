@@ -4,8 +4,9 @@
 // and what state a post is in are decided by lib/schedule.mjs and lib/scheduleRunner.mjs (tested);
 // the phone steps are phoneHost.mjs. This file keeps the files, runs the clock and tells the user.
 //
-// The page never names a path: a picture or video is chosen in the Mac's own file window, and the
-// app copies it into its data folder (schedule/), so the original can be renamed or deleted.
+// The page never names a path: a picture or video is chosen in the Mac's own file window, or the page
+// hands over the bytes of the open project's video. Either way the app keeps its own copy in its data
+// folder (schedule/), so the original can be renamed or deleted.
 import { app, BrowserWindow, dialog, ipcMain, Notification, powerMonitor, powerSaveBlocker } from "electron";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -17,7 +18,7 @@ import { findFfmpeg } from "./ffmpegHost.mjs";
 import { postScheduledStory, stopScheduledStory, warmPhone } from "./phoneHost.mjs";
 import { isAppUrl } from "./lib/appUrl.mjs";
 import { typeable } from "./lib/phone.mjs";
-import { emptyQueue, keepsRunning, LATE_LIMIT_MS, newItem, parseQueue, parseWanted } from "./lib/schedule.mjs";
+import { draftName, emptyQueue, keepsRunning, LATE_LIMIT_MS, newItem, parseQueue, parseWanted } from "./lib/schedule.mjs";
 import { createScheduleRunner } from "./lib/scheduleRunner.mjs";
 
 /** @typedef {import("./lib/schedule.mjs").Item} Item */
@@ -29,6 +30,8 @@ const VIDEOS = [".mp4", ".m4v", ".mov"];
 /** How long a picture stays up as a Story. */
 const STILL_SECONDS = 15;
 const TICK_MS = 15_000;
+/** The most a project's video may be when the page hands it over. */
+const UPLOAD_MAX_BYTES = 4 * 1024 * 1024 * 1024;
 
 /**
  * The phone steps. Tests replace them from the main process (`globalThis.nocapScheduleFake`), which
@@ -47,6 +50,8 @@ const thumbFile = (/** @type {string} */ id) => path.join(filesDir(), `${id}.jpg
 let runner = null;
 /** @type {Map<string, Draft>} */
 const drafts = new Map();
+/** Videos the page is still handing over. @type {Map<string, { file: string, bytes: number, sender: Electron.WebContents }>} */
+const uploads = new Map();
 /** @type {Map<string, string>} */
 const thumbs = new Map();
 let step = "";
@@ -119,7 +124,7 @@ function tidyFiles() {
   for (const name of names) {
     const id = name.split(".")[0];
     const item = items.find((i) => i.id === id);
-    const keep = drafts.has(id) || (!!item && (item.status !== "shared" || name.endsWith(".jpg")));
+    const keep = uploads.has(id) || drafts.has(id) || (!!item && (item.status !== "shared" || name.endsWith(".jpg")));
     if (!keep) fs.rmSync(path.join(filesDir(), name), { force: true });
   }
 }
@@ -222,6 +227,29 @@ function dropDraft(id) {
   thumbs.delete(id);
   fs.rmSync(videoFile(id), { force: true });
   fs.rmSync(thumbFile(id), { force: true });
+}
+
+const newId = () => randomUUID().replace(/-/g, "").slice(0, 12);
+
+/** @param {string} id */
+function dropUpload(id) {
+  const up = uploads.get(id);
+  if (!up) return;
+  uploads.delete(id);
+  fs.rmSync(up.file, { force: true });
+}
+
+/** Turns a picked or handed-over file into a draft the page can schedule. @param {string} source @param {string} id @param {string} name */
+async function makeDraft(source, id, name) {
+  drafts.set(id, { name, source: "video" });
+  try {
+    const kind = await prepare(source, id);
+    drafts.set(id, { name, source: kind });
+    return { draftId: id, name, source: kind, thumb: thumbOf(id) };
+  } catch (error) {
+    dropDraft(id);
+    throw error;
+  }
 }
 
 /**
@@ -329,15 +357,19 @@ export function registerSchedule({ show }) {
   // closed, reloaded or crashes cannot, so all holds are released then. One window at a time.
   /** @type {WeakSet<Electron.WebContents>} */
   const watched = new WeakSet();
-  const releaseAll = () => queue().releaseAll();
   /** @param {Electron.WebContents} sender */
   const watch = (sender) => {
     if (watched.has(sender)) return;
     watched.add(sender);
-    sender.on("destroyed", releaseAll);
-    sender.on("render-process-gone", releaseAll);
+    // A half-handed-over video goes too: the page that was sending it is gone.
+    const gone = () => {
+      queue().releaseAll();
+      for (const [id, up] of uploads) if (up.sender === sender) dropUpload(id);
+    };
+    sender.on("destroyed", gone);
+    sender.on("render-process-gone", gone);
     sender.on("did-start-navigation", (details) => {
-      if (details.isMainFrame && !details.isSameDocument) releaseAll();
+      if (details.isMainFrame && !details.isSameDocument) gone();
     });
   };
 
@@ -359,19 +391,42 @@ export function registerSchedule({ show }) {
     const picked = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
     const source = picked.filePaths[0];
     if (picked.canceled || !source) return null;
-    const id = randomUUID().replace(/-/g, "").slice(0, 12);
-    const name = path.basename(source);
-    drafts.set(id, { name, source: "video" });
+    return makeDraft(source, newId(), path.basename(source));
+  });
+  // The open project's video, in pieces. The app names the file itself.
+  handle("schedule:begin", async (event) => {
+    watch(event.sender);
+    const id = newId();
+    await fsp.mkdir(filesDir(), { recursive: true });
+    const file = path.join(filesDir(), `${id}.upload.mp4`);
+    uploads.set(id, { file, bytes: 0, sender: event.sender });
+    await fsp.writeFile(file, new Uint8Array(0));
+    return id;
+  });
+  handle("schedule:write", async (event, id, data) => {
+    const up = uploads.get(String(id));
+    if (!up || up.sender !== event.sender) throw new Error("no such upload");
+    if (!(data instanceof Uint8Array)) throw new Error("bad data");
+    up.bytes += data.length;
+    if (up.bytes > UPLOAD_MAX_BYTES) {
+      dropUpload(String(id));
+      throw new Error("The video is too big to schedule.");
+    }
+    await fsp.appendFile(up.file, data);
+  });
+  handle("schedule:fromUpload", async (event, id, name) => {
+    const up = uploads.get(String(id));
+    if (!up || up.sender !== event.sender) throw new Error("no such upload");
     try {
-      const kind = await prepare(source, id);
-      drafts.set(id, { name, source: kind });
-      return { draftId: id, name, source: kind, thumb: thumbOf(id) };
-    } catch (error) {
-      dropDraft(id);
-      throw error;
+      return await makeDraft(up.file, String(id), draftName(name));
+    } finally {
+      dropUpload(String(id));
     }
   });
-  handle("schedule:discard", (_event, id) => dropDraft(String(id)));
+  handle("schedule:discard", (_event, id) => {
+    dropUpload(String(id));
+    dropDraft(String(id));
+  });
   handle("schedule:add", (_event, id, wanted) => {
     const draft = drafts.get(String(id));
     if (!draft) return { ok: false, why: "Pick the file again." };

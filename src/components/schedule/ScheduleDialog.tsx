@@ -2,12 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CalendarClock, Image as ImageIcon, Link2, Music, PlusCircle, Send, Star, Type } from "lucide-react";
+import { CalendarClock, Film, Image as ImageIcon, Link2, Music, PlusCircle, Send, Star, Type } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { typeableNote } from "@/lib/phone/reelChoices";
 import type { StorySlot } from "@/lib/phone/phoneBridge";
-import { scheduleBridge, type ScheduleDraft, type ScheduleOptions, type ScheduleResult, type ScheduleState, type ScheduleStatus, type ScheduledItem, type ScheduleWanted } from "@/lib/schedule/scheduleBridge";
+import { scheduleBridge, uploadForSchedule, type ScheduleDraft, type ScheduleOptions, type ScheduleResult, type ScheduleState, type ScheduleStatus, type ScheduledItem, type ScheduleWanted } from "@/lib/schedule/scheduleBridge";
+import { projectVideo } from "@/lib/schedule/projectVideo";
+import { bakedMusicName, shouldWarnBakedMusic } from "@/lib/phone/bakedMusic";
+import { useEditor } from "@/store/editorStore";
 import { fromLocalInput, nextHour, statusLabel, summaryLines, toLocalInput, whenText } from "@/lib/schedule/scheduleForm";
 import { useScheduleWindow } from "@/lib/schedule/scheduleStore";
 import { Card, DialogHeader, SwitchRow, dialogClass, goButtonClass, segment, segmentRow } from "@/components/phone/dialogParts";
@@ -94,6 +97,13 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
   /** A clock for Today / Tomorrow, refreshed every 20 seconds; 0 until the first tick. */
   const [now, setNow] = useState(0);
 
+  const projectOpen = useEditor((s) => !!s.project && s.project.clips.length > 0);
+  const canUseProject = projectOpen && typeof window !== "undefined" && window.location.pathname.startsWith("/editor");
+  const [making, setMaking] = useState(0);
+  const [bakedSong, setBakedSong] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => abortRef.current?.abort(), []);
+
   const heldId = changing?.id ?? (confirm?.kind === "remove" ? confirm.id : null);
   useEffect(() => {
     if (!heldId) return;
@@ -159,6 +169,8 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
   };
 
   const openForm = (nextDraft: ScheduleDraft | null, item: ScheduledItem | null) => {
+    if (item) abortRef.current?.abort();
+    setBakedSong(null);
     if (item) {
       setAtText(toLocalInput(item.at));
       setLinkUrl(item.options.linkUrl);
@@ -214,6 +226,27 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
     } catch (e) {
       setError(clean(e, "The file window could not be opened."));
     } finally {
+      setBusy(null);
+    }
+  };
+
+  const takeProject = async () => {
+    const api = scheduleBridge();
+    if (!api || busy) return;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setBusy("project");
+    setMaking(0);
+    setError(null);
+    try {
+      const { video, name } = await projectVideo(setMaking, controller.signal);
+      const draft = await uploadForSchedule(api, video, name, controller.signal);
+      openForm(draft, null);
+      setBakedSong(bakedMusicName(useEditor.getState().project, true));
+    } catch (e) {
+      if (!controller.signal.aborted) setError(clean(e, "The video could not be made."));
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
       setBusy(null);
     }
   };
@@ -407,7 +440,11 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
             {!state && <p className="rf-read-note animate-pulse">Reading the queue…</p>}
 
             {state && items.length === 0 && (
-              <p className="rf-read-note rounded-2xl border border-dashed border-white/15 p-3">Nothing is scheduled yet. Press New Story to pick a picture or a video.</p>
+              <p className="rf-read-note rounded-2xl border border-dashed border-white/15 p-3">
+                {canUseProject
+                  ? "Nothing is scheduled yet. Use this project, or pick a picture or video file."
+                  : "Nothing is scheduled yet. Press New Story to pick a picture or a video."}
+              </p>
             )}
 
             {items.map((item) => {
@@ -563,6 +600,9 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
                   hint={wantsSong ? "On, because Instagram's song plays in place of the video's own sound." : "For a clip whose own sound you do not want."}
                 />
               )}
+              {shouldWarnBakedMusic(bakedSong, !!(musicTitle.trim() || musicArtist.trim()), mute) ? (
+                <p data-schedule-baked className="text-xs text-amber-300">This video has “{bakedSong}” in its sound. Instagram may post a well-known song silent: name it in the song boxes, or mute.</p>
+              ) : null}
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[13px] font-semibold text-white">Share to</span>
                 <span className={segmentRow}>
@@ -625,9 +665,20 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
 
         <div className="flex items-center gap-2">
           {screen === "list" ? (
-            <button type="button" onClick={() => void pick()} disabled={!!busy} data-schedule-new className={goButtonClass}>
-              <PlusCircle size={15} /> {busy === "pick" ? "Choosing…" : "New Story"}
-            </button>
+            canUseProject ? (
+              <div className="flex w-full flex-col gap-2">
+                <button type="button" className={goButtonClass} data-schedule-project disabled={!!busy} onClick={() => void takeProject()}>
+                  <Film size={15} /> {busy === "project" ? (making > 0 && making < 100 ? `Making the video ${making}%` : "Preparing the video…") : "Use this project"}
+                </button>
+                <button type="button" onClick={() => void pick()} disabled={!!busy} data-schedule-new className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 py-2.5 text-sm font-semibold text-white/90 hover:bg-white/5 disabled:opacity-50">
+                  <PlusCircle size={15} /> {busy === "pick" ? "Choosing…" : "Pick a file"}
+                </button>
+              </div>
+            ) : (
+              <button type="button" onClick={() => void pick()} disabled={!!busy} data-schedule-new className={goButtonClass}>
+                <PlusCircle size={15} /> {busy === "pick" ? "Choosing…" : "New Story"}
+              </button>
+            )
           ) : (
             <>
               <Button variant="ghost" size="md" className="rounded-full px-5" onClick={screen === "review" ? backToForm : backToList} disabled={!!busy}>

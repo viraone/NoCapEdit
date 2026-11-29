@@ -67,6 +67,11 @@ export interface ScheduleBridge {
   state(): Promise<ScheduleState>;
   /** Opens the Mac's file window. Null when it was cancelled. Throws with a plain message. */
   pick(): Promise<ScheduleDraft | null>;
+  /** Starts handing over the open project's video. Returns the upload's id. */
+  begin(): Promise<string>;
+  write(id: string, data: Uint8Array): Promise<void>;
+  /** The app makes its Story copy of the handed-over video and returns it as a draft. */
+  fromUpload(id: string, name: string): Promise<ScheduleDraft>;
   /** Throws away a picked file that was not scheduled. */
   discard(draftId: string): Promise<void>;
   add(draftId: string, wanted: ScheduleWanted): Promise<ScheduleResult>;
@@ -92,4 +97,30 @@ export interface ScheduleBridge {
 export function scheduleBridge(): ScheduleBridge | null {
   if (typeof window === "undefined") return null;
   return (window as unknown as { nocapDesktop?: { schedule?: ScheduleBridge } }).nocapDesktop?.schedule ?? null;
+}
+
+const CHUNK_BYTES = 8 * 1024 * 1024;
+
+/** Hands a video to the desktop app in pieces. Nothing is left behind when it fails or is stopped. */
+export async function uploadForSchedule(
+  api: Pick<ScheduleBridge, "begin" | "write" | "fromUpload" | "discard">,
+  video: Blob,
+  name: string,
+  signal: AbortSignal,
+): Promise<ScheduleDraft> {
+  const stopped = () => new DOMException("Stopped.", "AbortError");
+  if (signal.aborted) throw stopped();
+  const id = await api.begin();
+  try {
+    for (let offset = 0; offset < video.size; offset += CHUNK_BYTES) {
+      if (signal.aborted) throw stopped();
+      await api.write(id, new Uint8Array(await video.slice(offset, offset + CHUNK_BYTES).arrayBuffer()));
+    }
+    const draft = await api.fromUpload(id, name);
+    if (signal.aborted) throw stopped();
+    return draft;
+  } catch (err) {
+    await api.discard(id).catch(() => undefined);
+    throw err;
+  }
 }

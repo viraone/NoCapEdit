@@ -43,10 +43,14 @@ ipcRenderer.on("schedule:show", () => {
 
 contextBridge.exposeInMainWorld("nocapDesktop", {
   isDesktop: true,
-  // The queue of Stories to post later. The page names no path: files are picked in the Mac's own window.
+  // The queue of Stories to post later. The page names no path: files are picked in the Mac's own
+  // window, or the page hands over the open project's video in pieces (begin, write, fromUpload).
   schedule: {
     state: () => ipcRenderer.invoke("schedule:state"),
     pick: () => ipcRenderer.invoke("schedule:pick"),
+    begin: () => ipcRenderer.invoke("schedule:begin"),
+    write: (id, data) => ipcRenderer.invoke("schedule:write", id, data),
+    fromUpload: (id, name) => ipcRenderer.invoke("schedule:fromUpload", id, name),
     discard: (draftId) => ipcRenderer.invoke("schedule:discard", draftId),
     add: (draftId, wanted) => ipcRenderer.invoke("schedule:add", draftId, wanted),
     change: (id, wanted) => ipcRenderer.invoke("schedule:change", id, wanted),
