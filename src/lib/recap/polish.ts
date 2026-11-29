@@ -1,5 +1,6 @@
 import { defaultEdit, type MomentEdit } from "@/lib/recap/momentEdits";
 import type { Cue, Range } from "@/lib/recap/trailerRanges";
+import { parseEndLayout, type EndLayout } from "@/lib/recap/endLayout";
 
 export type TrailerLength = 0 | 15 | 30 | 45;
 export const LENGTH_CHOICES: TrailerLength[] = [0, 15, 30, 45];
@@ -18,6 +19,7 @@ export interface PolishSettings {
   titleStyle: string;
   photosFirst: boolean;
   endStyle: string;
+  endLayout: EndLayout;
 }
 
 export const DEFAULT_POLISH: PolishSettings = {
@@ -32,6 +34,7 @@ export const DEFAULT_POLISH: PolishSettings = {
   titleStyle: "marquee",
   photosFirst: false,
   endStyle: "plain",
+  endLayout: {},
 };
 
 export function parsePolish(raw: string | null): PolishSettings {
@@ -59,6 +62,7 @@ export function parsePolish(raw: string | null): PolishSettings {
   if (typeof obj.titleStyle === "string") base.titleStyle = obj.titleStyle;
   if (typeof obj.photosFirst === "boolean") base.photosFirst = obj.photosFirst;
   if (typeof obj.endStyle === "string") base.endStyle = obj.endStyle;
+  base.endLayout = parseEndLayout(obj.endLayout);
 
   return base;
 }

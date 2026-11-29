@@ -500,6 +500,7 @@ export const useRecap = create<RecapState>((set, get) => ({
           titleStyle: polish.titleStyle,
           photosFirst: polish.photosFirst,
           endStyle: polish.endStyle,
+          endLayout: polish.endLayout,
           music: polish.music && song ? song.blob : null,
         },
       });

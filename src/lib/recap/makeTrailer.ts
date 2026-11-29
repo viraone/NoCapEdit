@@ -17,6 +17,7 @@ import { trailerRanges, type Range } from "./trailerRanges";
 import { cutEach } from "./cutPieces";
 import { endCardOverlays, oneWordCues, trailerOverlays } from "./trailerDressing";
 import { currentWords } from "@/lib/recap/captionWords";
+import { applyEndLayout, type EndLayout } from "@/lib/recap/endLayout";
 
 export const SPARE_SECONDS = 8;
 
@@ -30,6 +31,7 @@ export interface TrailerPolish {
   titleStyle?: string;
   photosFirst?: boolean;
   endStyle?: string;
+  endLayout?: EndLayout;
 }
 
 export const PUNCHY_ZOOM = 1.25;
@@ -259,7 +261,8 @@ async function makeTrailerInner(o: TrailerOptions): Promise<VideoProject> {
       const endClip: Clip = { ...made.clip, still: true };
       const length = endClip.outPoint - endClip.inPoint;
       trailer.clips = [...trailer.clips, endClip];
-      trailer.overlays = [...trailer.overlays, ...endCardOverlays(total, total + length, o.closing ?? "", o.polish.endDetails, o.polish.endStyle)];
+      const endOverlays = applyEndLayout(endCardOverlays(total, total + length, o.closing ?? "", o.polish.endDetails, o.polish.endStyle), o.polish.endLayout);
+      trailer.overlays = [...trailer.overlays, ...endOverlays];
       total += length;
     }
 
