@@ -11,6 +11,21 @@ export const HEADS_UP_MS = 5 * 60_000;
 /** The link a new Story starts with; clear the box to post without a link sticker. */
 export const DEFAULT_LINK_URL = "https://stagetimepnw.tapandlaunch.com/";
 
+export const DEFAULT_MENTIONS = "@dinodadcomedy @rickshawseattle @seattlegrungecomedy";
+
+/** "@a, b  @c" into ["a","b","c"] (lower case, no repeats). The desktop app checks them again. */
+export function mentionList(text: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of text.split(/[\s,;]+/)) {
+    const name = part.replace(/^@+/, "").replace(/\.+$/, "").toLowerCase();
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    out.push(name);
+  }
+  return out;
+}
+
 /** The next local full hour (minutes and seconds zero) that is at least 5 minutes from `now`. */
 export function nextHour(now: number): number {
   const next = new Date(now);
@@ -120,6 +135,9 @@ export function summaryLines(wanted: ScheduleWanted): string[] {
 
   const highlight = wanted.highlight.trim();
   if (highlight) lines.push(`Added to the Highlight "${highlight}".`);
+
+  const mentions = o.mentions ?? [];
+  if (mentions.length) lines.push(`Mentions (names hidden): ${mentions.map((m) => `@${m}`).join(" ")}`);
 
   return lines;
 }

@@ -15,6 +15,8 @@ export interface ScheduleOptions {
   linkLabel: string;
   linkAt: StorySlot;
   music: { title: string; artist: string } | null;
+  /** Usernames without "@", mentioned after posting; their names do not show on the Story. */
+  mentions: string[];
 }
 
 /** What the user chose in the form. `at` is milliseconds since 1970. */

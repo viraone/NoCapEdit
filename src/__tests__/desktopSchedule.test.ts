@@ -28,6 +28,7 @@ type StoryOptions = {
   linkLabel: string;
   linkAt: Slot;
   music: { title: string; artist: string } | null;
+  mentions: string[];
 };
 type Wanted = {
   at: number;
@@ -59,6 +60,7 @@ function baseOptions(): StoryOptions {
     linkLabel: "",
     linkAt: "bottom",
     music: null,
+    mentions: [],
   };
 }
 
@@ -172,6 +174,7 @@ describe("parseWanted", () => {
         linkLabel: "Visit",
         linkAt: "top",
         music: { title: "My Song", artist: "Artist" },
+        mentions: [],
       },
     });
   });

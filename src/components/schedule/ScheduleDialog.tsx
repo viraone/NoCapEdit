@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CalendarClock, Film, Image as ImageIcon, Link2, Music, PlusCircle, Send, Star, Type } from "lucide-react";
+import { AtSign, CalendarClock, Film, Image as ImageIcon, Link2, Music, PlusCircle, Send, Star, Type } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { typeableNote } from "@/lib/phone/reelChoices";
@@ -11,7 +11,7 @@ import { scheduleBridge, uploadForSchedule, type ScheduleDraft, type ScheduleOpt
 import { projectVideo } from "@/lib/schedule/projectVideo";
 import { bakedMusicName, shouldWarnBakedMusic } from "@/lib/phone/bakedMusic";
 import { useEditor } from "@/store/editorStore";
-import { DEFAULT_LINK_URL, fromLocalInput, nextHour, statusLabel, summaryLines, toLocalInput, whenText } from "@/lib/schedule/scheduleForm";
+import { DEFAULT_LINK_URL, DEFAULT_MENTIONS, fromLocalInput, mentionList, nextHour, statusLabel, summaryLines, toLocalInput, whenText } from "@/lib/schedule/scheduleForm";
 import { useScheduleWindow } from "@/lib/schedule/scheduleStore";
 import { Card, DialogHeader, SwitchRow, dialogClass, goButtonClass, segment, segmentRow } from "@/components/phone/dialogParts";
 import { SongSuggestions } from "./SongSuggestions";
@@ -124,6 +124,7 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
   const [mute, setMute] = useState(false);
   const [audience, setAudience] = useState<"story" | "close">("story");
   const [highlight, setHighlight] = useState("");
+  const [mentionText, setMentionText] = useState("");
 
   /** The picked file that has not been scheduled yet, so leaving the form can throw it away. */
   const draftRef = useRef<ScheduleDraft | null>(null);
@@ -184,6 +185,7 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
       setMute(item.options.mute);
       setAudience(item.audience);
       setHighlight(item.highlight);
+      setMentionText((item.options.mentions ?? []).map((m) => `@${m}`).join(" "));
     } else {
       setAtText(toLocalInput(nextHour(Date.now())));
       setLinkUrl(DEFAULT_LINK_URL);
@@ -196,6 +198,7 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
       setMute(false);
       setAudience("story");
       setHighlight("");
+      setMentionText(DEFAULT_MENTIONS);
     }
     draftRef.current = nextDraft;
     setDraft(nextDraft);
@@ -349,6 +352,7 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
       linkLabel: linkLabel.trim(),
       linkAt,
       music: wantsSong ? { title: musicTitle.trim(), artist: musicArtist.trim() } : null,
+      mentions: mentionList(mentionText),
     };
     setError(null);
     setPending({ wanted: { at, audience, highlight: highlight.trim(), options }, draft, changing });
@@ -572,6 +576,12 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
               </Field>
               <Field label="Sticker words" hint={typeableNote(linkLabel) ? CANNOT_TYPE : "Shown in place of the address."} right={<SlotPicker value={linkAt} onChange={setLinkAt} name="link" />}>
                 <Input value={linkLabel} onChange={(e) => setLinkLabel(e.target.value)} placeholder="SIGN UP NOW" maxLength={60} data-schedule-link-label />
+              </Field>
+            </Card>
+
+            <Card icon={<AtSign size={16} />} tone="bg-sys-blue/15 text-sys-blue">
+              <Field label="Mentions" hint="Mentioned after it is posted, so their names do not show on the Story. Clear the box to mention nobody.">
+                <Input value={mentionText} onChange={(e) => setMentionText(e.target.value)} placeholder="@username @username" maxLength={650} data-schedule-mentions />
               </Field>
             </Card>
 

@@ -11,7 +11,7 @@ function wanted(overrides: Partial<ScheduleWanted> = {}): ScheduleWanted {
     at: local(2026, 12, 4, 19),
     audience: "story",
     highlight: "",
-    options: { mute: false, overlay: "", overlayAt: "top", linkUrl: "", linkLabel: "", linkAt: "bottom", music: null },
+    options: { mute: false, overlay: "", overlayAt: "top", linkUrl: "", linkLabel: "", linkAt: "bottom", music: null, mentions: [] },
     ...overrides,
   };
 }
@@ -129,6 +129,7 @@ describe("summaryLines", () => {
           linkLabel: "  SIGN UP NOW  ",
           linkAt: "top",
           music: { title: "Timber", artist: "Pitbull" },
+          mentions: [],
         },
       }),
     );
@@ -145,7 +146,7 @@ describe("summaryLines", () => {
   it("shows a link without words when only the address is set", () => {
     const lines = summaryLines(
       wanted({
-        options: { mute: false, overlay: "", overlayAt: "top", linkUrl: "example.com", linkLabel: "   ", linkAt: "bottom", music: null },
+        options: { mute: false, overlay: "", overlayAt: "top", linkUrl: "example.com", linkLabel: "   ", linkAt: "bottom", music: null, mentions: [] },
       }),
     );
     expect(lines).toEqual(["Share to: Your story.", "Link sticker: example.com, at the bottom."]);
@@ -154,7 +155,7 @@ describe("summaryLines", () => {
   it("counts an Instagram song as the sound being muted", () => {
     const lines = summaryLines(
       wanted({
-        options: { mute: false, overlay: "", overlayAt: "top", linkUrl: "", linkLabel: "", linkAt: "bottom", music: { title: "Song", artist: "Artist" } },
+        options: { mute: false, overlay: "", overlayAt: "top", linkUrl: "", linkLabel: "", linkAt: "bottom", music: { title: "Song", artist: "Artist" }, mentions: [] },
       }),
     );
     expect(lines).toContain('Music from Instagram: "Song" by Artist.');

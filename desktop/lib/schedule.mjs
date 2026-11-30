@@ -1,9 +1,10 @@
 import { cleanLinkUrl } from "./phone.mjs";
+import { cleanMentions } from "./mentions.mjs";
 
 /**
  * @typedef {"top" | "middle" | "bottom"} Slot
  * @typedef {"scheduled" | "posting" | "sharing" | "shared" | "needsYou" | "missed"} Status
- * @typedef {{ mute: boolean, overlay: string, overlayAt: Slot, linkUrl: string, linkLabel: string, linkAt: Slot, music: { title: string, artist: string } | null }} StoryOptions
+ * @typedef {{ mute: boolean, overlay: string, overlayAt: Slot, linkUrl: string, linkLabel: string, linkAt: Slot, music: { title: string, artist: string } | null, mentions: string[] }} StoryOptions
  * @typedef {{ at: number, audience: "story" | "close", highlight: string, options: StoryOptions }} Wanted
  * @typedef {Wanted & { id: string, name: string, source: "picture" | "video", status: Status, note: string, details: string[], warned: boolean, maybePosted: boolean, createdAt: number, finishedAt: number | null }} Item
  * @typedef {{ paused: boolean, lastSharedAt: number | null, items: Item[] }} Queue
@@ -94,6 +95,11 @@ export function parseWanted(raw, now) {
     return { ok: false, why: "The link is not a web address the phone can type." };
   }
 
+  const mentionsResult = cleanMentions(options.mentions);
+  if (mentionsResult.bad.length > 0) {
+    return { ok: false, why: `Not an Instagram username: ${mentionsResult.bad.join(", ")}` };
+  }
+
   const audience = raw.audience === "close" ? "close" : "story";
   const highlight = trimMax(asString(raw.highlight), 60);
   const overlay = trimMax(asString(options.overlay), 200);
@@ -109,7 +115,7 @@ export function parseWanted(raw, now) {
       at,
       audience,
       highlight,
-      options: { mute, overlay, overlayAt, linkUrl, linkLabel, linkAt, music: musicValue },
+      options: { mute, overlay, overlayAt, linkUrl, linkLabel, linkAt, music: musicValue, mentions: mentionsResult.handles },
     },
   };
 }
@@ -292,6 +298,7 @@ export function parseQueue(text) {
         linkLabel: trimMax(asString(options.linkLabel), 60),
         linkAt: asSlot(options.linkAt, "bottom"),
         music: music ? { title: collapse(music.title), artist: collapse(music.artist) } : null,
+        mentions: cleanMentions(options.mentions).handles,
       },
     });
   }

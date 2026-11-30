@@ -13,6 +13,7 @@ import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { isAppUrl } from "./lib/appUrl.mjs";
+import { cleanMentions, findMentionRow } from "./lib/mentions.mjs";
 import { Busy, createGate } from "./lib/oneAtATime.mjs";
 import {
   ANIMATION_KEYS,
@@ -1213,6 +1214,189 @@ async function addToHighlight(sender, rawName, rawMaxAge, mine) {
   }
 }
 
+// ---- Mentions ---------------------------------------------------------------------------------
+
+/** The highest-numbered picture in the Activity list's row of your Stories ("Story thumbnail, 3 of 4, …"). */
+function newestThumbnail(/** @type {import("./lib/phone.mjs").UiNode[]} */ nodes) {
+  let best = null;
+  for (const n of nodes) {
+    const m = n.desc.match(/^Story thumbnail, (\d+) of (\d+)/);
+    if (m && (!best || Number(m[1]) > best.index)) best = { index: Number(m[1]), of: Number(m[2]), x: n.x, y: n.y };
+  }
+  return best;
+}
+
+/**
+ * True when the picture on screen has the Story viewer's black top and bottom bars. Read from pixels
+ * because it takes under a second; Instagram's feed and lists are light there.
+ * @param {string} serial @returns {Promise<boolean>}
+ */
+async function viewerShowing(serial) {
+  const file = await findAdb();
+  if (!file) return false;
+  return new Promise((resolve) => {
+    execFile(file, ["-s", serial, "exec-out", "screencap"], { encoding: "buffer", timeout: 15_000, maxBuffer: 64 * 1024 * 1024 }, (err, raw) => {
+      if (err || raw.length < 16) return resolve(false);
+      const width = raw.readUInt32LE(0);
+      const height = raw.readUInt32LE(4);
+      const start = raw.length - width * height * 4;
+      if (start < 0) return resolve(false);
+      const dark = (/** @type {number} */ y) => {
+        const at = start + (y * width + 8) * 4;
+        return raw[at] + raw[at + 1] + raw[at + 2] < 80;
+      };
+      resolve(dark(8) && dark(Math.round(height * 0.912)));
+    });
+  });
+}
+
+/**
+ * Mentions accounts on the Story just shared, through its own Mention button, so no name shows on the
+ * picture. Only an exact username is ticked. Add, which notifies them, is tapped once and never retried.
+ *
+ * @param {import("electron").WebContents} sender
+ * @param {string[]} handles usernames without "@" (cleanMentions)
+ * @param {number} sharedAt when Share was tapped: only a Story no older than that is touched
+ * @param {{ cancelled: boolean }} mine this run's own Stop flag
+ * @returns {Promise<string>} what happened, for the list of Stories
+ */
+async function addMentions(sender, handles, sharedAt, mine) {
+  const serial = await requireDevice();
+  const at = (/** @type {string[]} */ list) => list.map((h) => `@${h}`).join(" ");
+  const no = (/** @type {string} */ why) => `Not mentioned (${at(handles)}): ${why} Add them with the Story's Mention button.`;
+  const say = (/** @type {string} */ label) => {
+    if (!sender.isDestroyed()) sender.send("phone:step", label);
+  };
+  /** Closes whatever of the list and the viewer is still open, without pressing Back past Instagram's feed. */
+  const leave = async () => {
+    for (let i = 0; i < 6; i++) {
+      const nodes = await look(serial);
+      if (!nodes.length || findUi(nodes, { id: "feed_tab" })) return;
+      await sh(serial, ["input", "keyevent", "4"]);
+      await wait(900);
+    }
+  };
+  const fresh = (/** @type {number | null} */ age) => age !== null && age <= Math.ceil((Date.now() - sharedAt) / 60_000) + 1;
+  let tappedAdd = false;
+
+  try {
+    if (mine.cancelled) throw new Stopped("Stopped.");
+    say("Opening your Story to mention people");
+    if ((await instagramHome()).state !== "home") return no("Instagram has something else open.");
+    await wait(1800);
+    const feed = await look(serial);
+    const label = feed.find((n) => n.id === "username" && n.text.trim() === "Your story");
+    const entry = label && feed.find((n) => storyOwner(n.desc) !== null && Math.abs(n.x - label.x) < 90 && n.y < label.y);
+    const me = entry ? storyOwner(entry.desc) : null;
+    if (!entry || !me) return no("your Story was not found on Instagram's home screen.");
+    // A Story plays for about as long as one read of the screen can take, so it is never read while it
+    // plays. The route is through the viewer's Activity list instead: it exists only for one's own
+    // Stories, holds still, and shows them all, the newest last. Tapped on anything else, that spot
+    // opens a reply box or a post, and nothing is sent.
+    const size = screenSize(await sh(serial, ["wm", "size"], 6000)) ?? { width: 1080, height: 2424 };
+    const toolbarY = Math.round(size.height * 0.912);
+    const until = Date.now() + UPLOAD_WAIT_MS;
+    let open = false;
+    for (let tries = 0; !open && tries < 12 && Date.now() < until; tries++) {
+      if (mine.cancelled) throw new Stopped("Stopped.");
+      // The upload may not have finished: give it a moment before looking again.
+      if (tries > 0) {
+        await leave();
+        await wait(Math.min(30_000, tries * 5000));
+      }
+      await sh(serial, ["input", "tap", String(entry.x), String(entry.y)]);
+      await wait(1500);
+      await sh(serial, ["input", "tap", String(Math.round(size.width * 0.127)), String(toolbarY)]); // Activity
+      await wait(1500);
+
+      // Move along the thumbnails until the newest is the one in the middle.
+      let newest = false;
+      for (let i = 0; i < 20 && !newest; i++) {
+        const last = newestThumbnail(await look(serial));
+        if (!last) break;
+        newest = last.index === last.of && Math.abs(last.x - size.width / 2) < size.width * 0.06;
+        if (!newest) {
+          await sh(serial, ["input", "tap", String(Math.min(last.x, size.width - 42)), String(last.y)]);
+          await wait(1200);
+        }
+      }
+      if (!newest) continue;
+
+      // Closing the list plays that Story from its start, which leaves plenty of time for one tap.
+      await sh(serial, ["input", "keyevent", "4"]);
+      await wait(900);
+      if (!(await viewerShowing(serial))) continue;
+      await sh(serial, ["input", "tap", String(Math.round(size.width * 0.765)), String(toolbarY)]); // Mention
+      const list = await waitFor(serial, { id: "mention_user_search_container" }, 30_000);
+      const behind = list && findUi(list.nodes, { id: "reel_viewer_text_container" });
+      // The list pauses the Story. Nothing is ticked unless the heading behind it is the Story just shared.
+      open = !!behind && storyOwner(behind.desc) === me && fresh(storyAgeMinutes(behind.desc));
+    }
+    if (!open) {
+      await leave();
+      return no("the Story just shared was not found.");
+    }
+
+    /** @type {string[]} */
+    const ticked = [];
+    /** @type {string[]} */
+    const missing = [];
+    for (const handle of handles) {
+      if (mine.cancelled) throw new Stopped("Stopped.");
+      say(`Looking for @${handle}`);
+      const clear = (await look(serial)).find((n) => n.id === "action_button" && n.desc === "Clear");
+      if (clear) {
+        await tap(serial, clear);
+        await wait(700);
+      }
+      const field = findUi(await look(serial), { id: "search_edit_text" });
+      if (!field) throw new Error("Instagram's search box for mentions was not found.");
+      await tap(serial, field);
+      await wait(900);
+      await typeText(serial, handle);
+      let row = null;
+      // Counted in tries, not seconds: on a busy Mac one read of the screen can take longer than any deadline.
+      for (let i = 0; i < 6 && !row; i++) {
+        await wait(1500);
+        const nodes = await look(serial);
+        // The rows of an earlier search must not be taken for this one's.
+        if (findUi(nodes, { id: "search_edit_text" })?.text.trim().toLowerCase() === handle) row = findMentionRow(nodes, handle);
+      }
+      if (!row) {
+        missing.push(handle);
+        continue;
+      }
+      await tap(serial, row); // ticks the box; nothing is sent until Add
+      await wait(900);
+      ticked.push(handle);
+    }
+
+    const notFound = missing.length > 0 ? ` Not found, so not mentioned: ${at(missing)}.` : "";
+    if (ticked.length === 0) {
+      await leave();
+      return `Nobody was mentioned.${notFound}`;
+    }
+    const add = (await look(serial)).find((n) => n.id === "bb_primary_action_container" && n.desc === "Add");
+    if (!add) throw new Error("Instagram did not show the Add button.");
+    // This tap is what notifies them.
+    if (mine.cancelled) throw new Stopped("Stopped.");
+    tappedAdd = true;
+    await tap(serial, add);
+    let gone = false;
+    for (let i = 0; i < 5 && !gone; i++) {
+      await wait(1200);
+      const now = await look(serial);
+      gone = now.length > 0 && !findUi(now, { id: "mention_user_search_container" });
+    }
+    await leave();
+    return gone ? `Mentioned: ${at(ticked)}.${notFound}` : `Add was tapped, but Instagram's list stayed open: check the Story for ${at(ticked)}.${notFound}`;
+  } catch (err) {
+    await leave().catch(() => undefined);
+    const why = err instanceof Stopped ? "it was stopped." : err instanceof Error ? err.message : String(err);
+    return tappedAdd ? `Add was tapped, then something went wrong (${why}) Check the Story for ${at(handles)}.` : no(why);
+  }
+}
+
 /** How long Instagram is given to leave the screen it was shared from. */
 const SHARE_WAIT_MS = 90_000;
 
@@ -1516,6 +1700,7 @@ export async function postScheduledStory(job, hooks) {
       if (!hooks.beforeShare()) return fail("Not shared: it was stopped or paused, or it was more than 30 minutes late.");
 
       hooks.step("Sharing");
+      const sharedAt = Date.now();
       let shared = false;
       try {
         ({ shared } = await shareStory(job.audience, mine));
@@ -1526,6 +1711,14 @@ export async function postScheduledStory(job, hooks) {
       if (!shared) return { shared: false, why: "Share was tapped, but Instagram stayed on the Story screen. Check Instagram before posting it again.", details, tapped: true };
 
       // Posted. What follows cannot make it "not posted" again.
+      const { handles } = cleanMentions(job.options.mentions);
+      if (handles.length > 0) {
+        try {
+          details.push(await withStillScreen(serial, () => addMentions(sender, handles, sharedAt, mine)));
+        } catch (err) {
+          details.push(`Not mentioned: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
       if (job.highlight) {
         try {
           const added = await withStillScreen(serial, () => addToHighlight(sender, job.highlight, 20, mine));

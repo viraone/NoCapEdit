@@ -8,7 +8,7 @@ type Hooks = { beforeShare(): boolean };
 type PostResult = { shared: boolean; why?: string; tapped?: boolean };
 
 const NOW = 1_800_000_000_000;
-const OPTIONS = { mute: false, overlay: "", overlayAt: "top" as const, linkUrl: "", linkLabel: "", linkAt: "bottom" as const, music: null };
+const OPTIONS = { mute: false, overlay: "", overlayAt: "top" as const, linkUrl: "", linkLabel: "", linkAt: "bottom" as const, music: null, mentions: [] };
 const item = (): Item => newItem("a", "A", "video", { at: NOW, audience: "story", highlight: "", options: OPTIONS }, NOW);
 
 function harness(items: Item[]) {
