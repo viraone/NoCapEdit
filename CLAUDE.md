@@ -28,6 +28,22 @@ A test pass is Studio work too. Claude plans it, checks what the Studio hands ba
 - A local hook (`.claude/hooks/studio-first.py`) refuses a new file over 60 lines typed by Claude, a here-document that long, an edit adding over 60 lines, opening a log over 20 KB whole, and opening a picture over 150 KB. Do not work round it, and do not split work into pieces to get under it.
 - After each turn a local scorecard (`.claude/hooks/studio-score.py`, log in `.claude/scorecard.log`) counts Studio calls, lines Claude typed and screenshots opened. The user reads it.
 
+## Building a feature (added 2026-11-29, after the Schedule upgrades took far too long)
+- **Plan first.** List the pieces and a time estimate; the user picks which come first. At most 3 pieces before stopping: build, test, commit, then ask to go on. Say so when it will run well past the estimate.
+- **Studio tasks:** list every file the task edits or imports from. Creating a component and wiring it in are separate tasks. In a file over 500 lines, one change per task.
+- **Split large files** before adding to them (`ScheduleDialog.tsx` first).
+
+## Anything that posts, or saves a result about a post
+- For every saved result (a rehearsal, a warning, a copy), name what makes it out of date, and test it: do it, change the item, look again.
+- Test the early paths too: Post now, +15 min, Change while something is running.
+- A warning on the form applies to every other path that changes the video.
+- Loading anything from another site (audio, pictures) must be checked in the desktop app, not only in unit tests.
+
+## App tests and installing
+- Every app test has a time limit and answers the quit box before closing. `launch` in `reelflowWeb-qa/lib.mjs` does both; a script with its own launch code must too.
+- Run a new test once with a short limit and read the result before running it again.
+- Before installing: check when the next scheduled Story is due, ask the user to quit the app, then install.
+
 ## Who gets what
 - **Studio worker** (free, runs on the Mac Studio, about 35 s plus 45 s per 60 KB of listed files): about three files at a time, with a pattern to copy; split bigger work into several tasks. A test in
   `src/__tests__`, a pure helper in `src/lib`, a copy or string change, a CSS tweak in one component. Since

@@ -63,13 +63,19 @@ codesign --verify --deep "$BUILT" || { echo "build failed: the app's signature d
 if [ -d "$DEST" ]; then
   HAVE="$(defaults read "$DEST/Contents/Info" CFBundleIdentifier 2>/dev/null || true)"
   [ "$HAVE" = "$BUNDLE_ID" ] || { echo "$DEST exists and is a different app ($HAVE); not touching it"; exit 1; }
-  osascript -e "quit app id \"$BUNDLE_ID\"" 2>/dev/null || true
-  # With a Story scheduled the app asks before quitting: never replace it while it is still running.
-  for _ in $(seq 1 30); do
-    pgrep -f "$DEST/Contents/MacOS/" >/dev/null || break
-    sleep 1
-  done
-  if pgrep -f "$DEST/Contents/MacOS/" >/dev/null; then
+  # Is the app's own program running? Matched on the program alone: `pgrep -f` also matched any
+  # command that only mentioned the path, and then said the app was still open when it was not.
+  running() { ps -Axo comm= | grep -xF "$DEST/Contents/MacOS/$APP" >/dev/null; }
+  if running; then
+    osascript -e "quit app id \"$BUNDLE_ID\"" 2>/dev/null || true
+    # With a Story scheduled the app asks before quitting: never replace it while it is still running.
+    for i in $(seq 1 120); do
+      running || break
+      [ "$i" -ne 2 ] || echo "Waiting for $APP to quit. If it asks, press Quit Anyway (2 minutes)."
+      sleep 1
+    done
+  fi
+  if running; then
     echo "$APP is still running (it asks before quitting while a Story is scheduled). Quit it, then run this again."
     exit 1
   fi
