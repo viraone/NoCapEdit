@@ -147,4 +147,17 @@ describe("previewFrom", () => {
     expect(previewFrom(json, "Timber", "Kesha")!.artistDiffers).toBe(true);
     expect(previewFrom(json, "Timber", "Pitbull")!.artistDiffers).toBe(false);
   });
+
+  it("handles non-Latin scripts and empty normalized inputs", () => {
+    const json = {
+      results: [
+        { trackName: "ผู้สาวขาเลาะ", artistName: "ลำไย", previewUrl: "https://example.com/a.m4a" },
+      ],
+    };
+    expect(previewFrom(json, "เต่างอย", "จินตหรา")).toBeNull();
+    const match = previewFrom(json, "ผู้สาวขาเลาะ", "ลำไย");
+    expect(match).not.toBeNull();
+    expect(match!.artistDiffers).toBe(false);
+    expect(previewFrom(json, "!!!", "???")).toBeNull();
+  });
 });

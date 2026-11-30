@@ -14,11 +14,12 @@ export function ScheduleRowExtras(props: {
   step: string;
   busy: boolean;
   outOfDate: boolean;
+  swapWarning: string | null;
   onDuplicate: () => void;
   onUseAgain: () => void;
   onSwapVideo: () => void;
 }) {
-  const { item, rehearsing, step, busy, outOfDate, onDuplicate, onUseAgain, onSwapVideo } = props;
+  const { item, rehearsing, step, busy, outOfDate, swapWarning, onDuplicate, onUseAgain, onSwapVideo } = props;
 
   const [confirmSwap, setConfirmSwap] = useState(false);
   const [rehearseWhy, setRehearseWhy] = useState<string | null>(null);
@@ -91,22 +92,29 @@ export function ScheduleRowExtras(props: {
             You edited the project after scheduling. This Story still has the old video.
           </p>
           {confirmSwap ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] text-white/70">Replace the scheduled video with the project as it is now?</span>
-              <button
-                type="button"
-                onClick={yesSwapClick}
-                className="rounded-lg border border-white/10 px-3 py-1.5 text-[12px] text-white hover:bg-white/10"
-              >
-                Yes
-              </button>
-              <button
-                type="button"
-                onClick={cancelSwapClick}
-                className="rounded-lg border border-white/10 px-3 py-1.5 text-[12px] text-white hover:bg-white/10"
-              >
-                No
-              </button>
+            <div className="flex flex-col gap-2">
+              {swapWarning && (
+                <p className="rf-read-note rf-warn" data-schedule-swap-warning>
+                  {swapWarning}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] text-white/70">Replace the scheduled video with the project as it is now?</span>
+                <button
+                  type="button"
+                  onClick={yesSwapClick}
+                  className="rounded-lg border border-white/10 px-3 py-1.5 text-[12px] text-white hover:bg-white/10"
+                >
+                  Yes
+                </button>
+                <button
+                  type="button"
+                  onClick={cancelSwapClick}
+                  className="rounded-lg border border-white/10 px-3 py-1.5 text-[12px] text-white hover:bg-white/10"
+                >
+                  No
+                </button>
+              </div>
             </div>
           ) : (
             <button

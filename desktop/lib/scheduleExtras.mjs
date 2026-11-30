@@ -4,6 +4,7 @@
  * @property {boolean} repeated
  * @property {{ id: string, stamp: number } | null} project
  * @property {{ at: number, ok: boolean, notes: string[] } | null} rehearsal
+ * @property {number} [plannedAt]
  */
 
 /**
@@ -39,12 +40,16 @@ export function extraFor(extras, id) {
   if (!item) {
     return { repeat: false, repeated: false, project: null, rehearsal: null };
   }
-  return {
+  const result = {
     repeat: item.repeat,
     repeated: item.repeated,
     project: item.project ? { ...item.project } : null,
     rehearsal: item.rehearsal ? { ...item.rehearsal, notes: [...item.rehearsal.notes] } : null,
   };
+  if (item.plannedAt !== undefined) {
+    result.plannedAt = item.plannedAt;
+  }
+  return result;
 }
 
 /**
@@ -146,7 +151,11 @@ export function parseExtras(text) {
         }
       }
 
-      items[key] = { repeat, repeated, project, rehearsal };
+      const extra = { repeat, repeated, project, rehearsal };
+      if (typeof rawExtra.plannedAt === "number" && Number.isFinite(rawExtra.plannedAt)) {
+        extra.plannedAt = rawExtra.plannedAt;
+      }
+      items[key] = extra;
     }
   }
 
@@ -226,7 +235,7 @@ export function templateSlot(template, now) {
  */
 export function dueReminders(extras, jobs, now) {
   const due = [];
-  const scheduledJobs = jobs.filter((j) => j.status === "scheduled");
+  const coveringJobs = jobs.filter((j) => j.status !== "missed");
   
   for (const template of extras.templates) {
     const slot = templateSlot(template, now);
@@ -235,7 +244,7 @@ export function dueReminders(extras, jobs, now) {
     if (slot - now > 24 * 60 * 60 * 1000) continue;
     if (extras.reminded.includes(key)) continue;
     
-    const hasConflict = scheduledJobs.some((job) => {
+    const hasConflict = coveringJobs.some((job) => {
       return Math.abs(job.at - slot) <= 12 * 60 * 60 * 1000;
     });
     

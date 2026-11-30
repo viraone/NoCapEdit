@@ -155,8 +155,8 @@ function makeRepeats() {
     try {
       fs.copyFileSync(videoFile(item.id), videoFile(id));
       if (fs.existsSync(thumbFile(item.id))) fs.copyFileSync(thumbFile(item.id), thumbFile(id));
-      const wanted = { at: nextWeek(item.at, Date.now()), audience: item.audience, highlight: item.highlight, options: item.options };
-      extras.items[id] = { repeat: true, repeated: false, project: extra.project, rehearsal: null };
+      const wanted = { at: nextWeek(extra.plannedAt ?? item.at, Date.now()), audience: item.audience, highlight: item.highlight, options: item.options };
+      extras.items[id] = { repeat: true, repeated: false, project: extra.project, rehearsal: null, plannedAt: wanted.at };
       runner.add({ ...newItem(id, item.name, item.source, wanted, Date.now()), status: "needsYou", note: REPEAT_NOTE });
       patchExtra(item.id, { repeated: true });
       say("Next week's Story needs your OK", `"${item.name}" was shared. Its copy for next week waits in Schedule.`);
@@ -487,6 +487,7 @@ export function registerSchedule({ show }) {
   handle("schedule:state", () => pageState());
   handle("schedule:hold", (event, id) => {
     watch(event.sender);
+    if (rehearsing === String(id)) return { ok: false, why: "It is being rehearsed. Press Stop first." };
     return queue().hold(String(id));
   });
   handle("schedule:release", (_event, id) => queue().release(String(id)));
@@ -549,13 +550,21 @@ export function registerSchedule({ show }) {
       return { ok: false, why: "Could not save the schedule to disk." };
     }
     drafts.delete(String(id));
+    patchExtra(String(id), { plannedAt: parsed.value.at });
     tick();
     return { ok: true };
   });
   handle("schedule:change", (_event, id, wanted) => {
+    const sid = String(id);
+    if (rehearsing === sid) return { ok: false, why: "It is being rehearsed. Press Stop first." };
     const parsed = checked(wanted);
     if (!parsed.ok) return parsed;
-    const result = queue().change(String(id), parsed.value);
+    const result = queue().change(sid, parsed.value);
+    if (result.ok) {
+      // The old rehearsal was of the old settings. A weekly repeat counts from the time chosen here.
+      patchExtra(sid, { rehearsal: null, plannedAt: parsed.value.at });
+      tellPage();
+    }
     tick();
     return result;
   });

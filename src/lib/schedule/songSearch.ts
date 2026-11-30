@@ -103,7 +103,7 @@ function normalizeForCompare(s: string): string {
     .replace(/[“”]/g, '"')
     .toLowerCase()
     .replace(/\$/g, "s")
-    .replace(/[^\w\s]/g, "")
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, "")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -126,6 +126,8 @@ export function previewFrom(
 
   const wantedTitle = normalizeForCompare(stripFeat(title));
   const wantedArtist = normalizeForCompare(artist);
+
+  if (!wantedTitle || !wantedArtist) return null;
 
   let fallback: SongPreviewMatch | null = null;
 

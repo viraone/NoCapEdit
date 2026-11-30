@@ -253,4 +253,57 @@ describe("dueReminders", () => {
     const res = dueReminders(extras, [], now);
     expect(res).toEqual([]);
   });
+
+  it("covers slot for non-missed statuses", () => {
+    const template = { id: "t", name: "n", weekday: 5, time: "12:00", audience: "story" as const, highlight: "", options: {} };
+    const extras = { items: {}, templates: [template], reminded: [] };
+    const now = new Date(2026, 11, 4, 11, 0).getTime();
+    const slot = new Date(2026, 11, 4, 12, 0).getTime();
+    
+    const statuses = ["scheduled", "posting", "sharing", "shared", "needsYou"];
+    for (const status of statuses) {
+      const jobs = [{ at: slot, status }];
+      const res = dueReminders(extras, jobs, now);
+      expect(res).toEqual([]);
+    }
+  });
+
+  it("fires reminder for missed status", () => {
+    const template = { id: "t", name: "n", weekday: 5, time: "12:00", audience: "story" as const, highlight: "", options: {} };
+    const extras = { items: {}, templates: [template], reminded: [] };
+    const now = new Date(2026, 11, 4, 11, 0).getTime();
+    const slot = new Date(2026, 11, 4, 12, 0).getTime();
+    const jobs = [{ at: slot, status: "missed" }];
+    const res = dueReminders(extras, jobs, now);
+    expect(res).toEqual([{ templateId: "t", name: "n", slot, key: `t:${slot}` }]);
+  });
+});
+
+describe("plannedAt", () => {
+  it("keeps numeric plannedAt in parseExtras and extraFor", () => {
+    const json = JSON.stringify({
+      items: {
+        "1": { repeat: false, repeated: false, project: null, rehearsal: null, plannedAt: 12345 },
+      },
+    });
+    const res = parseExtras(json);
+    expect(res.items["1"].plannedAt).toBe(12345);
+    
+    const extra = extraFor(res, "1");
+    expect(extra.plannedAt).toBe(12345);
+  });
+
+  it("drops string plannedAt in parseExtras", () => {
+    const json = JSON.stringify({
+      items: {
+        "1": { repeat: false, repeated: false, project: null, rehearsal: null, plannedAt: "12345" },
+      },
+    });
+    const res = parseExtras(json);
+    expect(res.items["1"].plannedAt).toBeUndefined();
+    expect("plannedAt" in res.items["1"]).toBe(false);
+    
+    const extra = extraFor(res, "1");
+    expect("plannedAt" in extra).toBe(false);
+  });
 });

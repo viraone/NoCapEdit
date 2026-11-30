@@ -695,6 +695,16 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
                           step={state?.step ?? ""}
                           busy={!!busy}
                           outOfDate={item.project != null && projectRef != null && item.project.id === projectRef.id && item.project.stamp !== projectRef.stamp}
+                          swapWarning={(() => {
+                            const isOutOfDate = item.project != null && projectRef != null && item.project.id === projectRef.id && item.project.stamp !== projectRef.stamp;
+                            if (!isOutOfDate || !openProject) return null;
+                            const name = bakedMusicName(openProject, true);
+                            const wantsSong = !!(item.options.music?.title || item.options.music?.artist);
+                            if (shouldWarnBakedMusic(name, wantsSong, item.options.mute)) {
+                              return `This video has "${name}" baked in and no Instagram song is chosen, so the Story may post silent.`;
+                            }
+                            return null;
+                          })()}
                           onDuplicate={() => void onDuplicate(item)}
                           onUseAgain={() => onUseAgain(item)}
                           onSwapVideo={() => void onSwapVideo(item)}
