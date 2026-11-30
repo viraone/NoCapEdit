@@ -44,6 +44,14 @@ export interface ScheduledItem extends ScheduleWanted {
   finishedAt: number | null;
   /** A small picture of it, as a data: address, or "". */
   thumb: string;
+  /** When true, the app re-schedules the next occurrence after it is shared. */
+  repeat?: boolean;
+  /** True once the repeat has already been queued, so it is not queued twice. */
+  repeated?: boolean;
+  /** The open project whose video this Story uses, or null. */
+  project?: ScheduleProjectRef | null;
+  /** The last rehearsal run for this item, or null. */
+  rehearsal?: ScheduleRehearsal | null;
 }
 
 export interface ScheduleState {
@@ -53,6 +61,10 @@ export interface ScheduleState {
   running: string | null;
   /** What the phone is doing for it, e.g. "Adding the link sticker". */
   step: string;
+  /** Saved weekly templates the user can schedule from. */
+  templates?: ScheduleTemplate[];
+  /** The id of the item being rehearsed right now, or null. */
+  rehearsing?: string | null;
 }
 
 /** A picked file the app has copied (and, for a picture, made into a short video), not yet scheduled. */
@@ -64,6 +76,35 @@ export interface ScheduleDraft {
 }
 
 export type ScheduleResult = { ok: true } | { ok: false; why: string };
+
+export interface ScheduleRehearsal {
+  at: number;
+  ok: boolean;
+  notes: string[];
+}
+
+export interface ScheduleProjectRef {
+  id: string;
+  stamp: number;
+}
+
+export interface ScheduleTemplate {
+  id: string;
+  name: string;
+  /** 0 Sunday .. 6 Saturday. */
+  weekday: number;
+  /** "HH:MM". */
+  time: string;
+  audience: "story" | "close";
+  highlight: string;
+  options: ScheduleOptions;
+}
+
+export interface ScheduleReady {
+  running: boolean;
+  instagram: boolean;
+  onPower: boolean;
+}
 
 export interface ScheduleBridge {
   state(): Promise<ScheduleState>;
@@ -89,6 +130,20 @@ export interface ScheduleBridge {
   hold(id: string): Promise<ScheduleResult>;
   /** Lets it go again. If its time came meanwhile, it needs the user instead of posting by itself. */
   release(id: string): Promise<void>;
+  /** Runs the item through the phone without posting it, to check it works. */
+  rehearse(id: string): Promise<ScheduleResult>;
+  /** Whether the app can post right now. */
+  ready(): Promise<ScheduleReady>;
+  /** Sets the repeat flag and, when given, the project this item uses. */
+  setMeta(id: string, meta: { repeat: boolean; project?: ScheduleProjectRef }): Promise<void>;
+  /** Copies an item's settings into a fresh draft, or null when there is nothing to copy. */
+  duplicate(id: string): Promise<ScheduleDraft | null>;
+  /** Replaces an item's video with a draft's, tied to a project. */
+  swapVideo(id: string, draftId: string, project: ScheduleProjectRef): Promise<ScheduleResult>;
+  /** Saves or updates a weekly template. */
+  saveTemplate(template: ScheduleTemplate): Promise<ScheduleResult>;
+  /** Deletes a saved template. */
+  removeTemplate(id: string): Promise<void>;
   /** One listener: called with the new state after every change. */
   onChange(fn: ((state: ScheduleState) => void) | null): void;
   /** One listener: the app asks for the Schedule window (its menu, or a notification was clicked). */

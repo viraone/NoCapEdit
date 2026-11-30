@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_SUGGESTIONS,
   matchingArtist,
+  previewFrom,
   searchSongs,
   songSearchUrl,
   suggestionsFrom,
@@ -86,5 +87,64 @@ describe("searchSongs", () => {
     const fetcher = (async () => new Response("", { status: 403 })) as unknown as typeof fetch;
     const controller = new AbortController();
     await expect(searchSongs("drake", controller.signal, fetcher)).rejects.toThrow();
+  });
+});
+
+describe("previewFrom", () => {
+  it("matches when artistName contains the wanted artist", () => {
+    const json = {
+      results: [
+        { trackName: "Timber (feat. Ke$ha)", artistName: "Pitbull", previewUrl: "https://example.com/clip.mp3" },
+      ],
+    };
+    const result = previewFrom(json, "Timber", "Pitbull");
+    expect(result).not.toBeNull();
+    expect(result!.artistDiffers).toBe(false);
+    expect(result!.url).toBe("https://example.com/clip.mp3");
+  });
+
+  it("matches with artistDiffers when wanted artist only appears in track name", () => {
+    const json = {
+      results: [
+        { trackName: "Timber (feat. Ke$ha)", artistName: "Pitbull", previewUrl: "https://example.com/clip.mp3" },
+      ],
+    };
+    const result = previewFrom(json, "Timber", "Kesha");
+    expect(result).not.toBeNull();
+    expect(result!.artistDiffers).toBe(true);
+  });
+
+  it("returns null when neither artistName nor trackName contains the wanted artist", () => {
+    const json = {
+      results: [
+        { trackName: "Timber (feat. Ke$ha)", artistName: "Pitbull", previewUrl: "https://example.com/clip.mp3" },
+      ],
+    };
+    expect(previewFrom(json, "Timber", "Adele")).toBeNull();
+  });
+
+  it("skips results without previewUrl", () => {
+    const json = {
+      results: [
+        { trackName: "Timber", artistName: "Pitbull" },
+        { trackName: "Timber", artistName: "Pitbull", previewUrl: "https://example.com/clip.mp3" },
+      ],
+    };
+    const result = previewFrom(json, "Timber", "Pitbull");
+    expect(result).not.toBeNull();
+    expect(result!.url).toBe("https://example.com/clip.mp3");
+  });
+
+  it("returns null for junk input", () => {
+    expect(previewFrom(null, "Timber", "Pitbull")).toBeNull();
+    expect(previewFrom({}, "Timber", "Pitbull")).toBeNull();
+    expect(previewFrom({ results: "not an array" }, "Timber", "Pitbull")).toBeNull();
+    expect(previewFrom({ results: [null, 42, "string"] }, "Timber", "Pitbull")).toBeNull();
+  });
+
+  it("warns when the wanted artist is not the first name Apple lists", () => {
+    const json = { results: [{ trackName: "Timber", artistName: "Pitbull & Kesha", previewUrl: "https://example.com/a.m4a" }] };
+    expect(previewFrom(json, "Timber", "Kesha")!.artistDiffers).toBe(true);
+    expect(previewFrom(json, "Timber", "Pitbull")!.artistDiffers).toBe(false);
   });
 });

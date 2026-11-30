@@ -61,6 +61,13 @@ contextBridge.exposeInMainWorld("nocapDesktop", {
     stop: () => ipcRenderer.invoke("schedule:stop"),
     hold: (id) => ipcRenderer.invoke("schedule:hold", id),
     release: (id) => ipcRenderer.invoke("schedule:release", id),
+    rehearse: (id) => ipcRenderer.invoke("schedule:rehearse", id),
+    ready: () => ipcRenderer.invoke("schedule:ready"),
+    setMeta: (id, meta) => ipcRenderer.invoke("schedule:setMeta", id, meta),
+    duplicate: (id) => ipcRenderer.invoke("schedule:duplicate", id),
+    swapVideo: (id, draftId, project) => ipcRenderer.invoke("schedule:swapVideo", id, draftId, project),
+    saveTemplate: (template) => ipcRenderer.invoke("schedule:saveTemplate", template),
+    removeTemplate: (id) => ipcRenderer.invoke("schedule:removeTemplate", id),
     onChange: (fn) => {
       onScheduleChange = typeof fn === "function" ? fn : null;
     },

@@ -1662,8 +1662,8 @@ export function stopScheduledStory() {
  * Highlight. Share is tapped only when every step asked for went through and `beforeShare` (which
  * records it first) says yes.
  *
- * @param {{ file: string, name: string, audience: "story" | "close", highlight: string, options: Record<string, unknown>, until: number }} job
- *   `until`: after this time nothing is started any more
+ * @param {{ file: string, name: string, audience: "story" | "close", highlight: string, options: Record<string, unknown>, until: number, rehearse?: boolean }} job
+ *   `until`: after this time nothing is started any more; `rehearse`: stop before Share and discard
  * @param {{ step(label: string): void, beforeShare(): boolean }} hooks
  * @returns {Promise<{ shared: boolean, why?: string, details: string[], tapped?: boolean }>}
  *   `tapped` is left out when Share may or may not have been tapped
@@ -1708,9 +1708,18 @@ export async function postScheduledStory(job, hooks) {
       }));
       const out = await runStory(sender, uri, job.options, mine);
       details.push(...out.notes, ...out.problems);
+      const shareId = job.audience === "close" ? "close_friends_story_share_shortcut_button" : "your_story_share_shortcut_button";
+      // A rehearsal ends here, whatever happened above. Share is never reached.
+      if (job.rehearse) {
+        if (mine.cancelled) return fail("The rehearsal was stopped. The draft may still be open on the phone.");
+        const shareThere = out.ready && !!(await waitFor(serial, { id: shareId }, 8000));
+        const why = !out.ready ? (out.error ?? "A step failed.") : out.problems.length > 0 ? "Something did not go through." : shareThere ? "" : "Instagram's share button is not on screen.";
+        hooks.step("Discarding the draft");
+        if (!(await discardStoryDraft(serial))) details.push("The draft may still be open on the phone: discard it there.");
+        return fail(why);
+      }
       if (!out.ready) return fail(out.stoppedAt === "cancelled" ? STOPPED_BEFORE_SHARE : `${out.error ?? "A step failed."} Nothing was shared.`);
       if (out.problems.length > 0) return fail("Not shared, because something did not go through. Instagram is where it was left, in the phone panel.");
-      const shareId = job.audience === "close" ? "close_friends_story_share_shortcut_button" : "your_story_share_shortcut_button";
       if (!(await waitFor(serial, { id: shareId }, 8000))) return fail("Instagram's share button is not on screen. Nothing was shared.");
       if (mine.cancelled) return fail(STOPPED_BEFORE_SHARE);
       if (!hooks.beforeShare()) return fail("Not shared: it was stopped or paused, or it was more than 30 minutes late.");
@@ -1763,6 +1772,49 @@ export async function postScheduledStory(job, hooks) {
       hooks.step("Waiting for the phone to be free");
       await wait(15_000);
     }
+  }
+}
+
+/** Leaves a rehearsal's draft: Back, then Instagram's own "Discard". Nothing else is ever pressed. */
+async function discardStoryDraft(/** @type {string} */ serial) {
+  try {
+    for (let i = 0; i < 3; i++) {
+      const discard = findUi(await look(serial), { text: "Discard" });
+      if (discard) {
+        await tap(serial, discard);
+        return true;
+      }
+      if (i === 2) break;
+      await sh(serial, ["input", "keyevent", "4"]);
+      await wait(1200);
+    }
+  } catch {
+    // the run's result says the draft may still be there
+  }
+  return false;
+}
+
+/**
+ * Every step of a scheduled Story except Share. `beforeShare` always says no as well, so a mistake in
+ * the rehearsal branch still cannot post.
+ *
+ * @param {Parameters<typeof postScheduledStory>[0]} job
+ * @param {{ step(label: string): void }} hooks
+ * @returns {Promise<{ ok: boolean, notes: string[] }>}
+ */
+export async function rehearseScheduledStory(job, hooks) {
+  const out = await postScheduledStory({ ...job, rehearse: true }, { step: hooks.step, beforeShare: () => false });
+  const why = out.why ?? "";
+  return { ok: why === "", notes: [...(why ? [why] : []), ...out.details] };
+}
+
+/** Whether the phone could post right now. Starts nothing. */
+export async function phoneReady() {
+  try {
+    const info = await phoneInfo();
+    return { running: !!info.available, instagram: !!info.instagram };
+  } catch {
+    return { running: false, instagram: false };
   }
 }
 
