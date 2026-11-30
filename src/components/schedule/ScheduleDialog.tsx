@@ -17,14 +17,20 @@ import { ScheduleRowExtras } from "./ScheduleRowExtras";
 import { projectStamp, sections, templateSlot } from "@/lib/schedule/dashboard";
 import { ScheduleTemplates } from "./ScheduleTemplates";
 import { ScheduleFormScreen } from "./ScheduleFormScreen";
+import { addCopies, extraTimes } from "@/lib/schedule/extraTimes";
 import { Thumb, clean, smallAction, statusPill } from "./ScheduleParts";
 
 type Screen = "list" | "form" | "review";
+
+/** The wanted time if it is still to come, else the next full hour. (Outside the component: it reads the clock.) */
+const timeText = (at: number) => toLocalInput(at > Date.now() ? at : nextHour(Date.now()));
 
 interface Pending {
   wanted: ScheduleWanted;
   draft: ScheduleDraft | null;
   changing: ScheduledItem | null;
+  /** Further times the same Story is posted. */
+  extra: number[];
 }
 
 type Confirm = { kind: "postNow" | "remove"; id: string };
@@ -77,6 +83,7 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
   const [highlight, setHighlight] = useState("");
   const [mentionText, setMentionText] = useState("");
   const [repeat, setRepeat] = useState(false);
+  const [extraAt, setExtraAt] = useState<string[]>([]);
 
   /** The picked file that has not been scheduled yet, so leaving the form can throw it away. */
   const draftRef = useRef<ScheduleDraft | null>(null);
@@ -128,6 +135,7 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
     setBakedSong(null);
     setRepeat(item?.repeat === true);
     draftProjectRef.current = null;
+    setExtraAt([]);
     if (item) {
       setAtText(toLocalInput(item.at));
       setLinkUrl(item.options.linkUrl);
@@ -144,7 +152,7 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
     } else {
       const from = prefill ?? reuse?.wanted;
       if (from) {
-        setAtText(toLocalInput(from.at > Date.now() ? from.at : nextHour(Date.now())));
+        setAtText(timeText(from.at));
         setLinkUrl(from.options.linkUrl);
         setLinkLabel(from.options.linkLabel);
         setLinkAt(from.options.linkAt);
@@ -157,7 +165,7 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
         setHighlight(from.highlight);
         setMentionText((from.options.mentions ?? []).map((m) => `@${m}`).join(" "));
       } else {
-        setAtText(toLocalInput(nextHour(Date.now())));
+        setAtText(timeText(0));
         setLinkUrl(DEFAULT_LINK_URL);
         setLinkLabel("");
         setLinkAt("bottom");
@@ -415,8 +423,13 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
       music: wantsSong ? { title: musicTitle.trim(), artist: musicArtist.trim() } : null,
       mentions: mentionList(mentionText),
     };
+    const extra = extraTimes(at, changing ? [] : extraAt, Date.now());
+    if (!extra.ok) {
+      setError(extra.why);
+      return;
+    }
     setError(null);
-    setPending({ wanted: { at, audience, highlight: highlight.trim(), options }, draft, changing });
+    setPending({ wanted: { at, audience, highlight: highlight.trim(), options }, draft, changing, extra: extra.times });
     setScreen("review");
   };
 
@@ -452,6 +465,8 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
         } catch {
           setError("It is scheduled, but the repeat setting was not saved.");
         }
+        const failed = await addCopies(api, id, pending.wanted, pending.extra, draftProjectRef.current ? { repeat, project: draftProjectRef.current } : { repeat });
+        if (failed.length > 0) setError(`The first one is scheduled. Check these: ${failed.map((f) => `${when(f.at)} (${f.why})`).join("; ")}`);
       }
       // The app owns the file now, so closing the window must not throw it away.
       if (pending.draft) {
@@ -667,7 +682,7 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
 
         {screen === "form" && (
           <ScheduleFormScreen
-            {...{ busy, changing, thumb, name, isPicture, atText, setAtText, linkUrl, setLinkUrl, linkLabel, setLinkLabel, linkAt, setLinkAt, overlay, setOverlay, overlayAt, setOverlayAt, musicTitle, setMusicTitle, musicArtist, setMusicArtist, mute, setMute, audience, setAudience, highlight, setHighlight, mentionText, setMentionText, repeat, setRepeat, wantsSong, halfSong, bakedSong }}
+            {...{ extraAt, setExtraAt, busy, changing, thumb, name, isPicture, atText, setAtText, linkUrl, setLinkUrl, linkLabel, setLinkLabel, linkAt, setLinkAt, overlay, setOverlay, overlayAt, setOverlayAt, musicTitle, setMusicTitle, musicArtist, setMusicArtist, mute, setMute, audience, setAudience, highlight, setHighlight, mentionText, setMentionText, repeat, setRepeat, wantsSong, halfSong, bakedSong }}
           />
         )}
 
@@ -696,6 +711,11 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
                   Repeats weekly. Each copy waits for your OK.
                 </p>
               )}
+              {pending.extra.map((at) => (
+                <p key={at} className="rf-read-face text-[13px] font-semibold leading-snug text-sys-blue" data-schedule-extra-when>
+                  Also posts: {when(at)}
+                </p>
+              ))}
             </div>
 
             {pending.changing?.maybePosted && (
@@ -703,7 +723,7 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
             )}
 
             <p className="rf-read-note rounded-2xl border border-sys-orange/40 bg-sys-orange/10 p-3">
-              NoCap Edit will tap Share by itself at that time. If anything is not exactly as above, it will not share and will tell you.
+              NoCap Edit will tap Share by itself at {pending.extra.length > 0 ? "each of these times" : "that time"}. If anything is not exactly as above, it will not share and will tell you.
             </p>
           </div>
         )}

@@ -8,9 +8,12 @@ import type { ScheduledItem } from "@/lib/schedule/scheduleBridge";
 import { shouldWarnBakedMusic } from "@/lib/phone/bakedMusic";
 import { Card, SwitchRow, segment, segmentRow } from "@/components/phone/dialogParts";
 import { SongPreview } from "./SongPreview";
+import { StoryPreview } from "./StoryPreview";
+import { UsualBar } from "./UsualBar";
 import { SongSuggestions } from "./SongSuggestions";
 import { quickTimes } from "@/lib/schedule/dashboard";
 import { CANNOT_TYPE, SlotPicker, Thumb, smallAction } from "./ScheduleParts";
+import { ExtraTimes } from "./ExtraTimes";
 import { fromLocalInput, toLocalInput } from "@/lib/schedule/scheduleForm";
 
 export interface ScheduleFormScreenProps {
@@ -21,6 +24,8 @@ export interface ScheduleFormScreenProps {
   isPicture: boolean;
   atText: string;
   setAtText: (v: string) => void;
+  extraAt: string[];
+  setExtraAt: (v: string[]) => void;
   linkUrl: string;
   setLinkUrl: (v: string) => void;
   linkLabel: string;
@@ -59,6 +64,8 @@ export function ScheduleFormScreen(props: ScheduleFormScreenProps) {
     isPicture,
     atText,
     setAtText,
+    extraAt,
+    setExtraAt,
     linkUrl,
     setLinkUrl,
     linkLabel,
@@ -105,6 +112,17 @@ export function ScheduleFormScreen(props: ScheduleFormScreenProps) {
         </span>
       </div>
 
+      <UsualBar
+        current={{ linkUrl, linkLabel, linkAt, mentionText, highlight }}
+        onUse={(u) => {
+          setLinkUrl(u.linkUrl);
+          setLinkLabel(u.linkLabel);
+          setLinkAt(u.linkAt);
+          setMentionText(u.mentionText);
+          setHighlight(u.highlight);
+        }}
+      />
+
       <Card icon={<CalendarClock size={16} />} tone="bg-sys-blue/15 text-sys-blue">
         <Field label="Day and time" hint="The app posts it at this time. Keep the Mac awake.">
           <Input type="datetime-local" value={atText} onChange={(e) => setAtText(e.target.value)} data-schedule-at />
@@ -127,6 +145,8 @@ export function ScheduleFormScreen(props: ScheduleFormScreenProps) {
         </div>
       </Card>
 
+      {!changing && <ExtraTimes base={atText} values={extraAt} onChange={setExtraAt} />}
+
       <Card icon={<Link2 size={16} />} tone="bg-sys-blue/15 text-sys-blue">
         <Field label="Link sticker" hint="Optional. A web address people can tap.">
           <Input value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="example.com/tickets" maxLength={200} data-schedule-link />
@@ -147,6 +167,8 @@ export function ScheduleFormScreen(props: ScheduleFormScreenProps) {
           <Input value={overlay} onChange={(e) => setOverlay(e.target.value)} placeholder="Friday night open mic" maxLength={200} data-schedule-overlay />
         </Field>
       </Card>
+
+      <StoryPreview thumb={thumb} name={name} linkUrl={linkUrl} linkLabel={linkLabel} linkAt={linkAt} overlay={overlay} overlayAt={overlayAt} />
 
       <Card icon={<Music size={16} />} tone="bg-sys-pink/15 text-sys-pink">
         <Field label="Music from Instagram" hint="Optional. Instagram often silences a well-known song that is part of the video, so name it here and it is added with Instagram's own Music button.">
