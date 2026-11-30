@@ -17,6 +17,8 @@ import { ScheduleRowExtras } from "./ScheduleRowExtras";
 import { projectStamp, sections, templateSlot } from "@/lib/schedule/dashboard";
 import { ScheduleTemplates } from "./ScheduleTemplates";
 import { ScheduleFormScreen } from "./ScheduleFormScreen";
+import { LinkCheck } from "./LinkCheck";
+import { readRecent, remember, saveRecent } from "@/lib/schedule/recent";
 import { addCopies, extraTimes } from "@/lib/schedule/extraTimes";
 import { Thumb, clean, smallAction, statusPill } from "./ScheduleParts";
 
@@ -458,6 +460,8 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
         setError(result.why);
         return;
       }
+      // The song and sticker words are offered as one-tap choices next time.
+      saveRecent(remember(readRecent(), { song: pending.wanted.options.music, words: pending.wanted.options.linkLabel }));
       const id = pending.changing ? pending.changing.id : pending.draft?.draftId;
       if (id) {
         try {
@@ -717,6 +721,11 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
                 </p>
               ))}
             </div>
+
+            {(() => {
+              const api = scheduleBridge();
+              return api ? <LinkCheck key={pending.wanted.options.linkUrl} api={api} url={pending.wanted.options.linkUrl} /> : null;
+            })()}
 
             {pending.changing?.maybePosted && (
               <p className="rf-read-note rounded-2xl border border-sys-red/40 bg-sys-red/10 p-3 font-semibold" data-schedule-maybe>This may already have been posted. Check Instagram first: scheduling it again can post it twice.</p>

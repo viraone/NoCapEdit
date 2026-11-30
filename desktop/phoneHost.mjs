@@ -16,6 +16,7 @@ import { afterShare } from "./lib/afterShare.mjs";
 import { isAppUrl } from "./lib/appUrl.mjs";
 import { cleanMentions, findMentionRow } from "./lib/mentions.mjs";
 import { Busy, createGate } from "./lib/oneAtATime.mjs";
+import { highlightNames, highlightsInView, onProfile } from "./lib/highlights.mjs";
 import {
   ANIMATION_KEYS,
   avdImageDir,
@@ -1815,6 +1816,53 @@ export async function phoneReady() {
     return { running: !!info.available, instagram: !!info.instagram };
   } catch {
     return { running: false, instagram: false };
+  }
+}
+
+// ---- The account's Highlight names ------------------------------------------------------------
+
+/** Taps the profile button and swipes the Highlight row, nothing else. */
+async function readHighlights(/** @type {string} */ serial, /** @type {{ cancelled: boolean }} */ mine) {
+  const no = (/** @type {string} */ why) => ({ ok: /** @type {const} */ (false), why });
+  if ((await instagramHome()).state !== "home") return no("Instagram has something else open, so the Highlights were not read.");
+  await wait(1200);
+  const profile = await waitFor(serial, { id: "profile_tab" }, 10_000);
+  if (!profile) return no("Instagram's profile button was not found.");
+  await tap(serial, profile.hit);
+  // A second tap scrolls a profile that was left further down back to the top, where the Highlights are.
+  await wait(1500);
+  await tap(serial, profile.hit);
+  await wait(1800);
+  let nodes = await look(serial);
+  if (!onProfile(nodes)) return no("Your profile did not open, so the Highlights were not read.");
+  const size = screenSize(await sh(serial, ["wm", "size"], 6000)) ?? { width: 1080, height: 2424 };
+  /** @type {Map<number, string>} */
+  const seen = new Map();
+  for (let i = 0; i < 12; i++) {
+    if (mine.cancelled) return no("Stopped.");
+    const view = highlightsInView(nodes);
+    const before = seen.size;
+    for (const h of view) seen.set(h.column, h.name);
+    if (!view.length || (i > 0 && seen.size === before)) break;
+    const y = String(view[0].y);
+    await sh(serial, ["input", "swipe", String(Math.round(size.width * 0.85)), y, String(Math.round(size.width * 0.2)), y, "450"]);
+    await wait(1000);
+    nodes = await look(serial);
+  }
+  await instagramHome().catch(() => undefined);
+  return { ok: /** @type {const} */ (true), names: highlightNames(seen) };
+}
+
+/** Reads the Highlight names, when nothing else is driving Instagram. */
+export async function listHighlights() {
+  try {
+    return await gate.run(async (mine) => {
+      const serial = await requireDevice();
+      return withStillScreen(serial, () => readHighlights(serial, mine));
+    });
+  } catch (err) {
+    const why = err instanceof Busy ? "The phone is busy. Try again when it is done." : err instanceof Error ? err.message : String(err);
+    return { ok: /** @type {const} */ (false), why };
   }
 }
 

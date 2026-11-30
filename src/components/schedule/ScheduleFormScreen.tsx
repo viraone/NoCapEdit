@@ -1,19 +1,25 @@
 "use client";
 
+import { useState } from "react";
 import { AtSign, CalendarClock, Link2, Music, Star, Type } from "lucide-react";
 import { Field, Input } from "@/components/ui/Field";
 import { typeableNote } from "@/lib/phone/reelChoices";
 import type { StorySlot } from "@/lib/phone/phoneBridge";
 import type { ScheduledItem } from "@/lib/schedule/scheduleBridge";
+import { scheduleBridge } from "@/lib/schedule/scheduleBridge";
+import { readRecent } from "@/lib/schedule/recent";
 import { shouldWarnBakedMusic } from "@/lib/phone/bakedMusic";
 import { Card, SwitchRow, segment, segmentRow } from "@/components/phone/dialogParts";
 import { SongPreview } from "./SongPreview";
 import { StoryPreview } from "./StoryPreview";
 import { UsualBar } from "./UsualBar";
 import { SongSuggestions } from "./SongSuggestions";
+import { RecentChips } from "./RecentChips";
+import { HighlightPicker } from "./HighlightPicker";
 import { quickTimes } from "@/lib/schedule/dashboard";
 import { CANNOT_TYPE, SlotPicker, Thumb, smallAction } from "./ScheduleParts";
 import { ExtraTimes } from "./ExtraTimes";
+import { FoldSection } from "./FoldSection";
 import { fromLocalInput, toLocalInput } from "@/lib/schedule/scheduleForm";
 
 export interface ScheduleFormScreenProps {
@@ -95,6 +101,9 @@ export function ScheduleFormScreen(props: ScheduleFormScreenProps) {
     bakedSong,
   } = props;
 
+  const recent = useState(() => readRecent())[0];
+  const api = scheduleBridge();
+
   return (
     <fieldset disabled={!!busy} className="space-y-2.5 disabled:opacity-60">
       {changing && changing.status === "scheduled" && (
@@ -147,43 +156,63 @@ export function ScheduleFormScreen(props: ScheduleFormScreenProps) {
 
       {!changing && <ExtraTimes base={atText} values={extraAt} onChange={setExtraAt} />}
 
-      <Card icon={<Link2 size={16} />} tone="bg-sys-blue/15 text-sys-blue">
-        <Field label="Link sticker" hint="Optional. A web address people can tap.">
-          <Input value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="example.com/tickets" maxLength={200} data-schedule-link />
-        </Field>
-        <Field label="Sticker words" hint={typeableNote(linkLabel) ? CANNOT_TYPE : "Shown in place of the address."} right={<SlotPicker value={linkAt} onChange={setLinkAt} name="link" />}>
-          <Input value={linkLabel} onChange={(e) => setLinkLabel(e.target.value)} placeholder="SIGN UP NOW" maxLength={60} data-schedule-link-label />
-        </Field>
-      </Card>
+      <FoldSection name="link" label="Link sticker" used={!!(linkUrl.trim() || linkLabel.trim())}>
+        <Card icon={<Link2 size={16} />} tone="bg-sys-blue/15 text-sys-blue">
+          <Field label="Link sticker" hint="Optional. A web address people can tap.">
+            <Input value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="example.com/tickets" maxLength={200} data-schedule-link />
+          </Field>
+          <Field label="Sticker words" hint={typeableNote(linkLabel) ? CANNOT_TYPE : "Shown in place of the address."} right={<SlotPicker value={linkAt} onChange={setLinkAt} name="link" />}>
+            <Input value={linkLabel} onChange={(e) => setLinkLabel(e.target.value)} placeholder="SIGN UP NOW" maxLength={60} data-schedule-link-label />
+          </Field>
+          <RecentChips name="words" items={recent.words} onPick={(i) => setLinkLabel(recent.words[i])} />
+        </Card>
+      </FoldSection>
 
-      <Card icon={<AtSign size={16} />} tone="bg-sys-blue/15 text-sys-blue">
-        <Field label="Mentions" hint="Mentioned after it is posted, so their names do not show on the Story. Clear the box to mention nobody.">
-          <Input value={mentionText} onChange={(e) => setMentionText(e.target.value)} placeholder="@username @username" maxLength={650} data-schedule-mentions />
-        </Field>
-      </Card>
+      <FoldSection name="mentions" label="Mentions" used={!!mentionText.trim()}>
+        <Card icon={<AtSign size={16} />} tone="bg-sys-blue/15 text-sys-blue">
+          <Field label="Mentions" hint="Mentioned after it is posted, so their names do not show on the Story. Clear the box to mention nobody.">
+            <Input value={mentionText} onChange={(e) => setMentionText(e.target.value)} placeholder="@username @username" maxLength={650} data-schedule-mentions />
+          </Field>
+        </Card>
+      </FoldSection>
 
-      <Card icon={<Type size={16} />} tone="bg-sys-purple/15 text-sys-purple">
-        <Field label="Text on the picture" hint={typeableNote(overlay) ? CANNOT_TYPE : "Optional. Typed with Instagram's Text tool."} right={<SlotPicker value={overlayAt} onChange={setOverlayAt} name="overlay" />}>
-          <Input value={overlay} onChange={(e) => setOverlay(e.target.value)} placeholder="Friday night open mic" maxLength={200} data-schedule-overlay />
-        </Field>
-      </Card>
+      <FoldSection name="text" label="Text on the picture" used={!!overlay.trim()}>
+        <Card icon={<Type size={16} />} tone="bg-sys-purple/15 text-sys-purple">
+          <Field label="Text on the picture" hint={typeableNote(overlay) ? CANNOT_TYPE : "Optional. Typed with Instagram's Text tool."} right={<SlotPicker value={overlayAt} onChange={setOverlayAt} name="overlay" />}>
+            <Input value={overlay} onChange={(e) => setOverlay(e.target.value)} placeholder="Friday night open mic" maxLength={200} data-schedule-overlay />
+          </Field>
+        </Card>
+      </FoldSection>
 
       <StoryPreview thumb={thumb} name={name} linkUrl={linkUrl} linkLabel={linkLabel} linkAt={linkAt} overlay={overlay} overlayAt={overlayAt} />
 
-      <Card icon={<Music size={16} />} tone="bg-sys-pink/15 text-sys-pink">
-        <Field label="Music from Instagram" hint="Optional. Instagram often silences a well-known song that is part of the video, so name it here and it is added with Instagram's own Music button.">
-          <Input value={musicTitle} onChange={(e) => setMusicTitle(e.target.value)} placeholder="Song, e.g. Timber" maxLength={80} data-schedule-song />
-        </Field>
-        <Field label="Artist" hint={halfSong ? "Type both the song and the artist." : wantsSong ? "Picked only if Instagram has exactly this song by this artist. If not, nothing is shared and you pick it in the phone panel." : "One artist is enough, e.g. Pitbull."}>
-          <Input value={musicArtist} onChange={(e) => {
-            setMusicArtist(e.target.value);
-            // Emptying the artist starts the song over. (Not when the box was already empty.)
-            if (musicArtist.trim() && !e.target.value.trim()) setMusicTitle("");
-          }} placeholder="Artist, e.g. Pitbull" maxLength={80} data-schedule-artist />
-        </Field>
-        <SongSuggestions artist={musicArtist} song={musicTitle} onPick={(s) => { setMusicTitle(s.title); setMusicArtist(s.artist); }} />
-        <SongPreview key={`${musicTitle}|${musicArtist}`} title={musicTitle} artist={musicArtist} />
-      </Card>
+      <FoldSection name="music" label="Music from Instagram" used={!!(musicTitle.trim() || musicArtist.trim())}>
+        <Card icon={<Music size={16} />} tone="bg-sys-pink/15 text-sys-pink">
+          <RecentChips
+            name="song"
+            items={recent.songs.map((s) => `${s.title} · ${s.artist}`)}
+            onPick={(i) => {
+              const s = recent.songs[i];
+              if (s) {
+                setMusicTitle(s.title);
+                setMusicArtist(s.artist);
+              }
+            }}
+          />
+          <Field label="Music from Instagram" hint="Optional. Instagram often silences a well-known song that is part of the video, so name it here and it is added with Instagram's own Music button.">
+            <Input value={musicTitle} onChange={(e) => setMusicTitle(e.target.value)} placeholder="Song, e.g. Timber" maxLength={80} data-schedule-song />
+          </Field>
+          <Field label="Artist" hint={halfSong ? "Type both the song and the artist." : wantsSong ? "Picked only if Instagram has exactly this song by this artist. If not, nothing is shared and you pick it in the phone panel." : "One artist is enough, e.g. Pitbull."}>
+            <Input value={musicArtist} onChange={(e) => {
+              setMusicArtist(e.target.value);
+              // Emptying the artist starts the song over. (Not when the box was already empty.)
+              if (musicArtist.trim() && !e.target.value.trim()) setMusicTitle("");
+            }} placeholder="Artist, e.g. Pitbull" maxLength={80} data-schedule-artist />
+          </Field>
+          <SongSuggestions artist={musicArtist} song={musicTitle} onPick={(s) => { setMusicTitle(s.title); setMusicArtist(s.artist); }} />
+          <SongPreview key={`${musicTitle}|${musicArtist}`} title={musicTitle} artist={musicArtist} />
+        </Card>
+      </FoldSection>
 
       <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.035] p-3">
         {!isPicture && (
@@ -219,11 +248,14 @@ export function ScheduleFormScreen(props: ScheduleFormScreenProps) {
         />
       </div>
 
-      <Card icon={<Star size={16} />} tone="bg-sys-orange/15 text-sys-orange">
-        <Field label="Highlight name" hint={highlight.trim() ? "After it is posted, the Story is added to the Highlight with exactly this name." : "Type the exact name of one of your Highlights. With no name it is not added."}>
-          <Input value={highlight} onChange={(e) => setHighlight(e.target.value)} placeholder="Name of the Highlight" maxLength={60} data-schedule-highlight />
-        </Field>
-      </Card>
+      <FoldSection name="highlight" label="Add to a Highlight" used={!!highlight.trim()}>
+        <Card icon={<Star size={16} />} tone="bg-sys-orange/15 text-sys-orange">
+          <Field label="Highlight name" hint={highlight.trim() ? "After it is posted, the Story is added to the Highlight with exactly this name." : "Type the exact name of one of your Highlights. With no name it is not added."}>
+            <Input value={highlight} onChange={(e) => setHighlight(e.target.value)} placeholder="Name of the Highlight" maxLength={60} data-schedule-highlight />
+          </Field>
+          {api && <HighlightPicker api={api} value={highlight} onPick={setHighlight} />}
+        </Card>
+      </FoldSection>
     </fieldset>
   );
 }

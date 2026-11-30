@@ -134,6 +134,10 @@ export interface ScheduleBridge {
   rehearse(id: string): Promise<ScheduleResult>;
   /** Whether the app can post right now. */
   ready(): Promise<ScheduleReady>;
+  /** The Highlight names on the user's Instagram profile; count = how many Highlights carry that name. */
+  highlights(): Promise<{ ok: true; names: { name: string; count: number }[] } | { ok: false; why: string }>;
+  /** Does the link sticker's address open. */
+  checkLink(url: string): Promise<{ state: "ok" | "broken" | "unknown"; note: string }>;
   /** Sets the repeat flag and, when given, the project this item uses. */
   setMeta(id: string, meta: { repeat: boolean; project?: ScheduleProjectRef }): Promise<void>;
   /** Copies an item's settings into a fresh draft, or null when there is nothing to copy. */

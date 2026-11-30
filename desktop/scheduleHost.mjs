@@ -15,7 +15,8 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import { savedFolder } from "./exportFolderHost.mjs";
 import { findFfmpeg } from "./ffmpegHost.mjs";
-import { phoneReady, postScheduledStory, rehearseScheduledStory, stopScheduledStory, warmPhone } from "./phoneHost.mjs";
+import { listHighlights, phoneReady, postScheduledStory, rehearseScheduledStory, stopScheduledStory, warmPhone } from "./phoneHost.mjs";
+import { checkLink } from "./lib/linkCheck.mjs";
 import { cleanTemplate, dueReminders, emptyExtras, extraFor, nextWeek, parseExtras } from "./lib/scheduleExtras.mjs";
 import { isAppUrl } from "./lib/appUrl.mjs";
 import { typeable } from "./lib/phone.mjs";
@@ -37,10 +38,10 @@ const UPLOAD_MAX_BYTES = 4 * 1024 * 1024 * 1024;
 /**
  * The phone steps. Tests replace them from the main process (`globalThis.nocapScheduleFake`), which
  * nothing in the page can reach, so a test run never drives the emulator.
- * @returns {{ postScheduledStory: typeof postScheduledStory, stopScheduledStory: typeof stopScheduledStory, warmPhone: typeof warmPhone, rehearseScheduledStory: typeof rehearseScheduledStory, phoneReady: typeof phoneReady }}
+ * @returns {{ postScheduledStory: typeof postScheduledStory, stopScheduledStory: typeof stopScheduledStory, warmPhone: typeof warmPhone, rehearseScheduledStory: typeof rehearseScheduledStory, phoneReady: typeof phoneReady, listHighlights: typeof listHighlights }}
  */
 const phone = () =>
-  /** @type {any} */ (globalThis).nocapScheduleFake ?? { postScheduledStory, stopScheduledStory, warmPhone, rehearseScheduledStory, phoneReady };
+  /** @type {any} */ (globalThis).nocapScheduleFake ?? { postScheduledStory, stopScheduledStory, warmPhone, rehearseScheduledStory, phoneReady, listHighlights };
 
 const root = () => path.join(app.getPath("userData"), "schedule");
 const filesDir = () => path.join(root(), "files");
@@ -377,6 +378,16 @@ function checked(raw) {
 
 // ---- The fixed list the page can call ---------------------------------------------------------
 
+/** Reading the Highlight names drives Instagram, so it keeps clear of posts the way a rehearsal does. */
+async function highlights() {
+  const { queue, running } = /** @type {NonNullable<typeof runner>} */ (runner).state();
+  if (running || rehearsing) return { ok: false, why: "The phone is busy. Try again when it is done." };
+  if (queue.items.some((i) => i.status === "scheduled" && i.at - Date.now() < REHEARSE_CLEAR_MS)) {
+    return { ok: false, why: "A Story posts within 10 minutes, so the phone is left alone until then." };
+  }
+  return phone().listHighlights();
+}
+
 /** @param {Electron.IpcMainInvokeEvent} event */
 function trusted(event) {
   return !!event.senderFrame && event.senderFrame === event.sender.mainFrame && isAppUrl(event.senderFrame.url);
@@ -597,6 +608,8 @@ export function registerSchedule({ show }) {
   });
   handle("schedule:rehearse", (_event, id) => rehearse(String(id)));
   handle("schedule:ready", async () => ({ ...(await phone().phoneReady()), onPower: !powerMonitor.isOnBatteryPower() }));
+  handle("schedule:highlights", () => highlights());
+  handle("schedule:checkLink", (_event, url) => (/** @type {any} */ (globalThis).nocapScheduleFake?.checkLink ?? checkLink)(String(url).slice(0, 2000)));
   handle("schedule:setMeta", (_event, id, meta) => {
     const sid = String(id);
     if (!queue().state().queue.items.some((i) => i.id === sid)) return;

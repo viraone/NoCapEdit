@@ -63,6 +63,8 @@ contextBridge.exposeInMainWorld("nocapDesktop", {
     release: (id) => ipcRenderer.invoke("schedule:release", id),
     rehearse: (id) => ipcRenderer.invoke("schedule:rehearse", id),
     ready: () => ipcRenderer.invoke("schedule:ready"),
+    highlights: () => ipcRenderer.invoke("schedule:highlights"),
+    checkLink: (url) => ipcRenderer.invoke("schedule:checkLink", url),
     setMeta: (id, meta) => ipcRenderer.invoke("schedule:setMeta", id, meta),
     duplicate: (id) => ipcRenderer.invoke("schedule:duplicate", id),
     swapVideo: (id, draftId, project) => ipcRenderer.invoke("schedule:swapVideo", id, draftId, project),
