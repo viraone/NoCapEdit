@@ -787,7 +787,11 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
                 <Input value={musicTitle} onChange={(e) => setMusicTitle(e.target.value)} placeholder="Song, e.g. Timber" maxLength={80} data-schedule-song />
               </Field>
               <Field label="Artist" hint={halfSong ? "Type both the song and the artist." : wantsSong ? "Picked only if Instagram has exactly this song by this artist. If not, nothing is shared and you pick it in the phone panel." : "One artist is enough, e.g. Pitbull."}>
-                <Input value={musicArtist} onChange={(e) => setMusicArtist(e.target.value)} placeholder="Artist, e.g. Pitbull" maxLength={80} data-schedule-artist />
+                <Input value={musicArtist} onChange={(e) => {
+                  setMusicArtist(e.target.value);
+                  // Emptying the artist starts the song over. (Not when the box was already empty.)
+                  if (musicArtist.trim() && !e.target.value.trim()) setMusicTitle("");
+                }} placeholder="Artist, e.g. Pitbull" maxLength={80} data-schedule-artist />
               </Field>
               <SongSuggestions artist={musicArtist} song={musicTitle} onPick={(s) => { setMusicTitle(s.title); setMusicArtist(s.artist); }} />
               <SongPreview key={`${musicTitle}|${musicArtist}`} title={musicTitle} artist={musicArtist} />
