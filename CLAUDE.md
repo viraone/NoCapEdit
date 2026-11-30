@@ -15,6 +15,15 @@ The rules are the ones in `~/Developer/beezer/CLAUDE.md` ("Qwen Gateway — oper
 - Report each task in one line: first time, after a retry, or failed.
 - Start a new session for each new stage.
 
+## Testing and regression: the Studio first (added 2026-11-29)
+A test pass is Studio work too. Claude plans it, checks what the Studio hands back, and decides what is a real fault.
+- **First bug check** of the changes: `studio_ask.py` on the diff and the files it touches, before Claude reads them.
+- **Test scripts** (also the ones outside the repo, in `~/Desktop/Projects/reelflowWeb-qa`): the Studio drafts them straight into the file, so the draft never passes through Claude: `~/qwen-gateway/.venv/bin/python .claude/hooks/studio-draft.py OUTFILE -q "<spec>" [FILE...]` (give an example script as FILE). Tests under `src/__tests__` still go to the gateway worker.
+- **Failure logs:** ask the Studio why a run stopped (`studio_ask.py ... --extra log=PATH`); do not open a long log. Run output goes to a file, and only the PASS / FAIL summary comes back.
+- **The report:** the Studio drafts it with `studio-draft.py` from the summary and notes; Claude corrects it. Every "bug" in it is one Claude has confirmed.
+- **Stays with Claude:** running the scripts, anything that touches the emulator or Instagram, judging screenshots (look at as few as needed, small).
+- A local hook (`.claude/hooks/studio-first.py`) refuses a new file over 60 lines typed by Claude, a here-document that long, and opening a log over 20 KB whole. Do not work round it.
+
 ## Who gets what
 - **Studio worker** (free, runs on the Mac Studio, about 35 s plus 45 s per 60 KB of listed files): about three files at a time, with a pattern to copy; split bigger work into several tasks. A test in
   `src/__tests__`, a pure helper in `src/lib`, a copy or string change, a CSS tweak in one component. Since
