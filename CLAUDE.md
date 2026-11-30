@@ -22,7 +22,8 @@ A test pass is Studio work too. Claude plans it, checks what the Studio hands ba
 - **Failure logs:** ask the Studio why a run stopped (`studio_ask.py ... --extra log=PATH`); do not open a long log. Run output goes to a file, and only the PASS / FAIL summary comes back.
 - **The report:** the Studio drafts it with `studio-draft.py` from the summary and notes; Claude corrects it. Every "bug" in it is one Claude has confirmed.
 - **Stays with Claude:** running the scripts, anything that touches the emulator or Instagram, judging screenshots (look at as few as needed, small).
-- A local hook (`.claude/hooks/studio-first.py`) refuses a new file over 60 lines typed by Claude, a here-document that long, and opening a log over 20 KB whole. Do not work round it.
+- A local hook (`.claude/hooks/studio-first.py`) refuses a new file over 60 lines typed by Claude, a here-document that long, an edit adding over 60 lines, opening a log over 20 KB whole, and opening a picture over 150 KB. Do not work round it, and do not split work into pieces to get under it.
+- After each turn a local scorecard (`.claude/hooks/studio-score.py`, log in `.claude/scorecard.log`) counts Studio calls, lines Claude typed and screenshots opened. The user reads it.
 
 ## Who gets what
 - **Studio worker** (free, runs on the Mac Studio, about 35 s plus 45 s per 60 KB of listed files): about three files at a time, with a pattern to copy; split bigger work into several tasks. A test in
