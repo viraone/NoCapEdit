@@ -14,6 +14,9 @@ The rules are the ones in `~/Developer/beezer/CLAUDE.md` ("Qwen Gateway — oper
 - Never switch the Studio model. Never commit `.gateway.toml`.
 - Report each task in one line: first time, after a retry, or failed.
 - Start a new session for each new stage.
+- **One job per session** (added 2026-11-29): when the user asks for something unrelated to this session's job, offer a new session before starting it. A long session carries everything with every message.
+- **Specs describe behaviour, not code:** what it must do, with examples of input and output, and the file to copy the style from. If the Studio could only get it right from a spec that is most of the code, Claude writes it and says so.
+- **Risky work is Claude's,** even a small helper and even in `desktop/lib` or `src/lib`: anything that decides what is posted or shared, who is mentioned or tagged, or what gets tapped on the phone (song matching, mention handles, the schedule's rules). The Studio may give a second check. If such a change is over the hook's limits, ask the user; never switch the hook off or split the work to get round it.
 
 ## Testing and regression: the Studio first (added 2026-11-29)
 A test pass is Studio work too. Claude plans it, checks what the Studio hands back, and decides what is a real fault.
