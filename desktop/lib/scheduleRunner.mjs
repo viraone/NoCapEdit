@@ -318,6 +318,11 @@ export function createScheduleRunner(deps) {
       return { ok: true };
     },
 
+    /** Open under Change or "Remove?". @param {string} id */
+    isHeld(id) {
+      return held.has(id);
+    },
+
     /**
      * @param {string} id
      */

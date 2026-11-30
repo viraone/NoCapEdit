@@ -17,6 +17,7 @@ import { isAppUrl } from "./lib/appUrl.mjs";
 import { cleanMentions, findMentionRow } from "./lib/mentions.mjs";
 import { Busy, createGate } from "./lib/oneAtATime.mjs";
 import { highlightNames, highlightsInView, onProfile } from "./lib/highlights.mjs";
+import { AFTER_MS, BEFORE_MS, insightDate, insightNumbers, oldestInView, rowKey, rowsAged } from "./lib/results.mjs";
 import {
   ANIMATION_KEYS,
   avdImageDir,
@@ -1863,6 +1864,127 @@ export async function listHighlights() {
   } catch (err) {
     const why = err instanceof Busy ? "The phone is busy. Try again when it is done." : err instanceof Error ? err.message : String(err);
     return { ok: /** @type {const} */ (false), why };
+  }
+}
+
+// ---- A posted Story's numbers -----------------------------------------------------------------
+// Profile, Your dashboard, Content, Stories, then the Story's own Insights. Opens screens and reads
+// them; the only taps are those names, the rows of the list and Back.
+
+/** Backs out of the dashboard until Instagram's Home button is there again, and taps it. */
+async function leaveDashboard(/** @type {string} */ serial) {
+  for (let i = 0; i < 6; i++) {
+    const home = findUi(await look(serial), { id: "feed_tab" });
+    if (home) return tap(serial, home);
+    await sh(serial, ["input", "keyevent", "4"]);
+    await wait(1200);
+  }
+}
+
+/** The Stories list of the dashboard. */
+async function openStoryList(/** @type {string} */ serial, /** @type {{ cancelled: boolean }} */ mine) {
+  const step = async (/** @type {{ id?: string, text?: string, desc?: string }} */ want, /** @type {string} */ missing) => {
+    if (mine.cancelled) throw new Stopped("Stopped.");
+    const found = await waitFor(serial, want, 12_000);
+    if (!found) throw new Error(missing);
+    await tap(serial, found.hit);
+    await wait(2200);
+  };
+  if ((await instagramHome()).state !== "home") throw new Error("Instagram has something else open, so the numbers were not read.");
+  await wait(1200);
+  await step({ id: "profile_tab" }, "Instagram's profile button was not found.");
+  // A second tap scrolls a profile that was left further down back to the top.
+  await step({ id: "profile_tab" }, "Instagram's profile button was not found.");
+  await step({ desc: "Your dashboard entry point" }, "Your dashboard was not found on your profile.");
+  await step({ id: "ig_text", text: "Content" }, "The dashboard's Content tab was not found.");
+  // The list may be left on any kind from last time; its filter shows which.
+  const nodes = await look(serial);
+  if (findUi(nodes, { id: "ig_text", text: "Stories" })) return;
+  const filter = ["All content", "Reels", "Posts", "Live videos"].map((text) => findUi(nodes, { id: "ig_text", text })).find(Boolean);
+  if (!filter) throw new Error("The dashboard's content filter was not found.");
+  await tap(serial, filter);
+  await wait(1500);
+  await step({ id: "ig_text", text: "Stories" }, "The dashboard did not offer Stories.");
+}
+
+/**
+ * Reads the numbers of the Story posted at `sharedAt` from the dashboard's Stories list.
+ * @param {number} sharedAt when the app finished posting the Story
+ * @returns {Promise<{ ok: true, postedAt: number, numbers: Record<string, number> } | { ok: false, why: string }>}
+ */
+export async function storyResults(sharedAt) {
+  try {
+    return await gate.run(async (mine) => {
+      const serial = await requireDevice();
+      return withStillScreen(serial, () => readStoryResults(serial, sharedAt, mine));
+    });
+  } catch (err) {
+    const why = err instanceof Busy ? "The phone is busy. Try again when it is done." : err instanceof Error ? err.message : String(err);
+    return { ok: /** @type {const} */ (false), why };
+  }
+}
+
+/**
+ * The work behind `storyResults`, with the screen still. The only taps are the rows of the list;
+ * nothing on the Insights screen is ever touched.
+ * @param {string} serial
+ * @param {number} sharedAt
+ * @param {{ cancelled: boolean }} mine
+ * @returns {Promise<{ ok: true, postedAt: number, numbers: Record<string, number> } | { ok: false, why: string }>}
+ */
+async function readStoryResults(serial, sharedAt, mine) {
+  const no = (/** @type {string} */ why) => /** @type {const} */ ({ ok: /** @type {const} */ (false), why });
+  if ((await instagramHome()).state !== "home") return no("Instagram has something else open, so the numbers were not read.");
+  try {
+    await openStoryList(serial, mine);
+    const age = Date.now() - sharedAt;
+    /** @type {Set<string>} */
+    const tried = new Set();
+    /** @type {{ postedAt: number, numbers: Record<string, number> }[]} */
+    const matches = [];
+    let nodes = await look(serial);
+    for (let page = 0; page < 8; page++) {
+      let rowsTried = 0;
+      for (;;) {
+        if (mine.cancelled) throw new Stopped("Stopped.");
+        const row = rowsAged(nodes, age).find((r) => !tried.has(rowKey(nodes, r)));
+        if (!row) break;
+        tried.add(rowKey(nodes, row));
+        if (++rowsTried > 8) break;
+        await tap(serial, row);
+        await wait(2500);
+        const screen = await look(serial);
+        const dated = screen.find((n) => insightDate(n.desc || n.text, sharedAt) !== null);
+        const postedAt = dated ? insightDate(dated.desc || dated.text, sharedAt) : null;
+        // Not the Story's Insights screen: tap nothing more there (the way out is leaveDashboard).
+        if (postedAt === null) return no("The Story's Insights screen did not open as expected.");
+        if (postedAt >= sharedAt - BEFORE_MS && postedAt <= sharedAt + AFTER_MS) {
+          let numbers = insightNumbers(screen);
+          for (let i = 0; i < 4; i++) {
+            await sh(serial, ["input", "swipe", "540", "1800", "540", "600", "500"]);
+            await wait(1200);
+            numbers = { ...numbers, ...insightNumbers(await look(serial)) };
+          }
+          matches.push({ postedAt, numbers });
+        }
+        await sh(serial, ["input", "keyevent", "4"]);
+        await wait(2000);
+        nodes = await look(serial);
+      }
+      if (oldestInView(nodes) > age + 36 * 60 * 60 * 1000) break;
+      const before = nodes.map((n) => n.text).join("|");
+      await sh(serial, ["input", "swipe", "540", "1800", "540", "900", "500"]);
+      await wait(1500);
+      nodes = await look(serial);
+      if (nodes.map((n) => n.text).join("|") === before) break;
+    }
+    if (matches.length >= 2) return no("Two Stories were posted around then, so the app cannot tell which is this one.");
+    if (matches.length === 0 || matches[0].numbers.views === undefined) {
+      return no("This Story's numbers were not found. Instagram lists the last 30 days, and a new Story can take a while to appear.");
+    }
+    return { ok: /** @type {const} */ (true), postedAt: matches[0].postedAt, numbers: matches[0].numbers };
+  } finally {
+    await leaveDashboard(serial).catch(() => undefined);
   }
 }
 

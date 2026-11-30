@@ -15,8 +15,10 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import { savedFolder } from "./exportFolderHost.mjs";
 import { findFfmpeg } from "./ffmpegHost.mjs";
-import { listHighlights, phoneReady, postScheduledStory, rehearseScheduledStory, stopScheduledStory, warmPhone } from "./phoneHost.mjs";
+import { askFlyer, flyerReady } from "./flyerAi.mjs";
+import { listHighlights, phoneReady, postScheduledStory, rehearseScheduledStory, stopScheduledStory, storyResults, warmPhone } from "./phoneHost.mjs";
 import { checkLink } from "./lib/linkCheck.mjs";
+import { nightlyDue } from "./lib/nightly.mjs";
 import { cleanTemplate, dueReminders, emptyExtras, extraFor, nextWeek, parseExtras } from "./lib/scheduleExtras.mjs";
 import { isAppUrl } from "./lib/appUrl.mjs";
 import { typeable } from "./lib/phone.mjs";
@@ -38,10 +40,10 @@ const UPLOAD_MAX_BYTES = 4 * 1024 * 1024 * 1024;
 /**
  * The phone steps. Tests replace them from the main process (`globalThis.nocapScheduleFake`), which
  * nothing in the page can reach, so a test run never drives the emulator.
- * @returns {{ postScheduledStory: typeof postScheduledStory, stopScheduledStory: typeof stopScheduledStory, warmPhone: typeof warmPhone, rehearseScheduledStory: typeof rehearseScheduledStory, phoneReady: typeof phoneReady, listHighlights: typeof listHighlights }}
+ * @returns {{ postScheduledStory: typeof postScheduledStory, stopScheduledStory: typeof stopScheduledStory, warmPhone: typeof warmPhone, rehearseScheduledStory: typeof rehearseScheduledStory, phoneReady: typeof phoneReady, listHighlights: typeof listHighlights, storyResults: typeof storyResults }}
  */
 const phone = () =>
-  /** @type {any} */ (globalThis).nocapScheduleFake ?? { postScheduledStory, stopScheduledStory, warmPhone, rehearseScheduledStory, phoneReady, listHighlights };
+  /** @type {any} */ (globalThis).nocapScheduleFake ?? { postScheduledStory, stopScheduledStory, warmPhone, rehearseScheduledStory, phoneReady, listHighlights, storyResults };
 
 const root = () => path.join(app.getPath("userData"), "schedule");
 const filesDir = () => path.join(root(), "files");
@@ -90,10 +92,12 @@ function thumbOf(id) {
 
 function pageState() {
   const { queue, running } = /** @type {NonNullable<typeof runner>} */ (runner).state();
+  const read = loadResults();
   return {
-    items: queue.items.map((item) => ({ ...item, ...extraFor(extras, item.id), thumb: thumbOf(item.id) })).sort((a, b) => a.at - b.at),
+    items: queue.items.map((item) => ({ ...item, ...extraFor(extras, item.id), results: read[item.id] ?? null, thumb: thumbOf(item.id) })).sort((a, b) => a.at - b.at),
     templates: extras.templates,
     paused: queue.paused,
+    nightly: nightlyOn,
     running,
     rehearsing,
     step: running || rehearsing ? step : "",
@@ -240,8 +244,35 @@ async function post(item, hooks) {
   }
 }
 
+// ---- Rehearse the night before ----------------------------------------------------------------
+// On unless the user switched it off, which is remembered by the file being there.
+
+const nightlyOffFile = () => path.join(root(), "nightly-off");
+let nightlyOn = true;
+
+async function nightly() {
+  if (!runner || !nightlyOn || rehearsing) return;
+  const { queue, running } = runner.state();
+  if (running || queue.paused) return;
+  const now = /** @type {any} */ (globalThis).nocapScheduleFake?.nightlyNow ?? Date.now();
+  const free = queue.items.filter((item) => !runner?.isHeld(item.id));
+  const item = nightlyDue(free, (id) => extraFor(extras, id).rehearsal, now);
+  if (!item) return;
+  // The same checks as the Rehearse button; when it is refused, a later tick tries again.
+  const asked = await rehearse(item.id);
+  const result = extraFor(extras, item.id).rehearsal;
+  if (asked.ok && result && !result.ok) say("Tonight's rehearsal failed", `"${item.name}": ${result.notes[0] ?? "see Scheduled Stories"}`);
+}
+
+function setNightly(/** @type {boolean} */ on) {
+  if (on) fs.rmSync(nightlyOffFile(), { force: true });
+  else fs.writeFileSync(nightlyOffFile(), "");
+  nightlyOn = on;
+  tellPage();
+}
+
 function tick() {
-  runner?.tick().then(() => tidyFiles()).catch((error) => console.error("[schedule]", error));
+  runner?.tick().then(() => tidyFiles()).then(() => nightly()).catch((error) => console.error("[schedule]", error));
   try {
     remind();
   } catch (error) {
@@ -388,6 +419,62 @@ async function highlights() {
   return phone().listHighlights();
 }
 
+/** One frame of the app's own copy of a Story, sent to DeepSeek only when the user presses the button. */
+async function readFlyer(/** @type {string} */ id) {
+  const no = (/** @type {string} */ why) => ({ ok: false, why });
+  const known = drafts.has(id) || !!runner?.state().queue.items.some((i) => i.id === id);
+  if (!known || !fs.existsSync(videoFile(id))) return no("The app's copy of the file is gone.");
+  const ff = await findFfmpeg();
+  if (!ff) return no("The ffmpeg program was not found on this Mac.");
+  const dir = await fsp.mkdtemp(path.join(app.getPath("temp"), "nocap-flyer-"));
+  try {
+    const shot = path.join(dir, "flyer.jpg");
+    await ffmpegRun(ff.path, ["-y", "-hide_banner", "-nostdin", "-i", `file:${videoFile(id)}`, "-frames:v", "1", "-vf", "scale=720:-2", "-q:v", "3", shot]);
+    if (!fs.existsSync(shot)) return no("The picture could not be read from the file.");
+    const ask = /** @type {any} */ (globalThis).nocapScheduleFake?.readFlyer ?? askFlyer;
+    return await ask((await fsp.readFile(shot)).toString("base64"));
+  } finally {
+    await fsp.rm(dir, { recursive: true, force: true });
+  }
+}
+
+// ---- Results ------------------------------------------------------------------------------------
+// A shared Story's numbers, read from Instagram only when the button is pressed; kept in their own file.
+
+const resultsFile = () => path.join(root(), "results.json");
+
+function loadResults() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(resultsFile(), "utf8"));
+    return saved && typeof saved === "object" ? saved : {};
+  } catch {
+    return {};
+  }
+}
+
+async function results(/** @type {string} */ id) {
+  const { queue, running } = /** @type {NonNullable<typeof runner>} */ (runner).state();
+  const item = queue.items.find((i) => i.id === id);
+  if (!item || item.status !== "shared" || !item.finishedAt) return { ok: false, why: "Only a shared Story has numbers." };
+  if (running || rehearsing || reading) return { ok: false, why: "The phone is busy. Try again when it is done." };
+  if (queue.items.some((i) => i.status === "scheduled" && i.at - Date.now() < REHEARSE_CLEAR_MS)) {
+    return { ok: false, why: "A Story posts within 10 minutes, so the phone is left alone until then." };
+  }
+  reading = true;
+  try {
+    const out = await phone().storyResults(item.finishedAt);
+    if (!out.ok) return out;
+    const kept = Object.fromEntries(Object.entries(loadResults()).filter(([key]) => queue.items.some((i) => i.id === key)));
+    kept[id] = { at: Date.now(), postedAt: out.postedAt, numbers: out.numbers };
+    fs.writeFileSync(resultsFile(), JSON.stringify(kept));
+    tellPage();
+    return { ok: true };
+  } finally {
+    reading = false;
+  }
+}
+let reading = false;
+
 /** @param {Electron.IpcMainInvokeEvent} event */
 function trusted(event) {
   return !!event.senderFrame && event.senderFrame === event.sender.mainFrame && isAppUrl(event.senderFrame.url);
@@ -426,6 +513,7 @@ export function registerSchedule({ show }) {
   const saved = loadQueue();
   fs.mkdirSync(filesDir(), { recursive: true });
   extras = parseExtras(fs.existsSync(extrasFile()) ? fs.readFileSync(extrasFile(), "utf8") : null);
+  nightlyOn = !fs.existsSync(nightlyOffFile());
   runner = createScheduleRunner({
     queue: saved,
     save: (queue) => {
@@ -609,6 +697,10 @@ export function registerSchedule({ show }) {
   handle("schedule:rehearse", (_event, id) => rehearse(String(id)));
   handle("schedule:ready", async () => ({ ...(await phone().phoneReady()), onPower: !powerMonitor.isOnBatteryPower() }));
   handle("schedule:highlights", () => highlights());
+  handle("schedule:results", (_event, id) => results(String(id)));
+  handle("schedule:flyerReady", () => (/** @type {any} */ (globalThis).nocapScheduleFake?.flyerReady ?? flyerReady)());
+  handle("schedule:readFlyer", (_event, id) => readFlyer(String(id)));
+  handle("schedule:setNightly", (_event, on) => setNightly(on === true));
   handle("schedule:checkLink", (_event, url) => (/** @type {any} */ (globalThis).nocapScheduleFake?.checkLink ?? checkLink)(String(url).slice(0, 2000)));
   handle("schedule:setMeta", (_event, id, meta) => {
     const sid = String(id);

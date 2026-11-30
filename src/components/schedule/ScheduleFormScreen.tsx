@@ -21,6 +21,8 @@ import { CANNOT_TYPE, SlotPicker, Thumb, smallAction } from "./ScheduleParts";
 import { ExtraTimes } from "./ExtraTimes";
 import { FoldSection } from "./FoldSection";
 import { fromLocalInput, toLocalInput } from "@/lib/schedule/scheduleForm";
+import { FlyerCard } from "./FlyerCard";
+import type { Flyer } from "@/lib/schedule/flyer";
 
 export interface ScheduleFormScreenProps {
   busy: string | null;
@@ -59,6 +61,9 @@ export interface ScheduleFormScreenProps {
   wantsSong: boolean;
   halfSong: boolean;
   bakedSong: string | null;
+  flyer: Flyer | null;
+  setFlyer: (flyer: Flyer | null) => void;
+  flyerId: string;
 }
 
 export function ScheduleFormScreen(props: ScheduleFormScreenProps) {
@@ -99,6 +104,9 @@ export function ScheduleFormScreen(props: ScheduleFormScreenProps) {
     wantsSong,
     halfSong,
     bakedSong,
+    flyer,
+    setFlyer,
+    flyerId,
   } = props;
 
   const recent = useState(() => readRecent())[0];
@@ -131,6 +139,18 @@ export function ScheduleFormScreen(props: ScheduleFormScreenProps) {
           setHighlight(u.highlight);
         }}
       />
+
+      {api && flyerId !== "" && (
+        <FlyerCard
+          key={flyerId}
+          api={api}
+          id={flyerId}
+          flyer={flyer}
+          onFlyer={setFlyer}
+          onTime={(at) => setAtText(toLocalInput(at))}
+          onWords={setLinkLabel}
+        />
+      )}
 
       <Card icon={<CalendarClock size={16} />} tone="bg-sys-blue/15 text-sys-blue">
         <Field label="Day and time" hint="The app posts it at this time. Keep the Mac awake.">

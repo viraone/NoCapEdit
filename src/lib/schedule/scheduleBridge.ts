@@ -3,6 +3,7 @@
  * this page, keeps the queue and posts at the set time, so it works with the window closed.
  */
 import type { StorySlot } from "@/lib/phone/phoneBridge";
+import type { Flyer } from "./flyer";
 
 export type ScheduleStatus = "scheduled" | "posting" | "sharing" | "shared" | "needsYou" | "missed";
 
@@ -52,6 +53,8 @@ export interface ScheduledItem extends ScheduleWanted {
   project?: ScheduleProjectRef | null;
   /** The last rehearsal run for this item, or null. */
   rehearsal?: ScheduleRehearsal | null;
+  /** The numbers read from Instagram after posting, or null. */
+  results?: StoryResults | null;
 }
 
 export interface ScheduleState {
@@ -65,6 +68,8 @@ export interface ScheduleState {
   templates?: ScheduleTemplate[];
   /** The id of the item being rehearsed right now, or null. */
   rehearsing?: string | null;
+  /** Whether tomorrow's Stories are rehearsed at 8 PM. */
+  nightly?: boolean;
 }
 
 /** A picked file the app has copied (and, for a picture, made into a short video), not yet scheduled. */
@@ -76,6 +81,23 @@ export interface ScheduleDraft {
 }
 
 export type ScheduleResult = { ok: true } | { ok: false; why: string };
+
+/** The numbers read from Instagram for a posted Story. */
+export interface StoryResults {
+  /** When the numbers were read, milliseconds since 1970. */
+  at: number;
+  /** When the Story was posted, milliseconds since 1970. */
+  postedAt: number;
+  numbers: {
+    views?: number;
+    viewers?: number;
+    likes?: number;
+    replies?: number;
+    shares?: number;
+    linkClicks?: number;
+    profileVisits?: number;
+  };
+}
 
 export interface ScheduleRehearsal {
   at: number;
@@ -138,12 +160,19 @@ export interface ScheduleBridge {
   highlights(): Promise<{ ok: true; names: { name: string; count: number }[] } | { ok: false; why: string }>;
   /** Does the link sticker's address open. */
   checkLink(url: string): Promise<{ state: "ok" | "broken" | "unknown"; note: string }>;
+  /** Rehearse tomorrow's Stories at 8 PM. */
+  setNightly(on: boolean): Promise<void>;
+  /** Is DeepSeek set up. */
+  flyerReady(): Promise<boolean>;
+  readFlyer(id: string): Promise<{ ok: true; flyer: Flyer } | { ok: false; why: string }>;
   /** Sets the repeat flag and, when given, the project this item uses. */
   setMeta(id: string, meta: { repeat: boolean; project?: ScheduleProjectRef }): Promise<void>;
   /** Copies an item's settings into a fresh draft, or null when there is nothing to copy. */
   duplicate(id: string): Promise<ScheduleDraft | null>;
   /** Replaces an item's video with a draft's, tied to a project. */
   swapVideo(id: string, draftId: string, project: ScheduleProjectRef): Promise<ScheduleResult>;
+  /** Reads the numbers from Instagram for a posted Story, only when asked. */
+  results(id: string): Promise<ScheduleResult>;
   /** Saves or updates a weekly template. */
   saveTemplate(template: ScheduleTemplate): Promise<ScheduleResult>;
   /** Deletes a saved template. */

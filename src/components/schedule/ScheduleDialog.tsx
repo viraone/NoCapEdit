@@ -21,6 +21,11 @@ import { LinkCheck } from "./LinkCheck";
 import { readRecent, remember, saveRecent } from "@/lib/schedule/recent";
 import { addCopies, extraTimes } from "@/lib/schedule/extraTimes";
 import { Thumb, clean, smallAction, statusPill } from "./ScheduleParts";
+import { NightlyRow } from "./NightlyRow";
+import { ResultsRow } from "./ResultsRow";
+import { bestTime, resultsLine } from "@/lib/schedule/results";
+import type { Flyer } from "@/lib/schedule/flyer";
+import { FlyerWarning } from "./FlyerWarning";
 
 type Screen = "list" | "form" | "review";
 
@@ -54,6 +59,7 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
   const [reuse, setReuse] = useState<{ label: string; wanted: ScheduleWanted } | null>(null);
   /** A clock for Today / Tomorrow, refreshed every 20 seconds; 0 until the first tick. */
   const [now, setNow] = useState(0);
+  const [flyer, setFlyer] = useState<Flyer | null>(null);
 
   const projectOpen = useEditor((s) => !!s.project && s.project.clips.length > 0);
   const canUseProject = projectOpen && typeof window !== "undefined" && window.location.pathname.startsWith("/editor");
@@ -138,6 +144,7 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
     setRepeat(item?.repeat === true);
     draftProjectRef.current = null;
     setExtraAt([]);
+    setFlyer(null);
     if (item) {
       setAtText(toLocalInput(item.at));
       setLinkUrl(item.options.linkUrl);
@@ -501,6 +508,11 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
   const items = state?.items ?? [];
   const grouped = sections(items, now);
 
+  const best = bestTime(items.map((i) => i.results).filter((r): r is NonNullable<typeof r> => !!r));
+  const bestLine = best
+    ? `Best so far: posted ${new Date(best.postedAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })} got ${resultsLine(best)}.`
+    : null;
+
   return createPortal(
     // A floating window on the left, like the Story window: the phone panel on the right stays in view.
     <div
@@ -532,6 +544,16 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
               hint={state?.paused ? "Everything is paused. Turn this off to resume." : "Turn on to stop every scheduled Story from posting."}
             />
 
+            {state && (
+              <NightlyRow
+                on={state.nightly ?? true}
+                onChange={(value) => {
+                  void scheduleBridge()?.setNightly(value);
+                  onRefresh?.();
+                }}
+              />
+            )}
+
             {reuse && (
               <div data-schedule-reuse className="sticky top-0 z-10 backdrop-blur-xl flex items-center justify-between gap-2 rounded-2xl border border-sys-blue/40 bg-neutral-900 p-3">
                 <p className="rf-read-note">Using the settings of &ldquo;{reuse.label}&rdquo;. Now pick the picture or video.</p>
@@ -540,6 +562,12 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
             )}
 
             <ScheduleOverview items={items} />
+
+            {bestLine && (
+              <p className="rf-read-note" data-results-best>
+                {bestLine}
+              </p>
+            )}
 
             {busy === "swap" && (
               <p className="rf-read-note animate-pulse">
@@ -671,6 +699,11 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
                           onUseAgain={() => onUseAgain(item)}
                           onSwapVideo={() => void onSwapVideo(item)}
                         />
+
+                        {item.status === "shared" && (() => {
+                          const api = scheduleBridge();
+                          return api ? <ResultsRow key={item.id} api={api} id={item.id} results={item.results ?? null} /> : null;
+                        })()}
                       </div>
                     </div>
                   );
@@ -686,7 +719,7 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
 
         {screen === "form" && (
           <ScheduleFormScreen
-            {...{ extraAt, setExtraAt, busy, changing, thumb, name, isPicture, atText, setAtText, linkUrl, setLinkUrl, linkLabel, setLinkLabel, linkAt, setLinkAt, overlay, setOverlay, overlayAt, setOverlayAt, musicTitle, setMusicTitle, musicArtist, setMusicArtist, mute, setMute, audience, setAudience, highlight, setHighlight, mentionText, setMentionText, repeat, setRepeat, wantsSong, halfSong, bakedSong }}
+            {...{ extraAt, setExtraAt, busy, changing, thumb, name, isPicture, atText, setAtText, linkUrl, setLinkUrl, linkLabel, setLinkLabel, linkAt, setLinkAt, overlay, setOverlay, overlayAt, setOverlayAt, musicTitle, setMusicTitle, musicArtist, setMusicArtist, mute, setMute, audience, setAudience, highlight, setHighlight, mentionText, setMentionText, repeat, setRepeat, wantsSong, halfSong, bakedSong, flyer, setFlyer, flyerId: changing?.id ?? draft?.draftId ?? "" }}
           />
         )}
 
@@ -730,6 +763,8 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
             {pending.changing?.maybePosted && (
               <p className="rf-read-note rounded-2xl border border-sys-red/40 bg-sys-red/10 p-3 font-semibold" data-schedule-maybe>This may already have been posted. Check Instagram first: scheduling it again can post it twice.</p>
             )}
+
+            <FlyerWarning flyer={flyer} times={[pending.wanted.at, ...pending.extra]} />
 
             <p className="rf-read-note rounded-2xl border border-sys-orange/40 bg-sys-orange/10 p-3">
               NoCap Edit will tap Share by itself at {pending.extra.length > 0 ? "each of these times" : "that time"}. If anything is not exactly as above, it will not share and will tell you.
