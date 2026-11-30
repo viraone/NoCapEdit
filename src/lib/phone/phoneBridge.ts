@@ -89,7 +89,7 @@ export interface DesktopPhoneBridge {
   /** Fills in the Story screen. `ready` means everything asked for is on the Story and it is waiting to be shared. */
   story(uri: string, options: StoryOptions): Promise<ReelOutcome>;
   /** Shares the open Story to "Your story" or to Close Friends. */
-  shareStory(audience: "story" | "close"): Promise<{ shared: boolean }>;
+  shareStory(audience: "story" | "close"): Promise<{ shared: boolean; why?: string }>;
   /**
    * Adds the Story just shared to the Highlight with exactly this name, once Instagram has finished
    * uploading it (that wait can be minutes). `note` says what happened either way.
@@ -99,7 +99,7 @@ export interface DesktopPhoneBridge {
   highlightCover(name: string, jpeg: Uint8Array): Promise<{ set: boolean; note: string }>;
   onStep(fn: ((label: string) => void) | null): void;
   cancel(): Promise<void>;
-  share(): Promise<{ shared: boolean }>;
+  share(): Promise<{ shared: boolean; why?: string }>;
 }
 
 /** The phone bridge, or null on the website. */

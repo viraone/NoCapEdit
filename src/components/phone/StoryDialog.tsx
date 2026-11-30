@@ -144,7 +144,7 @@ export function StoryDialog({ open, onClose, prepare, video, onStyle, bakedMusic
             kind: "done",
             ok: false,
             outcome,
-            headline: "Share was tapped, but Instagram was still on the Story screen 90 seconds later, so it may not have posted. Look at the phone panel before sharing again, or it could post twice.",
+            headline: r.why || "Share was tapped, but Instagram was still on the Story screen 90 seconds later, so it may not have posted. Look at the phone panel before sharing again, or it could post twice.",
           });
           return;
         }

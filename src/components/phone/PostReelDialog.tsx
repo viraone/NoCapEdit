@@ -77,7 +77,7 @@ export function PostReelDialog({ open, onClose, prepare }: { open: boolean; onCl
       try {
         show({ kind: "running", label: "Sharing the reel (Instagram can take a minute)" });
         const r = await api!.share();
-        show({ kind: "done", ok: r.shared, outcome, headline: r.shared ? "Shared. Instagram is uploading the reel." : "Share was tapped, but Instagram was still on the caption screen 90 seconds later, so it may not have posted. Look at the phone panel before sharing again, or it could post twice." });
+        show({ kind: "done", ok: r.shared, outcome, headline: r.shared ? "Shared. Instagram is uploading the reel." : r.why || "Share was tapped, but Instagram was still on the caption screen 90 seconds later, so it may not have posted. Look at the phone panel before sharing again, or it could post twice." });
       } catch (e) {
         show({ kind: "done", ok: false, outcome, headline: e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : "Share could not be tapped. Finish in the phone panel." });
       } finally {

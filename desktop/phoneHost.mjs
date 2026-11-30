@@ -12,6 +12,7 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { afterShare } from "./lib/afterShare.mjs";
 import { isAppUrl } from "./lib/appUrl.mjs";
 import { cleanMentions, findMentionRow } from "./lib/mentions.mjs";
 import { Busy, createGate } from "./lib/oneAtATime.mjs";
@@ -1042,9 +1043,10 @@ async function shareStory(/** @type {unknown} */ audience, /** @type {{ cancelle
   const id = audience === "close" ? "close_friends_story_share_shortcut_button" : "your_story_share_shortcut_button";
   const found = await waitFor(serial, { id }, 8000);
   if (!found) throw new Error("Instagram's share button is not on screen. Finish in the phone panel.");
+  const pid = await instagramPid(serial);
   if (mine.cancelled) throw new Stopped("Stopped before Share was tapped. Nothing was posted.");
   await tap(serial, found.hit);
-  return { shared: await leftScreen(serial, "your_story_share_shortcut_button") };
+  return leftScreen(serial, "your_story_share_shortcut_button", pid);
 }
 
 // ---- Highlights -------------------------------------------------------------------------------
@@ -1400,22 +1402,35 @@ async function addMentions(sender, handles, sharedAt, mine) {
 /** How long Instagram is given to leave the screen it was shared from. */
 const SHARE_WAIT_MS = 90_000;
 
+/** Instagram's process number: "" when it is not running, null when the phone could not be asked. */
+function instagramPid(/** @type {string} */ serial) {
+  return adb(["shell", `pidof ${INSTAGRAM} || true`], { serial, timeout: 6000 }).then((out) => out.trim(), () => null);
+}
+
 /**
  * After a share is tapped: waits for Instagram to leave the screen that has the element `id`.
  * It keeps that screen up while it gets the video ready, which took well over 20 seconds for a
  * real Story on the emulator, so a short wait reported a Story that did post as not shared.
- * Nothing is tapped here: a second tap could post twice. A screen that cannot be read does not count as "left".
- * @param {string} serial @param {string} id
- * @returns {Promise<boolean>} false when the screen was still there (or could not be read) when the time ran out
+ * A crash also takes that screen away, so Instagram must still be running and in front, twice in
+ * a row (rules in lib/afterShare.mjs). Nothing is tapped here: a second tap could post twice.
+ * @param {string} serial @param {string} id @param {string | null} pidBefore from before the tap
+ * @returns {Promise<{ shared: boolean, why?: string }>} why is set when Instagram closed
  */
-async function leftScreen(serial, id) {
+async function leftScreen(serial, id, pidBefore) {
   const until = Date.now() + SHARE_WAIT_MS;
+  let left = 0;
   while (Date.now() < until) {
     await wait(1500);
     const nodes = await look(serial);
-    if (nodes.length > 0 && !findUi(nodes, { id })) return true;
+    // Asked after the screen was read, so a crash during the read is seen.
+    const pidNow = await instagramPid(serial);
+    const focus = await sh(serial, ["dumpsys", "window"], 15_000).catch(() => "");
+    const state = afterShare({ nodes, shareId: id, pidBefore: pidBefore ?? "", pidNow, focus });
+    if (state === "closed") return { shared: false, why: "Share was tapped, then Instagram closed. It may or may not have been posted: check Instagram before posting it again." };
+    left = state === "left" ? left + 1 : 0;
+    if (left === 2) return { shared: true };
   }
-  return false;
+  return { shared: false };
 }
 
 /** Taps Instagram's Share. Only ever called when the page asks, after its own countdown. */
@@ -1423,6 +1438,7 @@ async function shareReel(/** @type {{ cancelled: boolean }} */ mine) {
   const serial = await requireDevice();
   const first = await waitFor(serial, { id: "share_button" }, 8000);
   if (!first) throw new Error("Instagram's Share button is not on screen. Finish in the phone panel.");
+  const pid = await instagramPid(serial);
   if (mine.cancelled) throw new Stopped("Stopped before Share was tapped. Nothing was posted.");
   await tap(serial, first.hit);
   // The first time, Instagram puts up a notice about original audio with its own Share button.
@@ -1434,7 +1450,7 @@ async function shareReel(/** @type {{ cancelled: boolean }} */ mine) {
     if (mine.cancelled) throw new Stopped("Stopped on Instagram's original audio notice. Look at the phone panel.");
     await tap(serial, sheetShare);
   }
-  return { shared: await leftScreen(serial, "caption_input_text_view") };
+  return leftScreen(serial, "caption_input_text_view", pid);
 }
 
 // ---- Highlight cover --------------------------------------------------------------------------
@@ -1702,13 +1718,15 @@ export async function postScheduledStory(job, hooks) {
       hooks.step("Sharing");
       const sharedAt = Date.now();
       let shared = false;
+      /** @type {string | undefined} */
+      let why;
       try {
-        ({ shared } = await shareStory(job.audience, mine));
+        ({ shared, why } = await shareStory(job.audience, mine));
       } catch (err) {
         if (err instanceof Stopped) return fail(STOPPED_BEFORE_SHARE);
         return { shared: false, why: `${err instanceof Error ? err.message : String(err)} It may or may not have been posted: check Instagram.`, details };
       }
-      if (!shared) return { shared: false, why: "Share was tapped, but Instagram stayed on the Story screen. Check Instagram before posting it again.", details, tapped: true };
+      if (!shared) return { shared: false, why: why ?? "Share was tapped, but Instagram stayed on the Story screen. Check Instagram before posting it again.", details, tapped: true };
 
       // Posted. What follows cannot make it "not posted" again.
       const { handles } = cleanMentions(job.options.mentions);
