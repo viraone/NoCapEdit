@@ -2,29 +2,22 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AtSign, CalendarClock, Film, Image as ImageIcon, Link2, Music, PlusCircle, Send, Star, Type } from "lucide-react";
+import { CalendarClock, Film, PlusCircle, Send } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { Field, Input } from "@/components/ui/Field";
-import { typeableNote } from "@/lib/phone/reelChoices";
 import type { StorySlot } from "@/lib/phone/phoneBridge";
-import { scheduleBridge, uploadForSchedule, type ScheduleDraft, type ScheduleOptions, type ScheduleResult, type ScheduleState, type ScheduleStatus, type ScheduleTemplate, type ScheduledItem, type ScheduleWanted } from "@/lib/schedule/scheduleBridge";
+import { scheduleBridge, uploadForSchedule, type ScheduleDraft, type ScheduleOptions, type ScheduleResult, type ScheduleState, type ScheduleTemplate, type ScheduledItem, type ScheduleWanted } from "@/lib/schedule/scheduleBridge";
 import { projectVideo } from "@/lib/schedule/projectVideo";
 import { bakedMusicName, shouldWarnBakedMusic } from "@/lib/phone/bakedMusic";
 import { useEditor } from "@/store/editorStore";
 import { DEFAULT_LINK_URL, DEFAULT_MENTIONS, fromLocalInput, mentionList, nextHour, statusLabel, summaryLines, toLocalInput, whenText } from "@/lib/schedule/scheduleForm";
 import { useScheduleWindow } from "@/lib/schedule/scheduleStore";
-import { Card, DialogHeader, SwitchRow, dialogClass, goButtonClass, segment, segmentRow } from "@/components/phone/dialogParts";
-import { SongPreview } from "./SongPreview";
-import { SongSuggestions } from "./SongSuggestions";
+import { DialogHeader, SwitchRow, dialogClass, goButtonClass } from "@/components/phone/dialogParts";
 import { ScheduleOverview, ScheduleReadyCard } from "./ScheduleOverview";
 import { ScheduleRowExtras } from "./ScheduleRowExtras";
-import { projectStamp, quickTimes, sections, templateSlot } from "@/lib/schedule/dashboard";
+import { projectStamp, sections, templateSlot } from "@/lib/schedule/dashboard";
 import { ScheduleTemplates } from "./ScheduleTemplates";
-
-const clean = (e: unknown, fallback: string) => (e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : fallback);
-
-/** A scheduled Story is never posted with words missing, so these are refused rather than left out. */
-const CANNOT_TYPE = "Instagram's Text tool cannot type emoji or accents, so this cannot be scheduled with them. Take them out, or put them in the picture itself.";
+import { ScheduleFormScreen } from "./ScheduleFormScreen";
+import { Thumb, clean, smallAction, statusPill } from "./ScheduleParts";
 
 type Screen = "list" | "form" | "review";
 
@@ -35,56 +28,6 @@ interface Pending {
 }
 
 type Confirm = { kind: "postNow" | "remove"; id: string };
-
-/** A small picture of the picked file, drawn as a background so Next needs no image tag. */
-function Thumb({ src, name, size = "h-14 w-14" }: { src: string; name: string; size?: string }) {
-  if (src) {
-    return <span role="img" aria-label={name} className={`shrink-0 rounded-xl bg-cover bg-center ring-1 ring-white/10 ${size}`} style={{ backgroundImage: `url("${src}")` }} />;
-  }
-  return (
-    <span aria-hidden className={`grid shrink-0 place-items-center rounded-xl bg-white/[0.06] text-white/40 ring-1 ring-inset ring-white/10 ${size}`}>
-      <ImageIcon size={18} />
-    </span>
-  );
-}
-
-/** Where a sticker or a line of text goes on the Story: top, middle or bottom. */
-function SlotPicker({ value, onChange, name }: { value: StorySlot; onChange: (v: StorySlot) => void; name: string }) {
-  return (
-    <span className={segmentRow}>
-      {(["top", "middle", "bottom"] as const).map((slot) => (
-        <button
-          key={slot}
-          type="button"
-          aria-pressed={value === slot}
-          onClick={() => onChange(slot)}
-          data-schedule-slot={`${name}-${slot}`}
-          className={segment(value === slot)}
-        >
-          {slot === "top" ? "Top" : slot === "middle" ? "Middle" : "Bottom"}
-        </button>
-      ))}
-    </span>
-  );
-}
-
-function statusPill(status: ScheduleStatus): string {
-  switch (status) {
-    case "shared":
-      return "rounded-full bg-sys-green/15 px-2 py-0.5 text-[11px] font-semibold text-sys-green";
-    case "needsYou":
-      return "rounded-full bg-sys-orange/15 px-2 py-0.5 text-[11px] font-semibold text-sys-orange";
-    case "missed":
-      return "rounded-full bg-sys-red/15 px-2 py-0.5 text-[11px] font-semibold text-sys-red";
-    case "posting":
-    case "sharing":
-      return "animate-pulse rounded-full bg-sys-blue/15 px-2 py-0.5 text-[11px] font-semibold text-sys-blue";
-    default:
-      return "rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-white/70";
-  }
-}
-
-const smallAction = "rf-read-face inline-flex h-7 items-center rounded-full border border-white/10 bg-white/[0.03] px-2.5 text-[11.5px] font-medium text-white/75 transition-colors enabled:hover:border-white/25 enabled:hover:text-white disabled:cursor-not-allowed disabled:opacity-45";
 
 /**
  * The Schedule window (desktop app only): Stories waiting to be posted by the app, and the form
@@ -723,120 +666,9 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
         )}
 
         {screen === "form" && (
-          <fieldset disabled={!!busy} className="space-y-2.5 disabled:opacity-60">
-            {changing && changing.status === "scheduled" && (
-              <p className="rf-read-note rounded-2xl border border-sys-blue/40 bg-sys-blue/10 p-3" data-schedule-hold-note>This Story is on hold while you change it. It will not post until you leave this screen.</p>
-            )}
-            <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.035] p-3">
-              <Thumb src={thumb} name={name} size="h-16 w-16" />
-              <span className="min-w-0">
-                <span className="block truncate text-[13.5px] font-semibold text-white" title={name}>
-                  {name}
-                </span>
-                <span className="rf-read-face block text-[12px] text-white/55">
-                  {isPicture ? "Picture" : "Video"} · {changing ? "Changing what is scheduled" : "New Story"}
-                </span>
-              </span>
-            </div>
-
-            <Card icon={<CalendarClock size={16} />} tone="bg-sys-blue/15 text-sys-blue">
-              <Field label="Day and time" hint="The app posts it at this time. Keep the Mac awake.">
-                <Input type="datetime-local" value={atText} onChange={(e) => setAtText(e.target.value)} data-schedule-at />
-              </Field>
-              <div className="mt-2 flex gap-1.5">
-                {["+1 hour", "+1 day", "+1 week"].map((label, i) => (
-                  <button
-                    key={label}
-                    type="button"
-                    className={smallAction}
-                    data-schedule-quick={label}
-                    onClick={() => {
-                      const base = fromLocalInput(atText) ?? Date.now();
-                      setAtText(toLocalInput(quickTimes(base)[i].at));
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </Card>
-
-            <Card icon={<Link2 size={16} />} tone="bg-sys-blue/15 text-sys-blue">
-              <Field label="Link sticker" hint="Optional. A web address people can tap.">
-                <Input value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="example.com/tickets" maxLength={200} data-schedule-link />
-              </Field>
-              <Field label="Sticker words" hint={typeableNote(linkLabel) ? CANNOT_TYPE : "Shown in place of the address."} right={<SlotPicker value={linkAt} onChange={setLinkAt} name="link" />}>
-                <Input value={linkLabel} onChange={(e) => setLinkLabel(e.target.value)} placeholder="SIGN UP NOW" maxLength={60} data-schedule-link-label />
-              </Field>
-            </Card>
-
-            <Card icon={<AtSign size={16} />} tone="bg-sys-blue/15 text-sys-blue">
-              <Field label="Mentions" hint="Mentioned after it is posted, so their names do not show on the Story. Clear the box to mention nobody.">
-                <Input value={mentionText} onChange={(e) => setMentionText(e.target.value)} placeholder="@username @username" maxLength={650} data-schedule-mentions />
-              </Field>
-            </Card>
-
-            <Card icon={<Type size={16} />} tone="bg-sys-purple/15 text-sys-purple">
-              <Field label="Text on the picture" hint={typeableNote(overlay) ? CANNOT_TYPE : "Optional. Typed with Instagram's Text tool."} right={<SlotPicker value={overlayAt} onChange={setOverlayAt} name="overlay" />}>
-                <Input value={overlay} onChange={(e) => setOverlay(e.target.value)} placeholder="Friday night open mic" maxLength={200} data-schedule-overlay />
-              </Field>
-            </Card>
-
-            <Card icon={<Music size={16} />} tone="bg-sys-pink/15 text-sys-pink">
-              <Field label="Music from Instagram" hint="Optional. Instagram often silences a well-known song that is part of the video, so name it here and it is added with Instagram's own Music button.">
-                <Input value={musicTitle} onChange={(e) => setMusicTitle(e.target.value)} placeholder="Song, e.g. Timber" maxLength={80} data-schedule-song />
-              </Field>
-              <Field label="Artist" hint={halfSong ? "Type both the song and the artist." : wantsSong ? "Picked only if Instagram has exactly this song by this artist. If not, nothing is shared and you pick it in the phone panel." : "One artist is enough, e.g. Pitbull."}>
-                <Input value={musicArtist} onChange={(e) => {
-                  setMusicArtist(e.target.value);
-                  // Emptying the artist starts the song over. (Not when the box was already empty.)
-                  if (musicArtist.trim() && !e.target.value.trim()) setMusicTitle("");
-                }} placeholder="Artist, e.g. Pitbull" maxLength={80} data-schedule-artist />
-              </Field>
-              <SongSuggestions artist={musicArtist} song={musicTitle} onPick={(s) => { setMusicTitle(s.title); setMusicArtist(s.artist); }} />
-              <SongPreview key={`${musicTitle}|${musicArtist}`} title={musicTitle} artist={musicArtist} />
-            </Card>
-
-            <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.035] p-3">
-              {!isPicture && (
-                <SwitchRow
-                  data={{ "data-schedule-check": "mute" }}
-                  checked={mute || wantsSong}
-                  onChange={setMute}
-                  disabled={wantsSong}
-                  label="Mute the video's sound"
-                  hint={wantsSong ? "On, because Instagram's song plays in place of the video's own sound." : "For a clip whose own sound you do not want."}
-                />
-              )}
-              {shouldWarnBakedMusic(bakedSong, !!(musicTitle.trim() || musicArtist.trim()), mute) ? (
-                <p data-schedule-baked className="text-xs text-amber-300">This video has “{bakedSong}” in its sound. Instagram may post a well-known song silent: name it in the song boxes, or mute.</p>
-              ) : null}
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[13px] font-semibold text-white">Share to</span>
-                <span className={segmentRow}>
-                  <button type="button" aria-pressed={audience === "story"} onClick={() => setAudience("story")} data-schedule-audience="story" className={segment(audience === "story")}>
-                    Your story
-                  </button>
-                  <button type="button" aria-pressed={audience === "close"} onClick={() => setAudience("close")} data-schedule-audience="close" className={segment(audience === "close")}>
-                    Close Friends
-                  </button>
-                </span>
-              </div>
-              <SwitchRow
-                data={{ "data-schedule-repeat": "" }}
-                checked={repeat}
-                onChange={() => setRepeat((v) => !v)}
-                label="Repeat weekly"
-                hint="After it is shared, next week's copy waits for your OK. It never posts by itself. Same picture, so not for flyers with a date."
-              />
-            </div>
-
-            <Card icon={<Star size={16} />} tone="bg-sys-orange/15 text-sys-orange">
-              <Field label="Highlight name" hint={highlight.trim() ? "After it is posted, the Story is added to the Highlight with exactly this name." : "Type the exact name of one of your Highlights. With no name it is not added."}>
-                <Input value={highlight} onChange={(e) => setHighlight(e.target.value)} placeholder="Name of the Highlight" maxLength={60} data-schedule-highlight />
-              </Field>
-            </Card>
-          </fieldset>
+          <ScheduleFormScreen
+            {...{ busy, changing, thumb, name, isPicture, atText, setAtText, linkUrl, setLinkUrl, linkLabel, setLinkLabel, linkAt, setLinkAt, overlay, setOverlay, overlayAt, setOverlayAt, musicTitle, setMusicTitle, musicArtist, setMusicArtist, mute, setMute, audience, setAudience, highlight, setHighlight, mentionText, setMentionText, repeat, setRepeat, wantsSong, halfSong, bakedSong }}
+          />
         )}
 
         {screen === "review" && pending && (
