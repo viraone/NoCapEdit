@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  bandColour,
   blankRuns,
   chooseCuts,
   flatBackground,
@@ -55,6 +56,24 @@ describe("flatBackground", () => {
       p.data[i + 2] = 0;
     }
     expect(flatBackground(p)).toBeNull();
+  });
+});
+
+describe("bandColour", () => {
+  it("averages every pixel and darkens by 0.55", () => {
+    const p = makePixels(4, 4, [200, 100, 40]);
+    expect(bandColour(p)).toEqual([110, 55, 22]);
+  });
+
+  it("averages mixed pixels", () => {
+    const data = new Uint8ClampedArray(2 * 4);
+    data[0] = 0; data[1] = 0; data[2] = 0; data[3] = 255;
+    data[4] = 200; data[5] = 200; data[6] = 200; data[7] = 255;
+    expect(bandColour({ data, width: 2, height: 1 })).toEqual([55, 55, 55]);
+  });
+
+  it("returns black for an empty picture", () => {
+    expect(bandColour({ data: new Uint8ClampedArray(0), width: 0, height: 0 })).toEqual([0, 0, 0]);
   });
 });
 

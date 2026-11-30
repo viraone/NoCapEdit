@@ -58,6 +58,27 @@ export function flatBackground(p: Pixels): Rgb | null {
   return matches / n >= 0.9 ? colour : null;
 }
 
+export function bandColour(p: Pixels): Rgb {
+  const { data, width, height } = p;
+  const n = width * height;
+  if (n === 0) return [0, 0, 0];
+
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  for (let i = 0; i < n; i++) {
+    r += data[i * 4];
+    g += data[i * 4 + 1];
+    b += data[i * 4 + 2];
+  }
+
+  return [
+    Math.round((r / n) * 0.55),
+    Math.round((g / n) * 0.55),
+    Math.round((b / n) * 0.55),
+  ];
+}
+
 export function blankRuns(p: Pixels, bg: Rgb): Array<[number, number]> {
   const { data, width, height } = p;
   const runs: Array<[number, number]> = [];

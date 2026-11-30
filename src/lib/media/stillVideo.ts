@@ -7,7 +7,7 @@
  */
 import { ffmpegEngine } from "@/lib/ffmpegEngine";
 import { stillVideoFast } from "@/lib/media/stillFast";
-import { needsStoryFit, flatBackground, blankRuns, chooseCuts, layoutStrips } from "@/lib/media/storyFit";
+import { needsStoryFit, flatBackground, bandColour, blankRuns, chooseCuts, layoutStrips } from "@/lib/media/storyFit";
 
 export const STILL_SECONDS = 12;
 export const STILL_FPS = 30;
@@ -53,27 +53,8 @@ function fitToFrame(src: OffscreenCanvas, frame: { width: number; height: number
       ctx.drawImage(src, 0, s.sy, src.width, s.sh, dx, s.dy, dw, s.dh);
     }
   } else {
-    const cover = Math.max(frame.width / src.width, frame.height / src.height);
-    const tinyW = Math.round(frame.width / 30);
-    const tinyH = Math.round(frame.height / 30);
-    const tiny = new OffscreenCanvas(tinyW, tinyH);
-    const tctx = tiny.getContext("2d")!;
-    const scaledW = (src.width * cover) / 30;
-    const scaledH = (src.height * cover) / 30;
-    const offsetX = (tinyW - scaledW) / 2;
-    const offsetY = (tinyH - scaledH) / 2;
-    tctx.drawImage(src, offsetX, offsetY, scaledW, scaledH);
-
-    let soft = tiny;
-    while (soft.width * 2 < frame.width) {
-      const next = new OffscreenCanvas(soft.width * 2, soft.height * 2);
-      const nctx = next.getContext("2d")!;
-      nctx.imageSmoothingQuality = "high";
-      nctx.drawImage(soft, 0, 0, next.width, next.height);
-      soft = next;
-    }
-    ctx.drawImage(soft, 0, 0, frame.width, frame.height);
-    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+    const bg = bandColour(pixels);
+    ctx.fillStyle = `rgb(${bg[0]}, ${bg[1]}, ${bg[2]})`;
     ctx.fillRect(0, 0, frame.width, frame.height);
 
     const contain = Math.min(frame.width / src.width, frame.height / src.height);
