@@ -16,18 +16,19 @@ import path from "node:path";
 import { savedFolder } from "./exportFolderHost.mjs";
 import { findFfmpeg } from "./ffmpegHost.mjs";
 import { askFlyer, flyerReady } from "./flyerAi.mjs";
-import { listHighlights, phoneReady, postScheduledStory, rehearseScheduledStory, stopScheduledStory, storyResults, warmPhone } from "./phoneHost.mjs";
+import { listHighlights, phoneReady, postScheduledPost, postScheduledStory, rehearseScheduledPost, rehearseScheduledStory, stopScheduledStory, storyResults, warmPhone } from "./phoneHost.mjs";
+import { isPost, parsePostQueue, parsePostWanted, queueFileText } from "./lib/postRules.mjs";
 import { checkLink } from "./lib/linkCheck.mjs";
 import { nightlyDue } from "./lib/nightly.mjs";
 import { cleanTemplate, dueReminders, emptyExtras, extraFor, nextWeek, parseExtras } from "./lib/scheduleExtras.mjs";
 import { isAppUrl } from "./lib/appUrl.mjs";
 import { typeable } from "./lib/phone.mjs";
-import { draftName, emptyQueue, keepsRunning, LATE_LIMIT_MS, newItem, parseQueue, parseWanted } from "./lib/schedule.mjs";
+import { draftName, emptyQueue, keepsRunning, LATE_LIMIT_MS, newItem, parseWanted } from "./lib/schedule.mjs";
 import { createScheduleRunner } from "./lib/scheduleRunner.mjs";
 
 /** @typedef {import("./lib/schedule.mjs").Item} Item */
 /** @typedef {import("./lib/schedule.mjs").Wanted} Wanted */
-/** @typedef {{ name: string, source: "picture" | "video" }} Draft */
+/** @typedef {{ name: string, source: "picture" | "video", post?: boolean }} Draft */
 
 const PICTURES = [".jpg", ".jpeg", ".png", ".webp"];
 const VIDEOS = [".mp4", ".m4v", ".mov"];
@@ -40,16 +41,18 @@ const UPLOAD_MAX_BYTES = 4 * 1024 * 1024 * 1024;
 /**
  * The phone steps. Tests replace them from the main process (`globalThis.nocapScheduleFake`), which
  * nothing in the page can reach, so a test run never drives the emulator.
- * @returns {{ postScheduledStory: typeof postScheduledStory, stopScheduledStory: typeof stopScheduledStory, warmPhone: typeof warmPhone, rehearseScheduledStory: typeof rehearseScheduledStory, phoneReady: typeof phoneReady, listHighlights: typeof listHighlights, storyResults: typeof storyResults }}
+ * @returns {{ postScheduledPost: typeof postScheduledPost, rehearseScheduledPost: typeof rehearseScheduledPost, postScheduledStory: typeof postScheduledStory, stopScheduledStory: typeof stopScheduledStory, warmPhone: typeof warmPhone, rehearseScheduledStory: typeof rehearseScheduledStory, phoneReady: typeof phoneReady, listHighlights: typeof listHighlights, storyResults: typeof storyResults }}
  */
 const phone = () =>
-  /** @type {any} */ (globalThis).nocapScheduleFake ?? { postScheduledStory, stopScheduledStory, warmPhone, rehearseScheduledStory, phoneReady, listHighlights, storyResults };
+  /** @type {any} */ (globalThis).nocapScheduleFake ?? { postScheduledPost, rehearseScheduledPost, postScheduledStory, stopScheduledStory, warmPhone, rehearseScheduledStory, phoneReady, listHighlights, storyResults };
 
 const root = () => path.join(app.getPath("userData"), "schedule");
 const filesDir = () => path.join(root(), "files");
 const queueFile = () => path.join(root(), "queue.json");
 const videoFile = (/** @type {string} */ id) => path.join(filesDir(), `${id}.mp4`);
 const thumbFile = (/** @type {string} */ id) => path.join(filesDir(), `${id}.jpg`);
+/** The flyer itself, kept for a feed post (".jpeg", so it goes once shared; the ".jpg" thumbnail stays). */
+const photoFile = (/** @type {string} */ id) => path.join(filesDir(), `${id}.photo.jpeg`);
 
 /** @type {ReturnType<typeof createScheduleRunner> | null} */
 let runner = null;
@@ -155,7 +158,7 @@ function makeRepeats() {
   if (!runner) return;
   for (const item of [...runner.state().queue.items]) {
     const extra = extraFor(extras, item.id);
-    if (item.status !== "shared" || !extra.repeat || extra.repeated || !fs.existsSync(videoFile(item.id))) continue;
+    if (item.status !== "shared" || isPost(item) || !extra.repeat || extra.repeated || !fs.existsSync(videoFile(item.id))) continue;
     const id = newId();
     try {
       fs.copyFileSync(videoFile(item.id), videoFile(id));
@@ -174,7 +177,8 @@ function makeRepeats() {
 /** One notification for a weekly template that has nothing scheduled for its coming day. */
 function remind() {
   if (!runner) return;
-  const due = dueReminders(extras, runner.state().queue.items, Date.now());
+  // Weekly templates are for Stories: a post at that time does not count as the Story.
+  const due = dueReminders(extras, runner.state().queue.items.filter((i) => !isPost(i)), Date.now());
   for (const r of due) {
     const day = new Date(r.slot).toLocaleString([], { weekday: "long", hour: "numeric", minute: "2-digit" });
     say("No Story scheduled yet", `Nothing is waiting for "${r.name}" (${day}).`);
@@ -220,25 +224,27 @@ function say(title, body) {
 /** @param {"headsUp" | "shared" | "needsYou" | "missed"} kind @param {Item} item */
 function notify(kind, item) {
   const time = new Date(item.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  if (kind === "headsUp") say("Story coming up", `"${item.name}" posts at ${time}. Open NoCap Edit to postpone or remove it.`);
-  else if (kind === "shared") say("Story shared", `"${item.name}" was shared.`);
-  else if (kind === "missed") say("Story missed", `"${item.name}" (${time}) was not posted. Its time passed.`);
-  else say("A Story needs you", `"${item.name}": ${item.note}`);
+  const what = isPost(item) ? "Post" : "Story";
+  if (kind === "headsUp") say(`${what} coming up`, `"${item.name}" posts at ${time}. Open NoCap Edit to postpone or remove it.`);
+  else if (kind === "shared") say(`${what} shared`, `"${item.name}" was shared.`);
+  else if (kind === "missed") say(`${what} missed`, `"${item.name}" (${time}) was not posted. Its time passed.`);
+  else say(`A ${what} needs you`, `"${item.name}": ${item.note}`);
 }
 
 /** @param {Item} item @param {{ beforeShare(): boolean }} hooks */
 async function post(item, hooks) {
-  const file = videoFile(item.id);
+  const file = isPost(item) ? photoFile(item.id) : videoFile(item.id);
   if (!fs.existsSync(file)) return { shared: false, why: "The app's copy of the file is gone. Remove this and schedule it again.", tapped: false };
   const setStep = (/** @type {string} */ label) => {
     step = label;
     tellPage();
   };
+  const job = { file, name: `scheduled-${item.id}`, options: item.options, until: item.at + LATE_LIMIT_MS };
+  const hooked = { step: setStep, beforeShare: () => hooks.beforeShare() };
   try {
-    return await phone().postScheduledStory(
-      { file, name: `scheduled-${item.id}`, audience: item.audience, highlight: item.highlight, options: item.options, until: item.at + LATE_LIMIT_MS },
-      { step: setStep, beforeShare: () => hooks.beforeShare() },
-    );
+    // A post must never go out as a Story, so each kind has its own call.
+    if (isPost(item)) return await phone().postScheduledPost(job, hooked);
+    return await phone().postScheduledStory({ ...job, audience: item.audience, highlight: item.highlight }, hooked);
   } finally {
     step = "";
   }
@@ -255,7 +261,8 @@ async function nightly() {
   const { queue, running } = runner.state();
   if (running || queue.paused) return;
   const now = /** @type {any} */ (globalThis).nocapScheduleFake?.nightlyNow ?? Date.now();
-  const free = queue.items.filter((item) => !runner?.isHeld(item.id));
+  // Flyer posts are not rehearsed at night yet.
+  const free = queue.items.filter((item) => !runner?.isHeld(item.id) && !isPost(item));
   const item = nightlyDue(free, (id) => extraFor(extras, id).rehearsal, now);
   if (!item) return;
   // The same checks as the Rehearse button; when it is refused, a later tick tries again.
@@ -280,7 +287,7 @@ function tick() {
   }
 }
 
-/** Runs every step of one Story except Share. @param {string} id */
+/** Runs every step of one Story or post except Share. @param {string} id */
 async function rehearse(id) {
   const { queue, running } = /** @type {NonNullable<typeof runner>} */ (runner).state();
   const item = queue.items.find((i) => i.id === id);
@@ -297,10 +304,10 @@ async function rehearse(id) {
     tellPage();
   };
   try {
-    const out = await phone().rehearseScheduledStory(
-      { file: videoFile(id), name: `rehearsal-${id}`, audience: item.audience, highlight: item.highlight, options: item.options, until: Date.now() + REHEARSE_CLEAR_MS },
-      { step: setStep },
-    );
+    const job = { file: videoFile(id), name: `rehearsal-${id}`, options: item.options, until: Date.now() + REHEARSE_CLEAR_MS };
+    const out = isPost(item)
+      ? await phone().rehearseScheduledPost({ ...job, file: photoFile(id) }, { step: setStep })
+      : await phone().rehearseScheduledStory({ ...job, audience: item.audience, highlight: item.highlight }, { step: setStep });
     patchExtra(id, { rehearsal: { at: Date.now(), ok: out.ok, notes: out.notes.slice(0, 20) } });
     return { ok: true };
   } catch (error) {
@@ -360,6 +367,8 @@ async function prepare(source, id) {
   }
   if (made.code !== 0) throw new Error("The app could not read that file.");
   await ffmpegRun(ff.path, [...base, "-i", out, "-frames:v", "1", "-vf", "scale=180:-2", thumbFile(id)]);
+  // A feed post uses the picture as it is (at most 2160 wide), not the Story's tall video.
+  if (picture) await ffmpegRun(ff.path, [...base, "-i", input, "-frames:v", "1", "-vf", "scale='min(2160,iw)':-2", "-q:v", "2", photoFile(id)]);
   return picture ? "picture" : "video";
 }
 
@@ -369,6 +378,7 @@ function dropDraft(id) {
   thumbs.delete(id);
   fs.rmSync(videoFile(id), { force: true });
   fs.rmSync(thumbFile(id), { force: true });
+  fs.rmSync(photoFile(id), { force: true });
 }
 
 const newId = () => randomUUID().replace(/-/g, "").slice(0, 12);
@@ -396,9 +406,10 @@ async function makeDraft(source, id, name) {
 
 /**
  * The user's choices, checked: the time rules, and that Instagram can type every character asked for.
- * @param {unknown} raw @returns {{ ok: true, value: Wanted } | { ok: false, why: string }}
+ * @param {unknown} raw @param {boolean} post @returns {{ ok: true, value: Wanted } | { ok: false, why: string }}
  */
-function checked(raw) {
+function checked(raw, post) {
+  if (post) return parsePostWanted(raw, Date.now());
   const parsed = parseWanted(raw, Date.now());
   if (!parsed.ok) return parsed;
   const { overlay, linkLabel } = parsed.value.options;
@@ -455,7 +466,7 @@ function loadResults() {
 async function results(/** @type {string} */ id) {
   const { queue, running } = /** @type {NonNullable<typeof runner>} */ (runner).state();
   const item = queue.items.find((i) => i.id === id);
-  if (!item || item.status !== "shared" || !item.finishedAt) return { ok: false, why: "Only a shared Story has numbers." };
+  if (!item || isPost(item) || item.status !== "shared" || !item.finishedAt) return { ok: false, why: "Only a shared Story has numbers." };
   if (running || rehearsing || reading) return { ok: false, why: "The phone is busy. Try again when it is done." };
   if (queue.items.some((i) => i.status === "scheduled" && i.at - Date.now() < REHEARSE_CLEAR_MS)) {
     return { ok: false, why: "A Story posts within 10 minutes, so the phone is left alone until then." };
@@ -496,7 +507,7 @@ function loadQueue() {
     if (/** @type {NodeJS.ErrnoException} */ (error).code === "ENOENT") return emptyQueue();
     throw error;
   }
-  const queue = parseQueue(text);
+  const queue = parsePostQueue(text);
   if (queue) return queue;
   // Unreadable: set it and its files aside rather than lose them, and say so.
   const aside = Date.now();
@@ -518,7 +529,7 @@ export function registerSchedule({ show }) {
     queue: saved,
     save: (queue) => {
       const part = `${queueFile()}.part`;
-      fs.writeFileSync(part, JSON.stringify(queue, null, 2));
+      fs.writeFileSync(part, queueFileText(queue));
       fs.renameSync(part, queueFile());
     },
     now: () => Date.now(),
@@ -553,7 +564,7 @@ export function registerSchedule({ show }) {
         buttons: ["Keep Running", "Quit Anyway"],
         defaultId: 0,
         cancelId: 0,
-        message: "A Story is still scheduled",
+        message: queue().state().queue.items.some((i) => isPost(i) && i.status === "scheduled") ? "A post is still scheduled" : "A Story is still scheduled",
         detail: "NoCap Edit has to be open to post it. Closing the window is fine; quitting is not.",
       })
       .then(({ response }) => {
@@ -641,7 +652,9 @@ export function registerSchedule({ show }) {
   handle("schedule:add", (_event, id, wanted) => {
     const draft = drafts.get(String(id));
     if (!draft) return { ok: false, why: "Pick the file again." };
-    const parsed = checked(wanted);
+    const post = draft.post === true || /** @type {{ kind?: unknown }} */ (wanted)?.kind === "post";
+    if (post && (draft.source !== "picture" || !fs.existsSync(photoFile(String(id))))) return { ok: false, why: "A post needs a picture. Pick the flyer again." };
+    const parsed = checked(wanted, post);
     if (!parsed.ok) return parsed;
     try {
       queue().add(newItem(String(id), draft.name, draft.source, parsed.value, Date.now()));
@@ -656,7 +669,8 @@ export function registerSchedule({ show }) {
   handle("schedule:change", (_event, id, wanted) => {
     const sid = String(id);
     if (rehearsing === sid) return { ok: false, why: "It is being rehearsed. Press Stop first." };
-    const parsed = checked(wanted);
+    // Which kind it is comes from the saved item, never from the page.
+    const parsed = checked(wanted, isPost(queue().state().queue.items.find((i) => i.id === sid)));
     if (!parsed.ok) return parsed;
     const result = queue().change(sid, parsed.value);
     if (result.ok) {
@@ -706,7 +720,7 @@ export function registerSchedule({ show }) {
     const sid = String(id);
     if (!queue().state().queue.items.some((i) => i.id === sid)) return;
     const m = meta ?? {};
-    const patch = { repeat: m.repeat === true };
+    const patch = { repeat: m.repeat === true && !isPost(queue().state().queue.items.find((i) => i.id === sid)) };
     if (m.project && typeof m.project.id === "string" && Number.isFinite(m.project.stamp)) patch.project = { id: m.project.id, stamp: m.project.stamp };
     patchExtra(sid, patch);
     tellPage();
@@ -718,7 +732,8 @@ export function registerSchedule({ show }) {
     const newId_ = newId();
     fs.copyFileSync(videoFile(sid), videoFile(newId_));
     if (fs.existsSync(thumbFile(sid))) fs.copyFileSync(thumbFile(sid), thumbFile(newId_));
-    drafts.set(newId_, { name: item.name, source: item.source });
+    if (fs.existsSync(photoFile(sid))) fs.copyFileSync(photoFile(sid), photoFile(newId_));
+    drafts.set(newId_, { name: item.name, source: item.source, post: isPost(item) });
     return { draftId: newId_, name: item.name, source: item.source, thumb: thumbOf(newId_) };
   });
   handle("schedule:swapVideo", async (_event, id, draftId, project) => {
@@ -729,6 +744,7 @@ export function registerSchedule({ show }) {
     if (!draft || !item) return { ok: false, why: "Make the video again." };
     if (rehearsing === sid) return { ok: false, why: "It is being rehearsed. Press Stop first." };
     if (item.status === "shared") return { ok: false, why: "It has already been shared." };
+    if (isPost(item)) return { ok: false, why: "A post is a picture, not the project's video." };
     const held = queue().hold(sid);
     if (!held.ok) return held;
     try {

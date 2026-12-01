@@ -96,4 +96,17 @@ describe("finding things on the phone's screen", () => {
     expect(pickResult(nodes, "row_venue_title", "something else")?.text).toBe("Tom & Jerry");
     expect(pickResult(nodes, "row_other", "x")).toBeNull();
   });
+
+  it("marks a checked switch with checked: true, and leaves an unchecked one without the property", () => {
+    const switchXml = [
+      `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0">`,
+      `<node index="0" text="" resource-id="com.instagram.android:id/share_switch" class="android.widget.Switch" package="com.instagram.android" content-desc="" checkable="true" checked="true" clickable="true" bounds="[0,0][100,100]" />`,
+      `<node index="1" text="" resource-id="com.instagram.android:id/share_switch" class="android.widget.Switch" package="com.instagram.android" content-desc="" checkable="true" checked="false" clickable="true" bounds="[0,0][100,100]" />`,
+      `</hierarchy>`,
+    ].join("");
+    const switchNodes = parseUi(switchXml);
+    expect(switchNodes).toHaveLength(2);
+    expect(switchNodes[0].checked).toBe(true);
+    expect("checked" in switchNodes[1]).toBe(false);
+  });
 });

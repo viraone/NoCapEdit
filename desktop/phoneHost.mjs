@@ -16,6 +16,7 @@ import { afterShare } from "./lib/afterShare.mjs";
 import { isAppUrl } from "./lib/appUrl.mjs";
 import { cleanMentions, findMentionRow } from "./lib/mentions.mjs";
 import { Busy, createGate } from "./lib/oneAtATime.mjs";
+import { runPost } from "./lib/postRun.mjs";
 import { highlightNames, highlightsInView, onProfile } from "./lib/highlights.mjs";
 import { AFTER_MS, BEFORE_MS, insightDate, insightNumbers, oldestInView, rowKey, rowsAged } from "./lib/results.mjs";
 import {
@@ -552,7 +553,8 @@ async function waitFor(serial, want, ms = 20_000) {
     const hit = findUi(nodes, want);
     if (hit) return { hit, nodes };
     // Android's own "fill in your address" suggestion hides everything else from the dump; Escape closes it.
-    if (nodes.length > 0 && nodes.length <= 4 && nodes.some((n) => n.id === "text1")) await sh(serial, ["input", "keyevent", "111"]);
+    // Seen 2026-12-01 on Instagram's location search: the suggestion reads as 5 items, with its own name.
+    if (nodes.some((n) => n.id === "autofill_dataset_picker") || (nodes.length > 0 && nodes.length <= 4 && nodes.some((n) => n.id === "text1"))) await sh(serial, ["input", "keyevent", "111"]);
     const sheet = findUi(nodes, { desc: "Close sheet" });
     if (sheet) await sh(serial, ["input", "tap", String(sheet.x), String(sheet.y)]);
     // A one-time notice ("Your text and stickers will be translated" and the like): its only job is to be read.
@@ -1664,8 +1666,9 @@ export function stopScheduledStory() {
  * Highlight. Share is tapped only when every step asked for went through and `beforeShare` (which
  * records it first) says yes.
  *
- * @param {{ file: string, name: string, audience: "story" | "close", highlight: string, options: Record<string, unknown>, until: number, rehearse?: boolean }} job
- *   `until`: after this time nothing is started any more; `rehearse`: stop before Share and discard
+ * @param {{ file: string, name: string, audience: "story" | "close", highlight: string, options: Record<string, unknown>, until: number, rehearse?: boolean, kind?: "post" }} job
+ *   `until`: after this time nothing is started any more; `rehearse`: stop before Share and discard;
+ *   `kind` "post": a flyer in the feed instead of a Story (`file` is then a JPEG)
  * @param {{ step(label: string): void, beforeShare(): boolean }} hooks
  * @returns {Promise<{ shared: boolean, why?: string, details: string[], tapped?: boolean }>}
  *   `tapped` is left out when Share may or may not have been tapped
@@ -1703,6 +1706,10 @@ export async function postScheduledStory(job, hooks) {
       await sh(serial, ["input", "keyevent", "224"]); // wake the screen
       await sh(serial, ["wm", "dismiss-keyguard"]).catch(() => "");
       hooks.step("Sending it to the phone");
+      if (job.kind === "post") {
+        const phone = postPhone(serial, await pushPicture(job.file, job.name), hooks.step, mine);
+        return await runPost(phone, /** @type {Parameters<typeof runPost>[1]} */ (/** @type {unknown} */ (job)), hooks);
+      }
       const { uri } = await pushToPhone(job.file, job.name);
       const sender = /** @type {import("electron").WebContents} */ (/** @type {unknown} */ ({
         isDestroyed: () => false,
@@ -1809,6 +1816,61 @@ export async function rehearseScheduledStory(job, hooks) {
   const why = out.why ?? "";
   return { ok: why === "", notes: [...(why ? [why] : []), ...out.details] };
 }
+
+// ---- A scheduled flyer post -------------------------------------------------------------------
+// The screens are walked in lib/postWalk.mjs; whether Share is tapped is decided in lib/postRun.mjs.
+
+/** Copies the flyer to the phone's gallery. @param {string} file @param {string} name */
+async function pushPicture(file, name) {
+  const serial = await requireDevice();
+  const remote = `${COVER_FOLDER}/${phoneFileName(name).replace(/\.mp4$/, ".jpg")}`;
+  await sh(serial, ["mkdir", "-p", COVER_FOLDER]);
+  await adb(["push", file, remote], { serial, timeout: 60_000 });
+  await sh(serial, ["content", "call", "--uri", "content://media", "--method", "scan_file", "--arg", remote], 30_000);
+  const rows = await sh(serial, ["content", "query", "--uri", "content://media/external/images/media", "--projection", "_id", "--where", `_data LIKE '%/${path.posix.basename(remote)}'`], 15_000);
+  const ids = [...rows.matchAll(/_id=(\d+)/g)].map((m) => Number(m[1]));
+  if (!ids.length) throw new Error("The picture reached the phone but the gallery did not list it.");
+  return `content://media/external/images/media/${Math.max(...ids)}`;
+}
+
+/** What the post steps may do on the phone. @param {string} serial @param {string} uri @param {(label: string) => void} step @param {{ cancelled: boolean }} mine */
+function postPhone(serial, uri, step, mine) {
+  return {
+    open: async () => {
+      if ((await instagramPid(serial)) === "") {
+        await sh(serial, ["monkey", "-p", INSTAGRAM, "-c", "android.intent.category.LAUNCHER", "1"], 30_000);
+        await wait(7000);
+      }
+      await sh(serial, ["am", "start", "-a", "android.intent.action.SEND", "-t", "image/jpeg", "--eu", "android.intent.extra.STREAM", uri, "--grant-read-uri-permission", "-n", `${INSTAGRAM}/com.instagram.share.handleractivity.ShareHandlerActivity`]);
+    },
+    look: () => look(serial),
+    waitFor: (/** @type {Parameters<typeof waitFor>[1]} */ want, /** @type {number} */ ms) => waitFor(serial, want, ms),
+    tap: (/** @type {{ x: number, y: number }} */ n) => tap(serial, n),
+    type: (/** @type {string} */ text) => typeText(serial, text),
+    typeChecked: (/** @type {string} */ id, /** @type {string} */ text) => typeChecked(serial, id, text),
+    back: () => sh(serial, ["input", "keyevent", "4"]),
+    scroll: async (/** @type {"down" | "up"} */ direction) => {
+      const size = screenSize(await sh(serial, ["wm", "size"])) ?? { width: 1080, height: 2400 };
+      const [x, low, high] = [size.width * 0.5, size.height * 0.72, size.height * 0.32].map((v) => String(Math.round(v)));
+      const [from, to] = direction === "down" ? [low, high] : [high, low];
+      await sh(serial, ["input", "swipe", x, from, x, to, "500"]);
+    },
+    share: async (/** @type {{ x: number, y: number }} */ node) => {
+      const pid = await instagramPid(serial);
+      if (mine.cancelled) throw new Stopped(STOPPED_BEFORE_SHARE);
+      await tap(serial, node);
+      return leftScreen(serial, "caption_input_text_view", pid);
+    },
+    wait,
+    step,
+    cancelled: () => mine.cancelled,
+  };
+}
+
+/** A scheduled flyer post, with the same gate, time limit and Stop as a Story. @param {Omit<Parameters<typeof postScheduledStory>[0], "audience" | "highlight" | "kind">} job @param {Parameters<typeof postScheduledStory>[1]} hooks */
+export const postScheduledPost = (job, hooks) => postScheduledStory({ ...job, kind: "post", audience: "story", highlight: "" }, hooks);
+/** Every step of it except Share. @param {Parameters<typeof postScheduledPost>[0]} job @param {{ step(label: string): void }} hooks */
+export const rehearseScheduledPost = (job, hooks) => rehearseScheduledStory({ ...job, kind: "post", audience: "story", highlight: "" }, hooks);
 
 /** Whether the phone could post right now. Starts nothing. */
 export async function phoneReady() {

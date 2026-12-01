@@ -106,7 +106,7 @@ export function inputTextPieces(line) {
 }
 
 /**
- * @typedef {{ text: string, desc: string, id: string, cls: string, clickable: boolean, x: number, y: number, w: number, h: number }} UiNode
+ * @typedef {{ text: string, desc: string, id: string, cls: string, clickable: boolean, x: number, y: number, w: number, h: number, checked?: boolean }} UiNode
  */
 
 const ENTITIES = new Map([["&amp;", "&"], ["&lt;", "<"], ["&gt;", ">"], ["&quot;", '"'], ["&apos;", "'"], ["&#10;", "\n"], ["&#13;", ""]]);
@@ -127,7 +127,7 @@ export function parseUi(xml) {
     if (!b) continue;
     const [x1, y1, x2, y2] = [Number(b[1]), Number(b[2]), Number(b[3]), Number(b[4])];
     if (x2 <= x1 || y2 <= y1) continue;
-    nodes.push({
+    const node = {
       text: get("text"),
       desc: get("content-desc"),
       id: get("resource-id").replace(/^.*:id\//, ""),
@@ -137,7 +137,9 @@ export function parseUi(xml) {
       y: Math.round((y1 + y2) / 2),
       w: x2 - x1,
       h: y2 - y1,
-    });
+    };
+    if (get("checked") === "true") node.checked = true;
+    nodes.push(node);
   }
   return nodes;
 }
