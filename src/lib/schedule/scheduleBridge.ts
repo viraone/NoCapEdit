@@ -18,6 +18,8 @@ export interface ScheduleOptions {
   music: { title: string; artist: string } | null;
   /** Usernames without "@", mentioned after posting; their names do not show on the Story. */
   mentions: string[];
+  caption?: string;
+  location?: string;
 }
 
 /** What the user chose in the form. `at` is milliseconds since 1970. */
@@ -27,6 +29,8 @@ export interface ScheduleWanted {
   /** The exact name of a Highlight to add the Story to after it is shared, or "". */
   highlight: string;
   options: ScheduleOptions;
+  /** A flyer post to the feed; Stories have no kind. */
+  kind?: "post";
 }
 
 export interface ScheduledItem extends ScheduleWanted {
@@ -55,6 +59,8 @@ export interface ScheduledItem extends ScheduleWanted {
   rehearsal?: ScheduleRehearsal | null;
   /** The numbers read from Instagram after posting, or null. */
   results?: StoryResults | null;
+  /** A flyer post to the feed; Stories have no kind. */
+  kind?: "post";
 }
 
 export interface ScheduleState {

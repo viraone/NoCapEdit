@@ -12,7 +12,7 @@ export function NightlyRow({ on, onChange }: { on: boolean; onChange: (on: boole
         label="Rehearse the night before"
         hint={
           on
-            ? "At 8 PM, tomorrow's Stories are tried on the phone without Share. You are told only if one fails."
+            ? "At 8 PM, tomorrow's Stories are tried on the phone without Share. You are told only if one fails. Posts are not tried at night yet."
             : "Off. Use Rehearse on a Story to try it yourself."
         }
       />

@@ -287,7 +287,10 @@ function Body({ done }: { done: FinishedExport | null }) {
         <div className="flex flex-col gap-2">
           <ActionCard icon={<PlusCircle size={20} />} title="Story" text="Link, text, Highlight." disabled={!ready || !info?.instagram || busy} onClick={() => void act("story")} data-instagram-story />
           {scheduleBridge() && (
-            <ActionCard icon={<CalendarClock size={19} />} title="Schedule a Story" text="This project or a file, posted at the time you set." onClick={() => useScheduleWindow.getState().show()} data-instagram-schedule />
+            <>
+              <ActionCard icon={<CalendarClock size={19} />} title="Schedule a Story" text="This project or a file, posted at the time you set." onClick={() => useScheduleWindow.getState().show()} data-instagram-schedule />
+              <ActionCard icon={<CalendarClock size={19} />} title="Schedule a Post" text="A flyer picture, posted to your feed at the time you set." onClick={() => useScheduleWindow.getState().show("post")} data-instagram-schedule-post />
+            </>
           )}
           <ActionCard icon={<Send size={19} />} title="Send to phone" text="Copy to the gallery." disabled={!ready || busy} onClick={() => void act("send")} data-instagram-send />
         </div>

@@ -29,10 +29,11 @@ export function ScheduleRowExtras(props: {
 
   const api = scheduleBridge();
 
+  const isPost = item.kind === "post";
   const showRehearse = REHEARSE_STATUSES.includes(item.status);
-  const showDuplicate = DUPLICATE_STATUSES.includes(item.status);
-  const showPostAgain = item.status === "shared";
-  const showOutOfDate = outOfDate && OUT_OF_DATE_STATUSES.includes(item.status);
+  const showDuplicate = !isPost && DUPLICATE_STATUSES.includes(item.status);
+  const showPostAgain = !isPost && item.status === "shared";
+  const showOutOfDate = !isPost && outOfDate && OUT_OF_DATE_STATUSES.includes(item.status);
   const isRehearsing = rehearsing === item.id;
 
   const startRehearse = async () => {
@@ -80,7 +81,7 @@ export function ScheduleRowExtras(props: {
 
   return (
     <div className="mt-2 flex flex-col gap-2">
-      {item.repeat && item.status !== "shared" && (
+      {!isPost && item.repeat && item.status !== "shared" && (
         <p className="text-[11px] text-white/50">
           Repeats weekly: after it is shared, next week&apos;s copy waits for your OK.
         </p>
@@ -141,7 +142,7 @@ export function ScheduleRowExtras(props: {
               {note}
             </p>
           ))}
-          {item.rehearsal.ok && (
+          {item.rehearsal.ok && !isPost && (
             <p className="text-[11px] text-white/40">
               Mentions and the Highlight happen after sharing, so they were not rehearsed.
             </p>
@@ -193,14 +194,16 @@ export function ScheduleRowExtras(props: {
               Post again
             </button>
           )}
-          <button
-            type="button"
-            data-schedule-action="template"
-            onClick={openTemplate}
-            className="rounded-lg border border-white/10 px-3 py-1.5 text-[12px] text-white hover:bg-white/10"
-          >
-            Save as template
-          </button>
+          {!isPost && (
+            <button
+              type="button"
+              data-schedule-action="template"
+              onClick={openTemplate}
+              className="rounded-lg border border-white/10 px-3 py-1.5 text-[12px] text-white hover:bg-white/10"
+            >
+              Save as template
+            </button>
+          )}
         </div>
       )}
 

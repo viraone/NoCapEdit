@@ -15,6 +15,7 @@ import { DialogHeader, dialogClass, goButtonClass } from "@/components/phone/dia
 import { projectStamp, sections, templateSlot } from "@/lib/schedule/dashboard";
 import { ScheduleFormScreen } from "./ScheduleFormScreen";
 import { ScheduleListScreen } from "./ScheduleListScreen";
+import { PostFlow } from "./PostFlow";
 import { LinkCheck } from "./LinkCheck";
 import { readRecent, remember, saveRecent } from "@/lib/schedule/recent";
 import { addCopies, extraTimes } from "@/lib/schedule/extraTimes";
@@ -23,7 +24,7 @@ import { bestTime, resultsLine } from "@/lib/schedule/results";
 import type { Flyer } from "@/lib/schedule/flyer";
 import { FlyerWarning } from "./FlyerWarning";
 
-type Screen = "list" | "form" | "review";
+type Screen = "list" | "form" | "review" | "post";
 
 /** The wanted time if it is still to come, else the next full hour. (Outside the component: it reads the clock.) */
 const timeText = (at: number) => toLocalInput(at > Date.now() ? at : nextHour(Date.now()));
@@ -59,6 +60,8 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
 
   const projectOpen = useEditor((s) => !!s.project && s.project.clips.length > 0);
   const canUseProject = projectOpen && typeof window !== "undefined" && window.location.pathname.startsWith("/editor");
+  const start = useScheduleWindow((s) => s.start);
+  const posting = screen === "post" || (screen === "list" && start === "post");
   const openProject = useEditor((s) => s.project);
   const projectRef = useMemo(() => (openProject ? { id: openProject.id, stamp: projectStamp(openProject) } : null), [openProject]);
   const [making, setMaking] = useState(0);
@@ -200,6 +203,16 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
     setConfirm(null);
     setError(null);
     setScreen("list");
+  };
+
+  const leavePost = () => {
+    useScheduleWindow.setState({ start: null });
+    backToList();
+  };
+
+  const donePost = () => {
+    leavePost();
+    onRefresh?.();
   };
 
   const onUse = (template: ScheduleTemplate) => {
@@ -353,6 +366,11 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
       const result = await api.hold(item.id);
       if (!result.ok) {
         setError(result.why);
+        return;
+      }
+      if (item.kind === "post") {
+        setChanging(item);
+        setScreen("post");
         return;
       }
       openForm(null, item);
@@ -522,8 +540,12 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
       }}
       data-schedule-dialog
     >
-      <DialogHeader icon={<CalendarClock size={20} />} title="Schedule" subtitle="Stories the app posts for you." onClose={close} closeData={{ "data-schedule-close": "" }} />
+      <DialogHeader icon={<CalendarClock size={20} />} title="Schedule" subtitle="Stories and posts the app posts for you." onClose={close} closeData={{ "data-schedule-close": "" }} />
 
+      {posting ? (
+        <PostFlow key={changing?.id ?? "new"} changing={changing} onBack={leavePost} onDone={donePost} />
+      ) : (
+        <>
       <div className="min-h-0 overflow-y-auto p-3">
         {screen === "list" && <ScheduleListScreen state={state} items={items} grouped={grouped} now={now} busy={busy} making={making} reuse={reuse} confirm={confirm} setConfirm={setConfirm} canUseProject={canUseProject} projectRef={projectRef} openProject={openProject} bestLine={bestLine} run={run} togglePause={togglePause} onRefresh={onRefresh} setReuse={setReuse} onUse={onUse} onUseAgain={onUseAgain} onDuplicate={onDuplicate} onSwapVideo={onSwapVideo} postNow={postNow} change={change} remove={remove} yes={yes} stop={stop} />}
 
@@ -599,11 +621,19 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
                 <button type="button" onClick={() => void pick()} disabled={!!busy} data-schedule-new className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 py-2.5 text-sm font-semibold text-white/90 hover:bg-white/5 disabled:opacity-50">
                   <PlusCircle size={15} /> {busy === "pick" ? "Choosing…" : "Pick a file"}
                 </button>
+                <button type="button" data-post-new disabled={!!busy} onClick={() => { setError(null); setScreen("post"); }} className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 py-2.5 text-sm font-semibold text-white/90 hover:bg-white/5 disabled:opacity-50">
+                  <CalendarClock size={15} /> New post
+                </button>
               </div>
             ) : (
-              <button type="button" onClick={() => void pick()} disabled={!!busy} data-schedule-new className={goButtonClass}>
-                <PlusCircle size={15} /> {busy === "pick" ? "Choosing…" : "New Story"}
-              </button>
+              <div className="flex w-full flex-col gap-2">
+                <button type="button" onClick={() => void pick()} disabled={!!busy} data-schedule-new className={goButtonClass}>
+                  <PlusCircle size={15} /> {busy === "pick" ? "Choosing…" : "New Story"}
+                </button>
+                <button type="button" data-post-new disabled={!!busy} onClick={() => { setError(null); setScreen("post"); }} className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 py-2.5 text-sm font-semibold text-white/90 hover:bg-white/5 disabled:opacity-50">
+                  <CalendarClock size={15} /> New post
+                </button>
+              </div>
             )
           ) : (
             <>
@@ -623,6 +653,8 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
           )}
         </div>
       </div>
+        </>
+      )}
     </div>,
     document.body,
   );

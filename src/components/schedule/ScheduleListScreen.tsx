@@ -78,7 +78,7 @@ export function ScheduleListScreen(props: ScheduleListScreenProps) {
   return (
     <div className="space-y-2.5">
       <p className="rf-read-note rounded-2xl border border-white/10 bg-white/[0.035] p-3">
-        The app posts these through the Android emulator. Keep this Mac awake and NoCap Edit open (closing the window is fine). More than 30 minutes late, a Story is not posted.
+        The app posts these through the Android emulator. Keep this Mac awake and NoCap Edit open (closing the window is fine). More than 30 minutes late, it is not posted.
       </p>
 
       <SwitchRow
@@ -148,7 +148,10 @@ export function ScheduleListScreen(props: ScheduleListScreenProps) {
                       <span className="block truncate text-[13.5px] font-semibold text-white" title={item.name}>
                         {item.name}
                       </span>
-                      <span className="rf-read-face block text-[12px] text-white/55">{when(item.at)}</span>
+                      <span className="rf-read-face block text-[12px] text-white/55">
+                        {item.kind === "post" && <span data-schedule-kind="post">Post · </span>}
+                        {when(item.at)}
+                      </span>
                     </span>
                     <span className={statusPill(item.status)}>{statusLabel(item)}</span>
                   </div>
@@ -177,10 +180,14 @@ export function ScheduleListScreen(props: ScheduleListScreenProps) {
                     <div className="space-y-2 rounded-xl border border-sys-orange/40 bg-sys-orange/10 p-2.5">
                       <p className="rf-read-note">
                         {asked.kind === "remove"
-                          ? "Remove this Story? It will not be posted."
+                          ? item.kind === "post"
+                            ? "Remove this post? It will not be posted."
+                            : "Remove this Story? It will not be posted."
                           : item.maybePosted
                             ? "This may already have been posted. Check Instagram first. Post it again?"
-                            : "Post to your story now?"}
+                            : item.kind === "post"
+                              ? "Post to your feed now?"
+                              : "Post to your story now?"}
                       </p>
                       <div className="flex items-center gap-2">
                         <Button variant="primary" size="xs" onClick={yes} disabled={!!busy} data-schedule-action="yes">
@@ -246,7 +253,7 @@ export function ScheduleListScreen(props: ScheduleListScreenProps) {
                     onSwapVideo={() => void onSwapVideo(item)}
                   />
 
-                  {item.status === "shared" && (() => {
+                  {item.status === "shared" && item.kind !== "post" && (() => {
                     const api = scheduleBridge();
                     return api ? <ResultsRow key={item.id} api={api} id={item.id} results={item.results ?? null} /> : null;
                   })()}

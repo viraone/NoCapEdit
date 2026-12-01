@@ -10,7 +10,9 @@ interface ScheduleWindowState {
   held: boolean;
   /** Someone asked for Schedule while held; the request was refused. */
   refused: boolean;
-  show(): void;
+  /** What the window was opened for; null means the default (Scheduled Stories). */
+  start: "post" | null;
+  show(start?: "post"): void;
   hide(): void;
   /** Mark a Story or Post / Reel window as open (true) or closed (false); clears refused. */
   setHeld(held: boolean): void;
@@ -20,8 +22,9 @@ export const useScheduleWindow = create<ScheduleWindowState>((set) => ({
   open: false,
   held: false,
   refused: false,
-  show: () =>
-    set((s) => (s.held ? { refused: true } : { open: true })),
-  hide: () => set({ open: false }),
+  start: null,
+  show: (start) =>
+    set((s) => (s.held ? { refused: true } : { open: true, start: start ?? null })),
+  hide: () => set({ open: false, start: null }),
   setHeld: (held) => set({ held, refused: false }),
 }));
