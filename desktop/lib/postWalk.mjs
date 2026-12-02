@@ -1,7 +1,8 @@
 // Drives Instagram's "New post" screens on a real public account. Never taps Share.
 // Strict: anything unexpected stops the run.
 
-import { findTrack, sameTrack, songQuery, typeable } from "./phone.mjs";
+import { sameTrack, songQuery, typeable } from "./phone.mjs";
+import { byThemAlone, pickTrack } from "./songPick.mjs";
 
 /**
  * @typedef {import("./phone.mjs").UiNode} UiNode
@@ -123,13 +124,13 @@ async function stepMusic(phone, music, notes) {
   const query = typeable(songQuery(music.title, music.artist)).lines.join(" ").trim();
   const ok = await phone.typeChecked("row_search_edit_text", query);
   if (!ok) throw new Stop(`The song search did not match what was typed.${FAIL_SUFFIX}`);
-  /** @type {ReturnType<typeof findTrack> | null} */
+  /** @type {ReturnType<typeof pickTrack> | null} */
   let found = null;
   for (let i = 0; i < 10; i++) {
     await phone.wait(1500);
     const nodes = await phone.look();
     if (nodes.some((n) => n.id === "music_search_results_container")) {
-      found = findTrack(nodes, music.title, music.artist);
+      found = pickTrack(nodes, music.title, music.artist);
       if (found.count > 0) break;
     }
   }
@@ -140,7 +141,8 @@ async function stepMusic(phone, music, notes) {
   await safeTap(phone, found.row);
   const bar = await need(phone, { id: "audio_bar_select_tap_target" }, 12000, "the audio bar.");
   const named = sameTrack(bar.hit.desc, music.title, music.artist);
-  if (!named) throw new Stop(`The audio bar was not the song asked for.${FAIL_SUFFIX}`);
+  const barWrong = named && byThemAlone(found.row.desc, music.title, music.artist) && !byThemAlone(bar.hit.desc, music.title, music.artist);
+  if (!named || barWrong) throw new Stop(`The audio bar was not the song asked for.${FAIL_SUFFIX}`);
   await safeTap(phone, bar.hit);
   const done = await need(phone, { desc: "Done" }, 20000, "the Done button.");
   const title = done.nodes.find((n) => n.id === "action_bar_title");

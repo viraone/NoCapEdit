@@ -1,0 +1,26 @@
+// Which row of Instagram's music search is the song asked for. findTrack also accepts a version that
+// merely has the artist among others, so "Bring Em Out" by T.I. matched the one by "T.I., Paul Wall"
+// too: three matches, none picked, and a scheduled Story was not shared (2026-12-02).
+import { findTrack, sameTrack } from "./phone.mjs";
+
+/** @typedef {import("./phone.mjs").UiNode} UiNode */
+
+const plain = (/** @type {string} */ s) =>
+  s.normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[‘’]/g, "'").toLowerCase().replace(/\s+/g, " ").trim();
+
+/**
+ * True when the row is that title with exactly that artist and nobody else.
+ * @param {string} desc @param {string} title @param {string} artist
+ */
+export const byThemAlone = (desc, title, artist) => plain(sameTrack(desc, title, artist)?.artist ?? "") === plain(artist);
+
+/**
+ * findTrack, but the song by exactly that artist wins over versions with others on it. Without one,
+ * findTrack's own rules stand.
+ * @param {UiNode[]} nodes @param {string} title @param {string} artist
+ */
+export function pickTrack(nodes, title, artist) {
+  const all = findTrack(nodes, title, artist);
+  const alone = findTrack(nodes.filter((n) => byThemAlone(n.desc, title, artist)), title, artist);
+  return alone.count > 0 ? { ...alone, seen: all.seen } : all;
+}
