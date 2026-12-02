@@ -20,6 +20,7 @@ import { listHighlights, phoneReady, postScheduledPost, postScheduledStory, rehe
 import { isPost, parsePostQueue, parsePostWanted, queueFileText } from "./lib/postRules.mjs";
 import { checkLink } from "./lib/linkCheck.mjs";
 import { nightlyDue } from "./lib/nightly.mjs";
+import { addToLog, runText } from "./lib/runLog.mjs";
 import { cleanTemplate, dueReminders, emptyExtras, extraFor, nextWeek, parseExtras } from "./lib/scheduleExtras.mjs";
 import { isAppUrl } from "./lib/appUrl.mjs";
 import { typeable } from "./lib/phone.mjs";
@@ -235,19 +236,51 @@ function notify(kind, item) {
 async function post(item, hooks) {
   const file = isPost(item) ? photoFile(item.id) : videoFile(item.id);
   if (!fs.existsSync(file)) return { shared: false, why: "The app's copy of the file is gone. Remove this and schedule it again.", tapped: false };
-  const setStep = (/** @type {string} */ label) => {
-    step = label;
-    tellPage();
-  };
+  const log = runLogger(isPost(item) ? "post" : "story", item);
   const job = { file, name: `scheduled-${item.id}`, options: item.options, until: item.at + LATE_LIMIT_MS };
-  const hooked = { step: setStep, beforeShare: () => hooks.beforeShare() };
+  const hooked = { step: log.step, beforeShare: () => hooks.beforeShare() };
   try {
     // A post must never go out as a Story, so each kind has its own call.
-    if (isPost(item)) return await phone().postScheduledPost(job, hooked);
-    return await phone().postScheduledStory({ ...job, audience: item.audience, highlight: item.highlight }, hooked);
+    const out = isPost(item)
+      ? await phone().postScheduledPost(job, hooked)
+      : await phone().postScheduledStory({ ...job, audience: item.audience, highlight: item.highlight }, hooked);
+    log.end(out.shared, out.why ?? "", out.details ?? []);
+    return out;
+  } catch (error) {
+    log.end(false, error instanceof Error ? error.message : String(error), []);
+    throw error;
   } finally {
     step = "";
   }
+}
+
+// ---- What each run did ------------------------------------------------------------------------
+// A row shows only its latest attempt, and Post now clears even that, so every run is also written to
+// schedule/runs.log with its steps and times.
+
+const runsFile = () => path.join(root(), "runs.log");
+
+/** @param {"story" | "post" | "rehearsal"} kind @param {Item} item */
+function runLogger(kind, item) {
+  const startedAt = Date.now();
+  /** @type {{ at: number, label: string }[]} */
+  const steps = [];
+  return {
+    step: (/** @type {string} */ label) => {
+      steps.push({ at: Date.now(), label });
+      step = label;
+      tellPage();
+    },
+    end: (/** @type {boolean} */ ok, /** @type {string} */ why, /** @type {string[]} */ details) => {
+      // A log that cannot be written must never change what a run did.
+      try {
+        const before = fs.existsSync(runsFile()) ? fs.readFileSync(runsFile(), "utf8") : "";
+        fs.writeFileSync(runsFile(), addToLog(before, runText({ kind, id: item.id, name: item.name, startedAt, endedAt: Date.now(), steps, ok, why, details })));
+      } catch (error) {
+        console.error("[schedule] run log", error);
+      }
+    },
+  };
 }
 
 // ---- Rehearse the night before ----------------------------------------------------------------
@@ -299,20 +332,19 @@ async function rehearse(id) {
   rehearsing = id;
   step = "Rehearsing";
   tellPage();
-  const setStep = (/** @type {string} */ label) => {
-    step = label;
-    tellPage();
-  };
+  const log = runLogger("rehearsal", item);
   try {
     const job = { file: videoFile(id), name: `rehearsal-${id}`, options: item.options, until: Date.now() + REHEARSE_CLEAR_MS };
     const out = isPost(item)
-      ? await phone().rehearseScheduledPost({ ...job, file: photoFile(id) }, { step: setStep })
-      : await phone().rehearseScheduledStory({ ...job, audience: item.audience, highlight: item.highlight }, { step: setStep });
+      ? await phone().rehearseScheduledPost({ ...job, file: photoFile(id) }, { step: log.step })
+      : await phone().rehearseScheduledStory({ ...job, audience: item.audience, highlight: item.highlight }, { step: log.step });
     patchExtra(id, { rehearsal: { at: Date.now(), ok: out.ok, notes: out.notes.slice(0, 20) } });
+    log.end(out.ok, "", out.notes);
     return { ok: true };
   } catch (error) {
     const why = error instanceof Error ? error.message : String(error);
     patchExtra(id, { rehearsal: { at: Date.now(), ok: false, notes: [why] } });
+    log.end(false, why, []);
     return { ok: true };
   } finally {
     rehearsing = null;

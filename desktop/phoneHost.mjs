@@ -16,6 +16,7 @@ import { afterShare } from "./lib/afterShare.mjs";
 import { isAppUrl } from "./lib/appUrl.mjs";
 import { cleanMentions, findMentionRow } from "./lib/mentions.mjs";
 import { Busy, createGate } from "./lib/oneAtATime.mjs";
+import { clearlyNoSong, hasStickers } from "./lib/storyDraft.mjs";
 import { runPost } from "./lib/postRun.mjs";
 import { highlightNames, highlightsInView, onProfile } from "./lib/highlights.mjs";
 import { AFTER_MS, BEFORE_MS, insightDate, insightNumbers, oldestInView, rowKey, rowsAged } from "./lib/results.mjs";
@@ -567,15 +568,22 @@ async function waitFor(serial, want, ms = 20_000) {
 
 const tap = (/** @type {string} */ serial, /** @type {{ x: number, y: number }} */ n) => sh(serial, ["input", "tap", String(n.x), String(n.y)]);
 
+/**
+ * Closes Instagram and opens it again, before anything is handed to it. With an editor left open (a
+ * run that failed, or one half done by hand) Instagram shows that old draft instead of the new media,
+ * and the steps would work on, and could share, the wrong thing. Only ever on an emulator.
+ */
+async function startInstagramFresh(/** @type {string} */ serial) {
+  await sh(serial, ["am", "force-stop", INSTAGRAM], 15_000);
+  // A handoff to an Instagram that is not running yet lands on its home feed, so it is started first.
+  await sh(serial, ["monkey", "-p", INSTAGRAM, "-c", "android.intent.category.LAUNCHER", "1"], 30_000);
+  await wait(7000);
+}
+
 /** Hands a video in the phone's gallery to Instagram's Reel or Story screen. */
 async function openInstagram(/** @type {string} */ serial, /** @type {"reel" | "story"} */ mode, /** @type {string} */ uri) {
   if (!MEDIA_URI.test(uri)) throw new Error("bad video address");
-  // A handoff to an Instagram that is not running yet lands on its home feed, so it is started first.
-  const running = (await sh(serial, ["pidof", INSTAGRAM]).catch(() => "")).trim() !== "";
-  if (!running) {
-    await sh(serial, ["monkey", "-p", INSTAGRAM, "-c", "android.intent.category.LAUNCHER", "1"], 30_000);
-    await wait(7000);
-  }
+  await startInstagramFresh(serial);
   await sh(serial, [
     "am", "start", "-a", "android.intent.action.SEND", "-t", "video/mp4", "--eu", "android.intent.extra.STREAM", uri,
     "--grant-read-uri-permission", "-n", mode === "story" ? INSTAGRAM_STORY : INSTAGRAM_REEL,
@@ -942,7 +950,8 @@ async function runStory(sender, uri, raw, mine) {
 
     await step("Opening Instagram", async () => {
       await openInstagram(serial, "story", uri);
-      await need({ id: "your_story_share_shortcut_button" }, "the Story screen", 40_000);
+      const { nodes } = await need({ id: "your_story_share_shortcut_button" }, "the Story screen", 40_000);
+      if (hasStickers(nodes)) throw new Error("Instagram showed a Story that already had things on it, not the new one. Discard it in the phone panel.");
     });
 
     if (o.mute) {
@@ -1022,7 +1031,18 @@ async function runStory(sender, uri, raw, mine) {
           return;
         }
         await tap(serial, button);
-        const picked = await pickSong(serial, song, mine);
+        let picked = await pickSong(serial, song, mine);
+        // Once more, and only onto a Story that clearly has no song yet, so two can never go on.
+        if (!picked.ok && (await backToStory(serial))) {
+          const screen = await look(serial);
+          const again = findUi(screen, { id: "music_button" });
+          if (again && clearlyNoSong(screen)) {
+            if (mine.cancelled) throw new Stopped("Stopped.");
+            notes.push(`First try at the song: ${picked.why}`);
+            await tap(serial, again);
+            picked = await pickSong(serial, song, mine);
+          }
+        }
         if (picked.ok) {
           notes.push(`Song: ${picked.title} by ${picked.artist}`);
           return;
@@ -1728,7 +1748,8 @@ export async function postScheduledStory(job, hooks) {
         return fail(why);
       }
       if (!out.ready) return fail(out.stoppedAt === "cancelled" ? STOPPED_BEFORE_SHARE : `${out.error ?? "A step failed."} Nothing was shared.`);
-      if (out.problems.length > 0) return fail("Not shared, because something did not go through. Instagram is where it was left, in the phone panel.");
+      // The reason goes into the note itself: "something did not go through" told nobody what.
+      if (out.problems.length > 0) return fail(`Not shared: ${out.problems.join(" ")} Instagram is where it was left, in the phone panel.`);
       if (!(await waitFor(serial, { id: shareId }, 8000))) return fail("Instagram's share button is not on screen. Nothing was shared.");
       if (mine.cancelled) return fail(STOPPED_BEFORE_SHARE);
       if (!hooks.beforeShare()) return fail("Not shared: it was stopped or paused, or it was more than 30 minutes late.");
@@ -1837,10 +1858,7 @@ async function pushPicture(file, name) {
 function postPhone(serial, uri, step, mine) {
   return {
     open: async () => {
-      if ((await instagramPid(serial)) === "") {
-        await sh(serial, ["monkey", "-p", INSTAGRAM, "-c", "android.intent.category.LAUNCHER", "1"], 30_000);
-        await wait(7000);
-      }
+      await startInstagramFresh(serial);
       await sh(serial, ["am", "start", "-a", "android.intent.action.SEND", "-t", "image/jpeg", "--eu", "android.intent.extra.STREAM", uri, "--grant-read-uri-permission", "-n", `${INSTAGRAM}/com.instagram.share.handleractivity.ShareHandlerActivity`]);
     },
     look: () => look(serial),
