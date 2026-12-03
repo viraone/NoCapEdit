@@ -11,6 +11,9 @@ import { ChatHoverPreview } from "@/components/chat/ChatHoverPreview";
 import { useReelChat } from "@/lib/chat/chatStore";
 import { videoPrint } from "@/lib/chat/planChanges";
 import { pendingChanges, timelineMarks, type TimelineMarks } from "@/lib/chat/timelineMarks";
+import { useCoach } from "@/lib/coach/coachStore";
+import { projectRisks } from "@/lib/coach/projectInput";
+import { coachPrint } from "@/lib/coach/banner";
 
 const ROWS = [
   { name: "", height: 20 },
@@ -32,6 +35,20 @@ export function ChatTimeline() {
   const messages = useReelChat((s) => (projectId ? s.threads[projectId] : undefined));
   const print = useMemo(() => (project ? videoPrint(project) : ""), [project]);
   const marks = useMemo(() => timelineMarks(pendingChanges(messages, print)), [messages, print]);
+
+  const coachProjectId = useCoach((s) => s.projectId);
+  const coachStatus = useCoach((s) => s.status);
+  const coachStorePrint = useCoach((s) => s.print);
+  const peaks = useCoach((s) => s.peaks);
+  const laughs = useCoach((s) => s.laughs);
+
+  const risks = useMemo(() => {
+    if (!project || coachProjectId !== project.id || coachStatus === "idle" || coachStatus === "measuring") {
+      return [];
+    }
+    const laughStarts = coachPrint(project) === coachStorePrint ? laughs : null;
+    return projectRisks(project, peaks, laughStarts);
+  }, [project, coachProjectId, coachStatus, coachStorePrint, peaks, laughs]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -193,7 +210,7 @@ export function ChatTimeline() {
               onPointerLeave={handleContentPointerLeave}
             >
               <RulerRow duration={duration} contentWidth={contentWidth} />
-              <PiecesRow pieces={pieces} duration={duration} contentWidth={contentWidth} marks={marks} />
+              <PiecesRow pieces={pieces} duration={duration} contentWidth={contentWidth} marks={marks} risks={risks} />
               <ChatTimelineLanes project={project} pieces={pieces} duration={duration} contentWidth={contentWidth} marks={marks} />
               <Playhead duration={duration} contentWidth={contentWidth} />
             </div>
@@ -238,7 +255,7 @@ const RulerRow = memo(function RulerRow({ duration, contentWidth }: { duration: 
   );
 });
 
-const PiecesRow = memo(function PiecesRow({ pieces, duration, contentWidth, marks }: { pieces: TimelinePiece[]; duration: number; contentWidth: number; marks: TimelineMarks }) {
+const PiecesRow = memo(function PiecesRow({ pieces, duration, contentWidth, marks, risks }: { pieces: TimelinePiece[]; duration: number; contentWidth: number; marks: TimelineMarks; risks: { start: number; end: number; why: string }[] }) {
   const currentPieceId = useEditor((s) => {
     const t = s.currentTime;
     const p = pieceAtTime(pieces, t);
@@ -288,6 +305,19 @@ const PiecesRow = memo(function PiecesRow({ pieces, duration, contentWidth, mark
               {width >= 80 && <span className="truncate ml-1">· {piece.name}</span>}
             </div>
           </div>
+        );
+      })}
+      {risks.map((risk, i) => {
+        const left = (risk.start / duration) * contentWidth;
+        const width = ((risk.end - risk.start) / duration) * contentWidth;
+        return (
+          <div
+            key={i}
+            data-chat-risk
+            title={risk.why}
+            className="pointer-events-none absolute bottom-0 h-[4px] bg-red-500 z-20"
+            style={{ left, width: Math.max(0, width) }}
+          />
         );
       })}
     </div>

@@ -2,16 +2,15 @@ import { create } from "zustand";
 import { useEditor } from "@/store/editorStore";
 import { coachPrint } from "@/lib/coach/banner";
 import { reelFacts } from "@/lib/chat/reelFacts";
-import { timelinePieces } from "@/lib/chat/timelineModel";
-import { layoutClips } from "@/lib/models/timeline";
-import { soundAssetIds, timelineLoudness, type PeakData } from "@/lib/coach/timelineLoudness";
-import { measureHook, type HookInput, type HookMeasures } from "@/lib/coach/hookMeasures";
+import { soundAssetIds, type PeakData } from "@/lib/coach/timelineLoudness";
+import { measureHook, type HookMeasures } from "@/lib/coach/hookMeasures";
 import { hookVerdict, measureLines, type HookVerdict } from "@/lib/coach/hookVerdict";
 import { grabFrames, type Still } from "@/lib/coach/grabFrames";
 import { askCoach, coachAvailable, type CoachReply } from "@/lib/chat/chatBridge";
 import { ensurePeaks } from "@/lib/media/peaksBackfill";
 import { getPeaks } from "@/lib/storage/db";
 import { findLaughs } from "@/lib/recap/findLaughs";
+import { coachInput, videoLength } from "@/lib/coach/projectInput";
 
 interface CoachState {
   projectId: string;
@@ -24,6 +23,9 @@ interface CoachState {
   aiBy: string;
   aiNote: string;
   error: string;
+  peaks: Record<string, PeakData>;
+  laughs: number[] | null;
+  laughSpans: { start: number; end: number; score: number }[] | null;
   run(): Promise<void>;
 }
 
@@ -40,6 +42,9 @@ export const useCoach = create<CoachState>((set, get) => ({
   aiBy: "",
   aiNote: "",
   error: "",
+  peaks: {},
+  laughs: null,
+  laughSpans: null,
 
   async run(): Promise<void> {
     const editor = useEditor.getState();
@@ -63,6 +68,9 @@ export const useCoach = create<CoachState>((set, get) => ({
       aiBy: "",
       aiNote: "",
       error: "",
+      peaks: {},
+      laughs: null,
+      laughSpans: null,
     });
 
     const checkAlive = (): boolean => {
@@ -87,42 +95,27 @@ export const useCoach = create<CoachState>((set, get) => ({
       }
       if (!checkAlive()) return;
 
-      const loudness = timelineLoudness(project, peaks, 0.5);
-
-      const layouts = layoutClips(project.clips);
-      const duration = layouts.length ? Math.max(...layouts.map((l) => l.end)) : 0;
+      const duration = videoLength(project);
 
       let laughs: number[] | null = null;
+      let laughSpans: { start: number; end: number; score: number }[] | null = null;
       if (duration <= 600) {
         try {
           const found = await findLaughs({ clips: project.clips });
           laughs = found.map((l) => l.start);
+          laughSpans = found.map((l) => ({ start: l.start, end: l.end, score: l.score }));
         } catch {
           laughs = null;
+          laughSpans = null;
         }
       }
       if (!checkAlive()) return;
 
-      const pieces = timelinePieces(project).map((p) => ({ start: p.start, end: p.end, still: p.still }));
-      const texts = project.overlays
-        .filter((o): o is Extract<typeof o, { kind: "text" }> => o.kind === "text")
-        .map((o) => ({ start: o.start, end: o.end, text: o.text }));
-      const cues = project.cues.map((c) => ({ start: c.start, end: c.end, text: c.text }));
-
-      let input: HookInput = {
-        duration,
-        pieces,
-        texts,
-        cues,
-        loudness,
-        step: 0.5,
-        laughs,
-        faces: null,
-      };
+      const input = coachInput(project, peaks, laughs);
       let measures = measureHook(input);
       let verdict = hookVerdict(measures);
       if (!checkAlive()) return;
-      set({ measures, verdict });
+      set({ measures, verdict, peaks, laughs, laughSpans });
 
       const stills = await grabFrames(project, assetUrls, [0, 0.5, 1, 2, 3, 4, 5, 6, 8]);
       if (!checkAlive()) return;
@@ -157,8 +150,9 @@ export const useCoach = create<CoachState>((set, get) => ({
           })
           .filter((f) => f.dist <= 0.3)
           .map((f) => ({ time: f.time, face: f.face }));
-        input = { ...input, faces: moved };
-        measures = measureHook(input);
+        
+        const updatedInput = { ...input, faces: moved };
+        measures = measureHook(updatedInput);
         verdict = hookVerdict(measures);
         if (!checkAlive()) return;
         set({ measures, verdict, ai: answer.reply, aiBy: answer.by });

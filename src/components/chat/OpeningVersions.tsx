@@ -1,0 +1,218 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import { useEditor } from "@/store/editorStore";
+import { useCoach } from "@/lib/coach/coachStore";
+import { coachPrint } from "@/lib/coach/banner";
+import { openingIdeas, laughsAfter } from "@/lib/coach/openings";
+import { coachInput } from "@/lib/coach/projectInput";
+import { cutRange, teaserToFront } from "@/lib/coach/edits";
+import { measureHook } from "@/lib/coach/hookMeasures";
+import { hookVerdict } from "@/lib/coach/hookVerdict";
+import { grabFrames } from "@/lib/coach/grabFrames";
+import { activeMoment } from "@/components/timeline/useActiveMoment";
+import type { VideoProject } from "@/lib/models/project";
+
+export function OpeningVersions() {
+  const project = useEditor((s) => s.project);
+  const assetUrls = useEditor((s) => s.assetUrls);
+  const status = useCoach((s) => s.status);
+  const projectId = useCoach((s) => s.projectId);
+  const print = useCoach((s) => s.print);
+  const peaks = useCoach((s) => s.peaks);
+  const laughs = useCoach((s) => s.laughs);
+  const laughSpans = useCoach((s) => s.laughSpans);
+
+  const [previews, setPreviews] = useState<Record<string, string[]>>({});
+  const [error, setError] = useState<string | null>(null);
+
+  const fresh = project ? coachPrint(project) === print : false;
+
+  const ideas = useMemo(() => {
+    if (!project || !fresh) return [];
+    const input = coachInput(project, peaks, null);
+    return openingIdeas({
+      duration: input.duration,
+      cues: input.cues,
+      laughs: fresh ? laughSpans : null,
+      loudness: input.loudness,
+      step: 0.5,
+    });
+  }, [project, peaks, fresh, laughSpans]);
+
+  const ideaKey = useMemo(() => {
+    return ideas.map((i) => `${i.id}:${i.from}:${i.to}`).join("|");
+  }, [ideas]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!project || projectId !== project.id || status === "idle" || status === "measuring") {
+      return;
+    }
+    
+    const run = async () => {
+      const versions: { id: string; proj: VideoProject }[] = [];
+      
+      // "As it is now"
+      versions.push({ id: "now", proj: project });
+
+      // Ideas
+      for (const idea of ideas) {
+        const copy = structuredClone(project);
+        if (idea.kind === "cut") {
+          cutRange(copy, idea.from, idea.to);
+        } else if (idea.kind === "teaser") {
+          teaserToFront(copy, idea.from, idea.to);
+        }
+        versions.push({ id: idea.id, proj: copy });
+      }
+
+      const newPreviews: Record<string, string[]> = {};
+      for (const v of versions) {
+        if (cancelled) return;
+        try {
+          const frames = await grabFrames(v.proj, assetUrls, [0, 1.5]);
+          if (cancelled) return;
+          const jpegs = frames.map((f) => f.jpeg).filter(Boolean) as string[];
+          if (jpegs.length > 0) {
+            newPreviews[v.id] = jpegs;
+          }
+        } catch {
+          // ignore failures
+        }
+      }
+      if (!cancelled) {
+        setPreviews(newPreviews);
+      }
+    };
+
+    void run();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ideaKey, print, project, projectId, status, assetUrls]);
+
+  if (!project || projectId !== project.id || status === "idle" || status === "measuring") {
+    return (
+      <div className="mt-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2" data-opening-versions>
+        <p className="text-[12px] font-semibold text-white">Openings to compare</p>
+        <p className="mt-1 text-[11px] text-label-3">Measuring...</p>
+      </div>
+    );
+  }
+
+  const renderRow = (id: string, proj: VideoProject, name: string, why: string, isIdea: boolean, idea?: typeof ideas[number]) => {
+    const laughStarts = idea ? laughsAfter(idea, fresh ? laughs : null) : (fresh ? laughs : null);
+    const m = measureHook(coachInput(proj, peaks, laughStarts));
+    const v = hookVerdict(m);
+    
+    const levelClass = 
+      v.level === "strong" ? "bg-green-500/20 text-green-400" :
+      v.level === "okay" ? "bg-amber-500/20 text-amber-400" :
+      "bg-sys-red/20 text-sys-red";
+
+    const firstWord = m.firstWordAt !== null ? `${m.firstWordAt.toFixed(1)} s` : "none";
+    const firstText = m.firstTextAt !== null ? `${m.firstTextAt.toFixed(1)} s` : "none";
+    const firstLaugh = !m.laughsChecked ? "?" : (m.firstLaughAt !== null ? `${m.firstLaughAt.toFixed(1)} s` : "none");
+    
+    const duration = coachInput(proj, peaks, null).duration;
+    const lengthStr = `${duration.toFixed(1)} s long`;
+
+    const apply = () => {
+      if (activeMoment() !== null) {
+        setError("Close the open moment first.");
+        return;
+      }
+      setError(null);
+      const s = useEditor.getState();
+      if (!s.project || !idea) return;
+      s.update((draft) => {
+        if (idea.kind === "cut") {
+          cutRange(draft, idea.from, idea.to);
+        } else if (idea.kind === "teaser") {
+          teaserToFront(draft, idea.from, idea.to);
+        }
+      });
+      s.seek(0);
+    };
+
+    const imgs = previews[id] || [];
+
+    return (
+      <div key={id} data-opening-row={id} className="flex gap-2 border-t border-sys-gray4 pt-2 mt-2 first:border-t-0 first:pt-0 first:mt-0">
+        <div className="flex gap-1 shrink-0">
+          {imgs[0] ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img data-opening-still src={imgs[0]} alt="" className="h-[90px] w-auto rounded object-cover" />
+          ) : (
+            <div className="h-[90px] w-[50px] rounded bg-sys-gray4" />
+          )}
+          {imgs[1] ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img data-opening-still src={imgs[1]} alt="" className="h-[90px] w-auto rounded object-cover" />
+          ) : (
+            <div className="h-[90px] w-[50px] rounded bg-sys-gray4" />
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <p className="text-[12px] font-bold text-white">{name}</p>
+            <span data-opening-verdict={v.level} className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${levelClass}`}>
+              {v.level === "strong" ? "Strong" : v.level === "okay" ? "Okay" : "Weak"}
+            </span>
+          </div>
+          <p className="text-[11px] text-label-3">{why}</p>
+          <p className="text-[10px] text-label-3 mt-1">
+            First words {firstWord} · on screen {firstText} · laugh {firstLaugh}
+          </p>
+          <p className="text-[10px] text-label-3">{lengthStr}</p>
+          {isIdea && idea && (
+            <div className="mt-1">
+              <button
+                type="button"
+                data-opening-apply
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={apply}
+                className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90"
+              >
+                Use this opening
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="mt-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2" data-opening-versions>
+      <p className="text-[12px] font-semibold text-white">Openings to compare</p>
+      
+      {!fresh ? (
+        <div className="mt-1 space-y-1">
+          <p data-opening-stale className="text-[11px] text-label-3">The video changed since the report. Press Measure again on the Hook tab.</p>
+        </div>
+      ) : ideas.length === 0 ? (
+        <div className="mt-1 space-y-1">
+          <p className="text-[11px] text-label-3">The opening already starts on the first words, and no later moment stands out.</p>
+        </div>
+      ) : (
+        <div className="mt-2 space-y-2">
+          {renderRow("now", project, "As it is now", "", false)}
+          {ideas.map((idea) => renderRow(idea.id, (() => {
+            const copy = structuredClone(project);
+            if (idea.kind === "cut") cutRange(copy, idea.from, idea.to);
+            else if (idea.kind === "teaser") teaserToFront(copy, idea.from, idea.to);
+            return copy;
+          })(), idea.name, idea.why, true, idea))}
+        </div>
+      )}
+
+      {error && <p className="mt-1 text-[11px] text-sys-red">{error}</p>}
+      
+      <p className="mt-2 text-[10px] text-label-3">
+        Faces are not compared here. Use one, play it, and press Undo under the video if you do not like it.
+      </p>
+    </div>
+  );
+}
