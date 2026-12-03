@@ -8,6 +8,7 @@ import { BannerIdeas } from "@/components/chat/BannerIdeas";
 import { HookHero, HookNumbers } from "@/components/chat/HookHero";
 import { HookSeconds } from "@/components/chat/HookSeconds";
 import HookFixes from "@/components/chat/HookFixes";
+import { aiName } from "@/lib/chat/chatBridge";
 
 export function HookReport() {
   const project = useEditor((s) => s.project);
@@ -70,7 +71,7 @@ export function HookReport() {
             <p className="text-[12px] text-coach-mute">Measuring the opening...</p>
           )}
           {status === "asking" && (
-            <p className="text-[12px] text-coach-mute">The Mac Studio is looking at the opening...</p>
+            <p className="text-[12px] text-coach-mute">{aiName()} is looking at the opening...</p>
           )}
           {status === "error" && (
             <p className="text-[12px] text-sys-red">{error}</p>

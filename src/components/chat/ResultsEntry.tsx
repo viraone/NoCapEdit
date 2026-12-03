@@ -6,6 +6,7 @@ import { currentBanner } from "@/lib/coach/banner";
 import { videoLength } from "@/lib/coach/projectInput";
 import { rateLines, type PostResult } from "@/lib/coach/postResults";
 import type { ResultsForm } from "@/lib/coach/resultsForm";
+import { aiName } from "@/lib/chat/chatBridge";
 
 const TEXT_FIELDS: { field: keyof ResultsForm; label: string; type?: string }[] = [
   { field: "name", label: "Post name" },
@@ -134,7 +135,7 @@ export function ResultsEntry() {
           className="text-[12px] text-label-1"
         />
         {reading && (
-          <p className="text-[11px] text-label-3">The Mac Studio is reading the screenshot...</p>
+          <p className="text-[11px] text-label-3">{aiName()} is reading the screenshot...</p>
         )}
         {fileError && (
           <p data-results-file-error className="text-[11px] text-sys-red">{fileError}</p>

@@ -4,6 +4,7 @@ import { useEditor } from "@/store/editorStore";
 import { usePackage } from "@/lib/coach/packageStore";
 import { coachPrint } from "@/lib/coach/banner";
 import { cleanHandle, tagLine, postText } from "@/lib/coach/tagging";
+import { aiName, onWebsite } from "@/lib/chat/chatBridge";
 
 export function PostPackage() {
   const project = useEditor((s) => s.project);
@@ -90,7 +91,9 @@ export function PostPackage() {
           {view === "asking" ? "Writing..." : written ? "Write again" : "Write the post package"}
         </button>
         <p className="text-[10px] text-label-3">
-          Uses the video&apos;s words: the Mac Studio, or DeepSeek if it does not answer. Accounts are never written by the AI.
+          {onWebsite()
+            ? `Uses the video&apos;s words, sent to ${aiName()} with your key. Accounts are never written by the AI.`
+            : "Uses the video&apos;s words: the Mac Studio, or DeepSeek if it does not answer. Accounts are never written by the AI."}
         </p>
       </div>
 

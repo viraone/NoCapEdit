@@ -6,6 +6,7 @@ import { coachPrint } from "@/lib/coach/banner";
 import { drawCover } from "@/lib/coach/coverArt";
 import { grabFrames } from "@/lib/coach/grabFrames";
 import { saveExportFile } from "@/lib/utils/exportFolder";
+import { aiName } from "@/lib/chat/chatBridge";
 
 export function CoverPicker() {
   const project = useEditor((s) => s.project);
@@ -147,7 +148,7 @@ export function CoverPicker() {
 
       {view === "asking" && (
         <div className="space-y-2">
-          <p className="text-[12px] text-label-1">The Mac Studio is choosing...</p>
+          <p className="text-[12px] text-label-1">{aiName()} is choosing...</p>
           {showStills && (
             <div className="grid grid-cols-5 gap-1">
               {stills.map((s, i) => (
