@@ -27,6 +27,8 @@ import { titleMessages, titlesFromReply, validTitleAsk } from "./lib/clipTitles.
 import { chatMessages, chatReply, spareRequest, validChatAsk } from "./lib/reelChat.mjs";
 import { hookFromReply, hookMessages, validHookAsk } from "./lib/hookAi.mjs";
 import { validHookAsk as validCoachAsk, hookMessages as coachMessages, parseHookReply } from "./lib/hookCoach.mjs";
+import { validCoverAsk, coverMessages, parseCoverReply } from "./lib/coverPick.mjs";
+import { validPackageAsk, packageMessages, parsePackageReply } from "./lib/postPackage.mjs";
 import { studioChat } from "./studioProxy.mjs";
 import { asGeminiReply, keyFromFile, parseDeepseekConfig, toDeepseekRequest } from "./lib/deepseek.mjs";
 
@@ -220,6 +222,55 @@ async function coachHook(ask) {
 }
 
 /**
+ * Picks the cover picture from stills of the video: the Mac Studio only, never any other service.
+ * @param {{ facts: string, frames: { time: number, jpeg: string }[] }} ask
+ * @returns {Promise<{ ok: true, reply: unknown, by: "Mac Studio" } | { ok: false, why: string }>}
+ */
+async function coverPick(ask) {
+  let content;
+  try {
+    content = await studioChat({ messages: coverMessages(ask), temperature: 0.2, max_tokens: 700 }, 120_000);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "";
+    console.error("[coverpick]", msg);
+    return { ok: false, why: msg.includes("not set up") ? "The Mac Studio is not set up." : "The Mac Studio did not answer." };
+  }
+  const reply = parseCoverReply(content, ask.frames.length);
+  if (!reply) return { ok: false, why: "The Mac Studio's answer could not be read." };
+  return { ok: true, reply, by: "Mac Studio" };
+}
+
+/**
+ * Writes a post package from text facts only: the Mac Studio first, DeepSeek when it does not answer.
+ * @param {{ facts: string }} ask
+ * @returns {Promise<{ ok: true, reply: unknown, by: "Mac Studio" | "DeepSeek" } | { ok: false, why: string }>}
+ */
+async function packagePost(ask) {
+  try {
+    const content = await studioChat({ messages: packageMessages(ask), temperature: 0.6, max_tokens: 700 }, 90_000);
+    const reply = parsePackageReply(content);
+    if (reply) return { ok: true, reply, by: "Mac Studio" };
+    console.error("[package] the Mac Studio's answer could not be used");
+  } catch (e) {
+    console.error("[package]", e instanceof Error ? e.message : e);
+  }
+  const spare = await loadSpare();
+  if (!spare) return { ok: false, why: "Neither the Mac Studio nor DeepSeek gave an answer." };
+  const [system, user] = packageMessages(ask);
+  const reply = await askDeepseek(spare, {
+    systemInstruction: { parts: [{ text: system.content }] },
+    contents: [{ parts: [{ text: user.content }] }],
+    generationConfig: { responseMimeType: "application/json", temperature: 0.6, maxOutputTokens: 700 },
+  }).catch((e) => {
+    console.error("[package]", e instanceof Error ? e.message : e);
+    return null;
+  });
+  const parsed = parsePackageReply(/** @type {any} */ (reply)?.candidates?.[0]?.content?.parts?.[0]?.text);
+  if (!parsed) return { ok: false, why: "Neither the Mac Studio nor DeepSeek gave an answer." };
+  return { ok: true, reply: parsed, by: "DeepSeek" };
+}
+
+/**
  * A free-form chat about the short highlight video: the Mac Studio first, DeepSeek when it does not answer.
  * @param {{ facts: string, turns: { role: "you" | "ai", text: string }[] }} ask
  * @returns {Promise<{ reply: string, by: "Mac Studio" | "DeepSeek" }>}
@@ -310,6 +361,14 @@ export function registerCaptionAi() {
   handle("caption:coach", (ask) => {
     if (!validCoachAsk(ask)) throw new Error("That could not be sent.");
     return coachHook(/** @type {{ facts: string, measures: string, frames: { time: number, jpeg: string }[] }} */ (ask));
+  });
+  handle("caption:coverpick", (ask) => {
+    if (!validCoverAsk(ask)) throw new Error("That could not be sent.");
+    return coverPick(/** @type {{ facts: string, frames: { time: number, jpeg: string }[] }} */ (ask));
+  });
+  handle("caption:package", (ask) => {
+    if (!validPackageAsk(ask)) throw new Error("That could not be sent.");
+    return packagePost(/** @type {{ facts: string }} */ (ask));
   });
   handle("caption:hook", (moments) => {
     if (!validHookAsk(moments)) throw new Error("The moments' words could not be used.");

@@ -4,8 +4,11 @@ import { useEditor } from "@/store/editorStore";
 import { HookReport } from "@/components/chat/HookReport";
 import { VideoReport } from "@/components/chat/VideoReport";
 import { OpeningVersions } from "@/components/chat/OpeningVersions";
+import { CoverPicker } from "./CoverPicker";
+import { PostPackage } from "./PostPackage";
+import { ReadyCheck } from "./ReadyCheck";
 
-type Tab = "hook" | "video" | "openings";
+type Tab = "hook" | "video" | "openings" | "cover" | "post" | "ready";
 
 export function CoachArea() {
   const project = useEditor((s) => s.project);
@@ -17,11 +20,14 @@ export function CoachArea() {
     { id: "hook", label: "Hook" },
     { id: "video", label: "Whole video" },
     { id: "openings", label: "Openings" },
+    { id: "cover", label: "Cover" },
+    { id: "post", label: "Post words" },
+    { id: "ready", label: "Ready check" },
   ];
 
   return (
     <div className="space-y-2">
-      <div className="flex gap-1">
+      <div className="flex flex-wrap gap-1">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -45,6 +51,9 @@ export function CoachArea() {
       </div>
       {tab === "video" && <VideoReport />}
       {tab === "openings" && <OpeningVersions />}
+      {tab === "cover" && <CoverPicker />}
+      {tab === "post" && <PostPackage />}
+      {tab === "ready" && <ReadyCheck />}
     </div>
   );
 }

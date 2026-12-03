@@ -10,9 +10,17 @@ export type CoachReply = { faces: { time: number; face: CoachFace }[]; sees: str
 export type CoachAsk = { facts: string; measures: string; frames: { time: number; jpeg: string }[] };
 export type CoachAnswer = { ok: true; by: string; reply: CoachReply } | { ok: false; why: string };
 
+export interface CoverReply { best: number; why: string; titles: string[]; watermarks: string }
+export type CoverAnswer = { ok: true; by: string; reply: CoverReply } | { ok: false; why: string }
+
+export interface PackageReply { caption: string; hashtags: string[]; firstComment: string; sendReason: string }
+export type PackageAnswer = { ok: true; by: string; reply: PackageReply } | { ok: false; why: string }
+
 interface DesktopChatBridge {
   chat?(ask: { facts: string; turns: ChatTurn[] }): Promise<ChatAnswer>;
   coach?(ask: CoachAsk): Promise<CoachAnswer>;
+  coverPick?(ask: { facts: string; frames: { time: number; jpeg: string }[] }): Promise<CoverAnswer>;
+  postPackage?(ask: { facts: string }): Promise<PackageAnswer>;
 }
 
 function getBridge(): DesktopChatBridge | undefined {
@@ -57,5 +65,39 @@ export async function askCoach(ask: CoachAsk): Promise<CoachAnswer> {
     return await bridge.coach!(ask);
   } catch (e) {
     throw new Error(plainError(e instanceof Error ? e.message : String(e)));
+  }
+}
+
+export function coverPickAvailable(): boolean {
+  const bridge = getBridge();
+  return typeof bridge?.coverPick === "function";
+}
+
+export async function askCoverPick(ask: { facts: string; frames: { time: number; jpeg: string }[] }): Promise<CoverAnswer> {
+  if (!coverPickAvailable()) {
+    return { ok: false, why: "The cover picker works in the desktop app only." };
+  }
+  const bridge = getBridge()!;
+  try {
+    return await bridge.coverPick!(ask);
+  } catch {
+    return { ok: false, why: "The Mac Studio did not answer." };
+  }
+}
+
+export function postPackageAvailable(): boolean {
+  const bridge = getBridge();
+  return typeof bridge?.postPackage === "function";
+}
+
+export async function askPostPackage(ask: { facts: string }): Promise<PackageAnswer> {
+  if (!postPackageAvailable()) {
+    return { ok: false, why: "The post package works in the desktop app only." };
+  }
+  const bridge = getBridge()!;
+  try {
+    return await bridge.postPackage!(ask);
+  } catch {
+    return { ok: false, why: "No answer came back." };
   }
 }

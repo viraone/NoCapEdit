@@ -1,0 +1,325 @@
+"use client";
+import { useEffect, useState } from "react";
+import { useEditor } from "@/store/editorStore";
+import { useCover } from "@/lib/coach/coverStore";
+import { coachPrint } from "@/lib/coach/banner";
+import { drawCover } from "@/lib/coach/coverArt";
+import { grabFrames } from "@/lib/coach/grabFrames";
+import { saveExportFile } from "@/lib/utils/exportFolder";
+
+export function CoverPicker() {
+  const project = useEditor((s) => s.project);
+  const assetUrls = useEditor((s) => s.assetUrls);
+  
+  const projectId = useCover((s) => s.projectId);
+  const status = useCover((s) => s.status);
+  const stills = useCover((s) => s.stills);
+  const pick = useCover((s) => s.pick);
+  const best = useCover((s) => s.best);
+  const title = useCover((s) => s.title);
+  const titles = useCover((s) => s.titles);
+  const why = useCover((s) => s.why);
+  const aiBy = useCover((s) => s.aiBy);
+  const aiNote = useCover((s) => s.aiNote);
+  const error = useCover((s) => s.error);
+  const print = useCover((s) => s.print);
+
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [savedName, setSavedName] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [savedKey, setSavedKey] = useState<string | null>(null);
+  const [downloaded, setDownloaded] = useState(false);
+
+  const openProjectId = project?.id ?? null;
+  const view = (projectId !== null && openProjectId !== projectId) ? "idle" : status;
+  const isStale = view === "done" && project && coachPrint(project) !== print;
+  const showIdle = view === "idle";
+  const showStills = (view === "asking" || view === "done") && stills.length > 0;
+  const showDone = view === "done";
+
+  const currentKey = `${pick}|${title}|${stills.length}`;
+  const showSaved = savedName !== null && savedKey === currentKey;
+  const showError = saveError !== null && savedKey === currentKey;
+
+  // Preview effect
+  useEffect(() => {
+    let cancelled = false;
+
+    const still = stills[pick];
+    if (!still) {
+      return;
+    }
+
+    const run = async () => {
+      try {
+        const blob = await drawCover(still.jpeg, title);
+        if (cancelled) return;
+        const url = URL.createObjectURL(blob);
+        setPreviewUrl(url);
+      } catch {
+        if (!cancelled) setPreviewUrl(null);
+      }
+    };
+
+    void run();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [stills, pick, title]);
+
+  // Revoke effect
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  if (!project || project.clips.length === 0) return null;
+
+  const handleSave = async () => {
+    if (!project || saving) return;
+    const still = stills[pick];
+    if (!still) return;
+
+    setSaving(true);
+    setSaveError(null);
+    setSavedName(null);
+    setSavedKey(null);
+    setDownloaded(false);
+
+    try {
+      const fullStills = await grabFrames(project, assetUrls, [still.time], undefined, 1920);
+      const fullStill = fullStills[0];
+      if (!fullStill) throw new Error("No frame");
+
+      const blob = await drawCover(fullStill.jpeg, title);
+      
+      let cleanName = project.name || "cover";
+      cleanName = cleanName.replace(/[\/\\:*?"<>|]/g, "");
+      const fileName = `${cleanName} cover.jpg`;
+
+      const result = await saveExportFile(blob, fileName);
+      
+      if (result) {
+        setSavedName(result.name);
+        setDownloaded(false);
+      } else {
+        setSavedName(fileName);
+        setDownloaded(true);
+      }
+      setSavedKey(currentKey);
+    } catch {
+      setSaveError("The cover could not be saved.");
+      setSavedKey(currentKey);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const formatTime = (t: number) => {
+    const m = Math.floor(t / 60);
+    const s = Math.floor(t % 60);
+    return `${m}:${s.toString().padStart(2, "0")}`;
+  };
+
+  return (
+    <div className="mt-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2" data-cover>
+      {showIdle && (
+        <div className="space-y-2">
+          <p className="text-[12px] text-label-1">Pick the cover picture for this Reel.</p>
+          <button
+            type="button"
+            data-cover-run
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => useCover.getState().run()}
+            className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90"
+          >
+            Find a cover
+          </button>
+        </div>
+      )}
+
+      {view === "grabbing" && (
+        <p className="text-[12px] text-label-1">Taking stills from the video...</p>
+      )}
+
+      {view === "asking" && (
+        <div className="space-y-2">
+          <p className="text-[12px] text-label-1">The Mac Studio is choosing...</p>
+          {showStills && (
+            <div className="grid grid-cols-5 gap-1">
+              {stills.map((s, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  data-cover-still={i}
+                  aria-pressed={pick === i}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => useCover.getState().setPick(i)}
+                  className={
+                    "relative rounded border p-1 " +
+                    (pick === i ? "border-sys-blue bg-sys-blue/10" : "border-sys-gray4 bg-sys-gray4/50")
+                  }
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={s.jpeg} alt="" className="w-full rounded object-cover" />
+                  <p className="mt-1 text-[10px] text-label-3">{formatTime(s.time)}</p>
+                  {best === i && (
+                    <span className="absolute right-1 top-1 rounded bg-sys-blue px-1 py-0.5 text-[9px] font-bold text-white">
+                      AI pick
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {view === "error" && (
+        <div className="space-y-2">
+          <p data-cover-error className="text-[12px] text-sys-red">{error}</p>
+          <button
+            type="button"
+            data-cover-run
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => useCover.getState().run()}
+            className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90"
+          >
+            Find a cover
+          </button>
+        </div>
+      )}
+
+      {showDone && (
+        <div className="space-y-2">
+          {showStills && (
+            <div className="grid grid-cols-5 gap-1">
+              {stills.map((s, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  data-cover-still={i}
+                  aria-pressed={pick === i}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => useCover.getState().setPick(i)}
+                  className={
+                    "relative rounded border p-1 " +
+                    (pick === i ? "border-sys-blue bg-sys-blue/10" : "border-sys-gray4 bg-sys-gray4/50")
+                  }
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={s.jpeg} alt="" className="w-full rounded object-cover" />
+                  <p className="mt-1 text-[10px] text-label-3">{formatTime(s.time)}</p>
+                  {best === i && (
+                    <span className="absolute right-1 top-1 rounded bg-sys-blue px-1 py-0.5 text-[9px] font-bold text-white">
+                      AI pick
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {aiBy && (
+            <p data-cover-why className="text-[11px] text-label-3">
+              {aiBy}: {why}
+            </p>
+          )}
+
+          {aiNote && (
+            <p data-cover-note className="text-[11px] text-label-3">
+              {aiNote} Pick a still and type a title yourself.
+            </p>
+          )}
+
+          <div className="space-y-1">
+            <input
+              data-cover-title
+              type="text"
+              maxLength={32}
+              aria-label="Cover title"
+              value={title}
+              onChange={(e) => useCover.getState().setTitle(e.target.value)}
+              className="w-full rounded border border-sys-gray4 bg-sys-gray4 px-2 py-1 text-[12px] text-white focus:border-sys-blue focus:outline-none"
+            />
+            {titles.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {titles.map((t, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    data-cover-idea
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => useCover.getState().setTitle(t)}
+                    className="rounded bg-sys-gray4 px-1.5 py-0.5 text-[10px] text-label-1 hover:bg-sys-gray4/80"
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {previewUrl && (
+            <div className="flex justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                data-cover-preview
+                src={previewUrl}
+                alt=""
+                className="rounded object-cover"
+                style={{ width: 160 }}
+              />
+            </div>
+          )}
+
+          {isStale && (
+            <p data-cover-stale className="text-[11px] text-label-3">
+              The video changed since these stills. Press Look again.
+            </p>
+          )}
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              data-cover-save
+              disabled={saving || isStale || !stills[pick]}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={handleSave}
+              className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-50"
+            >
+              {saving ? "Saving..." : "Save cover picture"}
+            </button>
+            
+            <button
+              type="button"
+              data-cover-run
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => useCover.getState().run()}
+              className="rounded bg-sys-gray4 px-2 py-1 text-[12px] font-medium text-label-1 hover:bg-sys-gray4/80"
+            >
+              Look again
+            </button>
+          </div>
+
+          {showSaved && (
+            <p data-cover-saved className="text-[11px] text-green-400">
+              {downloaded
+                ? `${savedName} was sent to be saved. In Instagram choose it as the Reel's cover.`
+                : `Saved ${savedName}. In Instagram choose it as the Reel's cover.`}
+            </p>
+          )}
+
+          {showError && (
+            <p data-cover-error className="text-[11px] text-sys-red">
+              {saveError}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

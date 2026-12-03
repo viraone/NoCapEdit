@@ -125,6 +125,10 @@ contextBridge.exposeInMainWorld("nocapDesktop", {
     chat: (ask) => ipcRenderer.invoke("caption:chat", ask),
     // The hook coach: stills from the opening, sent to the Mac Studio only (never to a cloud service).
     coach: (ask) => ipcRenderer.invoke("caption:coach", ask),
+    // The cover picker: stills from the whole video, again to the Mac Studio only.
+    coverPick: (ask) => ipcRenderer.invoke("caption:coverpick", ask),
+    // The post package (caption, hashtags, first comment) from text facts: the Studio, then DeepSeek.
+    postPackage: (ask) => ipcRenderer.invoke("caption:package", ask),
   },
   // Exports saved straight into a folder the user picked (desktop/exportFolderHost.mjs). The page
   // gives a file name, never a path; the folder comes from the Mac's own folder window.

@@ -24,11 +24,12 @@ export async function grabFrames(
   urls: Record<string, string>,
   times: number[],
   signal?: AbortSignal,
+  longSide: number = 640,
 ): Promise<Still[]> {
   const format = getFormat(project.formatId);
   const fw = format.width;
   const fh = format.height;
-  const scale = 640 / Math.max(fw, fh);
+  const scale = longSide / Math.max(fw, fh);
   let w = Math.round(fw * scale);
   let h = Math.round(fh * scale);
   if (w % 2 !== 0) w -= 1;

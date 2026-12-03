@@ -1,0 +1,255 @@
+"use client";
+import { useEffect, useState } from "react";
+import { useEditor } from "@/store/editorStore";
+import { usePackage } from "@/lib/coach/packageStore";
+import { coachPrint } from "@/lib/coach/banner";
+import { cleanHandle, tagLine, postText } from "@/lib/coach/tagging";
+
+export function PostPackage() {
+  const project = useEditor((s) => s.project);
+  const openProjectId = project?.id ?? null;
+
+  const projectId = usePackage((s) => s.projectId);
+  const status = usePackage((s) => s.status);
+  const written = usePackage((s) => s.written);
+  const caption = usePackage((s) => s.caption);
+  const hashtags = usePackage((s) => s.hashtags);
+  const comment = usePackage((s) => s.comment);
+  const sendReason = usePackage((s) => s.sendReason);
+  const by = usePackage((s) => s.by);
+  const note = usePackage((s) => s.note);
+  const rows = usePackage((s) => s.rows);
+  const print = usePackage((s) => s.print);
+
+  const [newName, setNewName] = useState("");
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (openProjectId) usePackage.getState().open(openProjectId);
+  }, [openProjectId]);
+
+  if (!project || project.clips.length === 0) return null;
+
+  const view = projectId !== null && openProjectId !== projectId ? "idle" : status;
+  if (projectId !== null && openProjectId !== projectId) {
+    return <div className="mt-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2" data-package />;
+  }
+
+  const tags = tagLine(rows);
+  const finalText = postText(caption, tags, hashtags);
+  const isStale = written && project && coachPrint(project) !== print && print !== "";
+  const showCopied = copiedKey !== null && copiedKey === finalText + "|" + comment;
+  const showCopyError = copyError !== null && copiedKey === finalText + "|" + comment;
+  const sendInCaption = sendReason !== "" && caption.includes(sendReason);
+
+  const handleCopy = async (text: string, key: string) => {
+    if (!text) return;
+    setCopyError(null);
+    setCopiedKey(null);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+    } catch {
+      setCopyError("Could not copy.");
+      setCopiedKey(key);
+    }
+  };
+
+  const handleAddSend = () => {
+    if (sendInCaption) return;
+    const next = caption ? `${caption}\n${sendReason}` : sendReason;
+    usePackage.getState().set("caption", next);
+  };
+
+  const handleAddComic = () => {
+    const trimmed = newName.trim();
+    if (!trimmed) return;
+    usePackage.getState().addComic(trimmed);
+    setNewName("");
+  };
+
+  const handleNameKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleAddComic();
+    }
+  };
+
+  return (
+    <div className="mt-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2 space-y-2" data-package>
+      <div className="space-y-1">
+        <button
+          type="button"
+          data-package-run
+          disabled={view === "asking"}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => usePackage.getState().run()}
+          className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-50"
+        >
+          {view === "asking" ? "Writing..." : written ? "Write again" : "Write the post package"}
+        </button>
+        <p className="text-[10px] text-label-3">
+          Uses the video&apos;s words: the Mac Studio, or DeepSeek if it does not answer. Accounts are never written by the AI.
+        </p>
+      </div>
+
+      {note && (
+        <p data-package-note className="text-[11px] text-label-3">
+          {note}
+        </p>
+      )}
+
+      {(
+        <div className="space-y-2">
+          {by && (
+            <p data-package-by className="text-[11px] text-label-3">
+              Written by {by}
+            </p>
+          )}
+
+          <div className="space-y-1">
+            <textarea
+              data-package-caption
+              aria-label="Caption"
+              value={caption}
+              onChange={(e) => usePackage.getState().set("caption", e.target.value)}
+              className="w-full rounded border border-sys-gray4 bg-sys-gray4 px-2 py-1 text-[12px] text-white focus:border-sys-blue focus:outline-none"
+              rows={3}
+            />
+            <input
+              data-package-hashtags
+              aria-label="Hashtags"
+              value={hashtags}
+              onChange={(e) => usePackage.getState().set("hashtags", e.target.value)}
+              className="w-full rounded border border-sys-gray4 bg-sys-gray4 px-2 py-1 text-[12px] text-white focus:border-sys-blue focus:outline-none"
+            />
+            <textarea
+              data-package-comment
+              aria-label="First comment"
+              value={comment}
+              onChange={(e) => usePackage.getState().set("comment", e.target.value)}
+              className="w-full rounded border border-sys-gray4 bg-sys-gray4 px-2 py-1 text-[12px] text-white focus:border-sys-blue focus:outline-none"
+              rows={2}
+            />
+          </div>
+
+          {sendReason !== "" && (
+            <div className="space-y-1">
+              <p data-package-send className="text-[11px] text-label-3">
+                Why someone would send it: {sendReason}
+              </p>
+              <button
+                type="button"
+                data-package-send-add
+                disabled={sendInCaption}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={handleAddSend}
+                className="rounded bg-sys-gray4 px-2 py-1 text-[12px] font-medium text-label-1 hover:bg-sys-gray4/80 disabled:opacity-50"
+              >
+                Add to the caption
+              </button>
+            </div>
+          )}
+
+          <div className="space-y-1">
+            <p className="text-[12px] font-medium text-label-1">Tag the comics</p>
+            <p className="text-[10px] text-label-3">Tick a box only when you have checked it is their account.</p>
+            <div className="space-y-1">
+              {rows.map((row, index) => (
+                <div key={index} data-tag-row={index} className="flex items-center gap-2">
+                  <span className="w-24 truncate text-[12px] text-label-1">{row.name}</span>
+                  <input
+                    data-tag-handle
+                    aria-label={`Instagram account of ${row.name}`}
+                    placeholder="@account"
+                    value={row.handle}
+                    onChange={(e) => usePackage.getState().setHandle(index, e.target.value)}
+                    className="flex-1 rounded border border-sys-gray4 bg-sys-gray4 px-2 py-1 text-[12px] text-white focus:border-sys-blue focus:outline-none"
+                  />
+                  <input
+                    data-tag-ok
+                    type="checkbox"
+                    aria-label={`This is ${row.name}'s account`}
+                    checked={row.confirmed}
+                    disabled={cleanHandle(row.handle) === null}
+                    onChange={(e) => usePackage.getState().setConfirmed(index, e.target.checked)}
+                    className="h-4 w-4"
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                data-tag-name
+                aria-label="Comic's name"
+                placeholder="Add a comic"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                onKeyDown={handleNameKeyDown}
+                className="flex-1 rounded border border-sys-gray4 bg-sys-gray4 px-2 py-1 text-[12px] text-white focus:border-sys-blue focus:outline-none"
+              />
+              <button
+                type="button"
+                data-tag-add
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={handleAddComic}
+                className="rounded bg-sys-gray4 px-2 py-1 text-[12px] font-medium text-label-1 hover:bg-sys-gray4/80"
+              >
+                Add
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <p className="text-[12px] font-medium text-label-1">Ready to copy</p>
+            <pre
+              data-package-final
+              className="w-full rounded border border-sys-gray4 bg-sys-gray4 px-2 py-1 text-[12px] text-white whitespace-pre-wrap"
+            >
+              {finalText}
+            </pre>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                data-package-copy
+                disabled={!finalText}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => handleCopy(finalText, finalText + "|" + comment)}
+                className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-50"
+              >
+                Copy post words
+              </button>
+              <button
+                type="button"
+                data-package-copy-comment
+                disabled={!comment}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => handleCopy(comment, finalText + "|" + comment)}
+                className="rounded bg-sys-gray4 px-2 py-1 text-[12px] font-medium text-label-1 hover:bg-sys-gray4/80 disabled:opacity-50"
+              >
+                Copy first comment
+              </button>
+            </div>
+            {showCopied && (
+              <p data-package-copied className="text-[11px] text-green-400">
+                Copied.
+              </p>
+            )}
+            {showCopyError && (
+              <p data-package-copied className="text-[11px] text-sys-red">
+                {copyError}
+              </p>
+            )}
+          </div>
+
+          {isStale && (
+            <p data-package-stale className="text-[11px] text-label-3">
+              The video changed since this was written. Read it again before you post, or press Write again.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
