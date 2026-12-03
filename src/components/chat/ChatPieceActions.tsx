@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useMemo } from "react";
+import { Sparkles, Play } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
 import { engine } from "@/lib/playback/engine";
-import { Button } from "@/components/ui/Button";
 import { fmtTime } from "@/lib/chat/reelFacts";
 import { useReelChat } from "@/lib/chat/chatStore";
 import { pieceAtTime, type TimelinePiece } from "@/lib/chat/timelineModel";
+import { pieceLabel } from "@/lib/chat/pieceLabels";
+import { Filmstrip } from "@/components/timeline/Filmstrip";
+import { useSwipeRisks } from "@/components/chat/useSwipeRisks";
 
 interface ChatPieceActionsProps {
   pieces: TimelinePiece[];
@@ -21,6 +24,8 @@ export function ChatPieceActions({ pieces }: ChatPieceActionsProps) {
     () => pieces.find((p) => p.clipId === currentPieceId) ?? null,
     [pieces, currentPieceId]
   );
+  const project = useEditor((s) => s.project);
+  const risks = useSwipeRisks(project);
 
   const unsubRef = useRef<(() => void) | null>(null);
 
@@ -97,40 +102,52 @@ export function ChatPieceActions({ pieces }: ChatPieceActionsProps) {
 
   const duration = piece.end - piece.start;
   const timeLabel = `${fmtTime(piece.start)} – ${fmtTime(piece.end)} · ${duration.toFixed(1)} s`;
+  const label = project ? pieceLabel(project, piece, pieces) : piece.name;
+  const hasRisk = risks.some((r) => r.start < piece.end && r.end > piece.start);
 
   return (
     <div
       data-chat-piece-actions
-      className="flex h-10 w-full shrink-0 items-center justify-between gap-2 border-t border-sys-gray4 px-3"
+      className="m-2 flex flex-wrap items-center gap-2.5 rounded-xl border border-coach-line bg-coach-card p-2.5"
     >
-      <div className="flex min-w-0 flex-1 items-center gap-2">
-        <span className="truncate text-sm font-medium">
-          {piece.name}
-        </span>
-        <span className="shrink-0 font-mono text-xs text-label-3">
-          {timeLabel}
-        </span>
+      <div className="relative h-[54px] w-[34px] shrink-0 overflow-hidden rounded-md">
+        <Filmstrip
+          assetId={piece.clip.assetId}
+          inPoint={piece.clip.inPoint}
+          outPoint={piece.clip.outPoint}
+          width={34}
+          height={54}
+        />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-[14px] text-white">{label}</span>
+        <span className="text-[12px] text-coach-mute">{timeLabel}</span>
+        {hasRisk && (
+          <span data-chat-piece-risk className="text-[11px] text-coach-bad">
+            People may swipe here
+          </span>
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <Button
-          variant="secondary"
-          size="sm"
+        <button
+          type="button"
           onClick={handleAsk}
           data-chat-ask-piece
-          className="text-xs"
+          className="flex items-center gap-1.5 rounded-lg bg-coach-blue px-3 py-1.5 text-[12px] text-white"
         >
+          <Sparkles size={14} />
           Ask AI about this
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
+        </button>
+        <button
+          type="button"
           onClick={handlePlay}
           onMouseDown={(e) => e.preventDefault()}
           data-chat-play-piece
-          className="text-xs"
+          className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-raise px-3 py-1.5 text-[12px] text-white"
         >
+          <Play size={14} />
           Play just this
-        </Button>
+        </button>
       </div>
     </div>
   );

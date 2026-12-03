@@ -1,9 +1,12 @@
 "use client";
 import { fmtTime } from "@/lib/chat/reelFacts";
 import { pieceAtTime, type TimelinePiece } from "@/lib/chat/timelineModel";
+import { pieceLabel } from "@/lib/chat/pieceLabels";
+import { useEditor } from "@/store/editorStore";
 import { Filmstrip } from "@/components/timeline/Filmstrip";
 
 export function ChatHoverPreview({ pieces, time, x, containerWidth }: { pieces: TimelinePiece[]; time: number; x: number; containerWidth: number }) {
+  const project = useEditor((s) => s.project);
   const piece = pieceAtTime(pieces, time);
   if (!piece) return null;
 
@@ -16,7 +19,7 @@ export function ChatHoverPreview({ pieces, time, x, containerWidth }: { pieces: 
   return (
     <div
       data-chat-hover
-      className="pointer-events-none absolute z-50 flex w-[72px] flex-col items-center"
+      className="pointer-events-none absolute z-50 flex w-[72px] flex-col items-center rounded-lg border border-coach-edge bg-coach-raise px-[3px] pb-0.5 pt-[3px]"
       style={{ bottom: "100%", marginBottom: 4, left }}
     >
       <div className="relative h-[112px] w-[64px] overflow-hidden rounded bg-[#171717]">
@@ -29,7 +32,9 @@ export function ChatHoverPreview({ pieces, time, x, containerWidth }: { pieces: 
         />
       </div>
       <div className="mt-0.5 font-mono text-[10px] text-label-2">{fmtTime(time)}</div>
-      <div className="w-full truncate text-center text-[9px] text-label-3">{piece.name}</div>
+      <div className="w-full truncate px-1 text-center text-[9px] text-coach-mute">
+        {project ? pieceLabel(project, piece, pieces) : piece.name}
+      </div>
     </div>
   );
 }

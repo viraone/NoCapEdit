@@ -1,6 +1,9 @@
 "use client";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Film, Volume2, MessageSquare, Type, Music } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
+import type { VideoProject } from "@/lib/models/project";
 import { projectDuration } from "@/lib/models/timeline";
 import { fmtTime } from "@/lib/chat/reelFacts";
 import { timelinePieces, pieceAtTime, rulerTicks, timeAtX, maxZoom, type TimelinePiece } from "@/lib/chat/timelineModel";
@@ -11,18 +14,25 @@ import { ChatHoverPreview } from "@/components/chat/ChatHoverPreview";
 import { useReelChat } from "@/lib/chat/chatStore";
 import { videoPrint } from "@/lib/chat/planChanges";
 import { pendingChanges, timelineMarks, type TimelineMarks } from "@/lib/chat/timelineMarks";
-import { useCoach } from "@/lib/coach/coachStore";
-import { projectRisks } from "@/lib/coach/projectInput";
-import { coachPrint } from "@/lib/coach/banner";
+import { pieceLabel } from "@/lib/chat/pieceLabels";
+import { useSwipeRisks } from "@/components/chat/useSwipeRisks";
 
 const ROWS = [
   { name: "", height: 20 },
-  { name: "Pieces", height: 56 },
+  { name: "Pieces", height: 72 },
   ...LANE_ROWS,
 ];
-const LEFT_COL_WIDTH = 64;
+const LEFT_COL_WIDTH = 76;
 
-export function ChatTimeline() {
+const ROW_ICONS: Record<string, React.ComponentType<{ size?: number }>> = {
+  Pieces: Film,
+  Sound: Volume2,
+  Captions: MessageSquare,
+  "On screen": Type,
+  Music: Music,
+};
+
+export function ChatTimeline({ zoomSlot }: { zoomSlot?: HTMLElement | null }) {
   const project = useEditor((s) => s.project);
   const duration = useEditor((s) => (s.project ? projectDuration(s.project.clips) : 0));
   const [zoom, setZoom] = useState(1);
@@ -36,19 +46,7 @@ export function ChatTimeline() {
   const print = useMemo(() => (project ? videoPrint(project) : ""), [project]);
   const marks = useMemo(() => timelineMarks(pendingChanges(messages, print)), [messages, print]);
 
-  const coachProjectId = useCoach((s) => s.projectId);
-  const coachStatus = useCoach((s) => s.status);
-  const coachStorePrint = useCoach((s) => s.print);
-  const peaks = useCoach((s) => s.peaks);
-  const laughs = useCoach((s) => s.laughs);
-
-  const risks = useMemo(() => {
-    if (!project || coachProjectId !== project.id || coachStatus === "idle" || coachStatus === "measuring") {
-      return [];
-    }
-    const laughStarts = coachPrint(project) === coachStorePrint ? laughs : null;
-    return projectRisks(project, peaks, laughStarts);
-  }, [project, coachProjectId, coachStatus, coachStorePrint, peaks, laughs]);
+  const risks = useSwipeRisks(project);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -150,48 +148,62 @@ export function ChatTimeline() {
   };
 
   return (
-    <div className="flex flex-col border-t border-sys-gray4 bg-sys-gray5" data-chat-timeline>
+    <div className="flex flex-col border-t border-coach-line bg-coach-bg px-1" data-chat-timeline>
       <div className="flex">
         <div className="shrink-0" style={{ width: LEFT_COL_WIDTH }}>
-          {ROWS.map((row, i) => (
-            <div
-              key={i}
-              className="flex items-center justify-end pr-2 text-[10px] text-label-3"
-              style={{ height: row.height }}
-            >
-              {i === 0 ? (
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    aria-label="Zoom out"
-                    data-chat-zoom-out
-                    disabled={!canZoomOut}
-                    onClick={handleZoomOut}
-                    onMouseDown={(e) => e.preventDefault()}
-                    className="h-4 w-4 rounded bg-sys-gray4 text-[10px] leading-none text-label-2 disabled:opacity-40"
-                  >
-                    −
-                  </button>
-                  <span data-chat-zoom className="text-[9px] text-label-3">{effectiveZoom}×</span>
-                  <button
-                    type="button"
-                    aria-label="Zoom in"
-                    data-chat-zoom-in
-                    disabled={!canZoomIn}
-                    onClick={handleZoomIn}
-                    onMouseDown={(e) => e.preventDefault()}
-                    className="h-4 w-4 rounded bg-sys-gray4 text-[10px] leading-none text-label-2 disabled:opacity-40"
-                  >
-                    +
-                  </button>
-                </div>
-              ) : (
-                row.name
-              )}
-            </div>
-          ))}
+          {ROWS.map((row, i) => {
+            const Icon = ROW_ICONS[row.name];
+            return (
+              <div
+                key={i}
+                className={`flex items-center text-[11px] text-coach-mute ${i > 0 ? "mt-1.5" : "justify-end pr-2 text-[10px] text-label-3"}`}
+                style={{ height: row.height }}
+              >
+                {i === 0 ? (
+                  <div className="flex items-center gap-1">
+                    {zoomSlot &&
+                      createPortal(
+                        <div className="flex items-center gap-0.5 rounded-lg bg-coach-raise p-0.5">
+                          <button
+                            type="button"
+                            aria-label="Zoom out"
+                            data-chat-zoom-out
+                            disabled={!canZoomOut}
+                            onClick={handleZoomOut}
+                            onMouseDown={(e) => e.preventDefault()}
+                            className="h-7 w-7 rounded-md text-[14px] text-white hover:bg-coach-edge disabled:opacity-40"
+                          >
+                            −
+                          </button>
+                          <span data-chat-zoom className="text-[12px] text-white min-w-7 text-center">{effectiveZoom}×</span>
+                          <button
+                            type="button"
+                            aria-label="Zoom in"
+                            data-chat-zoom-in
+                            disabled={!canZoomIn}
+                            onClick={handleZoomIn}
+                            onMouseDown={(e) => e.preventDefault()}
+                            className="h-7 w-7 rounded-md text-[14px] text-white hover:bg-coach-edge disabled:opacity-40"
+                          >
+                            +
+                          </button>
+                        </div>,
+                        zoomSlot
+                      )}
+                  </div>
+                ) : Icon ? (
+                  <div className="flex items-center gap-1">
+                    <Icon size={13} />
+                    <span>{row.name}</span>
+                  </div>
+                ) : (
+                  row.name
+                )}
+              </div>
+            );
+          })}
         </div>
-        <div ref={wrapperRef} className="relative flex min-w-0 flex-1">
+        <div ref={wrapperRef} className="relative ml-1.5 flex min-w-0 flex-1">
           <div
             ref={scrollRef}
             className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden"
@@ -210,7 +222,7 @@ export function ChatTimeline() {
               onPointerLeave={handleContentPointerLeave}
             >
               <RulerRow duration={duration} contentWidth={contentWidth} />
-              <PiecesRow pieces={pieces} duration={duration} contentWidth={contentWidth} marks={marks} risks={risks} />
+              <PiecesRow pieces={pieces} duration={duration} contentWidth={contentWidth} marks={marks} risks={risks} project={project} />
               <ChatTimelineLanes project={project} pieces={pieces} duration={duration} contentWidth={contentWidth} marks={marks} />
               <Playhead duration={duration} contentWidth={contentWidth} />
             </div>
@@ -255,7 +267,7 @@ const RulerRow = memo(function RulerRow({ duration, contentWidth }: { duration: 
   );
 });
 
-const PiecesRow = memo(function PiecesRow({ pieces, duration, contentWidth, marks, risks }: { pieces: TimelinePiece[]; duration: number; contentWidth: number; marks: TimelineMarks; risks: { start: number; end: number; why: string }[] }) {
+const PiecesRow = memo(function PiecesRow({ pieces, duration, contentWidth, marks, risks, project }: { pieces: TimelinePiece[]; duration: number; contentWidth: number; marks: TimelineMarks; risks: { start: number; end: number; why: string }[]; project: VideoProject }) {
   const currentPieceId = useEditor((s) => {
     const t = s.currentTime;
     const p = pieceAtTime(pieces, t);
@@ -263,12 +275,13 @@ const PiecesRow = memo(function PiecesRow({ pieces, duration, contentWidth, mark
   });
 
   return (
-    <div className="relative h-[56px] border-b border-sys-gray4">
+    <div className="relative mt-1.5 h-[72px]">
       {pieces.map((piece) => {
         const left = (piece.start / duration) * contentWidth;
         const width = ((piece.end - piece.start) / duration) * contentWidth;
         const isCurrent = piece.clipId === currentPieceId;
-        const title = `Piece ${piece.number}: ${piece.name}, ${fmtTime(piece.start)} to ${fmtTime(piece.end)}`;
+        const label = pieceLabel(project, piece, pieces);
+        const title = `Piece ${piece.number}: ${label}, ${fmtTime(piece.start)} to ${fmtTime(piece.end)}`;
         const mark = marks.pieces[piece.clipId];
         const isCut = mark?.kind === "cut";
 
@@ -278,8 +291,8 @@ const PiecesRow = memo(function PiecesRow({ pieces, duration, contentWidth, mark
             data-chat-piece={piece.clipId}
             data-current={isCurrent ? "true" : undefined}
             data-chat-mark={mark ? mark.kind : undefined}
-            className={`absolute top-0 h-full overflow-hidden rounded ${mark ? (isCut ? "border-2 border-dashed border-red-500" : "border-2 border-dashed border-amber-500") : isCurrent ? "border-2 border-sys-blue" : "border border-sys-gray4"}`}
-            style={{ left, width: Math.max(0, width - 1) }}
+            className={`absolute top-0 h-full overflow-hidden rounded-lg ${mark ? (isCut ? "border-2 border-dashed border-red-500" : "border-2 border-dashed border-amber-500") : isCurrent ? "border-2 border-white opacity-100" : "opacity-85"}`}
+            style={{ left, width: Math.max(0, width - 3) }}
             title={title}
           >
             {width >= 8 && (
@@ -289,7 +302,7 @@ const PiecesRow = memo(function PiecesRow({ pieces, duration, contentWidth, mark
                   inPoint={piece.clip.inPoint}
                   outPoint={piece.clip.outPoint}
                   width={width}
-                  height={56}
+                  height={72}
                 />
               </div>
             )}
@@ -300,10 +313,16 @@ const PiecesRow = memo(function PiecesRow({ pieces, duration, contentWidth, mark
                 </span>
               </div>
             )}
-            <div className="absolute bottom-0 left-0 flex items-center bg-black/50 px-1 py-0.5 text-[10px] text-white">
-              {width >= 24 && <span>{piece.number}</span>}
-              {width >= 80 && <span className="truncate ml-1">· {piece.name}</span>}
-            </div>
+            {width >= 20 && (
+              <div className="absolute top-0 left-0 rounded-md bg-coach-bg px-1.5 text-[11px] text-white">
+                {piece.number}
+              </div>
+            )}
+            {width >= 44 && (
+              <div className="absolute bottom-0 left-0 right-0 bg-coach-bg/85 px-1.5 py-0.5 text-[11px] text-white truncate">
+                {label}
+              </div>
+            )}
           </div>
         );
       })}
@@ -315,7 +334,7 @@ const PiecesRow = memo(function PiecesRow({ pieces, duration, contentWidth, mark
             key={i}
             data-chat-risk
             title={risk.why}
-            className="pointer-events-none absolute bottom-0 h-[4px] bg-red-500 z-20"
+            className="pointer-events-none absolute top-0 h-[4px] rounded-full bg-coach-bad z-20"
             style={{ left, width: Math.max(0, width) }}
           />
         );
@@ -330,11 +349,11 @@ function Playhead({ duration, contentWidth }: { duration: number; contentWidth: 
 
   return (
     <div
-      className="pointer-events-none absolute top-0 bottom-0 z-10 w-[2px] bg-sys-red"
+      className="pointer-events-none absolute top-0 bottom-0 z-10 w-[2px] bg-white"
       style={{ left }}
       data-chat-playhead
     >
-      <div className="absolute -top-1 -left-[3px] h-2 w-2 rounded-full bg-sys-red" />
+      <div className="absolute -top-1 -left-[4px] h-[10px] w-[10px] rounded-[3px] bg-white" />
     </div>
   );
 }

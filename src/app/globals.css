@@ -21,6 +21,18 @@
   --color-label: #ffffff;
   --color-label-2: rgba(235, 235, 245, 0.6);
   --color-label-3: rgba(235, 235, 245, 0.3);
+  /* the AI coach screen and its timeline */
+  --color-coach-bg: #0e0f13;
+  --color-coach-card: #16171d;
+  --color-coach-raise: #1d1f27;
+  --color-coach-line: #2a2d37;
+  --color-coach-edge: #343744;
+  --color-coach-mute: #9ca1af;
+  --color-coach-blue: #3b82f6;
+  --color-coach-bad: #ff6b6b;
+  --color-coach-good: #5fe0a8;
+  --color-coach-warn: #ffc14d;
+  --color-coach-music: #8b7cf6;
   /* brand == system blue so existing accent classes follow the theme */
   --color-brand-300: #7fc0ff;
   --color-brand-400: #409cff;
