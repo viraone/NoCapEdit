@@ -3,6 +3,7 @@ import { screenTexts } from "@/lib/chat/reelFacts";
 import { isCleanTitle } from "@/lib/recap/clipTitles";
 import type { Plan, PlannedChange } from "@/lib/chat/changeTypes";
 import { overlaysInside } from "@/lib/chat/applyChanges";
+import { findWords } from "@/lib/chat/findWords";
 
 const MAX_ENTRIES = 20;
 
@@ -209,10 +210,9 @@ export function planChanges(project: VideoProject, raw: unknown[]): Plan {
         refused.push("Search text is empty.");
         continue;
       }
-      const fromLower = from.toLowerCase();
       const candidates = project.cues.filter((c) => {
         const simulatedText = simulatedCueTexts.get(c.id) ?? c.text;
-        return simulatedText.toLowerCase().includes(fromLower);
+        return findWords(simulatedText, from) !== -1;
       });
       if (candidates.length === 0) {
         refused.push("No matching caption found.");
@@ -232,7 +232,7 @@ export function planChanges(project: VideoProject, raw: unknown[]): Plan {
         continue;
       }
       const currentText = simulatedCueTexts.get(best.id) ?? best.text;
-      const idx = currentText.toLowerCase().indexOf(fromLower);
+      const idx = findWords(currentText, from);
       if (idx !== -1) {
         const newText = currentText.slice(0, idx) + trimmedTo + currentText.slice(idx + from.length);
         simulatedCueTexts.set(best.id, newText);

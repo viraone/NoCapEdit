@@ -3,6 +3,7 @@ import type { PlannedChange } from "@/lib/chat/changeTypes";
 import { removeClip, moveClip } from "@/lib/models/clipOps";
 import { layoutClips } from "@/lib/models/timeline";
 import { rippleTimeline } from "@/lib/models/ripple";
+import { findWords } from "@/lib/chat/findWords";
 
 export function overlaysInside(project: VideoProject, clipId: string): TextOverlay[] {
   const layouts = layoutClips(project.clips);
@@ -92,8 +93,7 @@ export function applyChanges(draft: VideoProject, changes: PlannedChange[]): voi
     if (c.type !== "fix_caption") continue;
     const cue = draft.cues.find((cu) => cu.id === c.cueId);
     if (!cue) continue;
-    const fromLower = c.from.toLowerCase();
-    const idx = cue.text.toLowerCase().indexOf(fromLower);
+    const idx = findWords(cue.text, c.from);
     if (idx === -1) continue;
     const newText = cue.text.slice(0, idx) + c.to + cue.text.slice(idx + c.from.length);
     cue.text = newText;
