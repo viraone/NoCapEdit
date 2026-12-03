@@ -65,6 +65,12 @@ describe("chatMessages", () => {
     expect(msgs[0].content).toContain("The video:");
   });
 
+  it("includes the write-the-words rules", () => {
+    const msgs = chatMessages({ facts: "facts", turns: [{ role: "you", text: "hi" }] });
+    expect(msgs[0].content).toContain("ready to paste");
+    expect(msgs[0].content).toContain("Never make up");
+  });
+
   it("maps you to user and ai to assistant", () => {
     const msgs = chatMessages({
       facts: "facts",

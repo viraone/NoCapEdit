@@ -5,6 +5,12 @@ import { useReelChat, type ChatMessage } from "@/lib/chat/chatStore";
 import { reelFacts } from "@/lib/chat/reelFacts";
 
 const SUGGESTIONS = ["Is the opening strong?", "What should I cut?", "How can I make it better?"];
+const WRITE_BUTTONS = [
+  { label: "Caption", message: "Write an Instagram caption for this video." },
+  { label: "Hashtags", message: "Write hashtags for this video." },
+  { label: "Opening line", message: "Write an opening line to show at the start of this video." },
+  { label: "End card words", message: "Write the words for the end card of this video." },
+];
 const NO_MESSAGES: ChatMessage[] = [];
 
 export function ReelChatPanel() {
@@ -30,10 +36,11 @@ export function ReelChatPanel() {
     const trimmed = text.trim();
     if (!trimmed || busy) return;
     const facts = reelFacts(project);
-    setDraft("");
+    const isDraft = trimmed === draft.trim();
+    if (isDraft) setDraft("");
     await send(project.id, trimmed, facts);
     const err = useReelChat.getState().error[project.id];
-    if (err) setDraft((d) => d || trimmed);
+    if (err && isDraft) setDraft((d) => d || trimmed);
   };
 
   const copy = (id: number, text: string) => {
@@ -123,6 +130,20 @@ export function ReelChatPanel() {
       )}
 
       <div className="border-t border-sys-gray4 p-3">
+        <div className="mb-2 flex flex-wrap items-center gap-1.5" data-reel-chat-write>
+          <span className="text-[12px] text-label-3">Write:</span>
+          {WRITE_BUTTONS.map((b) => (
+            <button
+              key={b.label}
+              type="button"
+              onClick={() => void doSend(b.message)}
+              disabled={busy}
+              className="rounded-full bg-sys-gray4 px-2.5 py-1 text-[12px] text-label-1 hover:bg-sys-gray3 disabled:opacity-50"
+            >
+              {b.label}
+            </button>
+          ))}
+        </div>
         <div className="flex items-end gap-2">
           <textarea
             value={draft}
