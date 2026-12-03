@@ -1,0 +1,12 @@
+export type PlannedChange =
+  | { type: "remove_piece"; summary: string; clipId: string }
+  | { type: "move_piece"; summary: string; clipId: string; to: number }
+  | { type: "trim_piece"; summary: string; clipId: string; start: number; end: number }
+  | { type: "set_text"; summary: string; overlayId: string; words: string }
+  | { type: "music_volume"; summary: string; percent: number }
+  | { type: "fix_caption"; summary: string; cueId: string; from: string; to: string };
+
+export interface Plan {
+  changes: PlannedChange[];
+  refused: string[];
+}

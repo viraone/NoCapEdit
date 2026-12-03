@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import { useReelChat, type ChatMessage } from "@/lib/chat/chatStore";
-import { reelFacts } from "@/lib/chat/reelFacts";
+import { ChangeCard } from "@/components/chat/ChangeCard";
 
 const SUGGESTIONS = ["Is the opening strong?", "What should I cut?", "How can I make it better?"];
 const WRITE_BUTTONS = [
@@ -35,10 +35,9 @@ export function ReelChatPanel() {
   const doSend = async (text: string) => {
     const trimmed = text.trim();
     if (!trimmed || busy) return;
-    const facts = reelFacts(project);
     const isDraft = trimmed === draft.trim();
     if (isDraft) setDraft("");
-    await send(project.id, trimmed, facts);
+    await send(project.id, trimmed, project);
     const err = useReelChat.getState().error[project.id];
     if (err && isDraft) setDraft((d) => d || trimmed);
   };
@@ -103,6 +102,7 @@ export function ReelChatPanel() {
               <p className="whitespace-pre-wrap rounded-xl rounded-bl-sm bg-sys-gray4 px-3 py-2 text-label-1 [overflow-wrap:anywhere] select-text">
                 {m.text}
               </p>
+              <ChangeCard projectId={project.id} message={m} />
               <div className="flex items-center gap-2">
                 <button
                   type="button"

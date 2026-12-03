@@ -1,7 +1,7 @@
 import type { VideoProject } from "@/lib/models/project";
 import { layoutClips, projectDuration } from "@/lib/models/timeline";
 
-function fmtTime(t: number): string {
+export function fmtTime(t: number): string {
   const m = Math.floor(t / 60);
   const s = t - m * 60;
   const sStr = s.toFixed(1);
@@ -9,6 +9,12 @@ function fmtTime(t: number): string {
   const intPart = sStr.slice(0, dotIndex);
   const decPart = sStr.slice(dotIndex);
   return `${m}:${intPart.padStart(2, "0")}${decPart}`;
+}
+
+export function screenTexts(project: VideoProject) {
+  return project.overlays
+    .filter((o): o is Extract<typeof o, { kind: "text" }> => o.kind === "text" && o.text.trim() !== "")
+    .sort((a, b) => a.start - b.start);
 }
 
 export function reelFacts(project: VideoProject): string {
@@ -28,12 +34,10 @@ export function reelFacts(project: VideoProject): string {
   }
 
   // Words on screen
-  const textOverlays = project.overlays
-    .filter((o): o is Extract<typeof o, { kind: "text" }> => o.kind === "text" && o.text.trim() !== "")
-    .sort((a, b) => a.start - b.start);
+  const textOverlays = screenTexts(project);
   if (textOverlays.length) {
     const lines = textOverlays.map(
-      (o) => `- ${fmtTime(o.start)} to ${fmtTime(o.end)}: "${o.text.replace(/\n/g, " ")}"`,
+      (o, i) => `- T${i + 1} ${fmtTime(o.start)} to ${fmtTime(o.end)}: "${o.text.replace(/\n/g, " ")}"`,
     );
     blocks.push(`Words on screen:\n${lines.join("\n")}`);
   }

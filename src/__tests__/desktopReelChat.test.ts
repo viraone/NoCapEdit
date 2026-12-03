@@ -71,6 +71,13 @@ describe("chatMessages", () => {
     expect(msgs[0].content).toContain("Never make up");
   });
 
+  it("includes the change-suggestion rules", () => {
+    const msgs = chatMessages({ facts: "facts", turns: [{ role: "you", text: "hi" }] });
+    expect(msgs[0].content).toContain("remove_piece");
+    expect(msgs[0].content).toContain("fix_caption");
+    expect(msgs[0].content).toContain("presses Apply");
+  });
+
   it("maps you to user and ai to assistant", () => {
     const msgs = chatMessages({
       facts: "facts",

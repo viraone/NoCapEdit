@@ -1,10 +1,23 @@
 import { create } from "zustand";
 import type { ChatTurn } from "@/lib/chat/chatBridge";
 import { askChat } from "@/lib/chat/chatBridge";
+import type { VideoProject } from "@/lib/models/project";
+import { reelFacts } from "@/lib/chat/reelFacts";
+import { splitReply } from "@/lib/chat/splitReply";
+import { planChanges, videoPrint } from "@/lib/chat/planChanges";
+import type { PlannedChange } from "@/lib/chat/changeTypes";
+
+export interface Proposal {
+  changes: PlannedChange[];
+  refused: string[];
+  basis: string;
+  after?: string;
+}
 
 export interface ChatMessage extends ChatTurn {
   id: number;
   by?: "Mac Studio" | "DeepSeek";
+  proposal?: Proposal;
 }
 
 interface ReelChatState {
@@ -13,7 +26,8 @@ interface ReelChatState {
   busy: Record<string, boolean>;
   error: Record<string, string>;
   setOpen: (open: boolean) => void;
-  send: (projectId: string, text: string, facts: string) => Promise<void>;
+  send: (projectId: string, text: string, project: VideoProject) => Promise<void>;
+  markApplied: (projectId: string, messageId: number, after: string) => void;
   clear: (projectId: string) => void;
 }
 
@@ -29,7 +43,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
     set({ open });
   },
 
-  async send(projectId: string, text: string, facts: string): Promise<void> {
+  async send(projectId: string, text: string, project: VideoProject): Promise<void> {
     const trimmed = text.trim();
     if (!trimmed) return;
     if (get().busy[projectId]) return;
@@ -43,14 +57,32 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
       error: { ...s.error, [projectId]: "" },
     }));
 
-    const turns: ChatTurn[] = thread.slice(-12).map((m) => ({
-      role: m.role,
-      text: m.text.slice(0, 8000),
-    }));
+    const facts = reelFacts(project);
+    const turns: ChatTurn[] = thread.slice(-12).map((m) => {
+      let t = m.text;
+      if (m.role === "ai" && m.proposal && m.proposal.changes.length > 0) {
+        t += `\n(Suggested changes: ${m.proposal.changes.map((c) => c.summary).join("; ")})`;
+      }
+      return { role: m.role, text: t.slice(0, 8000) };
+    });
 
     try {
       const answer = await askChat({ facts, turns });
-      const aiMsg: ChatMessage = { id: nextId++, role: "ai", text: answer.reply, by: answer.by };
+      const { text: replyText, raw, broken } = splitReply(answer.reply);
+      let proposal: Proposal | undefined;
+      if (raw.length > 0) {
+        const plan = planChanges(project, raw);
+        proposal = { ...plan, basis: videoPrint(project) };
+      } else if (broken) {
+        proposal = { changes: [], refused: ["Its suggested change could not be read. Ask again."], basis: videoPrint(project) };
+      }
+      const aiMsg: ChatMessage = {
+        id: nextId++,
+        role: "ai",
+        text: replyText || "Here is what I suggest:",
+        by: answer.by,
+        proposal,
+      };
       set((s) => ({
         threads: { ...s.threads, [projectId]: [...(s.threads[projectId] ?? []), aiMsg] },
         busy: { ...s.busy, [projectId]: false },
@@ -67,6 +99,19 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
         };
       });
     }
+  },
+
+  markApplied(projectId: string, messageId: number, after: string) {
+    set((s) => ({
+      threads: {
+        ...s.threads,
+        [projectId]: (s.threads[projectId] ?? []).map((m) => {
+          if (m.id !== messageId) return m;
+          const proposal = m.proposal ?? { changes: [], refused: [], basis: "" };
+          return { ...m, proposal: { ...proposal, after } };
+        }),
+      },
+    }));
   },
 
   clear(projectId: string) {

@@ -1,0 +1,116 @@
+import type { VideoProject, TextOverlay } from "@/lib/models/project";
+import type { PlannedChange } from "@/lib/chat/changeTypes";
+import { removeClip, moveClip } from "@/lib/models/clipOps";
+import { layoutClips } from "@/lib/models/timeline";
+import { rippleTimeline } from "@/lib/models/ripple";
+
+export function overlaysInside(project: VideoProject, clipId: string): TextOverlay[] {
+  const layouts = layoutClips(project.clips);
+  const layout = layouts.find((l) => l.clip.id === clipId);
+  if (!layout) return [];
+  const clipStart = layout.start;
+  const clipEnd = layout.end;
+  return project.overlays.filter((o) => {
+    if (o.kind !== "text") return false;
+    const overlapStart = Math.max(o.start, clipStart);
+    const overlapEnd = Math.min(o.end, clipEnd);
+    const overlap = overlapEnd - overlapStart;
+    const overlayDuration = o.end - o.start;
+    if (overlayDuration <= 0) return false;
+    return overlap > overlayDuration / 2;
+  }) as TextOverlay[];
+}
+
+export function applyChanges(draft: VideoProject, changes: PlannedChange[]): void {
+  const before = structuredClone(draft);
+  const byType = (t: PlannedChange["type"]) => changes.filter((c) => c.type === t);
+
+  const removedIds = new Set<string>();
+  for (const c of byType("remove_piece")) {
+    if (c.type !== "remove_piece") continue;
+    removedIds.add(c.clipId);
+  }
+
+  const overlaysToRemove = new Set<string>();
+  for (const id of removedIds) {
+    const inside = overlaysInside(before, id);
+    for (const o of inside) {
+      overlaysToRemove.add(o.id);
+    }
+  }
+
+  for (const c of byType("trim_piece")) {
+    if (c.type !== "trim_piece") continue;
+    const clip = draft.clips.find((cl) => cl.id === c.clipId);
+    if (!clip) continue;
+    clip.inPoint += c.start * clip.speed;
+    clip.outPoint -= c.end * clip.speed;
+  }
+
+  for (const c of byType("move_piece")) {
+    if (c.type !== "move_piece") continue;
+    const targetIndex = c.to - 1;
+    while (true) {
+      const currentIndex = draft.clips.findIndex((cl) => cl.id === c.clipId);
+      if (currentIndex === -1) break;
+      if (currentIndex === targetIndex) break;
+      if (currentIndex === draft.clips.length - 1 && targetIndex > currentIndex) break;
+      if (currentIndex === 0 && targetIndex < currentIndex) break;
+      
+      const dir = currentIndex < targetIndex ? 1 : -1;
+      if (!moveClip(draft, c.clipId, dir)) break;
+    }
+  }
+
+  for (const c of byType("remove_piece")) {
+    if (c.type !== "remove_piece") continue;
+    removeClip(draft, c.clipId);
+  }
+
+  const hasStructuralChange = 
+    byType("trim_piece").length > 0 || 
+    byType("remove_piece").length > 0 || 
+    byType("move_piece").length > 0;
+
+  if (hasStructuralChange) {
+    rippleTimeline(before, draft);
+  }
+
+  if (overlaysToRemove.size > 0) {
+    draft.overlays = draft.overlays.filter((o) => !overlaysToRemove.has(o.id));
+  }
+
+  for (const c of byType("set_text")) {
+    if (c.type !== "set_text") continue;
+    const overlay = draft.overlays.find((o) => o.id === c.overlayId);
+    if (overlay && overlay.kind === "text") {
+      (overlay as TextOverlay).text = c.words;
+    }
+  }
+
+  for (const c of byType("fix_caption")) {
+    if (c.type !== "fix_caption") continue;
+    const cue = draft.cues.find((cu) => cu.id === c.cueId);
+    if (!cue) continue;
+    const fromLower = c.from.toLowerCase();
+    const idx = cue.text.toLowerCase().indexOf(fromLower);
+    if (idx === -1) continue;
+    const newText = cue.text.slice(0, idx) + c.to + cue.text.slice(idx + c.from.length);
+    cue.text = newText;
+    if (cue.words) {
+      const newWords = newText.split(/\s+/).filter((w) => w.length > 0);
+      if (newWords.length === cue.words.length) {
+        cue.words = cue.words.map((w, i) => ({ ...w, text: newWords[i] }));
+      } else {
+        delete cue.words;
+      }
+    }
+  }
+
+  for (const c of byType("music_volume")) {
+    if (c.type !== "music_volume") continue;
+    if (draft.music) {
+      draft.music.volume = c.percent / 100;
+    }
+  }
+}

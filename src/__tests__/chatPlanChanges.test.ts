@@ -1,0 +1,347 @@
+import { describe, it, expect } from "vitest";
+import { planChanges, videoPrint } from "@/lib/chat/planChanges";
+import { createProject, createClip, createTextOverlay } from "@/lib/models/project";
+import type { VideoProject, Clip, CaptionCue, MusicTrack } from "@/lib/models/project";
+
+function makeClip(name: string, inPoint: number, outPoint: number, speed = 1): Clip {
+  const c = createClip({
+    assetId: `asset-${name}`,
+    name,
+    duration: outPoint,
+    width: 1080,
+    height: 1920,
+    hasAudio: true,
+  });
+  c.inPoint = inPoint;
+  c.outPoint = outPoint;
+  c.speed = speed;
+  return c;
+}
+
+function makeProject(overrides: Partial<VideoProject> = {}): VideoProject {
+  const clips = [
+    makeClip("moment-1", 0, 8),
+    makeClip("moment-2", 0, 5),
+    makeClip("moment-3", 0, 6),
+    makeClip("moment-4", 0, 4),
+  ];
+  const cues: CaptionCue[] = [
+    { id: "c1", start: 1.0, end: 2.0, text: "Hello guys." },
+    { id: "c2", start: 5.6, end: 6.5, text: "That was funny guys." },
+    { id: "c3", start: 20.0, end: 21.0, text: "Another line." },
+  ];
+  const overlay = createTextOverlay("title", 0, 5);
+  overlay.text = "Old Title";
+  const music: MusicTrack = {
+    assetId: "music-1",
+    name: "Song",
+    duration: 30,
+    volume: 0.4,
+    fadeIn: 0,
+    fadeOut: 0,
+    startOffset: 0,
+    loop: false,
+  };
+  return createProject({
+    clips,
+    cues,
+    overlays: [overlay],
+    music,
+    ...overrides,
+  });
+}
+
+describe("planChanges", () => {
+  it("accepts remove_piece", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "remove_piece", piece: 1 }]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("remove_piece");
+    expect(plan.changes[0].summary).toBe('Remove piece 1 "moment-1" (8.0 s) and its words on screen: "Old Title"');
+    expect(plan.refused).toHaveLength(0);
+  });
+
+  it("refuses remove_piece for invalid piece number", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "remove_piece", piece: 99 }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+  });
+
+  it("refuses removing the same piece twice", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [
+      { type: "remove_piece", piece: 1 },
+      { type: "remove_piece", piece: 1 },
+    ]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.refused).toHaveLength(1);
+  });
+
+  it("refuses removing every piece", () => {
+    const p = makeProject({ clips: [makeClip("a", 0, 1)] });
+    const plan = planChanges(p, [{ type: "remove_piece", piece: 1 }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+  });
+
+  it("accepts move_piece", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "move_piece", piece: 4, to: 2 }]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("move_piece");
+    expect(plan.changes[0].summary).toBe('Move "moment-4" from place 4 to place 2');
+    expect(plan.refused).toHaveLength(0);
+  });
+
+  it("refuses move_piece with out of range to", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "move_piece", piece: 1, to: 99 }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+  });
+
+  it("refuses move_piece when to equals piece", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "move_piece", piece: 2, to: 2 }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+  });
+
+  it("refuses move_piece when piece is being removed", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [
+      { type: "remove_piece", piece: 1 },
+      { type: "move_piece", piece: 1, to: 2 },
+    ]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.refused).toHaveLength(1);
+  });
+
+  it("accepts trim_piece start only", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "trim_piece", piece: 1, start: 0.5 }]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("trim_piece");
+    expect(plan.changes[0].summary).toBe('Shorten "moment-1": 0.5 s off the start');
+    expect(plan.refused).toHaveLength(0);
+  });
+
+  it("accepts trim_piece end only", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "trim_piece", piece: 1, end: 1.0 }]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].summary).toBe('Shorten "moment-1": 1.0 s off the end');
+  });
+
+  it("accepts trim_piece both", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "trim_piece", piece: 1, start: 0.5, end: 1.0 }]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].summary).toBe('Shorten "moment-1": 0.5 s off the start and 1.0 s off the end');
+  });
+
+  it("refuses trim_piece with negative values", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "trim_piece", piece: 1, start: -1 }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+  });
+
+  it("refuses trim_piece with both zero", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "trim_piece", piece: 1, start: 0, end: 0 }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+  });
+
+  it("refuses trim_piece leaving less than 0.5s", () => {
+    const p = makeProject({ clips: [makeClip("short", 0, 1)] });
+    const plan = planChanges(p, [{ type: "trim_piece", piece: 1, start: 0.6 }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+  });
+
+  it("refuses second trim of same piece", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [
+      { type: "trim_piece", piece: 1, start: 0.5 },
+      { type: "trim_piece", piece: 1, end: 0.5 },
+    ]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.refused).toHaveLength(1);
+  });
+
+  it("accepts set_text", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "set_text", text: "T1", words: "New Title" }]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("set_text");
+    expect(plan.changes[0].summary).toBe('Words on screen: "Old Title" becomes "New Title"');
+    expect(plan.refused).toHaveLength(0);
+  });
+
+  it("refuses set_text with unknown reference", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "set_text", text: "T99", words: "Hi" }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+  });
+
+  it("refuses set_text with empty words", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "set_text", text: "T1", words: "   " }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+  });
+
+  it("refuses set_text with unclean words", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "set_text", text: "T1", words: "fuck" }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+  });
+
+  it("accepts music_volume", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "music_volume", percent: 20 }]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("music_volume");
+    expect(plan.changes[0].summary).toBe("Music volume 40% to 20%");
+    expect(plan.refused).toHaveLength(0);
+  });
+
+  it("refuses music_volume when no music", () => {
+    const p = makeProject({ music: null });
+    const plan = planChanges(p, [{ type: "music_volume", percent: 20 }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+  });
+
+  it("refuses music_volume out of range", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "music_volume", percent: 150 }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+  });
+
+  it("accepts fix_caption", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "fix_caption", at: "0:05.6", from: "guys.", to: "folks." }]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("fix_caption");
+    expect(plan.changes[0].summary).toBe('Caption at 0:05.6: "guys." becomes "folks."');
+    expect(plan.refused).toHaveLength(0);
+  });
+
+  it("refuses fix_caption with bad time", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "fix_caption", at: "bad", from: "guys.", to: "folks." }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+  });
+
+  it("refuses fix_caption with no match", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "fix_caption", at: "0:05.6", from: "xyz", to: "abc" }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+  });
+
+  it("refuses fix_caption with empty to", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "fix_caption", at: "0:05.6", from: "guys.", to: "" }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+  });
+
+  it("refuses fix_caption when from is clean but to is not", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "fix_caption", at: "0:05.6", from: "guys.", to: "fuck" }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+  });
+
+  it("refuses fix_caption with empty from", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "fix_caption", at: "0:05.6", from: "", to: "folks" }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+  });
+
+  it("refuses fix_caption with whitespace-only from", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "fix_caption", at: "0:05.6", from: "   ", to: "folks" }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+  });
+
+  it("refuses unknown type", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "unknown" }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toBe("It suggested something that is not possible here yet.");
+  });
+
+  it("only processes first 20 entries", () => {
+    const p = makeProject();
+    const raw = Array.from({ length: 25 }, () => ({ type: "remove_piece", piece: 1 }));
+    const plan = planChanges(p, raw);
+    // First one succeeds, rest are refused (same piece removed twice)
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.refused).toHaveLength(19); // 20 entries processed, 1 accepted, 19 refused
+  });
+
+  it("sequential fix_caption: second entry matched against simulated text, refused if no match", () => {
+    const p = makeProject();
+    // Caption c1: "Hello guys."
+    // Entry 1: Hello -> Hi  => simulated text becomes "Hi guys."
+    // Entry 2: Hello -> Hey => "Hello" not in "Hi guys." => refused
+    const plan = planChanges(p, [
+      { type: "fix_caption", at: "0:01.0", from: "Hello", to: "Hi" },
+      { type: "fix_caption", at: "0:01.0", from: "Hello", to: "Hey" },
+    ]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toBe("No matching caption found.");
+  });
+
+  it("sequential fix_caption: different from values both match", () => {
+    const p = makeProject();
+    // Caption c1: "Hello guys."
+    // Entry 1: Hello -> Hi  => simulated text becomes "Hi guys."
+    // Entry 2: World -> Earth => "World" not in any caption => refused
+    // Actually let's use a caption that has both words. Let me adjust.
+    // Use cue c2: "That was funny guys." at 5.6
+    // Entry 1: That -> This => simulated "This was funny guys."
+    // Entry 2: funny -> hilarious => "funny" still in simulated text => accepted
+    const plan = planChanges(p, [
+      { type: "fix_caption", at: "0:05.6", from: "That", to: "This" },
+      { type: "fix_caption", at: "0:05.6", from: "funny", to: "hilarious" },
+    ]);
+    expect(plan.changes).toHaveLength(2);
+    expect(plan.refused).toHaveLength(0);
+  });
+});
+
+describe("videoPrint", () => {
+  it("is unchanged by updatedAt", () => {
+    const p = makeProject();
+    const before = videoPrint(p);
+    const p2 = { ...p, updatedAt: p.updatedAt + 10000 };
+    const after = videoPrint(p2);
+    expect(before).toBe(after);
+  });
+
+  it("changes when a caption is edited", () => {
+    const p = makeProject();
+    const before = videoPrint(p);
+    const p2 = {
+      ...p,
+      cues: p.cues.map((c) => (c.id === "c1" ? { ...c, text: "Changed" } : c)),
+    };
+    const after = videoPrint(p2);
+    expect(before).not.toBe(after);
+  });
+});

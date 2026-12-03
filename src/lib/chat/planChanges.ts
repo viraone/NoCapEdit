@@ -1,0 +1,262 @@
+import type { VideoProject } from "@/lib/models/project";
+import { screenTexts } from "@/lib/chat/reelFacts";
+import { isCleanTitle } from "@/lib/recap/clipTitles";
+import type { Plan, PlannedChange } from "@/lib/chat/changeTypes";
+import { overlaysInside } from "@/lib/chat/applyChanges";
+
+const MAX_ENTRIES = 20;
+
+function pieceLen(clip: { inPoint: number; outPoint: number; speed: number }): number {
+  return (clip.outPoint - clip.inPoint) / clip.speed;
+}
+
+function fmtSec(n: number): string {
+  return n.toFixed(1);
+}
+
+function parseTime(s: string): number | null {
+  const m = /^(\d+):(\d{1,2})(?:\.(\d+))?$/.exec(s);
+  if (!m) return null;
+  const min = parseInt(m[1], 10);
+  const sec = parseInt(m[2], 10);
+  const frac = m[3] ? parseFloat("0." + m[3]) : 0;
+  return min * 60 + sec + frac;
+}
+
+export function planChanges(project: VideoProject, raw: unknown[]): Plan {
+  const changes: PlannedChange[] = [];
+  const refused: string[] = [];
+  const removedIds = new Set<string>();
+  const trimmedIds = new Set<string>();
+  const simulatedCueTexts = new Map<string, string>();
+  const entries = raw.slice(0, MAX_ENTRIES);
+
+  for (const entry of entries) {
+    if (!entry || typeof entry !== "object") {
+      refused.push("It suggested something that is not possible here yet.");
+      continue;
+    }
+    const e = entry as Record<string, unknown>;
+    const type = e.type;
+
+    if (type === "remove_piece") {
+      const piece = e.piece;
+      if (typeof piece !== "number" || !Number.isInteger(piece) || piece < 1 || piece > project.clips.length) {
+        refused.push("No such piece.");
+        continue;
+      }
+      const clip = project.clips[piece - 1];
+      if (removedIds.has(clip.id)) {
+        refused.push("That piece is already being removed.");
+        continue;
+      }
+      if (removedIds.size + 1 >= project.clips.length) {
+        refused.push("That would remove every piece.");
+        continue;
+      }
+      removedIds.add(clip.id);
+      const len = pieceLen(clip);
+      const inside = overlaysInside(project, clip.id);
+      const textWords = inside
+        .filter((o) => o.kind === "text" && o.text.trim().length > 0)
+        .map((o) => `"${o.text.replace(/\n/g, " ")}"`);
+      
+      let summary = `Remove piece ${piece} "${clip.name}" (${fmtSec(len)} s)`;
+      if (textWords.length > 0) {
+        summary += ` and its words on screen: ${textWords.join(", ")}`;
+      }
+
+      changes.push({
+        type: "remove_piece",
+        summary,
+        clipId: clip.id,
+      });
+    } else if (type === "move_piece") {
+      const piece = e.piece;
+      const to = e.to;
+      if (typeof piece !== "number" || !Number.isInteger(piece) || piece < 1 || piece > project.clips.length) {
+        refused.push("Piece number out of range.");
+        continue;
+      }
+      if (typeof to !== "number" || !Number.isInteger(to) || to < 1 || to > project.clips.length) {
+        refused.push("Target place out of range.");
+        continue;
+      }
+      if (to === piece) {
+        refused.push("The piece is already there.");
+        continue;
+      }
+      const clip = project.clips[piece - 1];
+      if (removedIds.has(clip.id)) {
+        refused.push("That piece is being removed.");
+        continue;
+      }
+      changes.push({
+        type: "move_piece",
+        summary: `Move "${clip.name}" from place ${piece} to place ${to}`,
+        clipId: clip.id,
+        to,
+      });
+    } else if (type === "trim_piece") {
+      const piece = e.piece;
+      if (typeof piece !== "number" || !Number.isInteger(piece) || piece < 1 || piece > project.clips.length) {
+        refused.push("No such piece.");
+        continue;
+      }
+      const clip = project.clips[piece - 1];
+      if (trimmedIds.has(clip.id)) {
+        refused.push("That piece is already being trimmed.");
+        continue;
+      }
+      const start = e.start === undefined ? 0 : e.start;
+      const end = e.end === undefined ? 0 : e.end;
+      if (typeof start !== "number" || typeof end !== "number" || start < 0 || end < 0) {
+        refused.push("Trim amounts must be non-negative numbers.");
+        continue;
+      }
+      if (start === 0 && end === 0) {
+        refused.push("Nothing to trim.");
+        continue;
+      }
+      const len = pieceLen(clip);
+      if (len - start - end < 0.5) {
+        refused.push("Too little of the piece would remain.");
+        continue;
+      }
+      trimmedIds.add(clip.id);
+      const parts: string[] = [];
+      if (start > 0) parts.push(`${fmtSec(start)} s off the start`);
+      if (end > 0) parts.push(`${fmtSec(end)} s off the end`);
+      changes.push({
+        type: "trim_piece",
+        summary: `Shorten "${clip.name}": ${parts.join(" and ")}`,
+        clipId: clip.id,
+        start,
+        end,
+      });
+    } else if (type === "set_text") {
+      const textRef = e.text;
+      const words = e.words;
+      if (typeof textRef !== "string" || !/^T\d+$/.test(textRef)) {
+        refused.push("Unknown text reference.");
+        continue;
+      }
+      const idx = parseInt(textRef.slice(1), 10) - 1;
+      const texts = screenTexts(project);
+      if (idx < 0 || idx >= texts.length) {
+        refused.push("Unknown text reference.");
+        continue;
+      }
+      if (typeof words !== "string") {
+        refused.push("Words must be a string.");
+        continue;
+      }
+      const trimmed = words.trim();
+      if (trimmed.length === 0 || trimmed.length > 120) {
+        refused.push("Words are empty or too long.");
+        continue;
+      }
+      if (!isCleanTitle(trimmed)) {
+        refused.push("Words are not clean.");
+        continue;
+      }
+      const overlay = texts[idx];
+      changes.push({
+        type: "set_text",
+        summary: `Words on screen: "${overlay.text}" becomes "${trimmed}"`,
+        overlayId: overlay.id,
+        words: trimmed,
+      });
+    } else if (type === "music_volume") {
+      const percent = e.percent;
+      if (!project.music) {
+        refused.push("No music.");
+        continue;
+      }
+      if (typeof percent !== "number" || percent < 0 || percent > 100) {
+        refused.push("Volume must be a number from 0 to 100.");
+        continue;
+      }
+      const current = Math.round(project.music.volume * 100);
+      changes.push({
+        type: "music_volume",
+        summary: `Music volume ${current}% to ${percent}%`,
+        percent,
+      });
+    } else if (type === "fix_caption") {
+      const at = e.at;
+      const from = e.from;
+      const to = e.to;
+      if (typeof at !== "string" || typeof from !== "string" || typeof to !== "string") {
+        refused.push("Bad caption fields.");
+        continue;
+      }
+      const atSec = parseTime(at);
+      if (atSec === null) {
+        refused.push("Bad time format.");
+        continue;
+      }
+      const trimmedTo = to.trim();
+      if (trimmedTo.length === 0 || trimmedTo.length > 120) {
+        refused.push("Replacement text is empty or too long.");
+        continue;
+      }
+      if (isCleanTitle(from) && !isCleanTitle(trimmedTo)) {
+        refused.push("Replacement text is not clean.");
+        continue;
+      }
+      if (from.trim().length === 0) {
+        refused.push("Search text is empty.");
+        continue;
+      }
+      const fromLower = from.toLowerCase();
+      const candidates = project.cues.filter((c) => {
+        const simulatedText = simulatedCueTexts.get(c.id) ?? c.text;
+        return simulatedText.toLowerCase().includes(fromLower);
+      });
+      if (candidates.length === 0) {
+        refused.push("No matching caption found.");
+        continue;
+      }
+      let best = candidates[0];
+      let bestDist = Math.abs(best.start - atSec);
+      for (let i = 1; i < candidates.length; i++) {
+        const d = Math.abs(candidates[i].start - atSec);
+        if (d < bestDist) {
+          best = candidates[i];
+          bestDist = d;
+        }
+      }
+      if (bestDist > 15) {
+        refused.push("No matching caption near that time.");
+        continue;
+      }
+      const currentText = simulatedCueTexts.get(best.id) ?? best.text;
+      const idx = currentText.toLowerCase().indexOf(fromLower);
+      if (idx !== -1) {
+        const newText = currentText.slice(0, idx) + trimmedTo + currentText.slice(idx + from.length);
+        simulatedCueTexts.set(best.id, newText);
+      }
+      changes.push({
+        type: "fix_caption",
+        summary: `Caption at ${at}: "${from}" becomes "${trimmedTo}"`,
+        cueId: best.id,
+        from,
+        to: trimmedTo,
+      });
+    } else {
+      refused.push("It suggested something that is not possible here yet.");
+    }
+  }
+
+  return { changes, refused };
+}
+
+export function videoPrint(project: VideoProject): string {
+  return JSON.stringify({
+    clips: project.clips.map((c) => [c.id, c.inPoint, c.outPoint, c.speed]),
+    overlays: project.overlays.map((o) => [o.id, "text" in o ? o.text : "", o.start, o.end]),
+    cues: project.cues.map((c) => [c.id, c.text, c.start, c.end]),
+    music: project.music ? [project.music.assetId, project.music.volume] : null,
+  });
+}
