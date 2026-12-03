@@ -320,7 +320,7 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
     }
   };
 
-  const takeProject = async () => {
+  const takeProject = async (prefill?: ScheduleWanted) => {
     const api = scheduleBridge();
     if (!api || busy) return;
     const controller = new AbortController();
@@ -331,7 +331,7 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
     try {
       const { video, name } = await projectVideo(setMaking, controller.signal);
       const draft = await uploadForSchedule(api, video, name, controller.signal);
-      openForm(draft, null);
+      openForm(draft, null, prefill);
       draftProjectRef.current = projectRef;
       setBakedSong(bakedMusicName(useEditor.getState().project, true));
     } catch (e) {
@@ -341,6 +341,18 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
       setBusy(null);
     }
   };
+
+  const takeProjectRef = useRef(takeProject);
+  useEffect(() => {
+    takeProjectRef.current = takeProject;
+  });
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const wanted = useScheduleWindow.getState().takeFill();
+      if (wanted) void takeProjectRef.current(wanted);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   const run = async (what: string, fn: () => Promise<ScheduleResult>) => {
     setBusy(what);

@@ -78,6 +78,16 @@ describe("chatMessages", () => {
     expect(msgs[0].content).toContain("presses Apply");
   });
 
+  it("includes the schedule rules", () => {
+    const msgs = chatMessages({ facts: "facts", turns: [{ role: "you", text: "hi" }] });
+    expect(msgs[0].content).toContain("```schedule");
+  });
+
+  it("includes the Now line", () => {
+    const msgs = chatMessages({ facts: "facts", turns: [{ role: "you", text: "hi" }] }, new Date(2026, 11, 3, 0, 45));
+    expect(msgs[0].content).toContain("Now: Thursday 2026-12-03 00:45");
+  });
+
   it("maps you to user and ai to assistant", () => {
     const msgs = chatMessages({
       facts: "facts",

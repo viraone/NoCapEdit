@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import { useReelChat, type ChatMessage } from "@/lib/chat/chatStore";
 import { ChangeCard } from "@/components/chat/ChangeCard";
+import { ScheduleCard } from "@/components/chat/ScheduleCard";
+import { scheduleBridge } from "@/lib/schedule/scheduleBridge";
 
 const SUGGESTIONS = ["Is the opening strong?", "What should I cut?", "How can I make it better?"];
 const WRITE_BUTTONS = [
@@ -109,6 +111,16 @@ export function ReelChatPanel() {
                   {s}
                 </button>
               ))}
+              {scheduleBridge() && (
+                <button
+                  type="button"
+                  onClick={() => void doSend("Schedule it for tomorrow at 10 AM")}
+                  disabled={busy}
+                  className="rounded-full bg-sys-gray4 px-2.5 py-1 text-[12px] text-label-1 hover:bg-sys-gray3 disabled:opacity-50"
+                >
+                  Schedule it for tomorrow at 10 AM
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -123,6 +135,7 @@ export function ReelChatPanel() {
                 {m.text}
               </p>
               <ChangeCard projectId={project.id} message={m} />
+              <ScheduleCard projectId={project.id} message={m} />
               <div className="flex items-center gap-2">
                 <button
                   type="button"

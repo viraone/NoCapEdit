@@ -4,6 +4,7 @@ import { askChat } from "@/lib/chat/chatBridge";
 import type { VideoProject } from "@/lib/models/project";
 import { reelFacts } from "@/lib/chat/reelFacts";
 import { splitReply } from "@/lib/chat/splitReply";
+import { splitSchedule } from "@/lib/chat/splitSchedule";
 import { planChanges, videoPrint } from "@/lib/chat/planChanges";
 import type { PlannedChange } from "@/lib/chat/changeTypes";
 
@@ -18,6 +19,7 @@ export interface ChatMessage extends ChatTurn {
   id: number;
   by?: "Mac Studio" | "DeepSeek";
   proposal?: Proposal;
+  schedule?: { raw: Record<string, unknown> };
 }
 
 interface ReelChatState {
@@ -70,6 +72,9 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
       if (m.role === "ai" && m.proposal && m.proposal.changes.length > 0) {
         t += `\n(Suggested changes: ${m.proposal.changes.map((c) => c.summary).join("; ")})`;
       }
+      if (m.role === "ai" && m.schedule) {
+        t += `\n(Prepared the Schedule form: ${JSON.stringify(m.schedule.raw)}. Nothing is scheduled yet.)`;
+      }
       return { role: m.role, text: t.slice(0, 8000) };
     });
 
@@ -83,12 +88,21 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
       } else if (broken) {
         proposal = { changes: [], refused: ["Its suggested change could not be read. Ask again."], basis: videoPrint(project) };
       }
+      const { text: schedText, raw: schedRaw, broken: schedBroken } = splitSchedule(replyText);
+      let finalText = schedText;
+      if (schedBroken) {
+        finalText += (finalText ? " " : "") + "(The scheduling details could not be read. Ask again.)";
+      }
+      if (!finalText) {
+        finalText = schedRaw ? "Here is what I prepared for the Schedule form." : "Here is what I suggest:";
+      }
       const aiMsg: ChatMessage = {
         id: nextId++,
         role: "ai",
-        text: replyText || "Here is what I suggest:",
+        text: finalText,
         by: answer.by,
         proposal,
+        schedule: schedRaw ? { raw: schedRaw } : undefined,
       };
       set((s) => ({
         threads: { ...s.threads, [projectId]: [...(s.threads[projectId] ?? []), aiMsg] },
