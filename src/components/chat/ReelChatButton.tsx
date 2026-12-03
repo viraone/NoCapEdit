@@ -56,8 +56,14 @@ export function ReelChatButton() {
         </button>,
         slot,
       )}
-      {website && <AiKeyDialog onSaved={() => setOpen(true)} />}
-      {website && <PictureQuestion />}
+      {website &&
+        createPortal(
+          <>
+            <AiKeyDialog onSaved={() => setOpen(true)} />
+            <PictureQuestion />
+          </>,
+          document.body,
+        )}
     </>
   );
 }

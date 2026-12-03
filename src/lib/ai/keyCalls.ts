@@ -47,7 +47,8 @@ export async function sendWire(company: CompanyId, key: string, wire: WireReques
   } catch (err) {
     const en = (err as { name?: string })?.name
     if (en === "TimeoutError" || en === "AbortError") throw new Error(`${name} took too long to answer.`)
-    throw new Error(`${name} could not be reached. Check your connection.`)
+    const hint = company === "openai" ? " A wrong key can look like this too: OpenAI hides the reason from websites." : ""
+    throw new Error(`${name} could not be reached. Check your connection.${hint}`)
   }
   let data: unknown = null
   let parsed = false
