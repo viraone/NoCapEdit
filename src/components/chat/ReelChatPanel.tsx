@@ -114,7 +114,7 @@ export function ReelChatPanel() {
                   type="button"
                   onClick={() => void doSend(s)}
                   disabled={busy}
-                  className="rounded-full bg-sys-gray4 px-2.5 py-1 text-[12px] text-label-1 hover:bg-sys-gray3 disabled:opacity-50"
+                  className="rounded-full border border-coach-edge bg-coach-raise px-3 py-1 text-[12px] text-white hover:bg-coach-edge disabled:opacity-50"
                 >
                   {s}
                 </button>
@@ -124,7 +124,7 @@ export function ReelChatPanel() {
                   type="button"
                   onClick={() => void doSend("Schedule it for tomorrow at 10 AM")}
                   disabled={busy}
-                  className="rounded-full bg-sys-gray4 px-2.5 py-1 text-[12px] text-label-1 hover:bg-sys-gray3 disabled:opacity-50"
+                  className="rounded-full border border-coach-edge bg-coach-raise px-3 py-1 text-[12px] text-white hover:bg-coach-edge disabled:opacity-50"
                 >
                   Schedule it for tomorrow at 10 AM
                 </button>

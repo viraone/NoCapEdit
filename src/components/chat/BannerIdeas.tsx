@@ -65,79 +65,77 @@ export function BannerIdeas() {
   };
 
   return (
-    <div className="mt-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2" data-banner-ideas>
-      <p className="text-[12px] font-semibold text-white">Banner ideas</p>
-      <div className="mt-1 flex gap-1">
-        <button
-          type="button"
-          data-banner-whole="false"
-          aria-pressed={!whole}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => setWhole(false)}
-          className={
-            "rounded px-2 py-0.5 text-[11px] font-medium " +
-            (!whole ? "bg-sys-blue text-white" : "bg-sys-gray4 text-label-1")
-          }
-        >
-          First 5 seconds
-        </button>
-        <button
-          type="button"
-          data-banner-whole="true"
-          aria-pressed={whole}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => setWhole(true)}
-          className={
-            "rounded px-2 py-0.5 text-[11px] font-medium " +
-            (whole ? "bg-sys-blue text-white" : "bg-sys-gray4 text-label-1")
-          }
-        >
-          Whole video
-        </button>
+    <div className="mt-2 rounded-xl border border-coach-line bg-coach-card p-3" data-banner-ideas>
+      <div className="flex items-center justify-between">
+        <p className="text-[13px] text-white">Banner ideas</p>
+        <div className="flex gap-1">
+          <button
+            type="button"
+            data-banner-whole="false"
+            aria-pressed={!whole}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setWhole(false)}
+            className={
+              "rounded-lg px-2.5 py-1 text-[12px] " +
+              (!whole ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
+            }
+          >
+            First 5 seconds
+          </button>
+          <button
+            type="button"
+            data-banner-whole="true"
+            aria-pressed={whole}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setWhole(true)}
+            className={
+              "rounded-lg px-2.5 py-1 text-[12px] " +
+              (whole ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
+            }
+          >
+            Whole video
+          </button>
+        </div>
       </div>
-      <div className="mt-2 space-y-2">
+      <div className="mt-2 grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))" }}>
         {ideas.map((idea) => {
           const isOn = current !== null && current.text === idea.text && current.whole === whole;
           return (
-            <div key={idea.text} data-banner-idea className="flex gap-2">
-              <div className="shrink-0">
-                {previews[idea.text] ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    data-banner-preview
-                    src={previews[idea.text]}
-                    alt=""
-                    className="h-[110px] w-auto rounded object-cover"
-                  />
+            <div key={idea.text} data-banner-idea className="flex flex-col items-center text-center rounded-[10px] bg-coach-raise p-2">
+              {previews[idea.text] ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  data-banner-preview
+                  src={previews[idea.text]}
+                  alt=""
+                  className="h-[110px] w-auto rounded-md object-cover"
+                />
+              ) : (
+                <div className="h-[110px] w-[62px] rounded-md bg-coach-raise" />
+              )}
+              <p className="mt-2 text-[12px] text-white">{idea.text}</p>
+              <p className="mt-1 flex-1 text-[11px] text-coach-mute">{idea.why}</p>
+              <div className="mt-2 w-full">
+                {isOn ? (
+                  <button
+                    type="button"
+                    disabled
+                    onMouseDown={(e) => e.preventDefault()}
+                    className="w-full rounded-lg py-1.5 text-[12px] bg-coach-bg border border-coach-edge text-coach-good"
+                  >
+                    On the video
+                  </button>
                 ) : (
-                  <div className="h-[110px] w-[62px] rounded bg-sys-gray4" />
+                  <button
+                    type="button"
+                    data-banner-apply
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => apply(idea.text)}
+                    className="w-full rounded-lg py-1.5 text-[12px] bg-coach-blue text-white"
+                  >
+                    Apply
+                  </button>
                 )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[12px] font-bold text-white">{idea.text}</p>
-                <p className="text-[11px] text-label-3">{idea.why}</p>
-                <div className="mt-1">
-                  {isOn ? (
-                    <button
-                      type="button"
-                      disabled
-                      onMouseDown={(e) => e.preventDefault()}
-                      className="rounded bg-sys-gray4 px-2 py-1 text-[12px] font-medium text-label-3"
-                    >
-                      On the video
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      data-banner-apply
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => apply(idea.text)}
-                      className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90"
-                    >
-                      Apply
-                    </button>
-                  )}
-                </div>
               </div>
             </div>
           );
@@ -145,7 +143,7 @@ export function BannerIdeas() {
       </div>
       {error && <p className="mt-1 text-[11px] text-sys-red">{error}</p>}
       {current && (
-        <p className="mt-1 text-[10px] text-label-3">
+        <p className="mt-1 text-[11px] text-coach-mute">
           Added at the top, clear of Instagram&apos;s buttons. Undo is under the video.
         </p>
       )}
