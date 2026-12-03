@@ -25,10 +25,30 @@ export function ReelChatPanel() {
   const [draft, setDraft] = useState("");
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
   }, [thread.length, busy]);
+
+  useEffect(() => {
+    let lastN = useReelChat.getState().prefill?.n ?? 0;
+    const unsub = useReelChat.subscribe((state) => {
+      const p = state.prefill;
+      if (p && p.n !== lastN) {
+        lastN = p.n;
+        setDraft(p.text);
+        requestAnimationFrame(() => {
+          const el = textareaRef.current;
+          if (!el) return;
+          el.focus();
+          const end = el.value.length;
+          el.setSelectionRange(end, end);
+        });
+      }
+    });
+    return unsub;
+  }, []);
 
   if (!project) return null;
 
@@ -146,6 +166,7 @@ export function ReelChatPanel() {
         </div>
         <div className="flex items-end gap-2">
           <textarea
+            ref={textareaRef}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {

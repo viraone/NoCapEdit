@@ -25,7 +25,9 @@ interface ReelChatState {
   threads: Record<string, ChatMessage[]>;
   busy: Record<string, boolean>;
   error: Record<string, string>;
+  prefill: { text: string; n: number } | null;
   setOpen: (open: boolean) => void;
+  askAbout: (text: string) => void;
   send: (projectId: string, text: string, project: VideoProject) => Promise<void>;
   markApplied: (projectId: string, messageId: number, after: string) => void;
   clear: (projectId: string) => void;
@@ -38,9 +40,14 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
   threads: {},
   busy: {},
   error: {},
+  prefill: null,
 
   setOpen(open: boolean) {
     set({ open });
+  },
+
+  askAbout(text: string) {
+    set((s) => ({ prefill: { text, n: (s.prefill?.n ?? 0) + 1 } }));
   },
 
   async send(projectId: string, text: string, project: VideoProject): Promise<void> {

@@ -4,6 +4,7 @@ import type { VideoProject } from "@/lib/models/project";
 import { soundSpans, captionSpans, wordSpans, musicSpans, type TimelinePiece } from "@/lib/chat/timelineModel";
 import { fmtTime } from "@/lib/chat/reelFacts";
 import { AudioWaveform } from "@/components/timeline/AudioWaveform";
+import type { TimelineMarks } from "@/lib/chat/timelineMarks";
 
 export const LANE_ROWS = [
   { name: "Sound", height: 34 },
@@ -17,9 +18,10 @@ interface Props {
   pieces: TimelinePiece[];
   duration: number;
   contentWidth: number;
+  marks: TimelineMarks;
 }
 
-function ChatTimelineLanesImpl({ project, pieces, duration, contentWidth }: Props) {
+function ChatTimelineLanesImpl({ project, pieces, duration, contentWidth, marks }: Props) {
   const sounds = useMemo(() => soundSpans(pieces), [pieces]);
   const captions = useMemo(() => captionSpans(project), [project]);
   const words = useMemo(() => wordSpans(project), [project]);
@@ -78,11 +80,13 @@ function ChatTimelineLanesImpl({ project, pieces, duration, contentWidth }: Prop
             const width = ((c.end - c.start) / duration) * contentWidth;
             const w = Math.max(2, width - 1);
             const title = `${c.text} (${fmtTime(c.start)})`;
+            const marked = marks.cues.includes(c.id);
             return (
               <div
                 key={c.id}
                 data-chat-caption={c.id}
-                className="absolute top-0 overflow-hidden rounded bg-sys-gray3"
+                data-chat-mark={marked ? "change" : undefined}
+                className={`absolute top-0 overflow-hidden rounded bg-sys-gray3 ${marked ? "outline outline-1 outline-dashed outline-amber-500" : ""}`}
                 style={{ left, width: w, height: LANE_ROWS[1].height, opacity: captionsVisible ? 1 : 0.4 }}
                 title={title}
               >
@@ -106,11 +110,13 @@ function ChatTimelineLanesImpl({ project, pieces, duration, contentWidth }: Prop
             const left = (w.start / duration) * contentWidth;
             const width = ((w.end - w.start) / duration) * contentWidth;
             const title = `${w.words} (${fmtTime(w.start)})`;
+            const marked = marks.texts.includes(w.id);
             return (
               <div
                 key={w.id}
                 data-chat-words={w.id}
-                className="absolute top-0 overflow-hidden rounded bg-amber-500/30"
+                data-chat-mark={marked ? "change" : undefined}
+                className={`absolute top-0 overflow-hidden rounded bg-amber-500/30 ${marked ? "outline outline-1 outline-dashed outline-amber-500" : ""}`}
                 style={{ left, width: Math.max(0, width), height: LANE_ROWS[2].height }}
                 title={title}
               >
@@ -130,31 +136,40 @@ function ChatTimelineLanesImpl({ project, pieces, duration, contentWidth }: Prop
         {!music || music.spans.length === 0 ? (
           <span className="absolute left-1 top-1/2 -translate-y-1/2 text-[10px] text-label-3">No music</span>
         ) : (
-          music.spans.map((span, i) => {
-            const left = (span.start / duration) * contentWidth;
-            const width = ((span.end - span.start) / duration) * contentWidth;
-            return (
-              <div
-                key={i}
-                data-chat-music={music.assetId}
-                className="absolute top-0 overflow-hidden rounded bg-green-500/30"
-                style={{ left, width: Math.max(0, width), height: LANE_ROWS[3].height, opacity: musicMuted ? 0.4 : 1 }}
-              >
-                <AudioWaveform
-                  assetId={music.assetId}
-                  inPoint={span.from}
-                  outPoint={span.to}
-                  width={width}
-                  height={22}
-                />
-                {i === 0 && width >= 24 && (
-                  <span className="absolute top-0 left-0 truncate px-1 text-[9px] leading-[26px] text-green-200">
-                    {music.name}
-                  </span>
-                )}
-              </div>
-            );
-          })
+          <>
+            {music.spans.map((span, i) => {
+              const left = (span.start / duration) * contentWidth;
+              const width = ((span.end - span.start) / duration) * contentWidth;
+              const marked = marks.music !== null;
+              return (
+                <div
+                  key={i}
+                  data-chat-music={music.assetId}
+                  data-chat-mark={marked ? "music" : undefined}
+                  className={`absolute top-0 overflow-hidden rounded bg-green-500/30 ${marked ? "outline outline-1 outline-dashed outline-amber-500" : ""}`}
+                  style={{ left, width: Math.max(0, width), height: LANE_ROWS[3].height, opacity: musicMuted ? 0.4 : 1 }}
+                >
+                  <AudioWaveform
+                    assetId={music.assetId}
+                    inPoint={span.from}
+                    outPoint={span.to}
+                    width={width}
+                    height={22}
+                  />
+                  {i === 0 && width >= 24 && (
+                    <span className="absolute top-0 left-0 truncate px-1 text-[9px] leading-[26px] text-green-200">
+                      {music.name}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+            {marks.music !== null && (
+              <span className="absolute left-28 top-1/2 -translate-y-1/2 truncate rounded-full bg-black/70 px-1.5 py-0.5 text-[9px] text-amber-400">
+                {marks.music}
+              </span>
+            )}
+          </>
         )}
       </div>
     </div>
