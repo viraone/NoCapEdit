@@ -1,0 +1,176 @@
+import { create } from "zustand";
+import { useEditor } from "@/store/editorStore";
+import { coachPrint } from "@/lib/coach/banner";
+import { reelFacts } from "@/lib/chat/reelFacts";
+import { timelinePieces } from "@/lib/chat/timelineModel";
+import { layoutClips } from "@/lib/models/timeline";
+import { soundAssetIds, timelineLoudness, type PeakData } from "@/lib/coach/timelineLoudness";
+import { measureHook, type HookInput, type HookMeasures } from "@/lib/coach/hookMeasures";
+import { hookVerdict, measureLines, type HookVerdict } from "@/lib/coach/hookVerdict";
+import { grabFrames, type Still } from "@/lib/coach/grabFrames";
+import { askCoach, coachAvailable, type CoachReply } from "@/lib/chat/chatBridge";
+import { ensurePeaks } from "@/lib/media/peaksBackfill";
+import { getPeaks } from "@/lib/storage/db";
+import { findLaughs } from "@/lib/recap/findLaughs";
+
+interface CoachState {
+  projectId: string;
+  print: string;
+  status: "idle" | "measuring" | "asking" | "done" | "error";
+  measures: HookMeasures | null;
+  verdict: HookVerdict | null;
+  stills: Still[];
+  ai: CoachReply | null;
+  aiBy: string;
+  aiNote: string;
+  error: string;
+  run(): Promise<void>;
+}
+
+let runCounter = 0;
+
+export const useCoach = create<CoachState>((set, get) => ({
+  projectId: "",
+  print: "",
+  status: "idle",
+  measures: null,
+  verdict: null,
+  stills: [],
+  ai: null,
+  aiBy: "",
+  aiNote: "",
+  error: "",
+
+  async run(): Promise<void> {
+    const editor = useEditor.getState();
+    const project = editor.project;
+    if (!project || project.clips.length === 0) return;
+    const projectId = project.id;
+    if (get().projectId === projectId && (get().status === "measuring" || get().status === "asking")) return;
+
+    const runId = ++runCounter;
+    const assetUrls = editor.assetUrls;
+    const print = coachPrint(project);
+
+    set({
+      projectId,
+      print,
+      status: "measuring",
+      measures: null,
+      verdict: null,
+      stills: [],
+      ai: null,
+      aiBy: "",
+      aiNote: "",
+      error: "",
+    });
+
+    const checkAlive = (): boolean => {
+      if (runId !== runCounter) return false;
+      if (useEditor.getState().project?.id !== projectId) {
+        set({ status: "idle", projectId: "" });
+        return false;
+      }
+      return true;
+    };
+
+    try {
+      const peaks: Record<string, PeakData> = {};
+      for (const id of soundAssetIds(project)) {
+        try {
+          await ensurePeaks(id);
+          const p = await getPeaks(id);
+          if (p) peaks[id] = p;
+        } catch {
+          // ignore
+        }
+      }
+      if (!checkAlive()) return;
+
+      const loudness = timelineLoudness(project, peaks, 0.5);
+
+      const layouts = layoutClips(project.clips);
+      const duration = layouts.length ? Math.max(...layouts.map((l) => l.end)) : 0;
+
+      let laughs: number[] | null = null;
+      if (duration <= 600) {
+        try {
+          const found = await findLaughs({ clips: project.clips });
+          laughs = found.map((l) => l.start);
+        } catch {
+          laughs = null;
+        }
+      }
+      if (!checkAlive()) return;
+
+      const pieces = timelinePieces(project).map((p) => ({ start: p.start, end: p.end, still: p.still }));
+      const texts = project.overlays
+        .filter((o): o is Extract<typeof o, { kind: "text" }> => o.kind === "text")
+        .map((o) => ({ start: o.start, end: o.end, text: o.text }));
+      const cues = project.cues.map((c) => ({ start: c.start, end: c.end, text: c.text }));
+
+      let input: HookInput = {
+        duration,
+        pieces,
+        texts,
+        cues,
+        loudness,
+        step: 0.5,
+        laughs,
+        faces: null,
+      };
+      let measures = measureHook(input);
+      let verdict = hookVerdict(measures);
+      if (!checkAlive()) return;
+      set({ measures, verdict });
+
+      const stills = await grabFrames(project, assetUrls, [0, 0.5, 1, 2, 3, 4, 5, 6, 8]);
+      if (!checkAlive()) return;
+      set({ stills });
+
+      if (!coachAvailable()) {
+        set({ aiNote: "The picture check needs the desktop app.", status: "done" });
+        return;
+      }
+
+      set({ status: "asking" });
+      const answer = await askCoach({
+        facts: reelFacts(project),
+        measures: measureLines(measures).map((m) => `${m.label}: ${m.value}`).join("\n"),
+        frames: stills,
+      });
+      if (!checkAlive()) return;
+
+      if (answer.ok) {
+        const moved = answer.reply.faces
+          .map((f) => {
+            let best = stills[0]?.time ?? 0;
+            let bestDist = Infinity;
+            for (const s of stills) {
+              const d = Math.abs(s.time - f.time);
+              if (d < bestDist) {
+                bestDist = d;
+                best = s.time;
+              }
+            }
+            return { time: best, face: f.face, dist: bestDist };
+          })
+          .filter((f) => f.dist <= 0.3)
+          .map((f) => ({ time: f.time, face: f.face }));
+        input = { ...input, faces: moved };
+        measures = measureHook(input);
+        verdict = hookVerdict(measures);
+        if (!checkAlive()) return;
+        set({ measures, verdict, ai: answer.reply, aiBy: answer.by });
+      } else {
+        set({ aiNote: answer.why });
+      }
+
+      if (!checkAlive()) return;
+      set({ status: "done" });
+    } catch (e) {
+      if (!checkAlive()) return;
+      set({ status: "error", error: e instanceof Error ? e.message : String(e) });
+    }
+  },
+}));

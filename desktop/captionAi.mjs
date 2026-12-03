@@ -26,6 +26,7 @@ import { styleFromReply, styleRequest, validStyleAsk } from "./lib/styleAi.mjs";
 import { titleMessages, titlesFromReply, validTitleAsk } from "./lib/clipTitles.mjs";
 import { chatMessages, chatReply, spareRequest, validChatAsk } from "./lib/reelChat.mjs";
 import { hookFromReply, hookMessages, validHookAsk } from "./lib/hookAi.mjs";
+import { validHookAsk as validCoachAsk, hookMessages as coachMessages, parseHookReply } from "./lib/hookCoach.mjs";
 import { studioChat } from "./studioProxy.mjs";
 import { asGeminiReply, keyFromFile, parseDeepseekConfig, toDeepseekRequest } from "./lib/deepseek.mjs";
 
@@ -200,6 +201,25 @@ async function titleClips(texts) {
 }
 
 /**
+ * A hook coach that looks at stills of the video: the Mac Studio only, never any other service.
+ * @param {{ facts: string, measures: string, frames: { time: number, jpeg: string }[] }} ask
+ * @returns {Promise<{ ok: true, reply: unknown, by: "Mac Studio" } | { ok: false, why: string }>}
+ */
+async function coachHook(ask) {
+  let content;
+  try {
+    content = await studioChat({ messages: coachMessages(ask), temperature: 0.3, max_tokens: 1400 }, 120_000);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "";
+    console.error("[coach]", msg);
+    return { ok: false, why: msg.includes("not set up") ? "The Mac Studio is not set up." : "The Mac Studio did not answer." };
+  }
+  const reply = parseHookReply(content);
+  if (!reply) return { ok: false, why: "The Mac Studio's answer could not be read." };
+  return { ok: true, reply, by: "Mac Studio" };
+}
+
+/**
  * A free-form chat about the short highlight video: the Mac Studio first, DeepSeek when it does not answer.
  * @param {{ facts: string, turns: { role: "you" | "ai", text: string }[] }} ask
  * @returns {Promise<{ reply: string, by: "Mac Studio" | "DeepSeek" }>}
@@ -286,6 +306,10 @@ export function registerCaptionAi() {
   handle("caption:chat", (ask) => {
     if (!validChatAsk(ask)) throw new Error("That message could not be sent.");
     return reelChat(/** @type {{ facts: string, turns: { role: "you" | "ai", text: string }[] }} */ (ask));
+  });
+  handle("caption:coach", (ask) => {
+    if (!validCoachAsk(ask)) throw new Error("That could not be sent.");
+    return coachHook(/** @type {{ facts: string, measures: string, frames: { time: number, jpeg: string }[] }} */ (ask));
   });
   handle("caption:hook", (moments) => {
     if (!validHookAsk(moments)) throw new Error("The moments' words could not be used.");

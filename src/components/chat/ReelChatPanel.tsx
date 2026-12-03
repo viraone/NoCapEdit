@@ -5,8 +5,9 @@ import { useReelChat, type ChatMessage } from "@/lib/chat/chatStore";
 import { ChangeCard } from "@/components/chat/ChangeCard";
 import { ScheduleCard } from "@/components/chat/ScheduleCard";
 import { scheduleBridge } from "@/lib/schedule/scheduleBridge";
+import { HookReport } from "@/components/chat/HookReport";
 
-const SUGGESTIONS = ["Is the opening strong?", "What should I cut?", "How can I make it better?"];
+const SUGGESTIONS = ["Is the opening strong?", "What should I cut?", "How can I make it better?", "How strong is my hook?"];
 const WRITE_BUTTONS = [
   { label: "Caption", message: "Write an Instagram caption for this video." },
   { label: "Hashtags", message: "Write hashtags for this video." },
@@ -30,6 +31,7 @@ export function ReelChatPanel() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
+    if (thread.length === 0) return;
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
   }, [thread.length, busy]);
 
@@ -96,6 +98,7 @@ export function ReelChatPanel() {
       </div>
 
       <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3 text-[13px]" aria-live="polite">
+        <HookReport />
         {thread.length === 0 && (
           <div className="space-y-2">
             <p className="text-label-3">Ask about this video.</p>
