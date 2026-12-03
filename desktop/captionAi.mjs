@@ -28,6 +28,7 @@ import { chatMessages, chatReply, spareRequest, validChatAsk } from "./lib/reelC
 import { hookFromReply, hookMessages, validHookAsk } from "./lib/hookAi.mjs";
 import { validHookAsk as validCoachAsk, hookMessages as coachMessages, parseHookReply } from "./lib/hookCoach.mjs";
 import { validCoverAsk, coverMessages, parseCoverReply } from "./lib/coverPick.mjs";
+import { validShotAsk, shotMessages, parseShotReply } from "./lib/insightsShot.mjs";
 import { validPackageAsk, packageMessages, parsePackageReply } from "./lib/postPackage.mjs";
 import { studioChat } from "./studioProxy.mjs";
 import { asGeminiReply, keyFromFile, parseDeepseekConfig, toDeepseekRequest } from "./lib/deepseek.mjs";
@@ -241,6 +242,25 @@ async function coverPick(ask) {
 }
 
 /**
+ * Reads numbers from screenshots of Instagram Insights: the Mac Studio only, never any other service.
+ * @param {{ jpegs: string[] }} ask
+ * @returns {Promise<{ ok: true, reply: unknown, by: "Mac Studio" } | { ok: false, why: string }>}
+ */
+async function readInsights(ask) {
+  let content;
+  try {
+    content = await studioChat({ messages: shotMessages(ask), temperature: 0, max_tokens: 400 }, 120_000);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "";
+    console.error("[insights]", msg);
+    return { ok: false, why: msg.includes("not set up") ? "The Mac Studio is not set up." : "The Mac Studio did not answer." };
+  }
+  const reply = parseShotReply(content);
+  if (!reply) return { ok: false, why: "The Mac Studio's answer could not be read." };
+  return { ok: true, reply, by: "Mac Studio" };
+}
+
+/**
  * Writes a post package from text facts only: the Mac Studio first, DeepSeek when it does not answer.
  * @param {{ facts: string }} ask
  * @returns {Promise<{ ok: true, reply: unknown, by: "Mac Studio" | "DeepSeek" } | { ok: false, why: string }>}
@@ -365,6 +385,10 @@ export function registerCaptionAi() {
   handle("caption:coverpick", (ask) => {
     if (!validCoverAsk(ask)) throw new Error("That could not be sent.");
     return coverPick(/** @type {{ facts: string, frames: { time: number, jpeg: string }[] }} */ (ask));
+  });
+  handle("caption:insights", (ask) => {
+    if (!validShotAsk(ask)) throw new Error("That could not be sent.");
+    return readInsights(/** @type {{ jpegs: string[] }} */ (ask));
   });
   handle("caption:package", (ask) => {
     if (!validPackageAsk(ask)) throw new Error("That could not be sent.");

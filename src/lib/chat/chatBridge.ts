@@ -16,11 +16,15 @@ export type CoverAnswer = { ok: true; by: string; reply: CoverReply } | { ok: fa
 export interface PackageReply { caption: string; hashtags: string[]; firstComment: string; sendReason: string }
 export type PackageAnswer = { ok: true; by: string; reply: PackageReply } | { ok: false; why: string }
 
+export interface ShotReply { views: string; reach: string; avgWatch: string; skip: string; likes: string; comments: string; sends: string; saves: string; follows: string }
+export type ShotAnswer = { ok: true; by: string; reply: ShotReply } | { ok: false; why: string }
+
 interface DesktopChatBridge {
   chat?(ask: { facts: string; turns: ChatTurn[] }): Promise<ChatAnswer>;
   coach?(ask: CoachAsk): Promise<CoachAnswer>;
   coverPick?(ask: { facts: string; frames: { time: number; jpeg: string }[] }): Promise<CoverAnswer>;
   postPackage?(ask: { facts: string }): Promise<PackageAnswer>;
+  insights?(ask: { jpegs: string[] }): Promise<ShotAnswer>;
 }
 
 function getBridge(): DesktopChatBridge | undefined {
@@ -99,5 +103,22 @@ export async function askPostPackage(ask: { facts: string }): Promise<PackageAns
     return await bridge.postPackage!(ask);
   } catch {
     return { ok: false, why: "No answer came back." };
+  }
+}
+
+export function insightsAvailable(): boolean {
+  const bridge = getBridge();
+  return typeof bridge?.insights === "function";
+}
+
+export async function askInsights(ask: { jpegs: string[] }): Promise<ShotAnswer> {
+  if (!insightsAvailable()) {
+    return { ok: false, why: "Reading a screenshot works in the desktop app only." };
+  }
+  const bridge = getBridge()!;
+  try {
+    return await bridge.insights!(ask);
+  } catch {
+    return { ok: false, why: "The Mac Studio did not answer." };
   }
 }

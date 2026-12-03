@@ -7,8 +7,10 @@ import { OpeningVersions } from "@/components/chat/OpeningVersions";
 import { CoverPicker } from "./CoverPicker";
 import { PostPackage } from "./PostPackage";
 import { ReadyCheck } from "./ReadyCheck";
+import { ResultsEntry } from "./ResultsEntry";
+import { WhatWorks } from "./WhatWorks";
 
-type Tab = "hook" | "video" | "openings" | "cover" | "post" | "ready";
+type Tab = "hook" | "video" | "openings" | "cover" | "post" | "ready" | "results" | "works";
 
 export function CoachArea() {
   const project = useEditor((s) => s.project);
@@ -23,6 +25,8 @@ export function CoachArea() {
     { id: "cover", label: "Cover" },
     { id: "post", label: "Post words" },
     { id: "ready", label: "Ready check" },
+    { id: "results", label: "Results" },
+    { id: "works", label: "What works" },
   ];
 
   return (
@@ -54,6 +58,8 @@ export function CoachArea() {
       {tab === "cover" && <CoverPicker />}
       {tab === "post" && <PostPackage />}
       {tab === "ready" && <ReadyCheck />}
+      {tab === "results" && <ResultsEntry />}
+      {tab === "works" && <WhatWorks />}
     </div>
   );
 }

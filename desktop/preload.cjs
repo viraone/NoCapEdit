@@ -129,6 +129,8 @@ contextBridge.exposeInMainWorld("nocapDesktop", {
     coverPick: (ask) => ipcRenderer.invoke("caption:coverpick", ask),
     // The post package (caption, hashtags, first comment) from text facts: the Studio, then DeepSeek.
     postPackage: (ask) => ipcRenderer.invoke("caption:package", ask),
+    // Numbers read off screenshots of Instagram Insights: they go to the Mac Studio only.
+    insights: (ask) => ipcRenderer.invoke("caption:insights", ask),
   },
   // Exports saved straight into a folder the user picked (desktop/exportFolderHost.mjs). The page
   // gives a file name, never a path; the folder comes from the Mac's own folder window.
