@@ -1,5 +1,4 @@
 "use client";
-import { NOTES_BUTTON_SLOT } from "./EditorNotes";
 import { PHONE_BUTTON_SLOT } from "@/components/phone/PhonePanel";
 import { CHAT_BUTTON_SLOT } from "@/components/chat/ReelChatButton";
 import { useEffect, useRef, useState } from "react";
@@ -243,8 +242,6 @@ export function TopBar() {
         <Button variant="primary" size="bar" onClick={() => setTool("export")}>
           <Share size={17} /> Export video
         </Button>
-        {/* The Notes button, while the notes are closed (EditorNotes puts it here). */}
-        <div id={NOTES_BUTTON_SLOT} className="contents" />
         {/* The phone button, in the desktop app (PhonePanel puts it here). */}
         <div id={PHONE_BUTTON_SLOT} className="contents" />
         {/* The AI chat button (ReelChatButton puts it here). */}

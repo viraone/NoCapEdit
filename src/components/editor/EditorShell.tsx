@@ -12,7 +12,6 @@ import { removeMusicSelection, removedMusicNotice } from "@/lib/models/musicTrim
 import { debugFlag } from "@/lib/ffmpeg/loader";
 import { TopBar } from "./TopBar";
 import { EditorChat } from "./EditorChat";
-import { EditorNotes } from "./EditorNotes";
 import { InstagramPanel } from "@/components/phone/InstagramPanel";
 import { PhonePanel } from "@/components/phone/PhonePanel";
 import { phoneBridge } from "@/lib/phone/phoneBridge";
@@ -340,7 +339,6 @@ export function EditorShell() {
             </main>
             {chatOpen && <ReelChatPanel />}
             {!chatOpen && <EditorChat />}
-            <EditorNotes />
           </div>
           {!chatOpen && <TimelineResizeHandle />}
           {!chatOpen && <TimelineDock />}
