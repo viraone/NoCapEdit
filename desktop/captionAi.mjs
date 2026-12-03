@@ -24,6 +24,7 @@ import { captionRequest, captionFromReply, parseGeminiConfig } from "./lib/capti
 import { coverFromReply, coverRequest, validCoverFrames } from "./lib/coverAi.mjs";
 import { styleFromReply, styleRequest, validStyleAsk } from "./lib/styleAi.mjs";
 import { titleMessages, titlesFromReply, validTitleAsk } from "./lib/clipTitles.mjs";
+import { chatMessages, chatReply, spareRequest, validChatAsk } from "./lib/reelChat.mjs";
 import { hookFromReply, hookMessages, validHookAsk } from "./lib/hookAi.mjs";
 import { studioChat } from "./studioProxy.mjs";
 import { asGeminiReply, keyFromFile, parseDeepseekConfig, toDeepseekRequest } from "./lib/deepseek.mjs";
@@ -199,6 +200,30 @@ async function titleClips(texts) {
 }
 
 /**
+ * A free-form chat about the short highlight video: the Mac Studio first, DeepSeek when it does not answer.
+ * @param {{ facts: string, turns: { role: "you" | "ai", text: string }[] }} ask
+ * @returns {Promise<{ reply: string, by: "Mac Studio" | "DeepSeek" }>}
+ */
+async function reelChat(ask) {
+  try {
+    const content = await studioChat({ messages: chatMessages(ask), temperature: 0.7, max_tokens: 1200 }, 90_000);
+    const reply = chatReply(content);
+    if (reply) return { reply, by: "Mac Studio" };
+    console.error("[chat] the Mac Studio's answer could not be used");
+  } catch (e) {
+    console.error("[chat]", e instanceof Error ? e.message : e);
+  }
+  const spare = await loadSpare();
+  if (!spare) throw new Error("The Mac Studio did not answer, and DeepSeek is not set up on this Mac.");
+  const reply = await askDeepseek(spare, spareRequest(chatMessages(ask))).catch((e) => {
+    throw new Error(`The Mac Studio did not answer. ${e.message}`);
+  });
+  const text = chatReply(/** @type {any} */ (reply)?.candidates?.[0]?.content?.parts?.[0]?.text);
+  if (!text) throw new Error("DeepSeek's answer could not be used.");
+  return { reply: text, by: "DeepSeek" };
+}
+
+/**
  * Opening lines for the trailer and the moment to start with: DeepSeek, or the Mac Studio when it cannot.
  * @param {{ text: string, seconds: number }[]} moments
  */
@@ -257,6 +282,10 @@ export function registerCaptionAi() {
   handle("caption:titles", (texts) => {
     if (!validTitleAsk(texts)) throw new Error("The moments' words could not be used.");
     return titleClips(/** @type {string[]} */ (texts));
+  });
+  handle("caption:chat", (ask) => {
+    if (!validChatAsk(ask)) throw new Error("That message could not be sent.");
+    return reelChat(/** @type {{ facts: string, turns: { role: "you" | "ai", text: string }[] }} */ (ask));
   });
   handle("caption:hook", (moments) => {
     if (!validHookAsk(moments)) throw new Error("The moments' words could not be used.");

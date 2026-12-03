@@ -121,6 +121,8 @@ contextBridge.exposeInMainWorld("nocapDesktop", {
     titles: (texts) => ipcRenderer.invoke("caption:titles", texts),
     // The trailer's opening line and first moment, asked of DeepSeek only when the user presses Suggest.
     hook: (moments) => ipcRenderer.invoke("caption:hook", moments),
+    // The AI chat about the open video: the Mac Studio, or DeepSeek when it does not answer.
+    chat: (ask) => ipcRenderer.invoke("caption:chat", ask),
   },
   // Exports saved straight into a folder the user picked (desktop/exportFolderHost.mjs). The page
   // gives a file name, never a path; the folder comes from the Mac's own folder window.

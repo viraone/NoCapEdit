@@ -1,6 +1,7 @@
 "use client";
 import { NOTES_BUTTON_SLOT } from "./EditorNotes";
 import { PHONE_BUTTON_SLOT } from "@/components/phone/PhonePanel";
+import { CHAT_BUTTON_SLOT } from "@/components/chat/ReelChatButton";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Undo2, Redo2, Upload, Share, Pencil, RefreshCw, Clapperboard, ArrowLeft, Check, Loader2, History, AlertTriangle, Mic } from "lucide-react";
@@ -246,6 +247,8 @@ export function TopBar() {
         <div id={NOTES_BUTTON_SLOT} className="contents" />
         {/* The phone button, in the desktop app (PhonePanel puts it here). */}
         <div id={PHONE_BUTTON_SLOT} className="contents" />
+        {/* The AI chat button (ReelChatButton puts it here). */}
+        <div id={CHAT_BUTTON_SLOT} className="contents" />
       </div>
     </header>
   );

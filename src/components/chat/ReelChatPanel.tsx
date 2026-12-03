@@ -1,0 +1,154 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { useEditor } from "@/store/editorStore";
+import { useReelChat, type ChatMessage } from "@/lib/chat/chatStore";
+import { reelFacts } from "@/lib/chat/reelFacts";
+
+const SUGGESTIONS = ["Is the opening strong?", "What should I cut?", "How can I make it better?"];
+const NO_MESSAGES: ChatMessage[] = [];
+
+export function ReelChatPanel() {
+  const project = useEditor((s) => s.project);
+  const setOpen = useReelChat((s) => s.setOpen);
+  const thread = useReelChat((s) => (project ? s.threads[project.id] ?? NO_MESSAGES : NO_MESSAGES));
+  const busy = useReelChat((s) => (project ? !!s.busy[project.id] : false));
+  const error = useReelChat((s) => (project ? s.error[project.id] ?? "" : ""));
+  const send = useReelChat((s) => s.send);
+  const clear = useReelChat((s) => s.clear);
+
+  const [draft, setDraft] = useState("");
+  const [copiedId, setCopiedId] = useState<number | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
+  }, [thread.length, busy]);
+
+  if (!project) return null;
+
+  const doSend = async (text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed || busy) return;
+    const facts = reelFacts(project);
+    setDraft("");
+    await send(project.id, trimmed, facts);
+    const err = useReelChat.getState().error[project.id];
+    if (err) setDraft((d) => d || trimmed);
+  };
+
+  const copy = (id: number, text: string) => {
+    void navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId((c) => (c === id ? null : c)), 1500);
+  };
+
+  return (
+    <section className="card flex min-h-0 min-w-0 flex-1 flex-col" data-reel-chat>
+      <div className="flex items-center gap-2 border-b border-sys-gray4 px-3 py-2">
+        <div className="min-w-0 flex-1">
+          <h4 className="text-[13px] font-semibold text-white">AI chat</h4>
+          <p className="truncate text-[11px] text-label-3">{project.name}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => clear(project.id)}
+          disabled={busy || thread.length === 0}
+          className="rounded px-2 py-1 text-[12px] text-label-2 hover:bg-sys-gray4 hover:text-white disabled:opacity-50"
+        >
+          Clear
+        </button>
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          data-reel-chat-back
+          className="rounded px-2 py-1 text-[12px] text-label-2 hover:bg-sys-gray4 hover:text-white"
+        >
+          Back to editing
+        </button>
+      </div>
+
+      <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3 text-[13px]" aria-live="polite">
+        {thread.length === 0 && (
+          <div className="space-y-2">
+            <p className="text-label-3">Ask about this video.</p>
+            <div className="flex flex-wrap gap-1.5">
+              {SUGGESTIONS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => void doSend(s)}
+                  disabled={busy}
+                  className="rounded-full bg-sys-gray4 px-2.5 py-1 text-[12px] text-label-1 hover:bg-sys-gray3 disabled:opacity-50"
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {thread.map((m) =>
+          m.role === "you" ? (
+            <p key={m.id} className="ml-6 whitespace-pre-wrap rounded-xl rounded-br-sm bg-sys-blue px-3 py-2 text-right text-white [overflow-wrap:anywhere] select-text">
+              {m.text}
+            </p>
+          ) : (
+            <div key={m.id} className="mr-6 space-y-1">
+              <p className="whitespace-pre-wrap rounded-xl rounded-bl-sm bg-sys-gray4 px-3 py-2 text-label-1 [overflow-wrap:anywhere] select-text">
+                {m.text}
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => copy(m.id, m.text)}
+                  className="text-[11px] text-label-3 hover:text-white"
+                >
+                  {copiedId === m.id ? "Copied" : "Copy"}
+                </button>
+                <span className="text-[11px] text-label-3">
+                  {m.by === "DeepSeek"
+                    ? "DeepSeek (cloud). The Mac Studio did not answer, so your message and the video's words were sent to DeepSeek."
+                    : "Mac Studio"}
+                </span>
+              </div>
+            </div>
+          ),
+        )}
+        {busy && <p className="text-label-3">Thinking… the Mac Studio can take a minute.</p>}
+      </div>
+
+      {error && (
+        <p className="px-3 pb-1 text-[12px] text-sys-red" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="border-t border-sys-gray4 p-3">
+        <div className="flex items-end gap-2">
+          <textarea
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void doSend(draft);
+              }
+            }}
+            rows={2}
+            maxLength={4000}
+            placeholder="Ask about this video…"
+            aria-label="Message to the AI"
+            className="min-h-[2.5rem] flex-1 resize-none rounded-lg border border-sys-gray4 bg-sys-gray5 px-2.5 py-2 text-[13px] text-white placeholder:text-label-3 focus:border-sys-blue focus:outline-none focus:ring-1 focus:ring-sys-blue/50"
+          />
+          <button
+            type="button"
+            onClick={() => void doSend(draft)}
+            disabled={!draft.trim() || busy}
+            className="rounded-lg bg-sys-blue px-3 py-2 text-[13px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-50"
+          >
+            Send
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}

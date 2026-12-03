@@ -39,6 +39,10 @@ import { TimelineDock } from "@/components/timeline/TimelineDock";
 import { TimelineResizeHandle } from "@/components/timeline/TimelineResizeHandle";
 import { shortcutFor } from "@/lib/shortcuts";
 import { focusModality, isActivatableTarget } from "./spaceShortcut";
+import { useReelChat } from "@/lib/chat/chatStore";
+import { ReelChatButton } from "@/components/chat/ReelChatButton";
+import { ChatPlayBar } from "@/components/chat/ChatPlayBar";
+import { ReelChatPanel } from "@/components/chat/ReelChatPanel";
 
 /** True while a modal dialog (Recorder, New project, Delete project?) is open. */
 function modalOpen(): boolean {
@@ -99,6 +103,7 @@ export function EditorShell() {
   const setPanelOpen = useEditor((s) => s.setPanelOpen);
   const project = useEditor((s) => s.project);
   const assetUrls = useEditor((s) => s.assetUrls);
+  const chatOpen = useReelChat((s) => s.open);
   useFitPictureToSong();
   // The desktop app's panel look. Export adds its own and Instagram is drawn that way already.
   const skin = !!phoneBridge() && tool !== "export" && tool !== "instagram";
@@ -118,6 +123,22 @@ export function EditorShell() {
   useEffect(() => {
     if (project) engine.setProject(project, assetUrls);
   }, [project, assetUrls]);
+
+  // Opening the chat closes the tool panel; anything that asks for the panel again leaves the chat.
+  useEffect(() => {
+    if (!chatOpen) return;
+    const wasOpen = useEditor.getState().panelOpen;
+    setPanelOpen(false);
+    const unsub = useEditor.subscribe((s, prev) => {
+      if (s.tool !== prev.tool || (!prev.panelOpen && s.panelOpen)) {
+        useReelChat.getState().setOpen(false);
+      }
+    });
+    return () => {
+      unsub();
+      if (!useEditor.getState().panelOpen) setPanelOpen(wasOpen);
+    };
+  }, [chatOpen, setPanelOpen]);
 
   useEffect(() => {
     // One tracker for the whole app: controls that emulate a button (a timeline
@@ -141,6 +162,39 @@ export function EditorShell() {
       const action = shortcutFor(e);
       if (!action) return;
       const s = useEditor.getState();
+      // While the AI chat is open only play/pause, playhead movement and undo/redo act.
+      if (useReelChat.getState().open) {
+        switch (action) {
+          case "play-pause":
+            if (isActivatableTarget(e.target) && !modality.isPointerFocused()) return;
+            e.preventDefault();
+            engine.toggle();
+            return;
+          case "undo":
+            e.preventDefault();
+            s.undo();
+            return;
+          case "redo":
+            e.preventDefault();
+            s.redo();
+            return;
+          case "seek-back":
+          case "seek-forward": {
+            e.preventDefault();
+            const step = e.shiftKey ? 1 : 1 / 30;
+            s.seek(s.currentTime + (action === "seek-back" ? -step : step));
+            return;
+          }
+          case "seek-start":
+            s.seek(0);
+            return;
+          case "seek-end":
+            s.seek(engine.duration);
+            return;
+          default:
+            return;
+        }
+      }
       // An open Recap moment owns these keys: they change the moment, never the project.
       if (activeMoment()) {
         switch (action) {
@@ -245,6 +299,7 @@ export function EditorShell() {
   return (
     <div className="flex h-screen flex-col gap-2 overflow-hidden bg-[#0b0b0d] p-2.5 text-white">
       <TopBar />
+      <ReelChatButton />
       <NoticeStrip />
       <StillLengthStrip />
       <ImportErrorStrip />
@@ -252,40 +307,43 @@ export function EditorShell() {
       <div className="flex min-h-0 flex-1 gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex min-h-0 flex-1 gap-3">
-            <div className="flex shrink-0 gap-3">
-              <ToolRail />
-              {panelOpen && (
-                /* Keyed by tool so each one opens at its top, not where the last one was scrolled to. */
-                <aside key={tool} className={cx("rf-panel card relative flex flex-col overflow-y-auto", tool === "recap" ? "w-[32rem]" : "w-[24rem]", skin && "rf-skin")}>
-                  <button type="button" data-tool-panel-close aria-label="Close panel" title="Close panel" onClick={() => setPanelOpen(false)} className="sticky top-2 z-20 -mb-9 mr-2 mt-2 grid h-7 w-7 shrink-0 place-items-center self-end rounded-md text-muted hover:bg-white/10 hover:text-white">
-                    <X size={16} />
-                  </button>
-                  {tool === "clips" && <ClipsPanel />}
-                  {tool === "trim" && <TrimPanel />}
-                  {tool === "subtitles" && <SubtitlesPanel />}
-                  {tool === "transcript" && <TranscriptPanel />}
-                  {tool === "style" && <StylePanel />}
-                  {tool === "text" && <TextPanel />}
-                  {tool === "picture" && <PicturePanel />}
-                  {tool === "music" && <MusicPanel />}
-                  {tool === "reels" && <ReelsPanel />}
-                  {tool === "recap" && <RecapPanel />}
-                  {tool === "post" && <PostPanel />}
-                  {tool === "reframe" && <ReframePanel />}
-                  {tool === "export" && <ExportPanel />}
-                  {tool === "instagram" && <InstagramPanel />}
-                </aside>
-              )}
-            </div>
+            {!chatOpen && (
+              <div className="flex shrink-0 gap-3">
+                <ToolRail />
+                {panelOpen && (
+                  /* Keyed by tool so each one opens at its top, not where the last one was scrolled to. */
+                  <aside key={tool} className={cx("rf-panel card relative flex flex-col overflow-y-auto", tool === "recap" ? "w-[32rem]" : "w-[24rem]", skin && "rf-skin")}>
+                    <button type="button" data-tool-panel-close aria-label="Close panel" title="Close panel" onClick={() => setPanelOpen(false)} className="sticky top-2 z-20 -mb-9 mr-2 mt-2 grid h-7 w-7 shrink-0 place-items-center self-end rounded-md text-muted hover:bg-white/10 hover:text-white">
+                      <X size={16} />
+                    </button>
+                    {tool === "clips" && <ClipsPanel />}
+                    {tool === "trim" && <TrimPanel />}
+                    {tool === "subtitles" && <SubtitlesPanel />}
+                    {tool === "transcript" && <TranscriptPanel />}
+                    {tool === "style" && <StylePanel />}
+                    {tool === "text" && <TextPanel />}
+                    {tool === "picture" && <PicturePanel />}
+                    {tool === "music" && <MusicPanel />}
+                    {tool === "reels" && <ReelsPanel />}
+                    {tool === "recap" && <RecapPanel />}
+                    {tool === "post" && <PostPanel />}
+                    {tool === "reframe" && <ReframePanel />}
+                    {tool === "export" && <ExportPanel />}
+                    {tool === "instagram" && <InstagramPanel />}
+                  </aside>
+                )}
+              </div>
+            )}
             <main className="flex min-w-0 flex-1 flex-col gap-2">
               <VideoCanvas />
-              <CanvasBar />
+              {chatOpen ? <ChatPlayBar /> : <CanvasBar />}
             </main>
-            <EditorChat />
+            {chatOpen && <ReelChatPanel />}
+            {!chatOpen && <EditorChat />}
             <EditorNotes />
           </div>
-          <TimelineResizeHandle />
-          <TimelineDock />
+          {!chatOpen && <TimelineResizeHandle />}
+          {!chatOpen && <TimelineDock />}
         </div>
         <PhonePanel />
       </div>
