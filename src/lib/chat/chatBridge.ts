@@ -1,9 +1,14 @@
+import { webBridge } from "@/lib/ai/webBridge";
+import { useKeyUi } from "@/lib/ai/keyUiStore";
+import { loadKey } from "@/lib/ai/userKey";
+import { companyById } from "@/lib/ai/keyProviders";
+
 export interface ChatTurn {
   role: "you" | "ai";
   text: string;
 }
 
-export type ChatAnswer = { reply: string; by: "Mac Studio" | "DeepSeek" };
+export type ChatAnswer = { reply: string; by: string };
 
 export type CoachFace = "close" | "small" | "none";
 export type CoachReply = { faces: { time: number; face: CoachFace }[]; sees: string; why: string; fixes: string[]; banners: { text: string; why: string }[] };
@@ -19,7 +24,7 @@ export type PackageAnswer = { ok: true; by: string; reply: PackageReply } | { ok
 export interface ShotReply { views: string; reach: string; avgWatch: string; skip: string; likes: string; comments: string; sends: string; saves: string; follows: string }
 export type ShotAnswer = { ok: true; by: string; reply: ShotReply } | { ok: false; why: string }
 
-interface DesktopChatBridge {
+export interface DesktopChatBridge {
   chat?(ask: { facts: string; turns: ChatTurn[] }): Promise<ChatAnswer>;
   coach?(ask: CoachAsk): Promise<CoachAnswer>;
   coverPick?(ask: { facts: string; frames: { time: number; jpeg: string }[] }): Promise<CoverAnswer>;
@@ -27,9 +32,35 @@ interface DesktopChatBridge {
   insights?(ask: { jpegs: string[] }): Promise<ShotAnswer>;
 }
 
+let cachedWebBridge: DesktopChatBridge | undefined;
+
+function getWebBridge(): DesktopChatBridge {
+  if (!cachedWebBridge) {
+    cachedWebBridge = webBridge({
+      askPictures: (company) => useKeyUi.getState().askPictures(company),
+    });
+  }
+  return cachedWebBridge;
+}
+
 function getBridge(): DesktopChatBridge | undefined {
   if (typeof window === "undefined") return undefined;
-  return window.nocapDesktop?.caption as unknown as DesktopChatBridge | undefined;
+  if (window.nocapDesktop) {
+    return window.nocapDesktop.caption as unknown as DesktopChatBridge | undefined;
+  }
+  return getWebBridge();
+}
+
+export function onWebsite(): boolean {
+  return typeof window !== "undefined" && !window.nocapDesktop;
+}
+
+export function aiName(): string {
+  if (!onWebsite()) return "The Mac Studio";
+  const saved = loadKey();
+  if (!saved) return "The AI";
+  const company = companyById(saved.company);
+  return company ? company.name : "The AI";
 }
 
 export function chatAvailable(): boolean {

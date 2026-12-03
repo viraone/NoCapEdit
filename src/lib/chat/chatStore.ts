@@ -17,7 +17,7 @@ export interface Proposal {
 
 export interface ChatMessage extends ChatTurn {
   id: number;
-  by?: "Mac Studio" | "DeepSeek";
+  by?: string;
   proposal?: Proposal;
   schedule?: { raw: Record<string, unknown> };
 }

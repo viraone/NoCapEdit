@@ -7,6 +7,8 @@ import { ChangeCard } from "@/components/chat/ChangeCard";
 import { ScheduleCard } from "@/components/chat/ScheduleCard";
 import { scheduleBridge } from "@/lib/schedule/scheduleBridge";
 import { CoachArea } from "@/components/chat/CoachArea";
+import { AiKeyButton } from "@/components/chat/AiKeyButton";
+import { onWebsite, aiName } from "@/lib/chat/chatBridge";
 
 const SUGGESTIONS = ["Is the opening strong?", "What should I cut?", "How can I make it better?", "How strong is my hook?"];
 const WRITE_BUTTONS = [
@@ -83,6 +85,7 @@ export function ReelChatPanel() {
           <h4 className="text-[15px] text-white">AI coach</h4>
           <p className="truncate text-[11px] text-coach-mute">{project.name}</p>
         </div>
+        <AiKeyButton />
         <button
           type="button"
           onClick={() => clear(project.id)}
@@ -153,15 +156,21 @@ export function ReelChatPanel() {
                   {copiedId === m.id ? "Copied" : "Copy"}
                 </button>
                 <span className="text-[11px] text-label-3">
-                  {m.by === "DeepSeek"
-                    ? "DeepSeek (cloud). The Mac Studio did not answer, so your message and the video's words were sent to DeepSeek."
-                    : "Mac Studio"}
+                  {onWebsite()
+                    ? m.by
+                    : m.by === "DeepSeek"
+                      ? "DeepSeek (cloud). The Mac Studio did not answer, so your message and the video's words were sent to DeepSeek."
+                      : "Mac Studio"}
                 </span>
               </div>
             </div>
           ),
         )}
-        {busy && <p className="text-label-3">Thinking… the Mac Studio can take a minute.</p>}
+        {busy && (
+          <p className="text-label-3">
+            {onWebsite() ? `Thinking… ${aiName()} can take a minute.` : "Thinking… the Mac Studio can take a minute."}
+          </p>
+        )}
       </div>
 
       {error && (
