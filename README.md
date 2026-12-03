@@ -2,10 +2,14 @@
 
 A browser-native video editor for solo creators. Drop in a recording and get a
 captioned, platform-shaped vertical clip (Instagram Reels, TikTok, YouTube Shorts)
-without uploading a single byte: transcription, translation, speaker detection,
+without uploading your video: transcription, translation, speaker detection,
 noise removal, text-to-speech, compositing and MP4 encoding all run inside the
 visitor's browser with WebAssembly, WebGL and WebGPU. The owner pays nothing per
 user, only static hosting (free tier on Vercel, Netlify, Cloudflare Pages…).
+The optional AI features are the exception to "nothing leaves": with the
+visitor's own API key they send words to the AI company the visitor picks, and
+the AI chat and coach also send still frames or Insights screenshots after the
+visitor says yes. The visitor pays that company.
 
 ## Features
 

@@ -6,7 +6,7 @@ import { withBase } from "@/lib/basePath";
 
 export const metadata: Metadata = {
   title: "NoCap Edit",
-  description: "Browser-native editor that turns raw recordings into captioned, platform-shaped vertical clips. Everything runs on your device.",
+  description: "Browser-native editor that turns raw recordings into captioned, platform-shaped vertical clips. Editing and export run on your device.",
   applicationName: "NoCap Edit",
   icons: {
     icon: [

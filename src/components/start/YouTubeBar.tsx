@@ -111,7 +111,7 @@ export function YouTubeBar({
         <h2 id="link-import-title" className="text-lg font-semibold leading-tight tracking-tight text-white">
           Paste an <InstagramLogo size={20} className="mx-0.5" />Instagram Reel or <YouTubeLogo size={20} className="mx-0.5" />YouTube link
         </h2>
-        <p className="text-sm text-label-3">The video lands in your Downloads and becomes a project you can caption and edit. Nothing is uploaded anywhere.</p>
+        <p className="text-sm text-label-3">The video lands in your Downloads and becomes a project you can caption and edit. Your video is not uploaded anywhere.</p>
       </div>
 
       <form onSubmit={submit} className="mt-3">

@@ -440,7 +440,7 @@ export function StartScreen() {
         </FileDrop>
         <p className="flex flex-wrap items-center gap-x-5 gap-y-1 px-1 text-[13px] text-label-3">
           <span className="inline-flex items-center gap-1.5 font-medium text-label-2">
-            <ShieldCheck size={15} className="text-sys-green" /> Free and on-device
+            <ShieldCheck size={15} className="text-sys-green" /> Free, edits on your device
           </span>
           <span className="inline-flex items-center gap-1.5">
             <Cpu size={15} className="text-sys-teal" /> Whisper: {caps?.webgpu ? "WebGPU" : "WASM (no WebGPU)"}

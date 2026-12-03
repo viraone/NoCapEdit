@@ -39,7 +39,7 @@ export default function DocsPage() {
           <ArrowLeft size={16} /> Projects
         </Link>
         <h1 className="mt-6 text-4xl font-semibold leading-tight tracking-tight">How to use NoCap Edit</h1>
-        <p className="mt-3 text-lg text-label-2">From a YouTube link, an Instagram Reel or a recording to captioned vertical reels, in your browser. Nothing is installed and your videos never leave your device.</p>
+        <p className="mt-3 text-lg text-label-2">From a YouTube link, an Instagram Reel or a recording to captioned vertical reels, in your browser. Nothing is installed. Editing, captions and export run on your device, and your video files are never uploaded. What the optional AI features send is explained below.</p>
         <nav aria-label="On this page" className="mt-6 flex flex-wrap gap-2 text-sm">
           {[
             ["#your-video", "1. Your own video"],
@@ -49,6 +49,7 @@ export default function DocsPage() {
             ["#api-key", "5. Free Google key"],
             ["#cost", "6. What it costs"],
             ["#export", "7. Export"],
+            ["#ai-coach", "8. AI chat and coach"],
           ].map(([href, label]) => (
             <a key={href} href={href} className="rounded-full border border-sys-gray4 bg-sys-gray5 px-3 py-1 text-label-2 hover:border-sys-gray2 hover:text-white">
               {label}
@@ -174,6 +175,9 @@ export default function DocsPage() {
               <b className="text-white">You do not need any Google subscription.</b> Google One storage plans (the $2.99 a month kind) and Gemini app plans are separate products and don&apos;t affect the API key either way.
             </li>
             <li>
+              <b className="text-white">AI chat and coach: your AI company&apos;s price.</b> Only if you add your own key for it (<a href="#ai-coach" className="text-sys-blue hover:underline">section 8</a>).
+            </li>
+            <li>
               <b className="text-white">Prefer nothing leaving your computer?</b> Choose <b className="text-white">Ollama on this computer</b> as the provider instead. It&apos;s slower and needs Ollama installed, but no key and no cloud.
             </li>
           </ul>
@@ -192,6 +196,26 @@ export default function DocsPage() {
           <p className="text-sm text-label-3">
             Something not working? The start page lists what your browser supports. Chrome or Edge on a laptop gives the fastest captions (WebGPU) and exports (multi-threaded).
           </p>
+        </Section>
+
+        <Section id="ai-coach" title="8. AI chat and coach (optional)">
+          <p>
+            On this website, the robot button at the top right of the editor opens a chat about your video, with a coach for the opening, the cover and the post words. It is for a computer; the phone editor does not have it. It uses an API key from your own account with OpenAI, Anthropic, Google Gemini, OpenRouter or DeepSeek, and sends nothing to them unless you enter one.
+          </p>
+          <ul className="list-disc space-y-2 pl-6 marker:text-label-3">
+            <li>
+              <b className="text-white">Words.</b> The company you pick gets your chat messages and a description of the video: the project, clip and music names, lengths and times, the captions and the text on screen.
+            </li>
+            <li>
+              <b className="text-white">Pictures, only after you say yes.</b> The opening check and the cover picker send still frames from your video, and reading results sends the Insights screenshots you pick. The video file itself is not sent, and DeepSeek gets no pictures. Once you have allowed pictures, opening the chat can start the opening check without another click.
+            </li>
+            <li>
+              <b className="text-white">Your key.</b> It is kept in this browser and sent only to that company. It is not saved in projects or exports. <b className="text-white">Remove key</b> deletes it; use that on a shared computer.
+            </li>
+            <li>
+              <b className="text-white">Cost.</b> The company bills you for what you use, so use a key with a spending limit. What it does with what you send is covered by its own terms.
+            </li>
+          </ul>
         </Section>
       </main>
 
