@@ -9,57 +9,140 @@ import { PostPackage } from "./PostPackage";
 import { ReadyCheck } from "./ReadyCheck";
 import { ResultsEntry } from "./ResultsEntry";
 import { WhatWorks } from "./WhatWorks";
+import { TrendingUp, Send, ChartColumn } from "lucide-react";
 
 type Tab = "hook" | "video" | "openings" | "cover" | "post" | "ready" | "results" | "works";
+type StageId = "improve" | "publish" | "learn";
+
+interface Stage {
+  id: StageId;
+  label: string;
+  icon: React.ElementType;
+  tabs: { id: Tab; label: string }[];
+}
+
+const STAGES: Stage[] = [
+  {
+    id: "improve",
+    label: "Improve",
+    icon: TrendingUp,
+    tabs: [
+      { id: "hook", label: "Hook" },
+      { id: "video", label: "Whole video" },
+      { id: "openings", label: "Openings" },
+    ],
+  },
+  {
+    id: "publish",
+    label: "Publish",
+    icon: Send,
+    tabs: [
+      { id: "cover", label: "Cover" },
+      { id: "post", label: "Post words" },
+      { id: "ready", label: "Ready check" },
+    ],
+  },
+  {
+    id: "learn",
+    label: "Learn",
+    icon: ChartColumn,
+    tabs: [
+      { id: "results", label: "Results" },
+      { id: "works", label: "What works" },
+    ],
+  },
+];
 
 export function CoachArea() {
   const project = useEditor((s) => s.project);
-  const [tab, setTab] = useState<Tab>("hook");
+  const [activeStage, setActiveStage] = useState<StageId>("improve");
+  const [lastTabPerStage, setLastTabPerStage] = useState<Record<StageId, Tab>>({
+    improve: "hook",
+    publish: "cover",
+    learn: "results",
+  });
+
+  const activeTab = lastTabPerStage[activeStage];
+
+  const handleStageClick = (stageId: StageId) => {
+    setActiveStage(stageId);
+  };
+
+  const handleTabClick = (tabId: Tab) => {
+    setLastTabPerStage((prev) => ({
+      ...prev,
+      [activeStage]: tabId,
+    }));
+  };
 
   if (!project || project.clips.length === 0) return null;
 
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "hook", label: "Hook" },
-    { id: "video", label: "Whole video" },
-    { id: "openings", label: "Openings" },
-    { id: "cover", label: "Cover" },
-    { id: "post", label: "Post words" },
-    { id: "ready", label: "Ready check" },
-    { id: "results", label: "Results" },
-    { id: "works", label: "What works" },
-  ];
+  const currentStage = STAGES.find((s) => s.id === activeStage)!;
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-1">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            data-coach-tab={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => setTab(t.id)}
-            className={
-              "rounded px-2 py-0.5 text-[11px] font-medium " +
-              (tab === t.id ? "bg-sys-blue text-white" : "bg-sys-gray4 text-label-1")
-            }
-          >
-            {t.label}
-          </button>
-        ))}
+      {/* Stage Segmented Control */}
+      <div className="grid grid-cols-3 gap-1 rounded-xl bg-coach-card p-1">
+        {STAGES.map((stage) => {
+          const Icon = stage.icon;
+          const isActive = activeStage === stage.id;
+          return (
+            <button
+              key={stage.id}
+              type="button"
+              data-coach-stage={stage.id}
+              onClick={() => handleStageClick(stage.id)}
+              className={
+                "flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[12px] font-medium transition-colors " +
+                (isActive
+                  ? "bg-white text-coach-bg"
+                  : "text-coach-mute hover:text-white")
+              }
+            >
+              <Icon size={14} />
+              {stage.label}
+            </button>
+          );
+        })}
       </div>
-      <div hidden={tab !== "hook"}>
+
+      {/* Tab Pills */}
+      <div className="flex flex-wrap gap-2">
+        {currentStage.tabs.map((t) => {
+          const isActive = activeTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              data-coach-tab={t.id}
+              role="tab"
+              aria-selected={isActive}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => handleTabClick(t.id)}
+              className={
+                "rounded-full border px-3 py-1 text-[12px] font-medium transition-colors " +
+                (isActive
+                  ? "border-coach-blue bg-[#1c2c4d] text-[#cfe0ff]"
+                  : "border-coach-edge bg-coach-raise text-white")
+              }
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Content */}
+      <div hidden={activeTab !== "hook"}>
         <HookReport />
       </div>
-      {tab === "video" && <VideoReport />}
-      {tab === "openings" && <OpeningVersions />}
-      {tab === "cover" && <CoverPicker />}
-      {tab === "post" && <PostPackage />}
-      {tab === "ready" && <ReadyCheck />}
-      {tab === "results" && <ResultsEntry />}
-      {tab === "works" && <WhatWorks />}
+      {activeTab === "video" && <VideoReport />}
+      {activeTab === "openings" && <OpeningVersions />}
+      {activeTab === "cover" && <CoverPicker />}
+      {activeTab === "post" && <PostPackage />}
+      {activeTab === "ready" && <ReadyCheck />}
+      {activeTab === "results" && <ResultsEntry />}
+      {activeTab === "works" && <WhatWorks />}
     </div>
   );
 }

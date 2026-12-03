@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { Bot, ArrowLeft, Quote, Hash, Zap, Flag, ArrowUp } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
 import { useReelChat, type ChatMessage } from "@/lib/chat/chatStore";
 import { ChangeCard } from "@/components/chat/ChangeCard";
@@ -73,17 +74,20 @@ export function ReelChatPanel() {
   };
 
   return (
-    <section className="card flex min-h-0 min-w-0 flex-1 flex-col" data-reel-chat>
-      <div className="flex items-center gap-2 border-b border-sys-gray4 px-3 py-2">
+    <section className="card flex min-h-0 min-w-0 flex-1 flex-col bg-coach-bg" data-reel-chat>
+      <div className="flex items-center gap-2 border-b border-coach-line px-3 py-2">
+        <div className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-xl bg-[#1c2c4d] text-[#8fb8ff]">
+          <Bot size={19} />
+        </div>
         <div className="min-w-0 flex-1">
-          <h4 className="text-[13px] font-semibold text-white">AI chat</h4>
-          <p className="truncate text-[11px] text-label-3">{project.name}</p>
+          <h4 className="text-[15px] text-white">AI coach</h4>
+          <p className="truncate text-[11px] text-coach-mute">{project.name}</p>
         </div>
         <button
           type="button"
           onClick={() => clear(project.id)}
           disabled={busy || thread.length === 0}
-          className="rounded px-2 py-1 text-[12px] text-label-2 hover:bg-sys-gray4 hover:text-white disabled:opacity-50"
+          className="rounded-lg border border-coach-edge bg-coach-raise px-2.5 py-1.5 text-[12px] text-white disabled:opacity-50"
         >
           Clear
         </button>
@@ -91,8 +95,9 @@ export function ReelChatPanel() {
           type="button"
           onClick={() => setOpen(false)}
           data-reel-chat-back
-          className="rounded px-2 py-1 text-[12px] text-label-2 hover:bg-sys-gray4 hover:text-white"
+          className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-raise px-2.5 py-1.5 text-[12px] text-white"
         >
+          <ArrowLeft size={14} />
           Back to editing
         </button>
       </div>
@@ -165,22 +170,26 @@ export function ReelChatPanel() {
         </p>
       )}
 
-      <div className="border-t border-sys-gray4 p-3">
+      <div className="m-2 rounded-xl border border-coach-line bg-coach-card p-2.5">
         <div className="mb-2 flex flex-wrap items-center gap-1.5" data-reel-chat-write>
-          <span className="text-[12px] text-label-3">Write:</span>
+          <span className="text-[12px] text-label-3">Write</span>
           {WRITE_BUTTONS.map((b) => (
             <button
               key={b.label}
               type="button"
               onClick={() => void doSend(b.message)}
               disabled={busy}
-              className="rounded-full bg-sys-gray4 px-2.5 py-1 text-[12px] text-label-1 hover:bg-sys-gray3 disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-full border border-coach-edge bg-coach-raise px-3 py-1 text-[12px] text-white disabled:opacity-50"
             >
+              {b.label === "Caption" && <Quote size={14} />}
+              {b.label === "Hashtags" && <Hash size={14} />}
+              {b.label === "Opening line" && <Zap size={14} />}
+              {b.label === "End card words" && <Flag size={14} />}
               {b.label}
             </button>
           ))}
         </div>
-        <div className="flex items-end gap-2">
+        <div className="flex items-end rounded-3xl border border-coach-edge bg-coach-bg pl-4 pr-1.5 py-1.5 focus-within:border-coach-blue">
           <textarea
             ref={textareaRef}
             value={draft}
@@ -195,15 +204,16 @@ export function ReelChatPanel() {
             maxLength={4000}
             placeholder="Ask about this video…"
             aria-label="Message to the AI"
-            className="min-h-[2.5rem] flex-1 resize-none rounded-lg border border-sys-gray4 bg-sys-gray5 px-2.5 py-2 text-[13px] text-white placeholder:text-label-3 focus:border-sys-blue focus:outline-none focus:ring-1 focus:ring-sys-blue/50"
+            className="min-h-[2.5rem] flex-1 resize-none bg-transparent px-0 py-2 text-[13px] text-white placeholder:text-label-3 focus:outline-none"
           />
           <button
             type="button"
             onClick={() => void doSend(draft)}
             disabled={!draft.trim() || busy}
-            className="rounded-lg bg-sys-blue px-3 py-2 text-[13px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-50"
+            aria-label="Send"
+            className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-coach-blue text-white disabled:opacity-50"
           >
-            Send
+            <ArrowUp size={16} />
           </button>
         </div>
       </div>
