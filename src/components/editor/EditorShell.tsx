@@ -42,6 +42,7 @@ import { useReelChat } from "@/lib/chat/chatStore";
 import { ReelChatButton } from "@/components/chat/ReelChatButton";
 import { ChatPlayBar } from "@/components/chat/ChatPlayBar";
 import { ReelChatPanel } from "@/components/chat/ReelChatPanel";
+import { useReelTiles } from "@/lib/reels/tilesStore";
 
 /** True while a modal dialog (Recorder, New project, Delete project?) is open. */
 function modalOpen(): boolean {
@@ -103,6 +104,8 @@ export function EditorShell() {
   const project = useEditor((s) => s.project);
   const assetUrls = useEditor((s) => s.assetUrls);
   const chatOpen = useReelChat((s) => s.open);
+  const tilesShown = useReelTiles((s) => s.shown);
+  const setTilesSlot = useReelTiles((s) => s.setSlot);
   useFitPictureToSong();
   // The desktop app's panel look. Export adds its own and Instagram is drawn that way already.
   const skin = !!phoneBridge() && tool !== "export" && tool !== "instagram";
@@ -122,6 +125,10 @@ export function EditorShell() {
   useEffect(() => {
     if (project) engine.setProject(project, assetUrls);
   }, [project, assetUrls]);
+
+  useEffect(() => {
+    if (tilesShown) engine.pause();
+  }, [tilesShown]);
 
   // Opening the chat closes the tool panel; anything that asks for the panel again leaves the chat.
   useEffect(() => {
@@ -155,6 +162,12 @@ export function EditorShell() {
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Tab") modality.tab();
+      // The reel tiles cover the editor: no key may act on the hidden timeline, and Space must
+      // not press the mouse-clicked button again (the Reels button would close the tiles).
+      if (useReelTiles.getState().shown) {
+        if (e.key === " " && isActivatableTarget(e.target) && modality.isPointerFocused()) e.preventDefault();
+        return;
+      }
       // A dialog (Recorder, New project, Delete project?) owns every shortcut while it is open.
       if (modalOpen()) return;
       // The key map (with the text-field guards) lives in src/lib/shortcuts.ts.
@@ -311,7 +324,7 @@ export function EditorShell() {
                 <ToolRail />
                 {panelOpen && (
                   /* Keyed by tool so each one opens at its top, not where the last one was scrolled to. */
-                  <aside key={tool} className={cx("rf-panel card relative flex flex-col overflow-y-auto", tool === "recap" ? "w-[32rem]" : "w-[24rem]", skin && "rf-skin")}>
+                  <aside key={tool} className={cx("rf-panel card relative flex flex-col overflow-y-auto", tool === "recap" ? "w-[32rem]" : "w-[24rem]", skin && "rf-skin", tilesShown && "hidden")}>
                     <button type="button" data-tool-panel-close aria-label="Close panel" title="Close panel" onClick={() => setPanelOpen(false)} className="sticky top-2 z-20 -mb-9 mr-2 mt-2 grid h-7 w-7 shrink-0 place-items-center self-end rounded-md text-muted hover:bg-white/10 hover:text-white">
                       <X size={16} />
                     </button>
@@ -333,15 +346,20 @@ export function EditorShell() {
                 )}
               </div>
             )}
-            <main className="flex min-w-0 flex-1 flex-col gap-2">
+            <main className={cx("flex min-w-0 flex-1 flex-col gap-2", tilesShown && "hidden")}>
               <VideoCanvas />
               {chatOpen ? <ChatPlayBar /> : <CanvasBar />}
             </main>
+            <div ref={setTilesSlot} data-reel-tiles-slot className={tilesShown ? "flex min-h-0 min-w-0 flex-1 flex-col" : "hidden"} />
             {chatOpen && <ReelChatPanel />}
-            {!chatOpen && <EditorChat />}
+            <div className={tilesShown ? "hidden" : "contents"}>
+              {!chatOpen && <EditorChat />}
+            </div>
           </div>
-          {!chatOpen && <TimelineResizeHandle />}
-          {!chatOpen && <TimelineDock />}
+          <div className={tilesShown ? "hidden" : "contents"}>
+            {!chatOpen && <TimelineResizeHandle />}
+            {!chatOpen && <TimelineDock />}
+          </div>
         </div>
         <PhonePanel />
       </div>

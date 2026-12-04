@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Bot, ArrowLeft, Quote, Hash, Zap, Flag, ArrowUp } from "lucide-react";
+import { Bot, ArrowLeft, Quote, Hash, Zap, Flag, ArrowUp, LayoutGrid } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
 import { useReelChat, type ChatMessage } from "@/lib/chat/chatStore";
 import { ChangeCard } from "@/components/chat/ChangeCard";
@@ -9,6 +9,7 @@ import { scheduleBridge } from "@/lib/schedule/scheduleBridge";
 import { CoachArea } from "@/components/chat/CoachArea";
 import { AiKeyButton } from "@/components/chat/AiKeyButton";
 import { onWebsite, aiName } from "@/lib/chat/chatBridge";
+import { phoneBridge } from "@/lib/phone/phoneBridge";
 
 const SUGGESTIONS = ["Is the opening strong?", "What should I cut?", "How can I make it better?", "How strong is my hook?"];
 const WRITE_BUTTONS = [
@@ -94,6 +95,21 @@ export function ReelChatPanel() {
         >
           Clear
         </button>
+        {phoneBridge() && project.reel && (
+          <button
+            type="button"
+            onClick={() => {
+              useEditor.getState().setTool("reels");
+              useEditor.getState().setPanelOpen(true);
+              setOpen(false);
+            }}
+            data-reel-chat-reels
+            className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-raise px-2.5 py-1.5 text-[12px] text-white"
+          >
+            <LayoutGrid size={14} />
+            All reels
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setOpen(false)}

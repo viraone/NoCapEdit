@@ -13,9 +13,12 @@ import { cx } from "@/lib/utils/cx";
 import { ArrowLeft, ArrowRight, Clapperboard, Copy, KeyRound, Square, Captions, RefreshCw, AlertTriangle, Loader2 } from "lucide-react";
 import { ReelPreview } from "./ReelPreview";
 import { ReelCard } from "./reels/ReelCard";
+import { ReelTiles } from "./reels/ReelTiles";
 import { StepStrip } from "./reels/StepStrip";
 import { STALL_NOTICE_SECONDS, STRETCH_STEP } from "./reels/constants";
 import { useEditor } from "@/store/editorStore";
+import { useReelChat } from "@/lib/chat/chatStore";
+import { phoneBridge } from "@/lib/phone/phoneBridge";
 import { useProject, useReelSlack } from "./shared";
 import { recaptionFromSource } from "@/lib/edit/reelStretch";
 import { DEFAULT_REEL_SETTINGS, isEmptyReel, listReels, loadReelSettings, makeReels, recutReel, saveReelSettings, type ReelProgress, type ReelSettings } from "@/lib/edit/reelMaker";
@@ -74,6 +77,7 @@ export function ReelsPanel() {
   const [captionError, setCaptionError] = useState<string | null>(null);
   const captionAbortRef = useRef<AbortController | null>(null);
   const [preview, setPreview] = useState<VideoProject | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   // Inside a one-clip reel: how much of the source video its clip can still be dragged out to show.
   const slack = useReelSlack();
   const only = project.clips.length === 1 ? project.clips[0] : null;
@@ -398,10 +402,70 @@ export function ReelsPanel() {
     </ul>
   );
 
+  const showTiles = !!phoneBridge() && reels.length > 0 && !settingsOpen && !job && !captionJob && !error && !captionError;
+  const tiles = showTiles ? (
+    <ReelTiles
+      reels={reels}
+      project={project}
+      thumbs={thumbs}
+      isReel={isReel}
+      sourceName={sourceName}
+      note={note}
+      busy={!!job}
+      onCoach={(r) => {
+        if (isReel && r.id === project.id) {
+          useEditor.getState().setTool("clips");
+          useReelChat.getState().setOpen(true);
+        } else {
+          go(`/editor?id=${r.id}&coach=1`);
+        }
+      }}
+      onEdit={(r) => {
+        if (isReel && r.id === project.id) {
+          useEditor.getState().setTool("clips");
+        } else {
+          go(`/editor?id=${r.id}&tool=clips`);
+        }
+      }}
+      onExport={(r) => {
+        if (isReel && r.id === project.id) {
+          useEditor.getState().setTool("export");
+        } else {
+          go(`/editor?id=${r.id}&tool=export`);
+        }
+      }}
+      onRecut={recut}
+      onDelete={async (r) => {
+        await deleteProject(r.id);
+        await refreshReels();
+      }}
+      onSource={() => go(`/editor?id=${listOwner}&tool=reels`)}
+      onSettings={() => setSettingsOpen(true)}
+      onClose={() => useEditor.getState().setPanelOpen(false)}
+    />
+  ) : null;
+  const showTilesButton =
+    phoneBridge() && reels.length > 0 && !showTiles && !job && !captionJob ? (
+      <button
+        type="button"
+        data-reels-show-tiles
+        className="mb-2 ml-1 self-start rounded px-2 py-1 text-[11px] text-sys-blue hover:bg-sys-gray6"
+        onClick={() => {
+          setSettingsOpen(false);
+          setError(null);
+          setCaptionError(null);
+        }}
+      >
+        Show reel tiles
+      </button>
+    ) : null;
+
   if (isReel) {
     const backHref = `/editor?id=${project.sourceProjectId}&tool=reels`;
     return (
       <>
+        {tiles}
+        {showTilesButton}
         <PanelHeader
           title="Reels"
           body={
@@ -505,6 +569,8 @@ export function ReelsPanel() {
     };
     return (
       <>
+        {tiles}
+        {showTilesButton}
         <PanelHeader
           title="Reels"
           body={
@@ -592,6 +658,8 @@ export function ReelsPanel() {
 
   return (
     <>
+      {tiles}
+      {showTilesButton}
       <PanelHeader
         title="Reels"
         body={

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEditor, flushSave, attachUnloadFlush } from "@/store/editorStore";
 import { ensureCrossOriginIsolation } from "@/lib/coi";
+import { useReelChat } from "@/lib/chat/chatStore";
+import { phoneBridge } from "@/lib/phone/phoneBridge";
 import { EditorShell } from "./EditorShell";
 
 export function EditorPage() {
@@ -22,9 +24,14 @@ export function EditorPage() {
       return;
     }
     const tool = params.get("tool");
+    const coach = params.get("coach");
     loadProject(id).then((ok) => {
       // A reel opened straight into Export (or another panel) from its source project.
       if (ok && tool && ["clips", "trim", "subtitles", "transcript", "style", "text", "picture", "music", "reels", "recap", "post", "reframe", "export", "instagram"].includes(tool)) useEditor.getState().setTool(tool as never);
+      if (ok && coach === "1" && phoneBridge()) {
+        useEditor.getState().setTool("clips");
+        useReelChat.getState().setOpen(true);
+      }
     });
     const detach = attachUnloadFlush();
     return () => {
