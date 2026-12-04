@@ -99,6 +99,55 @@ describe("reelFacts", () => {
     expect(facts).toContain("Music: none");
   });
 
+  it("uses one line per cue with own start time", () => {
+    const p = makeProject();
+    p.cues = [
+      { id: "q1", start: 5.06, end: 7.0, text: "about it. Now," },
+      { id: "q2", start: 7.24, end: 9.0, text: "homeless people never ask" },
+    ];
+    const facts = reelFacts(p);
+    expect(facts).toContain("0:05.1 about it. Now,");
+    expect(facts).toContain("0:07.2 homeless people never ask");
+  });
+
+  it("leaves out blank cues", () => {
+    const p = makeProject();
+    p.cues = [
+      { id: "q1", start: 1.0, end: 2.0, text: "hello" },
+      { id: "q2", start: 2.0, end: 3.0, text: "   " },
+      { id: "q3", start: 3.0, end: 4.0, text: "world" },
+    ];
+    const facts = reelFacts(p);
+    const captionBlock = facts.split("What is said (captions):\n")[1].split("\n\n")[0];
+    expect(captionBlock).toContain("0:01.0 hello");
+    expect(captionBlock).toContain("0:03.0 world");
+    expect(captionBlock).not.toContain("0:02.0");
+  });
+
+  it("falls back to packed lines for very long caption lists", () => {
+    const p = makeProject();
+    const cues = [];
+    for (let i = 0; i < 900; i++) {
+      cues.push({ id: `q${i}`, start: i * 0.5, end: i * 0.5 + 0.5, text: "word one two three four five six seven eight nine ten" });
+    }
+    p.cues = cues;
+    const facts = reelFacts(p);
+    // Should contain packed lines (12 words per line)
+    // First line should have 12 words starting from first cue
+    const captionBlock = facts.split("What is said (captions):\n")[1].split("\n\n")[0];
+    const lines = captionBlock.split("\n");
+    // Each line should have at most 12 words
+    for (const line of lines) {
+      const parts = line.split(" ");
+      const time = parts[0];
+      const words = parts.slice(1);
+      expect(words.length).toBeLessThanOrEqual(12);
+      expect(time).toMatch(/^\d+:\d{2}\.\d$/);
+    }
+    // Should not be one line per cue (900 lines)
+    expect(lines.length).toBeLessThan(900);
+  });
+
   it("includes music when present", () => {
     const p = makeProject();
     p.music = {

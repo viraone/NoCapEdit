@@ -104,7 +104,7 @@ export function openingTrack(
   }
 
   const included = candidates.filter(c => c.at <= 30);
-  let span = Math.max(8, lastStillAt, ...included.map(c => c.at));
+  let span = Math.max(8, lastStillAt);
   span = Math.ceil(span);
 
   const marks = included
@@ -114,4 +114,18 @@ export function openingTrack(
   const stillTo = Math.min(m.stillSeconds, span);
 
   return { span, stillTo, marks };
+}
+
+export function laterLine(id: "words" | "speech" | "face" | "laugh", at: number): string {
+  const t = at.toFixed(1);
+  switch (id) {
+    case "words":
+      return `First words on screen at ${t} s, after this strip`;
+    case "speech":
+      return `First spoken word at ${t} s, after this strip`;
+    case "face":
+      return `First close face at ${t} s, after this strip`;
+    case "laugh":
+      return `First laugh at ${t} s, after this strip`;
+  }
 }

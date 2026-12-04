@@ -94,6 +94,28 @@ describe("hookMessages", () => {
     const textItems = content.filter((item) => (item as { type: string }).type === "text");
     expect((textItems[1] as { text: string }).text).toBe("Picture at 0.0 s:");
   });
+
+  it("system message explains the opening sound percentage", () => {
+    const ask = {
+      facts: "test facts",
+      measures: "test measures",
+      frames: [{ time: 0, jpeg: "data:image/jpeg;base64,QUJD" }],
+    };
+    const messages = hookMessages(ask);
+    const system = messages[0].content as string;
+    expect(system).toContain("never suggest raising the overall volume to improve it");
+  });
+
+  it("system message explains caption line times", () => {
+    const ask = {
+      facts: "test facts",
+      measures: "test measures",
+      frames: [{ time: 0, jpeg: "data:image/jpeg;base64,QUJD" }],
+    };
+    const messages = hookMessages(ask);
+    const system = messages[0].content as string;
+    expect(system).toContain("never guess a time from a neighbouring line");
+  });
 });
 
 describe("parseHookReply", () => {

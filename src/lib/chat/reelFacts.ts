@@ -45,20 +45,32 @@ export function reelFacts(project: VideoProject): string {
   // Captions
   const cues = [...project.cues].sort((a, b) => a.start - b.start);
   if (cues.length) {
-    const lines: string[] = [];
-    let current: { time: number; words: string[] } | null = null;
+    const oneLinePerCue: string[] = [];
     for (const cue of cues) {
       const words = cue.text.split(/\s+/).filter(Boolean);
-      for (const word of words) {
-        if (!current || current.words.length >= 12) {
-          if (current) lines.push(`${fmtTime(current.time)} ${current.words.join(" ")}`);
-          current = { time: cue.start, words: [word] };
-        } else {
-          current.words.push(word);
+      if (words.length === 0) continue;
+      oneLinePerCue.push(`${fmtTime(cue.start)} ${words.join(" ")}`);
+    }
+
+    let lines: string[];
+    if (oneLinePerCue.join("\n").length > 12000) {
+      lines = [];
+      let current: { time: number; words: string[] } | null = null;
+      for (const cue of cues) {
+        const words = cue.text.split(/\s+/).filter(Boolean);
+        for (const word of words) {
+          if (!current || current.words.length >= 12) {
+            if (current) lines.push(`${fmtTime(current.time)} ${current.words.join(" ")}`);
+            current = { time: cue.start, words: [word] };
+          } else {
+            current.words.push(word);
+          }
         }
       }
+      if (current) lines.push(`${fmtTime(current.time)} ${current.words.join(" ")}`);
+    } else {
+      lines = oneLinePerCue;
     }
-    if (current) lines.push(`${fmtTime(current.time)} ${current.words.join(" ")}`);
     blocks.push(`What is said (captions):\n${lines.join("\n")}`);
   }
 

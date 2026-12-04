@@ -1,4 +1,18 @@
 export type Face = "close" | "small" | "none";
+
+export function splitMarksByStrip<T extends { at: number }>(marks: T[], stripEnd: number): { onStrip: T[]; later: T[] } {
+  const onStrip: T[] = [];
+  const later: T[] = [];
+  for (const mark of marks) {
+    if (mark.at <= stripEnd) {
+      onStrip.push(mark);
+    } else {
+      later.push(mark);
+    }
+  }
+  return { onStrip, later };
+}
+
 export type HookInput = {
   duration: number;
   pieces: { start: number; end: number; still: boolean }[];

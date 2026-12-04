@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hookSummary, lineTone, openingTrack } from "@/lib/coach/hookSummary";
+import { hookSummary, lineTone, openingTrack, laterLine } from "@/lib/coach/hookSummary";
 import type { HookMeasures } from "@/lib/coach/hookMeasures";
 import type { HookVerdict } from "@/lib/coach/hookVerdict";
 
@@ -108,7 +108,7 @@ describe("openingTrack", () => {
       firstLaughAt: 8.4,
     };
     const t = openingTrack(m, 8);
-    expect(t.span).toBe(9);
+    expect(t.span).toBe(8);
     expect(t.stillTo).toBe(2);
     expect(t.marks.map(x => x.id)).toEqual(["words", "speech", "face", "laugh"]);
     expect(t.marks.map(x => x.row)).toEqual([0, 1, 0, 1]);
@@ -136,5 +136,36 @@ describe("openingTrack", () => {
     const t = openingTrack(m, 0);
     expect(t.span).toBe(8);
     expect(t.stillTo).toBe(8);
+  });
+
+  it("laugh at 20.5 with lastStillAt 8 gives span 8 and laugh mark still present", () => {
+    const m: HookMeasures = {
+      ...base,
+      stillSeconds: 8,
+      firstTextAt: null,
+      firstWordAt: null,
+      laughsChecked: true,
+      firstLaughAt: 20.5,
+    };
+    const t = openingTrack(m, 8);
+    expect(t.span).toBe(8);
+    const laugh = t.marks.find((x) => x.id === "laugh");
+    expect(laugh).toBeDefined();
+    expect(laugh!.at).toBe(20.5);
+  });
+});
+
+describe("laterLine", () => {
+  it("words wording", () => {
+    expect(laterLine("words", 9.4)).toBe("First words on screen at 9.4 s, after this strip");
+  });
+  it("speech wording", () => {
+    expect(laterLine("speech", 9.4)).toBe("First spoken word at 9.4 s, after this strip");
+  });
+  it("face wording", () => {
+    expect(laterLine("face", 9.4)).toBe("First close face at 9.4 s, after this strip");
+  });
+  it("laugh wording", () => {
+    expect(laterLine("laugh", 20.5)).toBe("First laugh at 20.5 s, after this strip");
   });
 });

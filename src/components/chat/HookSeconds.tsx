@@ -3,7 +3,8 @@ import { useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import type { Still } from "@/lib/coach/grabFrames";
 import type { HookMeasures } from "@/lib/coach/hookMeasures";
-import { openingTrack } from "@/lib/coach/hookSummary";
+import { openingTrack, laterLine } from "@/lib/coach/hookSummary";
+import { splitMarksByStrip } from "@/lib/coach/hookMeasures";
 
 type Props = {
   stills: Still[];
@@ -16,6 +17,7 @@ export function HookSeconds({ stills, measures }: Props) {
   const lastStillAt = stills.length > 0 ? stills[stills.length - 1].time : 0;
   const track = openingTrack(measures, lastStillAt);
   const { span, stillTo, marks } = track;
+  const { onStrip, later } = splitMarksByStrip(marks, span);
 
   const toneBg: Record<string, string> = {
     good: "bg-coach-good",
@@ -74,7 +76,7 @@ export function HookSeconds({ stills, measures }: Props) {
       <div
         className="relative mt-2"
         data-hook-track
-        style={{ height: 20 + 14 * (marks.length + (stillTo > 0 ? 1 : 0)) }}
+        style={{ height: 20 + 14 * (onStrip.length + (stillTo > 0 ? 1 : 0)) }}
       >
         {/* Bar */}
         <div
@@ -91,15 +93,15 @@ export function HookSeconds({ stills, measures }: Props) {
             />
             <span
               className="absolute text-[11px] text-coach-bad"
-              style={{ left: 0, top: 18 + marks.length * 14 }}
+              style={{ left: 0, top: 18 + onStrip.length * 14 }}
             >
-              Still picture, {stillTo.toFixed(1)} s
+              Still picture, {measures.stillSeconds.toFixed(1)} s
             </span>
           </>
         )}
 
         {/* Marks */}
-        {marks.map((mark, i) => {
+        {onStrip.map((mark, i) => {
           const pct = (mark.at / span) * 100;
           const labelStyle: React.CSSProperties =
             pct <= 60
@@ -127,6 +129,11 @@ export function HookSeconds({ stills, measures }: Props) {
           );
         })}
       </div>
+      {later.map((mark) => (
+        <p key={mark.id} className="mt-1 text-[11px] text-coach-mute" data-hook-later>
+          {laterLine(mark.id, mark.at)}
+        </p>
+      ))}
     </div>
   );
 }
