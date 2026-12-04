@@ -86,6 +86,18 @@ function rippleCue(from: ClipLayout[], to: ClipLayout[], c: CaptionCue): Caption
       next.text = kept.map((w) => w.text).join(" ");
       delete next.translatedText;
     }
+    // If all words were cut but the timings are trustworthy (at least one word overlapped the cue's own span),
+    // the caption is removed entirely rather than staying on screen with the full text of the cut words.
+    // This requires that every word was really cut away (mapSpan returns null or a zero-length span for every word).
+    if (c.words.length > 0 && kept.length === 0 && c.words.some((w) => w.end > c.start && w.start < c.end)) {
+      const allWordsCut = c.words.every((w) => {
+        const ws = mapSpan(from, to, w.start, w.end);
+        return ws === null || ws.start === ws.end;
+      });
+      if (allWordsCut) {
+        return null;
+      }
+    }
   }
   return next;
 }

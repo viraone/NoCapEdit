@@ -16,6 +16,7 @@ import { layoutClips, locateFrame, reelOnSource, reelOrigin, toSourceTime } from
 import { getAsset } from "@/lib/storage/db";
 import { importVideo } from "@/lib/media/import";
 import { clamp } from "@/lib/utils/math";
+import { cutCueToWindow } from "@/lib/captions/clipText";
 import { cuesForRange, mediaWindow, trimMedia } from "./reelMaker";
 
 export interface Range {
@@ -97,23 +98,22 @@ export function mergeStretchedCues(existing: CaptionCue[], sourceCues: CaptionCu
   const front = shown.start - range.start;
   const tailAt = shown.end - range.start;
   const near = (a: number, b: number) => Math.abs(a - b) < 0.05;
-  /** A caption the cut shortened gets back the words it lost along with its time. */
-  const restoreText = (e: CaptionCue, c: CaptionCue) => {
-    if (e.text === c.text) return;
-    e.text = c.text;
-    if (c.translatedText) e.translatedText = c.translatedText;
-  };
-  const wordsWithin = (c: CaptionCue, from: number, to: number) =>
-    c.words?.map((w) => ({ ...w, start: clamp(w.start - range.start, from, to), end: clamp(w.end - range.start, from, to) })).filter((w) => w.end > w.start);
   let added = 0;
   if (front > 1e-6) {
     for (const c of sourceCues) {
       if (c.end <= range.start || c.start >= shown.start) continue;
-      const carried = c.end > shown.start ? cues.find((e) => near(e.start, front) && c.text.endsWith(e.text)) : undefined;
+      const carried = c.end > shown.start ? cues.find((e) => near(e.start, front) && c.text.includes(e.text)) : undefined;
       if (carried) {
-        restoreText(carried, c);
         carried.start = Math.max(0, c.start - range.start);
-        carried.words = wordsWithin(c, carried.start, carried.end);
+        const cut = cutCueToWindow(c, range.start, carried.start, carried.end);
+        if (cut) {
+          carried.words = cut.words;
+          if (cut.text !== carried.text) {
+            carried.text = cut.text;
+            if (cut.text === c.text && c.translatedText) carried.translatedText = c.translatedText;
+            else delete carried.translatedText;
+          }
+        }
       } else {
         cues.push(...cuesForRange([c], range.start, shown.start));
         added++;
@@ -123,11 +123,18 @@ export function mergeStretchedCues(existing: CaptionCue[], sourceCues: CaptionCu
   if (range.end > shown.end + 1e-6) {
     for (const c of sourceCues) {
       if (c.start >= range.end || c.end <= shown.end) continue;
-      const carried = c.start < shown.end ? cues.find((e) => near(e.end, tailAt) && c.text.startsWith(e.text)) : undefined;
+      const carried = c.start < shown.end ? cues.find((e) => near(e.end, tailAt) && c.text.includes(e.text)) : undefined;
       if (carried) {
-        restoreText(carried, c);
         carried.end = Math.min(range.end, c.end) - range.start;
-        carried.words = wordsWithin(c, carried.start, carried.end);
+        const cut = cutCueToWindow(c, range.start, carried.start, carried.end);
+        if (cut) {
+          carried.words = cut.words;
+          if (cut.text !== carried.text) {
+            carried.text = cut.text;
+            if (cut.text === c.text && c.translatedText) carried.translatedText = c.translatedText;
+            else delete carried.translatedText;
+          }
+        }
       } else {
         for (const f of cuesForRange([c], shown.end, range.end)) {
           f.start += tailAt;
@@ -212,8 +219,19 @@ export function applyReelReveal(p: VideoProject, o: RevealApply): RevealStats | 
   const front = o.shown.start - o.range.start;
   const length = (clip.outPoint - clip.inPoint) / clip.speed;
   p.cues = p.cues
-    .map((c) => ({ ...c, start: clamp(c.start, 0, length), end: clamp(c.end, 0, length), words: c.words?.map((w) => ({ ...w, start: clamp(w.start, 0, length), end: clamp(w.end, 0, length) })).filter((w) => w.end > w.start) }))
-    .filter((c) => c.end - c.start >= 0.15);
+    .map((c): CaptionCue | null => {
+      const cut = cutCueToWindow(c, 0, 0, length);
+      if (!cut) return null;
+      const start = clamp(c.start, 0, length);
+      const end = clamp(c.end, 0, length);
+      const next: CaptionCue = { ...c, start, end, words: cut.words };
+      if (cut.text !== c.text) {
+        next.text = cut.text;
+        delete next.translatedText;
+      }
+      return next;
+    })
+    .filter((c): c is CaptionCue => !!c && c.end - c.start >= 0.15);
   const merged = mergeStretchedCues(p.cues, o.sourceCues, o.range, o.shown);
   p.cues = merged.cues;
   p.reel = { ...p.reel, start: o.range.start, end: o.range.end };

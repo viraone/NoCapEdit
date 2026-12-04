@@ -19,6 +19,7 @@ import { autoReframe } from "@/lib/tracking/autoReframe";
 import { activeModel, findAiHighlights, type AiSettings } from "./aiHighlights";
 import type { Highlight } from "./highlights";
 import { uid } from "@/lib/utils/id";
+import { cutCueToWindow } from "@/lib/captions/clipText";
 
 /** Count and length the user last chose, shared by the Reels and Subtitles panels. */
 export interface ReelSettings {
@@ -79,11 +80,15 @@ export function cuesForRange(cues: CaptionCue[], start: number, end: number): Ca
   const out: CaptionCue[] = [];
   for (const c of cues) {
     if (c.end <= start || c.start >= end) continue;
+    const cut = cutCueToWindow(c, start, 0, end - start);
+    if (!cut) continue;
     const copy = structuredClone(c);
     copy.id = uid("cue");
     copy.start = Math.max(0, c.start - start);
     copy.end = Math.min(end - start, c.end - start);
-    if (copy.words) copy.words = copy.words.map((w) => ({ ...w, start: Math.max(0, w.start - start), end: Math.min(end - start, w.end - start) })).filter((w) => w.end > w.start);
+    copy.text = cut.text;
+    copy.words = cut.words;
+    if (cut.text !== c.text) delete copy.translatedText;
     if (copy.end - copy.start >= 0.15) out.push(copy);
   }
   return out;

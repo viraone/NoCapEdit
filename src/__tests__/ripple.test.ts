@@ -151,4 +151,40 @@ describe("rippleTimeline", () => {
     expect(mapTime(from, to, 10, "end")?.time).toBe(20);
     expect(mapTime(from, to, 10, "start")?.time).toBe(0);
   });
+
+  it("removes a caption whose words are all cut but whose time survives", () => {
+    const base = createProject({ name: "t" });
+    base.clips = [clip("A", 10), clip("B", 10, { assetId: "b" })];
+    // c1 words are in 1..3 (cut part), but end is 8 (surviving part).
+    base.cues = [cue("c1", 1, 8, [["a", 1, 2], ["b", 2, 3]]), cue("c2", 9, 11, [["c", 9, 10], ["d", 10, 11]])];
+    const p = after((p) => expect(cutBefore(p, 5)).toBe(true), base);
+    expect(times(p)).toEqual([["c2", 4, 6]]);
+  });
+
+  it("keeps only surviving words in a caption's text when some are cut", () => {
+    const base = createProject({ name: "t" });
+    base.clips = [clip("A", 10), clip("B", 10, { assetId: "b" })];
+    // c3 words are in 3..4 (cut part) and 6..7 (surviving part), end is 8.
+    base.cues = [cue("c3", 3, 8, [["a", 3, 4], ["b", 6, 7]])];
+    const p = after((p) => expect(cutBefore(p, 5)).toBe(true), base);
+    expect(p.cues[0].text).toBe("b");
+    expect(p.cues[0].words?.map((w) => w.text)).toEqual(["b"]);
+  });
+
+  it("keeps a caption with no words when cut", () => {
+    const base = createProject({ name: "t" });
+    base.clips = [clip("A", 10), clip("B", 10, { assetId: "b" })];
+    base.cues = [cue("c4", 1, 8)];
+    const p = after((p) => expect(cutBefore(p, 5)).toBe(true), base);
+    expect(times(p)).toEqual([["c4", 0, 3]]);
+  });
+
+  it("keeps a caption whose words do not overlap its span", () => {
+    const base = createProject({ name: "t" });
+    base.clips = [clip("A", 10), clip("B", 10, { assetId: "b" })];
+    // c5 span is 6..8, words are at 1..2 (no overlap)
+    base.cues = [cue("c5", 6, 8, [["a", 1, 2]])];
+    const p = after((p) => expect(cutBefore(p, 5)).toBe(true), base);
+    expect(times(p)).toEqual([["c5", 1, 3]]);
+  });
 });
