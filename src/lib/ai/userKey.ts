@@ -1,4 +1,4 @@
-import { CompanyId, companyById, cleanKey, validModel } from "@/lib/ai/keyProviders"
+import { CompanyId, companyById, cleanKey, validModel, currentModel } from "@/lib/ai/keyProviders"
 
 export const KEY_STORAGE = "nocap.aiKey.v1"
 
@@ -70,7 +70,8 @@ export function loadKey(): SavedKey | null {
     const model = parsed.model
     if (!validModel(company as CompanyId, model)) return null
     const pictures = parsed.pictures === true
-    return { company: company as CompanyId, key, model: model as string, pictures }
+    const finalModel = currentModel(company as CompanyId, model as string)
+    return { company: company as CompanyId, key, model: finalModel, pictures }
   } catch {
     return null
   }

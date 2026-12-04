@@ -50,7 +50,7 @@ describe("trimChat and chatBody", () => {
   it("puts the brief first and the moment in front of each question only", () => {
     const messages: DocChatMessage[] = [{ role: "user", content: "What does this mean?", at: 8 }, { role: "assistant", content: "It means X." }];
     const body = chatBody("deepseek-chat", "BRIEF", messages, (m) => `[at ${m.at}]`);
-    expect(body).toMatchObject({ model: "deepseek-chat", stream: true });
+    expect(body).toMatchObject({ model: "deepseek-flash", stream: true });
     expect(body.messages).toEqual([
       { role: "system", content: "BRIEF" },
       { role: "user", content: "[at 8] What does this mean?" },

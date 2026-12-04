@@ -1,4 +1,4 @@
-import { CompanyId, WireRequest, authHeaders, validModel } from "@/lib/ai/keyProviders"
+import { CompanyId, WireRequest, authHeaders, validModel, QWEN_BASE } from "@/lib/ai/keyProviders"
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null
@@ -20,7 +20,7 @@ export function chatText(company: CompanyId, data: unknown): string | null {
 
   let text = ""
 
-  if (company === "openai" || company === "openrouter" || company === "deepseek") {
+  if (company === "openai" || company === "openrouter" || company === "deepseek" || company === "qwen") {
     const choices = data.choices
     if (Array.isArray(choices) && choices.length > 0) {
       const first = choices[0]
@@ -76,7 +76,7 @@ export function chatText(company: CompanyId, data: unknown): string | null {
 export function chatCutOff(company: CompanyId, data: unknown): boolean {
   if (!isRecord(data)) return false
 
-  if (company === "openai" || company === "openrouter" || company === "deepseek") {
+  if (company === "openai" || company === "openrouter" || company === "deepseek" || company === "qwen") {
     const choices = data.choices
     if (Array.isArray(choices) && choices.length > 0) {
       const first = choices[0]
@@ -104,6 +104,7 @@ export function modelsRequest(company: CompanyId, key: string): WireRequest {
     case "gemini": url = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200"; break
     case "openrouter": url = "https://openrouter.ai/api/v1/models"; break
     case "deepseek": url = "https://api.deepseek.com/models"; break
+    case "qwen": url = `${QWEN_BASE}/models`; break
   }
   return { url, method: "GET", headers }
 }
@@ -136,7 +137,7 @@ export function modelNames(company: CompanyId, data: unknown): string[] {
         }
       }
     }
-  } else if (company === "anthropic" || company === "openrouter" || company === "deepseek") {
+  } else if (company === "anthropic" || company === "openrouter" || company === "deepseek" || company === "qwen") {
     if (Array.isArray(list)) {
       for (const item of list) {
         if (isRecord(item) && typeof item.id === "string") {
@@ -199,11 +200,26 @@ export function pickModel(company: CompanyId, models: string[]): string {
   }
 
   if (company === "deepseek") {
-    return models.includes("deepseek-chat") ? "deepseek-chat" : models[0]
+    return models.includes("deepseek-flash") ? "deepseek-flash" : models[0]
   }
 
   if (company === "openrouter") {
     return models.includes("openrouter/auto") ? "openrouter/auto" : models[0]
+  }
+
+  if (company === "qwen") {
+    const plus = models.filter((m) => /^qwen[0-9.]+-plus$/.test(m))
+    if (plus.length > 0) {
+      return plus.sort((a, b) => {
+        const va = parseFloat(a.slice(4, -5))
+        const vb = parseFloat(b.slice(4, -5))
+        return vb - va
+      })[0]
+    }
+    if (models.includes("qwen-plus")) return "qwen-plus"
+    const qwen = models.find((m) => m.startsWith("qwen"))
+    if (qwen) return qwen
+    return models[0]
   }
 
   return models[0]
@@ -212,8 +228,9 @@ export function pickModel(company: CompanyId, models: string[]): string {
 export function suggestedModel(company: CompanyId): string {
   switch (company) {
     case "anthropic": return "claude-sonnet-5-5"
-    case "deepseek": return "deepseek-chat"
+    case "deepseek": return "deepseek-flash"
     case "openrouter": return "openrouter/auto"
+    case "qwen": return "qwen3.7-plus"
     case "openai": return ""
     case "gemini": return ""
   }

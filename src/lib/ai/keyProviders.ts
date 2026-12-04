@@ -1,11 +1,14 @@
-type CompanyId = "openai" | "anthropic" | "gemini" | "openrouter" | "deepseek"
+type CompanyId = "openai" | "anthropic" | "gemini" | "openrouter" | "deepseek" | "qwen"
 
 interface Company {
   id: CompanyId
   name: string
   pictures: boolean
   keyPage: string
+  note?: string
 }
+
+const QWEN_BASE = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
 
 const COMPANIES: readonly Company[] = [
   { id: "openai", name: "OpenAI", pictures: true, keyPage: "https://platform.openai.com/api-keys" },
@@ -13,6 +16,7 @@ const COMPANIES: readonly Company[] = [
   { id: "gemini", name: "Google Gemini", pictures: true, keyPage: "https://aistudio.google.com/apikey" },
   { id: "openrouter", name: "OpenRouter", pictures: true, keyPage: "https://openrouter.ai/keys" },
   { id: "deepseek", name: "DeepSeek", pictures: false, keyPage: "https://platform.deepseek.com/api_keys" },
+  { id: "qwen", name: "Qwen", pictures: true, keyPage: "https://modelstudio.console.alibabacloud.com/model/settings/api-key", note: "Use a key from Alibaba Cloud's Singapore (international) region. Keys from other regions do not work here." },
 ]
 
 function companyById(id: unknown): Company | null {
@@ -64,6 +68,16 @@ function room(maxTokens: number): number {
   return Math.min(8000, Math.max(4096, maxTokens * 4))
 }
 
+export function currentModel(company: CompanyId, model: string): string {
+  if (company === "deepseek") {
+    const trimmed = model.trim()
+    if (trimmed === "deepseek-chat" || trimmed === "deepseek-reasoner") {
+      return "deepseek-flash"
+    }
+  }
+  return model
+}
+
 function authHeaders(company: CompanyId, key: string): Record<string, string> {
   const cleaned = cleanKey(key)
   if (cleaned === null) throw new Error("That key does not look right.")
@@ -71,6 +85,7 @@ function authHeaders(company: CompanyId, key: string): Record<string, string> {
     case "openai":
     case "openrouter":
     case "deepseek":
+    case "qwen":
       return { authorization: `Bearer ${cleaned}` }
     case "anthropic":
       return {
@@ -104,54 +119,60 @@ function chatRequest(company: CompanyId, key: string, model: string, ask: AiAsk)
   const headers = { ...authHeaders(company, key), "content-type": "application/json" }
   const max = room(ask.maxTokens)
   const messages = ask.messages
+  const m = currentModel(company, model)
 
   if (company === "openai") {
-    const body = { model, messages, max_completion_tokens: max }
+    const body = { model: m, messages, max_completion_tokens: max }
     return { url: "https://api.openai.com/v1/chat/completions", method: "POST", headers, body: JSON.stringify(body) }
   }
 
   if (company === "openrouter") {
-    const body = { model, messages, max_tokens: max, temperature: ask.temperature }
+    const body = { model: m, messages, max_tokens: max, temperature: ask.temperature }
     return { url: "https://openrouter.ai/api/v1/chat/completions", method: "POST", headers, body: JSON.stringify(body) }
   }
 
+  if (company === "qwen") {
+    const body = { model: m, messages, max_tokens: max, temperature: ask.temperature, enable_thinking: false }
+    return { url: `${QWEN_BASE}/chat/completions`, method: "POST", headers, body: JSON.stringify(body) }
+  }
+
   if (company === "deepseek") {
-    for (const m of messages) {
-      if (hasImage(m.content)) throw new Error("DeepSeek reads words only.")
+    for (const msg of messages) {
+      if (hasImage(msg.content)) throw new Error("DeepSeek reads words only.")
     }
-    const mapped = messages.map((m) => ({ role: m.role, content: contentToText(m.content) }))
-    const body = { model, messages: mapped, max_tokens: max, temperature: ask.temperature }
+    const mapped = messages.map((msg) => ({ role: msg.role, content: contentToText(msg.content) }))
+    const body = { model: m, messages: mapped, max_tokens: max, temperature: ask.temperature, thinking: { type: "disabled" } }
     return { url: "https://api.deepseek.com/chat/completions", method: "POST", headers, body: JSON.stringify(body) }
   }
 
   if (company === "anthropic") {
-    const systemMsgs = messages.filter((m) => m.role === "system")
-    const system = systemMsgs.map((m) => contentToText(m.content)).join("\n\n")
-    const otherMsgs = messages.filter((m) => m.role !== "system")
-    const anthropicMessages = otherMsgs.map((m) => {
-      if (typeof m.content === "string") return { role: m.role, content: m.content }
-      const parts = m.content.map((p) => {
+    const systemMsgs = messages.filter((msg) => msg.role === "system")
+    const system = systemMsgs.map((msg) => contentToText(msg.content)).join("\n\n")
+    const otherMsgs = messages.filter((msg) => msg.role !== "system")
+    const anthropicMessages = otherMsgs.map((msg) => {
+      if (typeof msg.content === "string") return { role: msg.role, content: msg.content }
+      const parts = msg.content.map((p) => {
         if (p.type === "text") return { type: "text", text: p.text }
         return { type: "image", source: { type: "base64", media_type: "image/jpeg", data: extractJpegData(p.image_url.url) } }
       })
-      return { role: m.role, content: parts }
+      return { role: msg.role, content: parts }
     })
-    const body: Record<string, unknown> = { model, max_tokens: max, messages: anthropicMessages }
+    const body: Record<string, unknown> = { model: m, max_tokens: max, messages: anthropicMessages }
     if (system) body.system = system
     return { url: "https://api.anthropic.com/v1/messages", method: "POST", headers, body: JSON.stringify(body) }
   }
 
   // gemini
-  const systemMsgs = messages.filter((m) => m.role === "system")
-  const systemText = systemMsgs.map((m) => contentToText(m.content)).join("\n\n")
-  const otherMsgs = messages.filter((m) => m.role !== "system")
-  const contents = otherMsgs.map((m) => {
-    const role = m.role === "assistant" ? "model" : "user"
+  const systemMsgs = messages.filter((msg) => msg.role === "system")
+  const systemText = systemMsgs.map((msg) => contentToText(msg.content)).join("\n\n")
+  const otherMsgs = messages.filter((msg) => msg.role !== "system")
+  const contents = otherMsgs.map((msg) => {
+    const role = msg.role === "assistant" ? "model" : "user"
     let parts: unknown[]
-    if (typeof m.content === "string") {
-      parts = [{ text: m.content }]
+    if (typeof msg.content === "string") {
+      parts = [{ text: msg.content }]
     } else {
-      parts = m.content.map((p) => {
+      parts = msg.content.map((p) => {
         if (p.type === "text") return { text: p.text }
         return { inlineData: { mimeType: "image/jpeg", data: extractJpegData(p.image_url.url) } }
       })
@@ -163,7 +184,7 @@ function chatRequest(company: CompanyId, key: string, model: string, ask: AiAsk)
     generationConfig: { maxOutputTokens: max, temperature: ask.temperature },
   }
   if (systemText) body.systemInstruction = { parts: [{ text: systemText }] }
-  return { url: `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, method: "POST", headers, body: JSON.stringify(body) }
+  return { url: `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, method: "POST", headers, body: JSON.stringify(body) }
 }
 
 export {
@@ -174,5 +195,6 @@ export {
   room,
   authHeaders,
   chatRequest,
+  QWEN_BASE,
 }
 export type { CompanyId, Company, AiPart, AiMessage, AiAsk, WireRequest }

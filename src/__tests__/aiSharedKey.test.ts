@@ -7,7 +7,12 @@ import {
   removeSharedKey,
   bringOverOldKeys,
   keyFromReels,
+  companyOfChoice,
+  switchToKey,
+  withoutCompanyKey,
 } from "@/lib/ai/sharedKey"
+import { chatRequest, QWEN_BASE } from "@/lib/ai/keyProviders"
+import { pickModel } from "@/lib/ai/keyReplies"
 
 const KEY_STORAGE = "nocap.aiKey.v1"
 const SETTINGS_ITEM = "reelflow.ai"
@@ -124,5 +129,81 @@ describe("sharedKey", () => {
     const settings = { ...DEFAULT_AI_SETTINGS, provider: "gemini" as const, geminiKey: GEMINI_KEY, geminiModel: "" }
     const found = keyFromReels(settings)
     expect(found?.model).toBe(DEFAULT_AI_SETTINGS.geminiModel)
+  })
+
+  it("qwen chat request uses QWEN_BASE, Bearer auth and enable_thinking false", () => {
+    const req = chatRequest("qwen", "fake-qwen-key-000111222333", "qwen3.7-plus", {
+      messages: [{ role: "user", content: "hi" }],
+      temperature: 0.7,
+      maxTokens: 100,
+    })
+    expect(req.url).toBe(`${QWEN_BASE}/chat/completions`)
+    expect(req.headers.authorization).toBe("Bearer fake-qwen-key-000111222333")
+    const body = JSON.parse(req.body!)
+    expect(body.enable_thinking).toBe(false)
+  })
+
+  it("openrouter body has no enable_thinking", () => {
+    const req = chatRequest("openrouter", "fake-openrouter-key-000111222333", "some/model", {
+      messages: [{ role: "user", content: "hi" }],
+      temperature: 0.7,
+      maxTokens: 100,
+    })
+    const body = JSON.parse(req.body!)
+    expect(body.enable_thinking).toBeUndefined()
+  })
+
+  it("pickModel for qwen picks highest version plus", () => {
+    expect(pickModel("qwen", ["qwen3.5-plus", "qwen3.7-plus", "qwen4-plus"])).toBe("qwen4-plus")
+    expect(pickModel("qwen", ["qwen3.7-plus-2026-01-01", "qwen3.7-plus"])).toBe("qwen3.7-plus")
+    expect(pickModel("qwen", ["qwen-vl-plus", "qwen-plus"])).toBe("qwen-plus")
+    expect(pickModel("qwen", ["qwen-turbo", "qwen-plus"])).toBe("qwen-plus")
+    expect(pickModel("qwen", ["qwen-turbo"])).toBe("qwen-turbo")
+    expect(pickModel("qwen", ["other"])).toBe("other")
+  })
+
+  it("companyOfChoice returns qwen for QWEN_BASE with trailing slash", () => {
+    const settings = { ...DEFAULT_AI_SETTINGS, provider: "openai" as const, apiBase: `${QWEN_BASE}/` }
+    expect(companyOfChoice(settings)).toBe("qwen")
+  })
+
+  it("switchToKey for qwen sets provider openai and apiBase QWEN_BASE", () => {
+    const settings = { ...DEFAULT_AI_SETTINGS, provider: "openai" as const, apiBase: "https://api.openai.com/v1" }
+    const shared = { company: "qwen" as const, key: "fake-qwen-key-000111222333", model: "qwen3.7-plus", pictures: true }
+    const next = switchToKey(settings, shared)
+    expect(next.provider).toBe("openai")
+    expect(next.apiBase).toBe(QWEN_BASE)
+    expect(next.apiModel).toBe("qwen3.7-plus")
+  })
+
+  it("switchToKey for qwen keeps apiModel if it already starts with qwen", () => {
+    const settings = { ...DEFAULT_AI_SETTINGS, provider: "openai" as const, apiBase: QWEN_BASE, apiModel: "qwen-turbo" }
+    const shared = { company: "qwen" as const, key: "fake-qwen-key-000111222333", model: "qwen3.7-plus", pictures: true }
+    const next = switchToKey(settings, shared)
+    expect(next.apiModel).toBe("qwen-turbo")
+  })
+
+  it("a saved qwen key is never put on the OpenAI address", () => {
+    const settings = { ...DEFAULT_AI_SETTINGS, provider: "openai" as const, apiBase: "https://api.openai.com/v1", apiKey: "fake-openai-key-000111222333" }
+    const shared = { company: "qwen" as const, key: "fake-qwen-key-000111222333", model: "qwen3.7-plus", pictures: true }
+    const next = withSharedKey(settings, shared)
+    expect(next.apiKey).toBe("fake-openai-key-000111222333")
+  })
+
+  it("withoutCompanyKey for qwen blanks apiKey only on QWEN_BASE", () => {
+    const settings = { ...DEFAULT_AI_SETTINGS, provider: "openai" as const, apiBase: QWEN_BASE, apiKey: "fake-qwen-key-000111222333" }
+    const next = withoutCompanyKey(settings, "qwen")
+    expect(next.apiKey).toBe("")
+    const settings2 = { ...DEFAULT_AI_SETTINGS, provider: "openai" as const, apiBase: "https://api.openai.com/v1", apiKey: "fake-qwen-key-000111222333" }
+    const next2 = withoutCompanyKey(settings2, "qwen")
+    expect(next2.apiKey).toBe("fake-qwen-key-000111222333")
+  })
+
+  it("keyFromReels finds qwen key on QWEN_BASE", () => {
+    const settings = { ...DEFAULT_AI_SETTINGS, provider: "openai" as const, apiBase: QWEN_BASE, apiKey: "fake-qwen-key-000111222333", apiModel: "qwen3.7-plus" }
+    const found = keyFromReels(settings)
+    expect(found?.company).toBe("qwen")
+    expect(found?.key).toBe("fake-qwen-key-000111222333")
+    expect(found?.model).toBe("qwen3.7-plus")
   })
 })

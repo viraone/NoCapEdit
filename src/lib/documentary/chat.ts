@@ -5,6 +5,7 @@
  * is answered about the scene on screen. Only text is sent; the film never leaves the device.
  */
 import { DEEPSEEK_API } from "@/lib/edit/aiHighlights";
+import { currentModel } from "@/lib/ai/keyProviders";
 import type { DocScript } from "./script";
 import { sceneAt, type FilmTimeline } from "./timeline";
 import { formatClock } from "./transcript";
@@ -76,7 +77,7 @@ export function trimChat<T extends { content: string }>(messages: T[], maxChars 
 /** The request body: the film brief, then the conversation with each question carrying its moment. */
 export function chatBody(model: string, brief: string, messages: DocChatMessage[], note: (m: DocChatMessage) => string): Record<string, unknown> {
   const sent = trimChat(messages).map((m) => ({ role: m.role, content: m.role === "user" ? `${note(m)} ${m.content}` : m.content }));
-  return { model, stream: true, temperature: 0.4, messages: [{ role: "system", content: brief }, ...sent] };
+  return { model: currentModel("deepseek", model), stream: true, temperature: 0.4, thinking: { type: "disabled" }, messages: [{ role: "system", content: brief }, ...sent] };
 }
 
 /** Pulls the text pieces out of a server-sent-events buffer; `rest` is the unfinished last line. */

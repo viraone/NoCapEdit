@@ -151,6 +151,9 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
             Get a key from {name}
           </a>
         )}
+        {companyInfo?.note && (
+          <p className="text-xs text-label-3" data-ai-company-note>{companyInfo.note}</p>
+        )}
       </div>
       <div className="space-y-1">
         <label htmlFor="ai-key" className={LABEL_CLASS}>API key</label>

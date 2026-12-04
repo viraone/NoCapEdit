@@ -46,6 +46,9 @@ describe("chatRequest", () => {
     expect(r.headers.authorization).toContain(KEY)
     expect(r.url).not.toContain(KEY)
     expect(r.body).not.toContain(KEY)
+    const body = JSON.parse(r.body!)
+    expect(body.model).toBe("deepseek-flash")
+    expect(body.thinking).toEqual({ type: "disabled" })
   })
   it("anthropic image -> base64 AAAA", () => {
     const r = chatRequest("anthropic", KEY, "claude-3", imgAsk)

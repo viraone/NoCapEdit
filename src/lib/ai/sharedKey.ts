@@ -10,6 +10,7 @@
 import { loadKey, saveKey, removeKey, KEY_STORAGE } from "@/lib/ai/userKey"
 import type { SavedKey } from "@/lib/ai/userKey"
 import type { CompanyId } from "@/lib/ai/keyProviders"
+import { QWEN_BASE } from "@/lib/ai/keyProviders"
 import {
   loadAiSettings,
   saveAiSettings,
@@ -49,6 +50,7 @@ export function companyOfChoice(settings: AiSettings): CompanyId | null {
       const base = normBase(settings.apiBase)
       if (base === OPENAI_BASE) return "openai"
       if (base === OPENROUTER_BASE) return "openrouter"
+      if (base === normBase(QWEN_BASE)) return "qwen"
       return null
     }
     default:
@@ -73,8 +75,12 @@ export function withSharedKey(settings: AiSettings, shared: SavedKey | null): Ai
       break
     case "openai":
     case "openrouter":
+    case "qwen":
       copy.apiKey = shared.key
       if (shared.company === "openrouter" && !settings.apiModel.includes("/")) {
+        copy.apiModel = shared.model
+      }
+      if (shared.company === "qwen" && !settings.apiModel.startsWith("qwen")) {
         copy.apiModel = shared.model
       }
       break
@@ -113,7 +119,7 @@ export function switchToKey(settings: AiSettings, shared: SavedKey): AiSettings 
     case "openrouter": {
       const official = shared.company === "openai" ? OPENAI_BASE : OPENROUTER_BASE
       const base = normBase(settings.apiBase)
-      const ownServer = base !== OPENAI_BASE && base !== OPENROUTER_BASE
+      const ownServer = base !== OPENAI_BASE && base !== OPENROUTER_BASE && base !== normBase(QWEN_BASE)
       if (ownServer && (settings.provider === "openai" || settings.apiKey.trim() !== "")) {
         return settings
       }
@@ -123,6 +129,23 @@ export function switchToKey(settings: AiSettings, shared: SavedKey): AiSettings 
         copy.apiKey = ""
       }
       if (companyOfChoice({ ...settings, provider: "openai" }) !== shared.company) {
+        copy.apiModel = shared.model
+      }
+      break
+    }
+    case "qwen": {
+      const official = normBase(QWEN_BASE)
+      const base = normBase(settings.apiBase)
+      const ownServer = base !== OPENAI_BASE && base !== OPENROUTER_BASE && base !== official
+      if (ownServer && (settings.provider === "openai" || settings.apiKey.trim() !== "")) {
+        return settings
+      }
+      copy.provider = "openai"
+      copy.apiBase = official
+      if (base !== official) {
+        copy.apiKey = ""
+      }
+      if (!settings.apiModel.startsWith("qwen")) {
         copy.apiModel = shared.model
       }
       break
@@ -142,6 +165,7 @@ export function keyFromReels(settings: AiSettings): { company: CompanyId; key: s
   const base = normBase(settings.apiBase)
   if (base === OPENAI_BASE) candidates.push({ company: "openai", key: settings.apiKey.trim(), model: settings.apiModel })
   else if (base === OPENROUTER_BASE) candidates.push({ company: "openrouter", key: settings.apiKey.trim(), model: settings.apiModel })
+  else if (base === normBase(QWEN_BASE)) candidates.push({ company: "qwen", key: settings.apiKey.trim(), model: settings.apiModel })
   for (const c of candidates) {
     if (c.key) {
       const fallback = fallbackModelFor(c.company)
@@ -161,6 +185,7 @@ function fallbackModelFor(company: CompanyId): string {
       return DEFAULT_AI_SETTINGS.deepseekModel
     case "openai":
     case "openrouter":
+    case "qwen":
       return DEFAULT_AI_SETTINGS.apiModel
   }
 }
@@ -175,6 +200,7 @@ function activeModelFor(settings: AiSettings, company: CompanyId): string {
       return settings.deepseekModel
     case "openai":
     case "openrouter":
+    case "qwen":
       return settings.apiModel
   }
 }
@@ -196,6 +222,10 @@ export function withoutCompanyKey(settings: AiSettings, company: CompanyId): AiS
     case "openrouter": {
       const official = company === "openai" ? OPENAI_BASE : OPENROUTER_BASE
       if (normBase(settings.apiBase) === official) copy.apiKey = ""
+      break
+    }
+    case "qwen": {
+      if (normBase(settings.apiBase) === normBase(QWEN_BASE)) copy.apiKey = ""
       break
     }
   }

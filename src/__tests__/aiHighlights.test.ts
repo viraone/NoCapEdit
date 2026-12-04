@@ -334,7 +334,7 @@ describe("findAiHighlights", () => {
   });
 
   describe("DeepSeek provider", () => {
-    const ds: AiSettings = { ...settings, provider: "deepseek", deepseekKey: "sk-ds-test", deepseekModel: "deepseek-chat" };
+    const ds: AiSettings = { ...settings, provider: "deepseek", deepseekKey: "sk-ds-test", deepseekModel: "deepseek-flash" };
     const answer = (content: string) => new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 });
 
     it("posts to api.deepseek.com and drops to json_object when DeepSeek has no json_schema mode", async () => {
@@ -350,9 +350,9 @@ describe("findAiHighlights", () => {
       expect(url).toBe("https://api.deepseek.com/chat/completions");
       expect((init.headers as Record<string, string>).Authorization).toBe("Bearer sk-ds-test");
       const body = JSON.parse(String(init.body));
-      expect(body.model).toBe("deepseek-chat");
+      expect(body.model).toBe("deepseek-flash");
       expect(body.response_format.type).toBe("json_object");
-      expect(progress[0]).toContain("deepseek-chat at api.deepseek.com");
+      expect(progress[0]).toContain("deepseek-flash at api.deepseek.com");
     });
 
     it("names DeepSeek in errors and ignores the OpenAI-compatible key", async () => {
@@ -448,8 +448,8 @@ describe("AI settings", () => {
     expect(activeModel(x)).toBe("grok-4");
     store.set("reelflow.ai", JSON.stringify({ provider: "deepseek", deepseekKey: "sk-ds-x" }));
     const d = loadAiSettings();
-    expect(d).toMatchObject({ provider: "deepseek", deepseekKey: "sk-ds-x", deepseekModel: "deepseek-chat", model: "qwen3.8:27b" });
-    expect(activeModel(d)).toBe("deepseek-chat");
+    expect(d).toMatchObject({ provider: "deepseek", deepseekKey: "sk-ds-x", deepseekModel: "deepseek-flash", model: "qwen3.8:27b" });
+    expect(activeModel(d)).toBe("deepseek-flash");
   });
 
   it("parses plain, fenced and broken answers", () => {

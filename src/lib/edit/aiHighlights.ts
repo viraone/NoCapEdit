@@ -9,6 +9,7 @@
  */
 import type { CaptionCue } from "@/lib/models/project";
 import { sentencesFromCues, type Highlight, type Sentence } from "./highlights";
+import { currentModel, QWEN_BASE } from "@/lib/ai/keyProviders";
 
 export type AiProvider = "ollama" | "openai" | "anthropic" | "gemini" | "xai" | "deepseek";
 
@@ -57,7 +58,7 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   xaiKey: "",
   xaiModel: "grok-4",
   deepseekKey: "",
-  deepseekModel: "deepseek-chat",
+  deepseekModel: "deepseek-flash",
 };
 export const XAI_API = "https://api.x.ai/v1";
 export const DEEPSEEK_API = "https://api.deepseek.com";
@@ -88,7 +89,10 @@ export function loadAiSettings(): AiSettings {
       xaiKey: typeof parsed.xaiKey === "string" ? parsed.xaiKey.trim() : "",
       xaiModel: str(parsed.xaiModel, DEFAULT_AI_SETTINGS.xaiModel),
       deepseekKey: typeof parsed.deepseekKey === "string" ? parsed.deepseekKey.trim() : "",
-      deepseekModel: str(parsed.deepseekModel, DEFAULT_AI_SETTINGS.deepseekModel),
+      deepseekModel: (() => {
+        const m = str(parsed.deepseekModel, DEFAULT_AI_SETTINGS.deepseekModel);
+        return m === "deepseek-chat" || m === "deepseek-reasoner" ? "deepseek-flash" : m;
+      })(),
     };
   } catch {
     return { ...DEFAULT_AI_SETTINGS };
@@ -311,8 +315,8 @@ export function parseClips(content: string): AiClip[] {
 }
 
 /** Request body for an OpenAI-compatible chat completion (json_schema first; callers may retry with json_object). */
-export function openAiRequestBody(model: string, system: string, user: string, mode: "json_schema" | "json_object"): Record<string, unknown> {
-  return {
+export function openAiRequestBody(model: string, system: string, user: string, mode: "json_schema" | "json_object", extra?: Record<string, unknown>): Record<string, unknown> {
+  const body: Record<string, unknown> = {
     model,
     temperature: 0.2,
     messages: [
@@ -321,6 +325,8 @@ export function openAiRequestBody(model: string, system: string, user: string, m
     ],
     response_format: mode === "json_schema" ? { type: "json_schema", json_schema: { name: "clips", schema: AI_CLIPS_SCHEMA } } : { type: "json_object" },
   };
+  if (extra) Object.assign(body, extra);
+  return body;
 }
 
 interface OpenAiCompatibleTarget {
@@ -336,6 +342,26 @@ async function findViaOpenAiCompatible(system: string, user: string, opts: FindA
   const { apiBase, apiKey, apiModel, label } = target;
   if (!apiKey) throw new Error(label === "The API" ? "Add your API key in the Model section first." : `Add your ${label} API key in the Model section first.`);
   const base = apiBase.replace(/\/+$/, "");
+  
+  const isQwen = base === QWEN_BASE.replace(/\/+$/, "");
+  const isDeepseek = label === "DeepSeek";
+  
+  let model = apiModel;
+  let extraBody: Record<string, unknown> | undefined;
+  let initialMode: "json_schema" | "json_object" = "json_schema";
+  let promptUser = user;
+
+  if (isDeepseek) {
+    model = currentModel("deepseek", apiModel);
+    extraBody = { thinking: { type: "disabled" } };
+  } else if (isQwen) {
+    extraBody = { enable_thinking: false };
+    initialMode = "json_object";
+    if (!promptUser.includes("JSON")) {
+      promptUser += "\n\nRespond with a JSON object.";
+    }
+  }
+
   const call = async (mode: "json_schema" | "json_object") => {
     let res: Response;
     try {
@@ -343,7 +369,7 @@ async function findViaOpenAiCompatible(system: string, user: string, opts: FindA
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
         signal: opts.signal,
-        body: JSON.stringify(openAiRequestBody(apiModel, system, user, mode)),
+        body: JSON.stringify(openAiRequestBody(model, system, promptUser, mode, extraBody)),
       });
     } catch (e) {
       if (opts.signal?.aborted) throw new DOMException("Cancelled", "AbortError");
@@ -351,9 +377,9 @@ async function findViaOpenAiCompatible(system: string, user: string, opts: FindA
     }
     return res;
   };
-  opts.onProgress?.(`Sending the transcript to ${apiModel} at ${new URL(base).host}`);
-  let res = await call("json_schema");
-  if (res.status === 400) {
+  opts.onProgress?.(`Sending the transcript to ${model} at ${new URL(base).host}`);
+  let res = await call(initialMode);
+  if (res.status === 400 && initialMode === "json_schema") {
     // Providers without structured outputs: ask for a plain JSON object instead.
     const text = await res.text().catch(() => "");
     if (/response_format|json_schema/i.test(text)) res = await call("json_object");
@@ -362,11 +388,11 @@ async function findViaOpenAiCompatible(system: string, user: string, opts: FindA
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     if (res.status === 401) throw new Error(`${label === "The API" ? "The API key was rejected" : `${label} rejected the API key`} (401). Check it in the Model section.`);
-    if (res.status === 404) throw new Error(`The model "${apiModel}" wasn't found at ${base} (404). Pick one from the list.`);
+    if (res.status === 404) throw new Error(`The model "${model}" wasn't found at ${base} (404). Pick one from the list.`);
     if (res.status === 429) throw new Error(`${label} is rate-limiting or out of quota (429). Try again in a minute.`);
     throw new Error(`${label} returned ${res.status}${text ? `: ${text.slice(0, 200)}` : ""}`);
   }
-  opts.onProgress?.(`${apiModel} is choosing clips`);
+  opts.onProgress?.(`${model} is choosing clips`);
   const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
   const content = data.choices?.[0]?.message?.content ?? "";
   return parseClips(content);
@@ -382,6 +408,10 @@ const findViaXai = (system: string, user: string, opts: FindAiOptions) =>
 /** DeepSeek's API is OpenAI-compatible too. It has no json_schema mode, so the 400 on that falls through to json_object. */
 const findViaDeepseek = (system: string, user: string, opts: FindAiOptions) =>
   findViaOpenAiCompatible(system, user, opts, { apiBase: DEEPSEEK_API, apiKey: opts.settings.deepseekKey, apiModel: opts.settings.deepseekModel, label: "DeepSeek" });
+
+/** Qwen via DashScope is OpenAI-compatible but needs specific flags. */
+const findViaQwen = (system: string, user: string, opts: FindAiOptions) =>
+  findViaOpenAiCompatible(system, user, opts, { apiBase: QWEN_BASE, apiKey: opts.settings.apiKey, apiModel: opts.settings.apiModel, label: "Qwen" });
 
 /** DeepSeek model ids this key can use (GET /models at api.deepseek.com). */
 export const listDeepseekModels = (apiKey: string, signal?: AbortSignal) => listOpenAiModels(DEEPSEEK_API, apiKey, signal);
@@ -663,7 +693,13 @@ export async function findAiHighlights(cues: CaptionCue[], opts: FindAiOptions):
   if (promptTokens > MAX_PROMPT_TOKENS) {
     throw new Error(`This transcript is too long for one pass (about ${Math.round(promptTokens / 1000)}k tokens). Trim the video to under about an hour and try again.`);
   }
-  if (opts.settings.provider === "openai") return clipsToHighlights(await findViaOpenAi(system, user, opts), sentences, opts);
+  if (opts.settings.provider === "openai") {
+    const base = opts.settings.apiBase.replace(/\/+$/, "");
+    if (base === QWEN_BASE.replace(/\/+$/, "")) {
+      return clipsToHighlights(await findViaQwen(system, user, opts), sentences, opts);
+    }
+    return clipsToHighlights(await findViaOpenAi(system, user, opts), sentences, opts);
+  }
   if (opts.settings.provider === "anthropic") return clipsToHighlights(await findViaAnthropic(system, user, opts), sentences, opts);
   if (opts.settings.provider === "gemini") return clipsToHighlights(await findViaGemini(system, user, opts), sentences, opts);
   if (opts.settings.provider === "xai") return clipsToHighlights(await findViaXai(system, user, opts), sentences, opts);

@@ -191,7 +191,7 @@ export default function DocsPage() {
 
         <Section id="ai-coach" title="8. AI chat and coach (optional)">
           <p>
-            On this website, the robot button at the top right of the editor opens a chat about your video, with a coach for the opening, the cover and the post words. It is for a computer; the phone editor does not have it. It uses an API key from your own account with OpenAI, Anthropic, Google Gemini, OpenRouter or DeepSeek, and sends nothing to them unless you enter one. You enter the key once: Reels and the Highlight reel use the same one.
+            On this website, the robot button at the top right of the editor opens a chat about your video, with a coach for the opening, the cover and the post words. It is for a computer; the phone editor does not have it. It uses an API key from your own account with OpenAI, Anthropic, Google Gemini, OpenRouter, DeepSeek or Qwen (a Qwen key must come from Alibaba Cloud’s Singapore region), and sends nothing to them unless you enter one. You enter the key once: Reels and the Highlight reel use the same one.
           </p>
           <ul className="list-disc space-y-2 pl-6 marker:text-label-3">
             <li>

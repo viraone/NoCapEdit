@@ -4,6 +4,7 @@
  * provider; the video never does. Ollama runs on their own computer.
  */
 import { ANTHROPIC_API, DEEPSEEK_API, GEMINI_API, XAI_API, activeModel, type AiSettings } from "@/lib/edit/aiHighlights";
+import { currentModel } from "@/lib/ai/keyProviders";
 import { buildScriptPrompt, parseScript, type DocScript } from "./script";
 import { buildAnimationPrompt, parseAnimationScript } from "./animationScript";
 import type { TranscriptCue } from "./transcript";
@@ -37,11 +38,13 @@ export function aiMissing(s: AiSettings): string | null {
 
 const openAiShape = (data: unknown): string => (data as { choices?: { message?: { content?: string } }[] }).choices?.[0]?.message?.content ?? "";
 
-function openAiCompatible(base: string, key: string, model: string, system: string, user: string): ModelRequest {
+function openAiCompatible(base: string, key: string, model: string, system: string, user: string, deepseek = false): ModelRequest {
+  const body: Record<string, unknown> = { model: deepseek ? currentModel("deepseek", model) : model, temperature: 0.5, messages: [{ role: "system", content: system }, { role: "user", content: user }] };
+  if (deepseek) body.thinking = { type: "disabled" };
   return {
     url: `${base.replace(/\/+$/, "")}/chat/completions`,
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-    body: { model, temperature: 0.5, messages: [{ role: "system", content: system }, { role: "user", content: user }] },
+    body,
     readText: openAiShape,
   };
 }
@@ -79,7 +82,7 @@ export function modelRequest(s: AiSettings, system: string, user: string): Model
     case "xai":
       return openAiCompatible(XAI_API, s.xaiKey, model, system, user);
     case "deepseek":
-      return openAiCompatible(DEEPSEEK_API, s.deepseekKey, model, system, user);
+      return openAiCompatible(DEEPSEEK_API, s.deepseekKey, model, system, user, true);
     default:
       return {
         url: `${s.endpoint.replace(/\/+$/, "")}/api/chat`,
