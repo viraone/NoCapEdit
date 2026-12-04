@@ -108,31 +108,22 @@ export default function DocsPage() {
           <ol className={steps}>
             <li>Click the <b className="text-white">Reels</b> tool (the pink clapperboard).</li>
             <li>
-              The first time, the panel asks how the model should run. Click <b className="text-white">Use my own key</b>. (The other choice, Ollama, runs a model on your own computer: free and private, but slower and it needs installing.)
+              The first time, click <b className="text-white">Add your AI key</b>. (The other choice, Ollama, runs a model on your own computer: free and private, but slower and it needs installing.)
             </li>
             <li>
-              Under <b className="text-white">Provider</b> choose <b className="text-white">Google (Gemini)</b>.
+              In the <b className="text-white">Your AI key</b> window choose <b className="text-white">Google Gemini</b> under Company, paste your key (how to get one is the next section), press <b className="text-white">Load models</b> and pick a Flash model, then <b className="text-white">Save</b>. You only do this once: the same key is used by Reels, the Highlight reel and the AI coach. <b className="text-white">Change or remove</b> in any of them opens this window again.
             </li>
             <li>
-              Paste your Google AI Studio key into the key box (how to get one is the next section) (it is stored in your browser as you type) and click <b className="text-white">Check key</b>. That tests the key with Google and lists the models it can use; a green <b className="text-white">Key verified</b> appears when it works.
-            </li>
-            <li>
-              In <b className="text-white">Model</b> pick the newest Flash model, for example <code className="rounded bg-sys-gray5 px-1.5 py-0.5 text-[13px] text-white">gemini-3.8-flash</code>. Flash is fast, cheap and good at judging which bits work alone. The Pro models are slower and not better at this.
+              Under <b className="text-white">Model</b>, Reels has its own model choice. <b className="text-white">Check key</b> lists what your key can use; pick the newest Flash model, for example <code className="rounded bg-sys-gray5 px-1.5 py-0.5 text-[13px] text-white">gemini-3.8-flash</code>. Flash is fast, cheap and good at judging which bits work alone. The Pro models are slower and not better at this.
             </li>
             <li>
               Click <b className="text-white">Make reels</b>. If the video has no subtitles yet, the panel makes them first and then cuts the reels, all from that one click (Whisper runs on your device; the first run downloads the model and takes a few minutes).
             </li>
             <li>Each reel shows up in the list with a score out of 10 and a title. Open one, tweak it, export it.</li>
           </ol>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <div>
-              <p className="text-sm text-label-3">First visit: pick how the model runs.</p>
-              <Shot src="reels-choose.png" alt="The Reels panel's first-time choice: Ollama on this computer, or your own API key" width={700} height={1000} />
-            </div>
-            <div>
-              <p className="text-sm text-label-3">Then: provider, model, key, Make reels.</p>
-              <Shot src="reels-panel.png" alt="The Reels panel with Google (Gemini) chosen as the provider, the model box, the API key box and the Make reels button" width={700} height={1000} />
-            </div>
+          <div className="mt-5 max-w-sm">
+            <p className="text-sm text-label-3">First visit: pick how the model runs.</p>
+            <Shot src="reels-choose.png" alt="The Reels panel's first-time choice: Ollama on this computer, or your own API key" width={700} height={1000} />
           </div>
           <p>Your key stays in this browser. Only the transcript, not the video, is sent to Google. If the picks look off, run Make reels again; each run can differ a little.</p>
         </Section>
@@ -152,7 +143,7 @@ export default function DocsPage() {
             </li>
             <li>Copy the key it shows (a long string of letters and numbers). You can come back to this page any time to copy it again.</li>
             <li>
-              Back in NoCap Edit, paste it into the Reels panel&apos;s key box and click <b className="text-white">Check key</b>.
+              Back in NoCap Edit, press <b className="text-white">Add your AI key</b> in Reels or the Highlight reel (or the robot button), choose <b className="text-white">Google Gemini</b>, paste the key, press <b className="text-white">Load models</b>, pick one and <b className="text-white">Save</b>.
             </li>
           </ol>
           <Shot src="aistudio-create-key.png" alt="The API Keys page in Google AI Studio with the Create API key button at the top right" width={1200} height={61} />
@@ -200,11 +191,11 @@ export default function DocsPage() {
 
         <Section id="ai-coach" title="8. AI chat and coach (optional)">
           <p>
-            On this website, the robot button at the top right of the editor opens a chat about your video, with a coach for the opening, the cover and the post words. It is for a computer; the phone editor does not have it. It uses an API key from your own account with OpenAI, Anthropic, Google Gemini, OpenRouter or DeepSeek, and sends nothing to them unless you enter one.
+            On this website, the robot button at the top right of the editor opens a chat about your video, with a coach for the opening, the cover and the post words. It is for a computer; the phone editor does not have it. It uses an API key from your own account with OpenAI, Anthropic, Google Gemini, OpenRouter or DeepSeek, and sends nothing to them unless you enter one. You enter the key once: Reels and the Highlight reel use the same one.
           </p>
           <ul className="list-disc space-y-2 pl-6 marker:text-label-3">
             <li>
-              <b className="text-white">Words.</b> The company you pick gets your chat messages and a description of the video: the project, clip and music names, lengths and times, the captions and the text on screen.
+              <b className="text-white">Words.</b> The company you pick gets your chat messages and a description of the video: the project, clip and music names, lengths and times, the captions and the text on screen. Reels sends the transcript when you press Make reels. The Highlight reel sends the words of your moments when you press <b className="text-white">Name the moments</b> or <b className="text-white">Suggest</b>.
             </li>
             <li>
               <b className="text-white">Pictures, only after you say yes.</b> The opening check and the cover picker send still frames from your video, and reading results sends the Insights screenshots you pick. The video file itself is not sent, and DeepSeek gets no pictures. Once you have allowed pictures, opening the chat can start the opening check without another click.

@@ -11,6 +11,9 @@ import type { Cue } from "@/lib/recap/trailerRanges";
 import { OpeningPhotos } from "./PhotoBoxes";
 import { FileButton } from "./FileButton";
 import { LookPicker } from "./LookPicker";
+import { useSharedKey } from "@/components/ai/useSharedKey";
+import { companyById } from "@/lib/ai/keyProviders";
+import { AiKeyNote } from "@/components/ai/AiKeyNote";
 
 export interface HookStepProps {
   laughs: Laugh[];
@@ -44,6 +47,10 @@ export function HookStep({ laughs, cues }: HookStepProps) {
   const styleId = useRecap((s) => s.polish.titleStyle);
   const photosFirst = useRecap((s) => s.polish.photosFirst);
   const setPolish = useRecap((s) => s.setPolish);
+  const { website, saved } = useSharedKey();
+  const name = saved ? companyById(saved.company)?.name ?? saved.company : "DeepSeek";
+  const who = website ? name : "DeepSeek";
+  const needsKey = website && !saved;
   const [open, setOpen] = useState(false);
   const answerRef = useRef<HTMLDivElement>(null);
   // The answer can land below what is on screen: bring it into view.
@@ -54,6 +61,10 @@ export function HookStep({ laughs, cues }: HookStepProps) {
   useEffect(() => {
     void useRecap.getState().loadPhotos();
   }, []);
+
+  useEffect(() => {
+    if (website) useRecap.setState({ suggestError: null });
+  }, [saved?.company, saved?.key, website]);
 
   // The panel only gets here after the user pressed Find, so this is already the browser.
   const desktop = typeof window !== "undefined" && canSuggestHook();
@@ -143,62 +154,66 @@ export function HookStep({ laughs, cues }: HookStepProps) {
               <LookPicker value={styleId} onPick={(id) => setPolish({ titleStyle: id })} attr="data-recap-title-style" />
             </div>
             {desktop && (
-              <>
-                <Button
-                  variant="outline"
-                  size="bar"
-                  className="w-full"
-                  data-recap-hook-suggest
-                  onClick={() => void suggestHook()}
-                  disabled={suggesting || !hasCues}
-                >
-                  {suggesting ? "Asking DeepSeek… a few seconds" : "Suggest with DeepSeek"}
-                </Button>
-                <div ref={answerRef} aria-live="polite" className="space-y-2">
-                  {suggestError && <p className="rf-read-note rf-error">{suggestError}</p>}
-                  {suggestion && (
-                    <div className="space-y-2" data-recap-hook-suggestions>
-                      <p className="flex items-center gap-2 text-[15px] font-semibold text-white" data-recap-hook-status>
-                        <Check size={16} className="shrink-0" />
-                        {suggestion.by === "Mac Studio" ? "The Mac Studio" : "DeepSeek"} suggested {suggestion.lines.length} {suggestion.lines.length === 1 ? "line" : "lines"}. Tap one to use it.
-                      </p>
-                      {suggestion.lines.map((line) => (
-                        <Button
-                          key={line}
-                          variant={words === line ? "primary" : "outline"}
-                          size="bar"
-                          className="!h-auto min-h-[40px] w-full py-2"
-                          data-recap-hook-line
-                          aria-pressed={words === line}
-                          onClick={() => setHookWords(line)}
-                        >
-                          {words === line && <Check size={16} className="shrink-0" />}
-                          <span className="w-full min-w-0 whitespace-normal break-words text-[15px]">{line}</span>
-                        </Button>
-                      ))}
-                      {suggestedLaugh && (
-                        <div className="space-y-1.5">
-                          <p className="text-[15px] text-white">
-                            Suggested opening: #{suggestedRank}
-                            {suggestion.why ? ` — ${suggestion.why}` : ""}
-                          </p>
+              needsKey ? (
+                <AiKeyNote />
+              ) : (
+                <>
+                  <Button
+                    variant="outline"
+                    size="bar"
+                    className="w-full"
+                    data-recap-hook-suggest
+                    onClick={() => void suggestHook()}
+                    disabled={suggesting || !hasCues}
+                  >
+                    {suggesting ? `Asking ${who}… a few seconds` : `Suggest with ${who}`}
+                  </Button>
+                  <div ref={answerRef} aria-live="polite" className="space-y-2">
+                    {suggestError && <p className="rf-read-note rf-error">{suggestError}</p>}
+                    {suggestion && (
+                      <div className="space-y-2" data-recap-hook-suggestions>
+                        <p className="flex items-center gap-2 text-[15px] font-semibold text-white" data-recap-hook-status>
+                          <Check size={16} className="shrink-0" />
+                          {website ? suggestion.by : (suggestion.by === "Mac Studio" ? "The Mac Studio" : "DeepSeek")} suggested {suggestion.lines.length} {suggestion.lines.length === 1 ? "line" : "lines"}. Tap one to use it.
+                        </p>
+                        {suggestion.lines.map((line) => (
                           <Button
-                            variant="secondary"
+                            key={line}
+                            variant={words === line ? "primary" : "outline"}
                             size="bar"
-                            className="w-full"
-                            data-recap-hook-use-open
-                            onClick={() => setOpensWith(suggestedLaugh.id)}
+                            className="!h-auto min-h-[40px] w-full py-2"
+                            data-recap-hook-line
+                            aria-pressed={words === line}
+                            onClick={() => setHookWords(line)}
                           >
-                            {currentOrder(order, laughs, kept, opensWith)[0] === suggestedLaugh.id ? "✓ That moment plays first" : "Put that moment first"}
+                            {words === line && <Check size={16} className="shrink-0" />}
+                            <span className="w-full min-w-0 whitespace-normal break-words text-[15px]">{line}</span>
                           </Button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-                <p className="text-[14px] text-label-2">Sends the words of your added moments to DeepSeek.</p>
-                {!hasCues && <p className="text-[14px] text-label-2">Add captions in Subtitles first.</p>}
-              </>
+                        ))}
+                        {suggestedLaugh && (
+                          <div className="space-y-1.5">
+                            <p className="text-[15px] text-white">
+                              Suggested opening: #{suggestedRank}
+                              {suggestion.why ? ` — ${suggestion.why}` : ""}
+                            </p>
+                            <Button
+                              variant="secondary"
+                              size="bar"
+                              className="w-full"
+                              data-recap-hook-use-open
+                              onClick={() => setOpensWith(suggestedLaugh.id)}
+                            >
+                              {currentOrder(order, laughs, kept, opensWith)[0] === suggestedLaugh.id ? "✓ That moment plays first" : "Put that moment first"}
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <p className="text-[14px] text-label-2">Sends the words of your added moments to {who}.</p>
+                  {!hasCues && <p className="text-[14px] text-label-2">Add captions in Subtitles first.</p>}
+                </>
+              )
             )}
           </div>
         </div>

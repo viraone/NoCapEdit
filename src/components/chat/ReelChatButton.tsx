@@ -7,6 +7,7 @@ import { chatAvailable, onWebsite } from "@/lib/chat/chatBridge";
 import { useReelChat } from "@/lib/chat/chatStore";
 import { useKeyUi } from "@/lib/ai/keyUiStore";
 import { loadKey } from "@/lib/ai/userKey";
+import { bringOverOldKeys } from "@/lib/ai/sharedKey";
 import { AiKeyDialog } from "@/components/chat/AiKeyDialog";
 import { PictureQuestion } from "@/components/chat/PictureQuestion";
 
@@ -23,6 +24,10 @@ export function ReelChatButton() {
   const website = useSyncExternalStore(noSubscription, onWebsite, () => false);
 
   useEffect(() => {
+    if (website) bringOverOldKeys();
+  }, [website]);
+
+  useEffect(() => {
     return () => {
       setOpen(false);
       useKeyUi.getState().dropQuestion();
@@ -34,7 +39,7 @@ export function ReelChatButton() {
 
   const handleClick = () => {
     if (website && !open && loadKey() === null) {
-      useKeyUi.getState().openWindow();
+      useKeyUi.getState().openWindow({ openChat: true });
       return;
     }
     setOpen(!open);
@@ -59,7 +64,7 @@ export function ReelChatButton() {
       {website &&
         createPortal(
           <>
-            <AiKeyDialog onSaved={() => setOpen(true)} />
+            <AiKeyDialog onSaved={() => { if (useKeyUi.getState().openChatAfterSave) setOpen(true); }} />
             <PictureQuestion />
           </>,
           document.body,

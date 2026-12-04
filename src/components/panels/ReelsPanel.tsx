@@ -25,6 +25,10 @@ import { DEFAULT_REEL_SETTINGS, isEmptyReel, listReels, loadReelSettings, makeRe
 import { activeModel, listOllamaModels, loadAiSettings, localAiEnabled, saveAiSettings, type AiSettings } from "@/lib/edit/aiHighlights";
 import { loadStudioModel, studioAiPatch, type StudioModel } from "@/lib/edit/studioModel";
 import { AiModelFields } from "./AiModelFields";
+import { useSharedKey } from "@/components/ai/useSharedKey";
+import { AiKeyNote } from "@/components/ai/AiKeyNote";
+import { withSharedKey, companyOfChoice, ownReelsKey, subscribeSharedKey } from "@/lib/ai/sharedKey";
+import { useKeyUi } from "@/lib/ai/keyUiStore";
 import { getFormat } from "@/lib/models/formats";
 import { applyGeneratedCaptions, generateCaptions, hasSpeechTrack, type CaptionJobProgress } from "@/lib/speech/generateCaptions";
 import { DEFAULT_WHISPER_MODEL } from "@/lib/speech/transcriber";
@@ -51,6 +55,8 @@ export function ReelsPanel() {
   const [sourceName, setSourceName] = useState<string | null>(null);
   const [aiAvailable, setAiAvailable] = useState(localAiEnabled);
   const [aiSettings, setAiSettings] = useState<AiSettings>(loadAiSettings);
+  const { website, saved } = useSharedKey();
+  const usedAi = website ? withSharedKey(aiSettings, saved) : aiSettings;
   const [settings, setSettings] = useState<ReelSettings>(loadReelSettings);
   const [models, setModels] = useState<string[] | null>(null);
   const [modelsError, setModelsError] = useState<string | null>(null);
@@ -183,9 +189,28 @@ export function ReelsPanel() {
     setTwoStep(false);
   };
   useEffect(() => cancelCaptions, []);
+  // Reload the stored settings whenever the shared key changes (other tabs, add/remove) and once
+  // after mount, so settings moved by useSharedKey's one-time step are picked up.
+  useEffect(() => {
+    const reload = () => {
+      setAiSettings(loadAiSettings());
+      setError((e) => (e === "Add your AI key first, then press Make reels again." ? null : e));
+    };
+    const id = setTimeout(reload, 0);
+    const unsub = subscribeSharedKey(reload);
+    return () => {
+      clearTimeout(id);
+      unsub();
+    };
+  }, []);
 
   const run = async () => {
     if (job || captionJob) return;
+    if (website && companyOfChoice(usedAi) !== null && ownReelsKey(usedAi) === "") {
+      useKeyUi.getState().openWindow();
+      setError("Add your AI key first, then press Make reels again.");
+      return;
+    }
     if (!useEditor.getState().project?.cues.length) {
       // Nothing to read yet: make the subtitles first, then come back here.
       void makeSubtitlesThenReels();
@@ -202,7 +227,7 @@ export function ReelsPanel() {
         project: useEditor.getState().project!,
         count: settings.count,
         targetSeconds: settings.targetSeconds,
-        settings: aiSettings,
+        settings: usedAi,
         signal: controller.signal,
         onProgress: (p) => setJob((j) => (j ? { ...p, started: j.started, at: nowMs() } : j)),
       });
@@ -544,7 +569,7 @@ export function ReelsPanel() {
     );
   }
 
-  if (!aiAvailable) {
+  if (!aiAvailable && !(website && saved)) {
     const origin = typeof location !== "undefined" ? location.origin : "https://nocapedit.com";
     const command = `OLLAMA_ORIGINS=${origin} ollama serve`;
     /** Turns the Reels tool on in this browser; `provider` also picks who reads the transcript (Ollama stays the default otherwise). */
@@ -592,6 +617,7 @@ export function ReelsPanel() {
             )
           }
         >
+          <AiKeyNote />
           {studio && (
             <div className="space-y-2.5 rounded-xl border border-sys-gray4 bg-sys-gray5/40 p-3" data-reels-option="studio">
               <p className="flex items-center justify-between gap-2 text-[13px] font-semibold text-white">
@@ -646,7 +672,7 @@ export function ReelsPanel() {
             <p className="rf-read-note">
               <b>Claude, Gemini, Grok</b> or any OpenAI-compatible API. Only the <b>transcript</b> is sent, never the video. Your key <b>stays in this browser</b>.
             </p>
-            <Button variant="secondary" size="md" className="w-full" onClick={() => enable("anthropic")} data-use-own-key>
+            <Button variant="secondary" size="md" className="w-full" onClick={() => (website ? useKeyUi.getState().openWindow() : enable("anthropic"))} data-use-own-key>
               <KeyRound size={14} /> Use my own key
             </Button>
           </div>
@@ -665,7 +691,7 @@ export function ReelsPanel() {
         body={
           <>
             <p className="rf-read" data-reels-steps>
-              <b>Reads</b> your transcript <span className="whitespace-nowrap">with <span className="rf-mono">{activeModel(aiSettings)}</span></span>, <b>picks</b> the best moments and <b>cuts</b> each into its own {format.ratio} reel, captions included and the picture following the face.
+              <b>Reads</b> your transcript <span className="whitespace-nowrap">with <span className="rf-mono">{activeModel(usedAi)}</span></span>, <b>picks</b> the best moments and <b>cuts</b> each into its own {format.ratio} reel, captions included and the picture following the face.
             </p>
             <p className="rf-read-note mt-2.5">Every reel opens and exports on its own. Reframe is done for you; no need to visit it.</p>
           </>
@@ -708,6 +734,7 @@ export function ReelsPanel() {
           </>
         }
       >
+        <AiKeyNote />
         <CalmGroup title="Cut reels">
           <div className="grid grid-cols-2 gap-2">
             <Field label="How many">
@@ -737,7 +764,7 @@ export function ReelsPanel() {
           )}
         </CalmGroup>
         <CalmRow id="reels-model" title="Model" summary="Which AI picks the moments">
-          <AiModelFields settings={aiSettings} onChange={updateAi} disabled={!!job} permissionHint={permissionHint} models={models} modelsError={modelsError} modelsPending={modelsPending} onRefresh={() => void refreshModels()} />
+          <AiModelFields settings={usedAi} onChange={updateAi} disabled={!!job} permissionHint={permissionHint} models={models} modelsError={modelsError} modelsPending={modelsPending} onRefresh={() => void refreshModels()} />
           <p className="rf-read-note">
             Default: <b>{DEFAULT_REEL_SETTINGS.count} reels</b> of about <b>{DEFAULT_REEL_SETTINGS.targetSeconds} s</b> each.
           </p>

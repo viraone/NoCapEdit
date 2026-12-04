@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { listModels, testKey } from "@/lib/ai/keyCalls";
 import { pickModel, suggestedModel } from "@/lib/ai/keyReplies";
-import { loadKey, saveKey, removeKey } from "@/lib/ai/userKey";
+import { loadKey } from "@/lib/ai/userKey";
+import { saveSharedKey, removeSharedKey } from "@/lib/ai/sharedKey";
 import { COMPANIES, companyById, cleanKey, type CompanyId } from "@/lib/ai/keyProviders";
 import { useKeyUi } from "@/lib/ai/keyUiStore";
 
@@ -108,7 +109,7 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
 
   function onRemove() {
     bump();
-    removeKey();
+    removeSharedKey();
     setTypedKey("");
     setPictures(false);
     setStatus("Key removed from this browser.");
@@ -116,7 +117,7 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
 
   function onSave() {
     if (clean === null || modelTrimmed === "" || busy) return;
-    const ok = saveKey({ company, key: clean, model: modelTrimmed, pictures });
+    const ok = saveSharedKey({ company, key: clean, model: modelTrimmed, pictures });
     if (!ok) {
       setStatus("Could not save. Check the key and the model name (a private window may block saving).");
       return;
@@ -137,7 +138,7 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
       }}
       data-ai-key-dialog
     >
-      <p className="text-sm text-label-2">The AI chat and coach use your own AI account.</p>
+      <p className="text-sm text-label-2">This one key is saved in this browser and used by Reels, the Highlight reel and the AI coach.</p>
       <div className="space-y-1">
         <label htmlFor="ai-company" className={LABEL_CLASS}>Company</label>
         <select id="ai-company" value={company} onChange={(e) => changeCompany(e.target.value as CompanyId)} className={INPUT_CLASS} data-ai-company>
@@ -189,7 +190,7 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
         <p className="text-[13px] text-label-3">{name} reads words only, so the picture checks will not run.</p>
       )}
       <p className="text-xs text-label-3">
-        The key is kept in this browser and sent only to {name}. It is not saved in projects or exports. {name} bills you for what the AI uses, so use a key with a spending limit. On a shared computer, press Remove when you finish.
+        The key is kept in this browser and sent only to {name}. It is not saved in projects or exports. When you use them, Reels sends the transcript and the Highlight reel sends the words of your moments to {name}. {name} bills you for what the AI uses, so use a key with a spending limit. On a shared computer, press Remove when you finish.
       </p>
       <p role="status" data-ai-status className="text-xs text-label-2">{status}</p>
       <div className="flex items-center justify-between gap-3">

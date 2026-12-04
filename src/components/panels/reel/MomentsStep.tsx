@@ -7,6 +7,7 @@ import { useRecap } from "@/lib/recap/recapStore";
 import { usePlayMoment } from "./usePlayMoment";
 import { MomentRow } from "./MomentRow";
 import { MomentEditor } from "../MomentEditor";
+import { NameMoments } from "./NameMoments";
 import { currentOrder, moveId } from "@/lib/recap/order";
 import { findSets, setAt } from "@/lib/recap/performers";
 import { defaultEdit, editLength } from "@/lib/recap/momentEdits";
@@ -66,6 +67,7 @@ export function MomentsStep({ onNext }: { onNext: () => void }) {
     <div className="space-y-2">
       <p className="text-[16px] font-semibold text-white">Your moments</p>
       <p className="text-[13px] text-white/60">{laughs?.length === 0 ? "No laughs were found in this video." : "Tap one to adjust. Drag to reorder."}</p>
+      <NameMoments />
       {ids.map((id, idx) => {
         const l = (laughs ?? []).find((x) => x.id === id);
         if (!l) return null;

@@ -18,6 +18,8 @@ import { END_CARD_SECONDS, fitMoments, loadPolish, savePolish, type PolishSettin
 import { currentOrder, moveId, orderedRanges } from "@/lib/recap/order";
 import { snapshotCuts, activeCuts } from "@/lib/recap/setAside";
 import { oneLengthEach, fitTo } from "@/lib/recap/simple";
+import { onWebsite } from "@/lib/chat/chatBridge";
+import { webRecapAi } from "@/lib/ai/webRecap";
 
 export function recapKey(projectId: string, clips: { id: string; inPoint: number; outPoint: number; speed?: number }[]): string {
   const parts = [projectId];
@@ -27,19 +29,19 @@ export function recapKey(projectId: string, clips: { id: string; inPoint: number
   return parts.join("|");
 }
 
-type Namer = (texts: string[]) => Promise<{ titles: string[]; by: "Mac Studio" | "DeepSeek" }>;
+type Namer = (texts: string[]) => Promise<{ titles: string[]; by: string }>;
 
 export interface HookSuggestion {
   lines: string[];
   /** The laugh the model would open with, if it named one. */
   openId: string | null;
   why: string;
-  by: "DeepSeek" | "Mac Studio";
+  by: string;
 }
 
 type HookSuggester = (
   moments: { text: string; seconds: number }[],
-) => Promise<{ lines: string[]; open: number | null; why: string; by: "DeepSeek" | "Mac Studio" }>;
+) => Promise<{ lines: string[]; open: number | null; why: string; by: string }>;
 
 function desktopCaption(): { titles?: Namer; hook?: HookSuggester } | undefined {
   if (typeof window === "undefined") return undefined;
@@ -47,14 +49,29 @@ function desktopCaption(): { titles?: Namer; hook?: HookSuggester } | undefined 
     ?.caption;
 }
 
-/** The desktop app's naming call (desktop/captionAi.mjs); null on the website. */
-function namer(): Namer | null {
-  return desktopCaption()?.titles ?? null;
+function isOnWebsite(): boolean {
+  return typeof window !== "undefined" && onWebsite();
 }
 
-/** Whether the desktop app can suggest hook words; false on the website. */
+/** The naming call: desktop's bridge, else the website's user key, else null. */
+function namer(): Namer | null {
+  const desktop = desktopCaption()?.titles;
+  if (desktop) return desktop;
+  if (isOnWebsite()) return (texts) => webRecapAi().titles(texts);
+  return null;
+}
+
+/** The hook suggestion call: desktop's bridge, else the website's user key, else null. */
+function hookSuggester(): HookSuggester | null {
+  const desktop = desktopCaption()?.hook;
+  if (desktop) return desktop;
+  if (isOnWebsite()) return (moments) => webRecapAi().hook(moments);
+  return null;
+}
+
+/** Whether hook suggestions are available (desktop bridge or website user key). */
 export function canSuggestHook(): boolean {
-  return !!desktopCaption()?.hook;
+  return hookSuggester() !== null;
 }
 
 function plainError(e: unknown): string {
@@ -154,7 +171,7 @@ interface RecapState {
   titles: Record<string, string>;
   naming: { done: number; total: number } | null;
   /** Who made the names just asked for. */
-  namedBy: ("Mac Studio" | "DeepSeek")[];
+  namedBy: string[];
   namingError: string | null;
   /** Names the moments that have none yet. Needs captions and the desktop app. */
   nameClips(): Promise<void>;
@@ -296,7 +313,7 @@ export const useRecap = create<RecapState>((set, get) => ({
   suggestError: null,
   suggestHook: async () => {
     const project = useEditor.getState().project;
-    const ask = desktopCaption()?.hook ?? null;
+    const ask = hookSuggester();
     const laughs = get().laughs ?? [];
     const kept = get().kept;
     if (!ask || !project || !laughs.length || !kept.length || get().suggesting) return;
@@ -329,9 +346,10 @@ export const useRecap = create<RecapState>((set, get) => ({
         typeof reply.open === "number" && reply.open >= 0 && reply.open < askA.ids.length
           ? askA.ids[reply.open]
           : null;
+      const by = typeof reply.by === "string" && reply.by.trim() ? reply.by : "DeepSeek";
       set({
         suggesting: false,
-        suggestion: { lines, openId, why, by: reply.by === "Mac Studio" ? "Mac Studio" : "DeepSeek" },
+        suggestion: { lines, openId, why, by },
       });
     } catch (e) {
       if (myRunId !== runId) return;
@@ -568,7 +586,12 @@ export const useRecap = create<RecapState>((set, get) => ({
         for (const id of best) get().toggleKeep(id);
       }
       get().prepare();
-      void get().nameClips();
+      if (isOnWebsite()) {
+        const savedTitles = loadRecap(project.id).titles;
+        set({ titles: matchTitles(laughs, savedTitles) });
+      } else {
+        void get().nameClips();
+      }
     } catch (e) {
       if (myRunId !== runId) return;
       if (e instanceof DOMException && e.name === "AbortError") {

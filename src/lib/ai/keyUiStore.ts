@@ -4,7 +4,8 @@ import type { CompanyId } from "@/lib/ai/keyProviders"
 interface KeyUiState {
   windowOpen: boolean
   asking: CompanyId | null
-  openWindow(): void
+  openChatAfterSave: boolean
+  openWindow(opts?: { openChat?: boolean }): void
   closeWindow(): void
   askPictures(company: CompanyId): Promise<boolean>
   answerPictures(yes: boolean): void
@@ -30,9 +31,10 @@ function settle(yes: boolean, remember: boolean): void {
 export const useKeyUi = create<KeyUiState>((set) => ({
   windowOpen: false,
   asking: null,
+  openChatAfterSave: false,
 
-  openWindow(): void {
-    set({ windowOpen: true })
+  openWindow(opts?: { openChat?: boolean }): void {
+    set({ windowOpen: true, openChatAfterSave: opts?.openChat === true })
   },
 
   closeWindow(): void {

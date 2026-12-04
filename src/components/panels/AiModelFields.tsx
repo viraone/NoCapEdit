@@ -11,6 +11,9 @@ import { Check, RefreshCw, ShieldCheck } from "lucide-react";
 import { DEFAULT_AI_SETTINGS, listAnthropicModels, listDeepseekModels, listGeminiModels, listOllamaModels, listOpenAiModels, listXaiModels, type AiProvider, type AiSettings } from "@/lib/edit/aiHighlights";
 import { Field, Input } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
+import { SharedKeyField } from "@/components/ai/SharedKeyField";
+import { useSharedKey } from "@/components/ai/useSharedKey";
+import { companyOfChoice } from "@/lib/ai/sharedKey";
 
 export interface AiModelFieldsProps {
   settings: AiSettings;
@@ -113,6 +116,8 @@ function ModelPicker({ value, models, onChange, placeholder, disabled }: { value
 
 export function AiModelFields({ settings, onChange, disabled, permissionHint = "", models, modelsError, modelsPending, onRefresh }: AiModelFieldsProps) {
   const cloud = useCloudModels();
+  const { website, saved } = useSharedKey();
+  const useShared = website && companyOfChoice(settings) !== null;
   const openai = settings.provider === "openai";
   const anthropic = settings.provider === "anthropic";
   const gemini = settings.provider === "gemini";
@@ -154,8 +159,8 @@ export function AiModelFields({ settings, onChange, disabled, permissionHint = "
               <ModelPicker value={settings.deepseekModel} models={cloudModels} onChange={(m) => onChange({ deepseekModel: m })} placeholder={DEFAULT_AI_SETTINGS.deepseekModel} disabled={disabled} />
             </div>
           </Field>
-          <Field label="DeepSeek API key" hint="Stored in this browser as you type. Check key only tests it.">
-            <Input type="password" value={settings.deepseekKey} onChange={(e) => onChange({ deepseekKey: e.target.value })} placeholder="sk-…" spellCheck={false} autoComplete="off" disabled={disabled} aria-label="API key" />
+          <Field label="DeepSeek API key" hint={useShared ? undefined : "Stored in this browser as you type. Check key only tests it."}>
+            {useShared ? <SharedKeyField settings={settings} saved={saved} /> : <Input type="password" value={settings.deepseekKey} onChange={(e) => onChange({ deepseekKey: e.target.value })} placeholder="sk-…" spellCheck={false} autoComplete="off" disabled={disabled} aria-label="API key" />}
             {keyCheck("List the DeepSeek models this key can use", () => void cloud.refresh(() => listDeepseekModels(settings.deepseekKey, AbortSignal.timeout(20000)), settings.deepseekKey, "deepseek"), settings.deepseekKey)}
           </Field>
           <p className="rf-read-note" data-ai-disclaimer>
@@ -184,8 +189,8 @@ export function AiModelFields({ settings, onChange, disabled, permissionHint = "
               <ModelPicker value={settings.geminiModel} models={cloudModels} onChange={(m) => onChange({ geminiModel: m })} placeholder={DEFAULT_AI_SETTINGS.geminiModel} disabled={disabled} />
             </div>
           </Field>
-          <Field label="Google AI Studio API key" hint="Stored in this browser as you type. Check key only tests it.">
-            <Input type="password" value={settings.geminiKey} onChange={(e) => onChange({ geminiKey: e.target.value })} placeholder="AIza…" spellCheck={false} autoComplete="off" disabled={disabled} aria-label="API key" />
+          <Field label="Google AI Studio API key" hint={useShared ? undefined : "Stored in this browser as you type. Check key only tests it."}>
+            {useShared ? <SharedKeyField settings={settings} saved={saved} /> : <Input type="password" value={settings.geminiKey} onChange={(e) => onChange({ geminiKey: e.target.value })} placeholder="AIza…" spellCheck={false} autoComplete="off" disabled={disabled} aria-label="API key" />}
             {keyCheck("List the Gemini models this key can use", () => void cloud.refresh(() => listGeminiModels(settings.geminiKey, AbortSignal.timeout(20000)), settings.geminiKey, "gemini"), settings.geminiKey)}
           </Field>
           <p className="rf-read-note" data-ai-disclaimer>
@@ -199,8 +204,8 @@ export function AiModelFields({ settings, onChange, disabled, permissionHint = "
               <ModelPicker value={settings.anthropicModel} models={cloudModels} onChange={(m) => onChange({ anthropicModel: m })} placeholder={DEFAULT_AI_SETTINGS.anthropicModel} disabled={disabled} />
             </div>
           </Field>
-          <Field label="Anthropic API key" hint="Stored in this browser as you type. Check key only tests it.">
-            <Input type="password" value={settings.anthropicKey} onChange={(e) => onChange({ anthropicKey: e.target.value })} placeholder="sk-ant-…" spellCheck={false} autoComplete="off" disabled={disabled} aria-label="API key" />
+          <Field label="Anthropic API key" hint={useShared ? undefined : "Stored in this browser as you type. Check key only tests it."}>
+            {useShared ? <SharedKeyField settings={settings} saved={saved} /> : <Input type="password" value={settings.anthropicKey} onChange={(e) => onChange({ anthropicKey: e.target.value })} placeholder="sk-ant-…" spellCheck={false} autoComplete="off" disabled={disabled} aria-label="API key" />}
             {keyCheck("List the Claude models this key can use", () => void cloud.refresh(() => listAnthropicModels(settings.anthropicKey, AbortSignal.timeout(20000)), settings.anthropicKey, "anthropic"), settings.anthropicKey)}
           </Field>
           <p className="rf-read-note" data-ai-disclaimer>
@@ -220,7 +225,7 @@ export function AiModelFields({ settings, onChange, disabled, permissionHint = "
             </Field>
           </div>
           <Field label="API key">
-            <Input type="password" value={settings.apiKey} onChange={(e) => onChange({ apiKey: e.target.value })} placeholder="sk-…" spellCheck={false} autoComplete="off" disabled={disabled} aria-label="API key" />
+            {useShared ? <SharedKeyField settings={settings} saved={saved} /> : <Input type="password" value={settings.apiKey} onChange={(e) => onChange({ apiKey: e.target.value })} placeholder="sk-…" spellCheck={false} autoComplete="off" disabled={disabled} aria-label="API key" />}
             {keyCheck("List the models this key can use", () => void cloud.refresh(() => listOpenAiModels(settings.apiBase, settings.apiKey, AbortSignal.timeout(20000)), settings.apiKey, "openai"), settings.apiKey)}
           </Field>
           <p className="rf-read-note" data-ai-disclaimer>

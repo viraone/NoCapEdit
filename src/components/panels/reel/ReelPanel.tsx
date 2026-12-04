@@ -11,6 +11,7 @@ import { MomentsStep } from "./MomentsStep";
 import { StyleStep } from "./StyleStep";
 import { ShareStep } from "./ShareStep";
 import { engine } from "@/lib/playback/engine";
+import { AiKeyNote } from "@/components/ai/AiKeyNote";
 
 type Step = "moments" | "style" | "share";
 const lastStep = new Map<string, Step>();
@@ -74,6 +75,7 @@ export function ReelPanel() {
         body={<p className="rf-read rf-recap-intro">Your best moments, as a short video.</p>}
       />
       <PanelSection className="rf-recap rf-reel">
+        <AiKeyNote />
         {!project || !clips.length ? (
           <EmptyState icon={<Smile size={22} />} title="No video yet" description="Import a recording in Clips first." />
         ) : trailerOnly && project ? (
