@@ -4,6 +4,7 @@ import { Sparkles, Mic, Square, Plus, Languages, FileUp, Play } from "lucide-rea
 import { useEditor } from "@/store/editorStore";
 import { useProject } from "./shared";
 import { CueRow } from "./subtitles/CueRow";
+import { DoubledWordsRow } from "./subtitles/DoubledWordsRow";
 import { engine } from "@/lib/playback/engine";
 import type { CaptionCue, WordTiming } from "@/lib/models/project";
 import { buildCues, cuesEditedSince, mergeCues, regroupCues, splitCue, sortCues, CAPTION_RULES } from "@/lib/speech/captionBuilder";
@@ -541,6 +542,7 @@ export function SubtitlesPanel() {
         <Toggle checked={project.captions.showTranslated} onChange={(v) => update((p) => void (p.captions.showTranslated = v))} label="Show translated captions" description="Applies to the preview and the export" />
       </CalmRow>
       <CalmRow id="subs-cues" title={`Captions (${project.cues.length})`} defaultOpen>
+        <DoubledWordsRow maxWords={wordsPerCue} />
         <Button variant="secondary" size="xs" onClick={addCue} disabled={!project.clips.length}>
           <Plus size={12} /> Add at playhead
         </Button>

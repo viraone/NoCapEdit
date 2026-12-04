@@ -6,6 +6,7 @@
  */
 import { pipeline, env, WhisperTextStreamer, AutoProcessor, AutoModel, AutoModelForAudioFrameClassification, RawImage } from "@huggingface/transformers";
 import { cluster, mergeSmallClusters, speechTurns } from "./diarizeCluster";
+import { dropReplayedWords } from "./doubledWords";
 
 env.allowLocalModels = false;
 env.useBrowserCache = true;
@@ -224,7 +225,11 @@ async function transcribe(req: Extract<MlRequest, { type: "transcribe" }>) {
     }
     words.push({ text, start, end: Math.max(Number(end), start + 0.05) });
   }
-  post({ type: "result", id: req.id, payload: { words, text: out.text ?? words.map((w) => w.text).join(" "), device } });
+  // The library's window merge can keep both windows' copy when a sentence ends at the overlap mark.
+  const keptWords = dropReplayedWords(words);
+  const dropped = keptWords.length !== words.length;
+  const text = dropped ? keptWords.map((w) => w.text).join(" ") : (out.text ?? words.map((w) => w.text).join(" "));
+  post({ type: "result", id: req.id, payload: { words: keptWords, text, device } });
 }
 
 async function getTranslator(model: string, id: number): Promise<TranslatePipe> {
