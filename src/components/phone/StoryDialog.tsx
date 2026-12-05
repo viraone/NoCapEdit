@@ -11,6 +11,7 @@ import { phoneBridge, type ReelOutcome, type StoryOptions, type StorySlot } from
 import { typeableNote } from "@/lib/phone/reelChoices";
 import { shouldWarnBakedMusic } from "@/lib/phone/bakedMusic";
 import { loadStoryChoices, saveStoryChoices } from "@/lib/phone/storyChoices";
+import { SongSuggestions } from "@/components/schedule/SongSuggestions";
 import { Card, DialogHeader, SwitchRow, dialogClass, goButtonClass, segment, segmentRow } from "./dialogParts";
 
 /** Seconds the finished Story is shown before Share is tapped, with a button to cancel. */
@@ -285,16 +286,17 @@ export function StoryDialog({ open, onClose, prepare, video, onStyle, bakedMusic
             )}
           </Card>
           <Card icon={<Music size={16} />} tone="bg-sys-pink/15 text-sys-pink">
-            <Field label="Music from Instagram" hint="Optional. Instagram often silences a well-known song that is part of the video, so name it here and it is added with Instagram's own Music button.">
+            <Field label="Music from Instagram" hint="Optional. No need to type it: leave this empty, type the artist below and pick the song. Instagram often silences a well-known song that is part of the video, so it is added with Instagram's own Music button.">
               <Input value={musicTitle} onChange={(e) => setMusicTitle(e.target.value)} placeholder="Song, e.g. Timber" maxLength={80} data-story-music="title" />
             </Field>
-            <Field label="Artist" hint={halfSong ? "Type both the song and the artist." : wantsSong ? "Picked only if Instagram has exactly this song by this artist. If not, nothing is shared and you pick it in the phone panel." : "One artist is enough, e.g. Pitbull."}>
+            <Field label="Artist" hint={halfSong ? (musicTitle.trim() !== "" ? "Type both the song and the artist." : "Pick a song from the list below.") : wantsSong ? "Picked only if Instagram has exactly this song by this artist. If not, nothing is shared and you pick it in the phone panel. For another song, empty the song box." : "Type the artist to see their songs, e.g. Pitbull."}>
               <Input value={musicArtist} onChange={(e) => {
                   setMusicArtist(e.target.value);
                   // Emptying the artist starts the song over. (Not when the box was already empty.)
                   if (musicArtist.trim() && !e.target.value.trim()) setMusicTitle("");
                 }} placeholder="Artist, e.g. Pitbull" maxLength={80} data-story-music="artist" />
             </Field>
+            <SongSuggestions artist={musicArtist} song={musicTitle} onPick={(s) => { setMusicTitle(s.title); setMusicArtist(s.artist); }} />
           </Card>
           <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.035] p-3">
             <SwitchRow data={{ "data-story-check": "mute" }} checked={mute || wantsSong} onChange={setMute} disabled={wantsSong} label="Mute the video's sound" hint={wantsSong ? "On, because Instagram's song plays in place of the video's own sound." : "For a flyer or clip whose own sound you do not want."} />
