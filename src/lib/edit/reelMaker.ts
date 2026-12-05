@@ -20,6 +20,7 @@ import { activeModel, findAiHighlights, type AiSettings } from "./aiHighlights";
 import type { Highlight } from "./highlights";
 import { uid } from "@/lib/utils/id";
 import { cutCueToWindow } from "@/lib/captions/clipText";
+import { reelCaptionSettings } from "@/lib/edit/reelSubtitles";
 
 /** Count and length the user last chose, shared by the Reels and Subtitles panels. */
 export interface ReelSettings {
@@ -299,7 +300,7 @@ async function makeReel(source: VideoProject, h: Highlight, index: number, o: Ma
   const reel = createProject({ name: reelName(source.name, index, title), formatId: source.formatId });
   reel.safeZone = source.safeZone;
   reel.subtitleStyle = structuredClone(source.subtitleStyle);
-  reel.captions = structuredClone(source.captions);
+  reel.captions = reelCaptionSettings(source);
   reel.sourceProjectId = source.id;
   const at = locateFrame(layouts, start + 0.01);
   reel.reel = { index, title, score: h.score, hook: h.hook, start, end, ...(at ? reelOrigin(at.primary) : {}) };

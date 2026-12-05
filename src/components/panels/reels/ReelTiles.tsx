@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import type { VideoProject } from "@/lib/models/project";
@@ -26,6 +26,7 @@ export interface ReelTilesProps {
   onSource: () => void;
   onSettings: () => void;
   onClose: () => void;
+  banner?: ReactNode;
 }
 
 export function ReelTiles({
@@ -44,6 +45,7 @@ export function ReelTiles({
   onSource,
   onSettings,
   onClose,
+  banner,
 }: ReelTilesProps) {
   const slot = useReelTiles((s) => s.slot);
   const setShown = useReelTiles((s) => s.setShown);
@@ -109,6 +111,11 @@ export function ReelTiles({
         onlyWithoutResults={onlyWithoutResults}
         onOnlyWithoutResults={setOnlyWithoutResults}
       />
+      {banner && (
+        <div className="px-4 pt-4 max-w-md">
+          {banner}
+        </div>
+      )}
       <div
         data-reel-tile-grid
         className="grid auto-rows-max content-start gap-3 overflow-y-auto p-4 grid-cols-[repeat(auto-fill,minmax(220px,1fr))]"

@@ -94,3 +94,24 @@ for (const [src, dest] of extra) {
   cpSync(from, dest, { recursive: true, filter: (f) => !f.endsWith(".d.ts") && !f.endsWith(".map") && (f.endsWith(".wasm") || !f.includes("dotlottie-web/dist/") || f.endsWith("dist")) });
   console.log(`[copy-ffmpeg] ${src} -> ${dest.replace(root + "/", "")}`);
 }
+
+// Tesseract OCR runtime, served same-origin like ffmpeg and MediaPipe.
+const ocrOut = join(root, "public", "ocr");
+const ocrFiles = [
+  "tesseract.js/dist/worker.min.js",
+  "tesseract.js-core/tesseract-core-lstm.wasm.js",
+  "tesseract.js-core/tesseract-core-simd-lstm.wasm.js",
+  "tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm.js",
+  "@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz",
+];
+if (existsSync(ocrOut)) rmSync(ocrOut, { recursive: true, force: true });
+mkdirSync(ocrOut, { recursive: true });
+for (const rel of ocrFiles) {
+  const from = join(root, "node_modules", rel);
+  if (!existsSync(from)) {
+    console.warn(`[copy-ffmpeg] missing ${from}, run npm install first`);
+    continue;
+  }
+  cpSync(from, join(ocrOut, rel.split("/").pop()));
+}
+console.log(`[copy-ffmpeg] tesseract -> public/ocr`);

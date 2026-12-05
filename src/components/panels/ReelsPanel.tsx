@@ -14,6 +14,7 @@ import { ArrowLeft, ArrowRight, Clapperboard, Copy, KeyRound, Square, Captions, 
 import { ReelPreview } from "./ReelPreview";
 import { ReelCard } from "./reels/ReelCard";
 import { ReelTiles } from "./reels/ReelTiles";
+import { ReelSubtitlesBar } from "./reels/ReelSubtitlesBar";
 import { StepStrip } from "./reels/StepStrip";
 import { STALL_NOTICE_SECONDS, STRETCH_STEP } from "./reels/constants";
 import { useEditor } from "@/store/editorStore";
@@ -32,6 +33,7 @@ import { useKeyUi } from "@/lib/ai/keyUiStore";
 import { getFormat } from "@/lib/models/formats";
 import { applyGeneratedCaptions, generateCaptions, hasSpeechTrack, type CaptionJobProgress } from "@/lib/speech/generateCaptions";
 import { DEFAULT_WHISPER_MODEL } from "@/lib/speech/transcriber";
+import { checkReelSubtitles } from "@/lib/edit/checkReelSubtitles";
 import { CAPTION_RULES } from "@/lib/speech/captionBuilder";
 import { getPreset } from "@/lib/captions/presets";
 import { resetMlWorker } from "@/lib/speech/mlClient";
@@ -223,6 +225,12 @@ export function ReelsPanel() {
     setElapsed(0);
     setJob({ stage: "Starting", progress: null, started: nowMs(), at: nowMs() });
     try {
+      setJob((j) => (j ? { ...j, stage: "Checking for subtitles on screen", at: nowMs() } : j));
+      await checkReelSubtitles(useEditor.getState().project!, {
+        signal: controller.signal,
+        onProgress: (fraction) => setJob((j) => (j ? { ...j, progress: fraction, stage: "Checking for subtitles on screen", at: nowMs() } : j)),
+      });
+      setJob((j) => (j ? { ...j, progress: null, stage: "Starting", at: nowMs() } : j));
       const result = await makeReels({
         project: useEditor.getState().project!,
         count: settings.count,
@@ -428,8 +436,17 @@ export function ReelsPanel() {
   );
 
   const showTiles = !!phoneBridge() && reels.length > 0 && !settingsOpen && !job && !captionJob && !error && !captionError;
+  const subtitlesBar = !isReel && reels.length > 0 ? (
+    <ReelSubtitlesBar
+      source={project}
+      version={reels}
+      disabled={!!job || !!captionJob}
+      onChanged={() => void refreshReels()}
+    />
+  ) : null;
   const tiles = showTiles ? (
     <ReelTiles
+      banner={subtitlesBar}
       reels={reels}
       project={project}
       thumbs={thumbs}
@@ -775,6 +792,7 @@ export function ReelsPanel() {
             <EmptyState icon={<Clapperboard size={20} />} title="No reels yet" description="Press Make reels; each one shows up here and on the start screen. Double-click a reel to edit it, press its thumbnail to preview." />
           ) : (
             <>
+              {showTiles ? null : subtitlesBar}
               {reelList()}
               <Button variant="secondary" size="sm" className="w-full" onClick={() => void recaptionAll()} disabled={!!job || !!captionJob} title="Replaces every reel's captions with this video's, for the part each reel shows" data-recaption-all>
                 <Captions size={13} /> Captions again on all reels
