@@ -257,7 +257,7 @@ export function PostReelDialog({ open, onClose, prepare, onShowPhone, projectSti
             </Card>
           )}
           <Card icon={<MapPin size={16} />} tone="bg-sys-green/15 text-sys-green">
-            <Field label="Location" hint={mode === "post" ? "Optional. Instagram's exact name for the place. Anything else is not added, and nothing is shared." : "Optional. The exact match, or else the first result."}>
+            <Field label="Location" hint={mode === "post" ? "Optional. The place's name on Instagram, or its first words if only one place starts that way. If none or several fit, nothing is shared." : "Optional. The exact match, or else the first result."}>
               <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Name of the venue" maxLength={80} data-reel-location />
             </Field>
             <Field label="Tag people" hint={mode === "post" ? "Optional. Up to 15 usernames with spaces between. Exact matches only: if one is not tagged, nothing is shared by itself." : "Optional. Usernames with spaces between. Exact matches only."}>

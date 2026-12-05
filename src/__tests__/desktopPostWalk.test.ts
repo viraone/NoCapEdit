@@ -204,3 +204,69 @@ describe("safeTap", () => {
     expect(phone.tapped).toHaveLength(0);
   });
 });
+
+describe("walkPost location", () => {
+  it("ready with note containing both names", async () => {
+    const phone = makePhone({
+      editor: { nodes: [node(2280, "media_thumbnail_tray_button")], goes: { 2280: "post" } },
+      post: {
+        nodes: [
+          node(215, "action_bar_textview_title", "New post"),
+          node(600, "caption_input_text_view", "Hi\n\nThere"),
+          node(1000, "", "Add location"),
+          node(1900, "", "Also share on…"),
+          node(1900, "inline_subtitle", "Off"),
+          node(2300, "share_footer_button", "", "Share"),
+        ],
+        goes: { 1000: "loc" },
+      },
+      loc: {
+        nodes: [
+          node(300, "row_search_edit_text", "Rickshaw Restaurant"),
+          node(500, "row_venue_title", "Rickshaw Restaurant and Lounge"),
+        ],
+        goes: { 500: "post2" },
+      },
+      post2: {
+        nodes: [
+          node(215, "action_bar_textview_title", "New post"),
+          node(600, "caption_input_text_view", "Hi\n\nThere"),
+          node(800, "", "Rickshaw Restaurant and Lounge", "Remove location"),
+          node(1900, "", "Also share on…"),
+          node(1900, "inline_subtitle", "Off"),
+          node(2300, "share_footer_button", "", "Share"),
+        ],
+      },
+    }, "editor");
+    const r = await walkPost(phone, { caption: "Hi\n\nThere", location: "Rickshaw Restaurant", music: null });
+    expect(r.ready).toBe(true);
+    expect(r.notes.some((n) => n.includes("Rickshaw Restaurant") && n.includes("Rickshaw Restaurant and Lounge"))).toBe(true);
+  });
+
+  it("two longer rows -> not ready, nothing tapped on venue row", async () => {
+    const phone = makePhone({
+      editor: { nodes: [node(2280, "media_thumbnail_tray_button")], goes: { 2280: "post" } },
+      post: {
+        nodes: [
+          node(215, "action_bar_textview_title", "New post"),
+          node(600, "caption_input_text_view", "Hi\n\nThere"),
+          node(1000, "", "Add location"),
+          node(1900, "", "Also share on…"),
+          node(1900, "inline_subtitle", "Off"),
+          node(2300, "share_footer_button", "", "Share"),
+        ],
+        goes: { 1000: "loc" },
+      },
+      loc: {
+        nodes: [
+          node(300, "row_search_edit_text", "Rickshaw Restaurant"),
+          node(500, "row_venue_title", "Rickshaw Restaurant and Lounge"),
+          node(600, "row_venue_title", "Rickshaw Restaurant Bar"),
+        ],
+      },
+    }, "editor");
+    const r = await walkPost(phone, { caption: "Hi\n\nThere", location: "Rickshaw Restaurant", music: null });
+    expect(r.ready).toBe(false);
+    expect(phone.tapped.some((n) => n.id === "row_venue_title")).toBe(false);
+  });
+});

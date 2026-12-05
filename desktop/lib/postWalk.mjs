@@ -3,6 +3,7 @@
 
 import { sameTrack, songQuery, typeable } from "./phone.mjs";
 import { byThemAlone, pickTrack } from "./songPick.mjs";
+import { pickVenue } from "./venuePick.mjs";
 
 /**
  * @typedef {import("./phone.mjs").UiNode} UiNode
@@ -180,13 +181,20 @@ async function stepLocation(phone, location, notes) {
   }
   await phone.wait(3500);
   const nodes = await phone.look();
-  const rows = nodes.filter((n) => n.id === "row_venue_title" && n.text.trim().toLowerCase() === location.trim().toLowerCase());
-  if (rows.length !== 1) {
-    throw new Stop(`Instagram matched ${rows.length} location(s) for "${location}".${FAIL_SUFFIX}`);
+  const rows = nodes.filter((n) => n.id === "row_venue_title");
+  const result = pickVenue(rows.map((n) => n.text), location);
+  if (!result.ok) {
+    throw new Stop(result.why + FAIL_SUFFIX);
   }
-  await safeTap(phone, rows[0]);
+  const chosen = rows[result.index].text.trim();
+  await safeTap(phone, rows[result.index]);
   await need(phone, { id: "share_footer_button" }, 20000, "the post screen.");
-  notes.push(`Location: ${rows[0].text}`);
+  if (chosen.toLowerCase() === location.trim().toLowerCase()) {
+    notes.push(`Location: ${chosen}`);
+  } else {
+    notes.push(`Location: ${chosen} (you typed "${location}")`);
+  }
+  return chosen;
 }
 
 /**
@@ -314,7 +322,8 @@ export async function walkPost(phone, options) {
     /** @type {{title: string, artist: string} | null} */
     let chosen = null;
     if (options.music) chosen = await stepMusic(phone, options.music, notes);
-    if (options.location) await stepLocation(phone, options.location, notes);
+    let chosenLocation = "";
+    if (options.location) chosenLocation = await stepLocation(phone, options.location, notes);
     if (options.afterLocation) await options.afterLocation();
     await stepCrossPosting(phone);
 
@@ -330,7 +339,8 @@ export async function walkPost(phone, options) {
       await phone.scroll("down");
       await phone.wait(700);
     }
-    verifyFinalState(phone, reads, options, chosen);
+    const finalOptions = options.location ? { ...options, location: chosenLocation } : options;
+    verifyFinalState(phone, reads, finalOptions, chosen);
 
     return { ready: true, why: "", notes };
   } catch (e) {
