@@ -7,6 +7,7 @@ import {
   bannerEnd,
   putBanner,
   currentBanner,
+  bannerLines,
 } from "@/lib/coach/banner";
 import type { VideoProject, Overlay, Clip, TextOverlay } from "@/lib/models/project";
 
@@ -152,10 +153,52 @@ describe("coach banner", () => {
     expect(banner).not.toBeNull();
     expect(banner?.text).toBe("Test Banner");
     expect(banner?.whole).toBe(false); // end is 5, 5 > 5.05 is false
+    expect(banner?.spot).toBe("chest");
     
     putBanner(project, "Whole Banner", true, 10);
     const bannerWhole = currentBanner(project);
     expect(bannerWhole?.text).toBe("Whole Banner");
     expect(bannerWhole?.whole).toBe(true); // end is 10, 10 > 5.05 is true
+    expect(bannerWhole?.spot).toBe("chest");
+  });
+
+  it("bannerLines splits long text optimally", () => {
+    expect(bannerLines("Don't date girls named Jordan")).toBe("Don't date girls\nnamed Jordan");
+    expect(bannerLines("Wait for the psychopathy line")).toBe("Wait for the\npsychopathy line");
+    expect(bannerLines("  Short   hook ")).toBe("Short hook");
+  });
+
+  it("putBanner default is white background, variant title, y 0.32", () => {
+    const project = makeProject();
+    putBanner(project, "Test", false, 10);
+    const overlay = project.overlays.find((o) => o.id.startsWith(BANNER_ID)) as TextOverlay;
+    expect(overlay.background).toBe("#ffffff");
+    expect(overlay.variant).toBe("title");
+    expect(overlay.y).toBe(0.32);
+  });
+
+  it("putBanner spot top gives y 0.19", () => {
+    const project = makeProject();
+    putBanner(project, "Test", false, 10, "top");
+    const overlay = project.overlays.find((o) => o.id.startsWith(BANNER_ID)) as TextOverlay;
+    expect(overlay.y).toBe(0.19);
+  });
+
+  it("currentBanner gives original one-line text and spot", () => {
+    const project = makeProject();
+    putBanner(project, "Don't date girls named Jordan", false, 10);
+    const banner = currentBanner(project);
+    expect(banner?.text).toBe("Don't date girls named Jordan");
+    expect(banner?.spot).toBe("chest");
+  });
+
+  it("currentBanner spot is null after setting overlay y to 0.5", () => {
+    const project = makeProject();
+    putBanner(project, "Test", false, 10);
+    const overlay = project.overlays.find((o) => o.id.startsWith(BANNER_ID)) as TextOverlay;
+    overlay.y = 0.5;
+    const banner = currentBanner(project);
+    expect(banner).not.toBeNull();
+    expect(banner?.spot).toBeNull();
   });
 });

@@ -28,25 +28,66 @@ export function bannerEnd(duration: number, whole: boolean): number {
   return whole ? duration : Math.min(5, duration);
 }
 
-export function putBanner(draft: VideoProject, text: string, whole: boolean, duration: number): void {
+export type BannerSpot = "chest" | "top";
+
+export function bannerLines(text: string): string {
+  const trimmed = text.trim().replace(/\s+/g, " ");
+  if (trimmed.length <= 18 || !trimmed.includes(" ")) {
+    return trimmed;
+  }
+  const words = trimmed.split(" ");
+  let bestIndex = 0;
+  let bestMaxLen = Infinity;
+  for (let i = 0; i < words.length - 1; i++) {
+    const line1 = words.slice(0, i + 1).join(" ");
+    const line2 = words.slice(i + 1).join(" ");
+    const maxLen = Math.max(line1.length, line2.length);
+    if (maxLen < bestMaxLen) {
+      bestMaxLen = maxLen;
+      bestIndex = i;
+    }
+  }
+  const line1 = words.slice(0, bestIndex + 1).join(" ");
+  const line2 = words.slice(bestIndex + 1).join(" ");
+  return `${line1}\n${line2}`;
+}
+
+export function putBanner(
+  draft: VideoProject,
+  text: string,
+  whole: boolean,
+  duration: number,
+  spot: BannerSpot = "chest"
+): void {
   draft.overlays = draft.overlays.filter((o) => !o.id.startsWith(BANNER_ID));
-  const overlay = createTextOverlay("banner", 0, bannerEnd(duration, whole));
-  overlay.text = text.trim();
+  const overlay = createTextOverlay("title", 0, bannerEnd(duration, whole));
+  overlay.text = bannerLines(text);
   overlay.id = BANNER_ID + "-" + overlay.id;
-  overlay.y = 0.22;
-  overlay.fontSize = 0.034;
+  overlay.background = "#ffffff";
+  overlay.color = "#111111";
+  overlay.fontFamily = "inter";
+  overlay.fontSize = 0.038;
   overlay.maxWidth = 0.82;
   overlay.bold = true;
+  overlay.y = spot === "chest" ? 0.32 : 0.19;
   draft.overlays.push(overlay);
 }
 
-export function currentBanner(project: VideoProject): { text: string; whole: boolean } | null {
+export function currentBanner(
+  project: VideoProject
+): { text: string; whole: boolean; spot: BannerSpot | null } | null {
   const overlay = project.overlays.find(
     (o): o is TextOverlay => o.kind === "text" && o.id.startsWith(BANNER_ID)
   );
   if (!overlay) return null;
+  let spot: BannerSpot | null = null;
+  if (overlay.variant === "title") {
+    if (overlay.y === 0.32) spot = "chest";
+    else if (overlay.y === 0.19) spot = "top";
+  }
   return {
-    text: overlay.text,
+    text: overlay.text.replace(/\n/g, " "),
     whole: overlay.end > 5.05,
+    spot,
   };
 }

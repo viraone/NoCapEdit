@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import { useCoach } from "@/lib/coach/coachStore";
-import { bannerProblem, putBanner, currentBanner } from "@/lib/coach/banner";
+import { bannerProblem, putBanner, currentBanner, type BannerSpot } from "@/lib/coach/banner";
 import { layoutClips } from "@/lib/models/timeline";
 import { grabFrames } from "@/lib/coach/grabFrames";
 import { activeMoment } from "@/components/timeline/useActiveMoment";
@@ -11,6 +11,10 @@ export function BannerIdeas() {
   const ai = useCoach((s) => s.ai);
   const project = useEditor((s) => s.project);
   const [whole, setWhole] = useState(false);
+  const [spot, setSpot] = useState<BannerSpot>(() => {
+    const cb = useEditor.getState().project ? currentBanner(useEditor.getState().project!) : null;
+    return cb?.spot ?? "chest";
+  });
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
 
@@ -28,7 +32,7 @@ export function BannerIdeas() {
         if (cancelled) return;
         try {
           const copy = structuredClone(useEditor.getState().project!);
-          putBanner(copy, idea.text, whole, duration);
+          putBanner(copy, idea.text, whole, duration, spot);
           const frames = await grabFrames(copy, useEditor.getState().assetUrls, [0]);
           if (cancelled) return;
           const jpeg = frames[0]?.jpeg;
@@ -45,7 +49,7 @@ export function BannerIdeas() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ideaTexts, whole]);
+  }, [ideaTexts, whole, spot]);
 
   if (!ai || ai.banners.length === 0 || !project) return null;
 
@@ -60,46 +64,76 @@ export function BannerIdeas() {
     setError(null);
     const s = useEditor.getState();
     if (!s.project) return;
-    s.update((draft) => putBanner(draft, text, whole, duration));
+    s.update((draft) => putBanner(draft, text, whole, duration, spot));
     s.seek(0);
   };
 
   return (
     <div className="mt-2 rounded-xl border border-coach-line bg-coach-card p-3" data-banner-ideas>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[13px] text-white">Banner ideas</p>
-        <div className="flex gap-1">
-          <button
-            type="button"
-            data-banner-whole="false"
-            aria-pressed={!whole}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => setWhole(false)}
-            className={
-              "rounded-lg px-2.5 py-1 text-[12px] " +
-              (!whole ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
-            }
-          >
-            First 5 seconds
-          </button>
-          <button
-            type="button"
-            data-banner-whole="true"
-            aria-pressed={whole}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => setWhole(true)}
-            className={
-              "rounded-lg px-2.5 py-1 text-[12px] " +
-              (whole ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
-            }
-          >
-            Whole video
-          </button>
+        <div className="flex flex-wrap gap-2">
+          <div className="flex gap-1">
+            <button
+              type="button"
+              data-banner-whole="false"
+              aria-pressed={!whole}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setWhole(false)}
+              className={
+                "rounded-lg px-2.5 py-1 text-[12px] " +
+                (!whole ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
+              }
+            >
+              First 5 seconds
+            </button>
+            <button
+              type="button"
+              data-banner-whole="true"
+              aria-pressed={whole}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setWhole(true)}
+              className={
+                "rounded-lg px-2.5 py-1 text-[12px] " +
+                (whole ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
+              }
+            >
+              Whole video
+            </button>
+          </div>
+          <div className="flex gap-1">
+            <button
+              type="button"
+              data-banner-spot="chest"
+              aria-pressed={spot === "chest"}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setSpot("chest")}
+              className={
+                "rounded-lg px-2.5 py-1 text-[12px] " +
+                (spot === "chest" ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
+              }
+            >
+              Below face
+            </button>
+            <button
+              type="button"
+              data-banner-spot="top"
+              aria-pressed={spot === "top"}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setSpot("top")}
+              className={
+                "rounded-lg px-2.5 py-1 text-[12px] " +
+                (spot === "top" ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
+              }
+            >
+              Near the top
+            </button>
+          </div>
         </div>
       </div>
       <div className="mt-2 grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))" }}>
         {ideas.map((idea) => {
-          const isOn = current !== null && current.text === idea.text && current.whole === whole;
+          const isOn = current !== null && current.text === idea.text && current.whole === whole && current.spot === spot;
           return (
             <div key={idea.text} data-banner-idea className="flex flex-col items-center text-center rounded-[10px] bg-coach-raise p-2">
               {previews[idea.text] ? (
@@ -144,7 +178,7 @@ export function BannerIdeas() {
       {error && <p className="mt-1 text-[11px] text-sys-red">{error}</p>}
       {current && (
         <p className="mt-1 text-[11px] text-coach-mute">
-          Added at the top, clear of Instagram&apos;s buttons. Undo is under the video.
+          Added clear of Instagram&apos;s buttons. If it covers a face, try the other position. Undo is under the video.
         </p>
       )}
     </div>
