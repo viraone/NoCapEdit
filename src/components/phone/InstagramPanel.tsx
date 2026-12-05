@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { CalendarClock, CheckCircle2, ChevronRight, Clapperboard, FolderOpen, PlusCircle, Send, Share } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CheckCircle2, Clapperboard, FolderOpen, PlusCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { PanelHeader } from "@/components/ui/Panel";
-import { CalmPanel, CalmGroup, calmPrimary, calmSecondary } from "@/components/ui/Calm";
+import { CalmPanel } from "@/components/ui/Calm";
 import { emulatorIsOff } from "@/lib/phone/emulatorStart";
 import { opensAsVideo } from "@/lib/phone/playable";
 import { phoneBridge, sendToPhone, type PhoneInfo, type StorySlot } from "@/lib/phone/phoneBridge";
@@ -25,28 +25,11 @@ import { friendlyExportError } from "@/lib/export/friendlyError";
 import { EmulatorStart } from "./EmulatorStart";
 import { PostReelDialog } from "./PostReelDialog";
 import { StoryDialog } from "./StoryDialog";
+import { PostCard, FooterLinks, VideoRow } from "./InstagramCards";
 
 const clean = (e: unknown, fallback: string) => (e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : fallback);
 
 type Action = "reel" | "story" | "send";
-
-/** One thing to do with the video: a tile with an icon, a name and a line saying what happens. */
-function ActionCard({ icon, title, text, ...props }: { icon: ReactNode; title: string; text: string } & ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
-    <button
-      type="button"
-      className="group flex w-full items-center gap-3 rounded-[10px] border border-white/25 px-3 py-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 enabled:hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
-      {...props}
-    >
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center text-white">{icon}</span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-semibold text-white">{title}</span>
-        <span className="rf-read-face mt-0.5 block text-[13px] leading-snug text-white/60">{text}</span>
-      </span>
-      <ChevronRight size={16} className="shrink-0 text-white/40" />
-    </button>
-  );
-}
 
 /**
  * The Instagram tool (desktop app only): hand a finished export to the Android emulator and open
@@ -218,10 +201,9 @@ function Body({ done }: { done: FinishedExport | null }) {
   return (
     <>
       <div className="rf-skin">
-      <PanelHeader title="Instagram" description="Post it from the phone on the right." />
+      <PanelHeader title="Instagram" />
       <CalmPanel bar={
-        <>
-        {status && (
+        status ? (
           <div className="flex items-center gap-2">
             <p className={`rf-read-note ${status.kind === "ok" ? "rf-ok" : status.kind === "error" ? "rf-error" : ""}`} data-instagram-status>
               {making !== null ? `${status.text}… ${making}%` : status.text}
@@ -231,10 +213,9 @@ function Body({ done }: { done: FinishedExport | null }) {
               <Button variant="outline" size="xs" onClick={() => abortRef.current?.abort()} data-instagram-stop-export>Stop</Button>
             )}
           </div>
-        )}
-        <button type="button" className={calmPrimary} disabled={!ready || !info?.instagram || busy} onClick={() => void act("reel")} title="A picture post or a Reel: caption, location, tags." data-instagram-reel><Clapperboard size={18} /> Post / Reel</button>
-        </>
+        ) : undefined
       }>
+        <div className="flex flex-col gap-3">
         {info && emulatorIsOff(info) && (
           <EmulatorStart
             info={info}
@@ -242,34 +223,35 @@ function Body({ done }: { done: FinishedExport | null }) {
             onStart={() => setPhoneOpen(true)}
           />
         )}
-        {picked?.chosen ? (
-          <div className="flex items-center gap-3 border-b border-white/10 py-3" data-instagram-video>
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sys-blue"><FolderOpen size={17} /></span>
-            <span className="min-w-0">
-              <span className="rf-read-face block truncate text-[13.5px] font-semibold text-white" title={picked.name}>{picked.name}</span>
-              <span className="rf-read-face block text-[12px] text-white/60">Your file · {formatBytes(picked.video.size)}</span>
-            </span>
-          </div>
-        ) : current ? (
-          <div className="flex items-center gap-3 border-b border-white/10 py-3" data-instagram-video>
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sys-green"><CheckCircle2 size={18} /></span>
-            <span className="min-w-0">
-              <span className="rf-read-face block truncate text-[13.5px] font-semibold text-white" title={current.fileName}>{current.fileName}</span>
-              <span className="rf-read-face block text-[12px] text-sys-green">Exported · {formatBytes(current.bytes)} · {current.inApp ? "kept in the app" : current.streamed ? "saved where you chose" : "saved to Downloads"}</span>
-              {current.savedTo && (
-                <span className="rf-read-face block text-[12px] text-white/60" data-instagram-saved>
-                  Saved in {current.savedTo} as {current.fileName}
-                </span>
-              )}
-            </span>
-          </div>
-        ) : (
-          <p className="rf-read-note border-b border-white/10 py-3" data-instagram-video>
-            {done && done.project.id === project?.id
-              ? "The project changed since the last video was made, so a new one is made when you press a button below."
-              : "The buttons below use this project: the video is made first. Or pick a different video file below."}
-          </p>
-        )}
+        <VideoRow
+          busy={busy}
+          onChange={() => fileRef.current?.click()}
+          onBack={picked?.chosen && current ? () => setPicked(null) : undefined}
+          {...(picked?.chosen
+            ? {
+                icon: <span className="text-sys-blue"><FolderOpen size={17} /></span>,
+                title: picked.name,
+                text: `Your file · ${formatBytes(picked.video.size)}`,
+              }
+            : current
+              ? {
+                  icon: <span className="text-sys-green"><CheckCircle2 size={18} /></span>,
+                  title: current.fileName,
+                  text: `Exported · ${formatBytes(current.bytes)} · ${current.inApp ? "kept in the app" : current.streamed ? "saved where you chose" : "saved to Downloads"}`,
+                  children: current.savedTo ? (
+                    <span className="rf-read-face block text-[12px] text-white/60" data-instagram-saved>
+                      Saved in {current.savedTo} as {current.fileName}
+                    </span>
+                  ) : undefined,
+                }
+              : {
+                  icon: <Clapperboard size={18} />,
+                  title: "This project",
+                  text: done && done.project.id === project?.id
+                    ? "The project changed since the last video was made, so a new one is made first."
+                    : "The video is made first.",
+                })}
+        />
 
         <input
           ref={fileRef}
@@ -285,17 +267,6 @@ function Body({ done }: { done: FinishedExport | null }) {
           }}
         />
 
-        <div className="flex flex-col gap-2">
-          <ActionCard icon={<PlusCircle size={20} />} title="Story" text="Link, text, Highlight." disabled={!ready || !info?.instagram || busy} onClick={() => void act("story")} data-instagram-story />
-          {scheduleBridge() && (
-            <>
-              <ActionCard icon={<CalendarClock size={19} />} title="Schedule a Story" text="This project or a file, posted at the time you set." onClick={() => useScheduleWindow.getState().show()} data-instagram-schedule />
-              <ActionCard icon={<CalendarClock size={19} />} title="Schedule a Post" text="A flyer picture, posted to your feed at the time you set." onClick={() => useScheduleWindow.getState().show("post")} data-instagram-schedule-post />
-            </>
-          )}
-          <ActionCard icon={<Send size={19} />} title="Send to phone" text="Copy to the gallery." disabled={!ready || busy} onClick={() => void act("send")} data-instagram-send />
-        </div>
-
         {info && !info.available && !emulatorIsOff(info) && (
           <p className="rf-read-note rf-warn" data-instagram-missing>
             {info.reason ?? "Start the Android emulator first."}{" "}
@@ -305,21 +276,29 @@ function Body({ done }: { done: FinishedExport | null }) {
           </p>
         )}
         {info?.available && !info.instagram && <p className="rf-read-note">Instagram is not installed on the emulator, so only Send to phone works.</p>}
-        <CalmGroup>
-          <div className="flex flex-col gap-2">
-            <button type="button" className={calmSecondary} disabled={busy} onClick={() => fileRef.current?.click()} data-instagram-pick>
-              <FolderOpen size={13} /> Another video
-            </button>
-            {picked?.chosen && current && (
-              <button type="button" className={calmSecondary} disabled={busy} onClick={() => setPicked(null)} data-instagram-unpick>
-                Back to the export
-              </button>
-            )}
-            <button type="button" className={calmSecondary} onClick={() => setTool("export")} data-instagram-to-export>
-              <Share size={13} /> Export again
-            </button>
-          </div>
-        </CalmGroup>
+        <div className="flex flex-col gap-3">
+          <PostCard
+            icon={<PlusCircle size={20} />}
+            title="Story"
+            text="Link, music, Highlight"
+            now={{ "data-instagram-story": true, disabled: !ready || !info?.instagram || busy, title: "Opens the Story window. Nothing is posted until you press Go.", onClick: () => void act("story") }}
+            schedule={scheduleBridge() ? { "data-instagram-schedule": true, title: "Schedule a Story: this project or a file, posted at the time you set.", onClick: () => useScheduleWindow.getState().show() } : undefined}
+          />
+          <PostCard
+            icon={<Clapperboard size={20} />}
+            title="Post / Reel"
+            text="Picture post or video Reel"
+            now={{ "data-instagram-reel": true, disabled: !ready || !info?.instagram || busy, title: "Opens the Post / Reel window. Nothing is posted until you press Go.", onClick: () => void act("reel") }}
+            schedule={scheduleBridge() ? { "data-instagram-schedule-post": true, title: "Schedule a Post: a flyer picture, posted to your feed at the time you set.", onClick: () => useScheduleWindow.getState().show("post") } : undefined}
+            note="Scheduling is for flyer pictures only."
+          />
+        </div>
+
+        <FooterLinks
+          send={{ "data-instagram-send": true, disabled: !ready || busy, title: "Copy to the phone's gallery.", onClick: () => void act("send") }}
+          exportAgain={{ "data-instagram-to-export": true, onClick: () => setTool("export") }}
+        />
+        </div>
       </CalmPanel>
       </div>
 
