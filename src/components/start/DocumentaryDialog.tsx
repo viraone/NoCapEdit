@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Clapperboard, Copy, Download, FileText, Loader2, RotateCcw, Scissors, Sparkles, X } from "lucide-react";
 import { importVideo, updateProjectThumbnail } from "@/lib/media/import";
 import { createProject } from "@/lib/models/project";
@@ -23,6 +24,10 @@ import { TTS_VOICES } from "@/lib/speech/tts";
 import { fetchTranscript } from "@/lib/youtube/transcript";
 import { parseMediaLink } from "@/lib/youtube/url";
 import { downloadBlob } from "@/lib/utils/download";
+import { useSharedKey } from "@/components/ai/useSharedKey";
+import { withSharedKey, subscribeSharedKey } from "@/lib/ai/sharedKey";
+import { useKeyUi } from "@/lib/ai/keyUiStore";
+import { AiKeyDialog } from "@/components/chat/AiKeyDialog";
 
 const PROVIDER_NAME: Record<AiSettings["provider"], string> = {
   anthropic: "Claude",
@@ -34,6 +39,16 @@ const PROVIDER_NAME: Record<AiSettings["provider"], string> = {
 };
 
 const LENGTHS = [1, 2, 3, 5];
+
+/** Reads the saved AI settings; on a fresh site (no reelflow.ai yet) Claude is the default writer. */
+function initialAi(): AiSettings {
+  const saved = loadAiSettings();
+  try {
+    return localStorage.getItem("reelflow.ai") === null ? { ...saved, provider: "anthropic" } : saved;
+  } catch {
+    return saved;
+  }
+}
 
 interface Film {
   url: string;
@@ -71,14 +86,9 @@ export function DocumentaryDialog({ link, pasted = null, onClose, onOpenProject 
   const [copied, setCopied] = useState(false);
 
   // Claude is the default writer; a choice already saved in the site's AI settings wins.
-  const [ai, setAi] = useState<AiSettings>(() => {
-    const saved = loadAiSettings();
-    try {
-      return localStorage.getItem("reelflow.ai") === null ? { ...saved, provider: "anthropic" } : saved;
-    } catch {
-      return saved;
-    }
-  });
+  const [ai, setAi] = useState<AiSettings>(initialAi);
+  const { website, saved } = useSharedKey();
+  const usedAi = website ? withSharedKey(ai, saved) : ai;
   const [minutes, setMinutes] = useState(2);
   const [voice, setVoice] = useState(KOKORO_VOICES[0].id);
   const [height, setHeight] = useState<FilmHeight>(720);
@@ -118,6 +128,8 @@ export function DocumentaryDialog({ link, pasted = null, onClose, onOpenProject 
     setFilm(null);
   };
   const close = () => {
+    // While the shared key window is open, Escape closes only that window.
+    if (useKeyUi.getState().windowOpen) return;
     abortRef.current?.abort();
     clearFilm();
     setRun(null);
@@ -126,6 +138,17 @@ export function DocumentaryDialog({ link, pasted = null, onClose, onOpenProject 
   };
   useEffect(() => () => {
     if (filmUrlRef.current) URL.revokeObjectURL(filmUrlRef.current);
+  }, []);
+  // Reload the stored settings whenever the shared key changes (other tabs, add/remove) and once
+  // after mount, so settings moved by useSharedKey's one-time step are picked up.
+  useEffect(() => {
+    const reload = () => setAi(initialAi());
+    const id = setTimeout(reload, 0);
+    const unsub = subscribeSharedKey(reload);
+    return () => {
+      clearTimeout(id);
+      unsub();
+    };
   }, []);
 
   const text = useMemo(() => (transcript ? cuesToText(transcript.cues, { timestamps }) : ""), [transcript, timestamps]);
@@ -136,7 +159,7 @@ export function DocumentaryDialog({ link, pasted = null, onClose, onOpenProject 
       return next;
     });
   };
-  const missing = aiMissing(ai);
+  const missing = aiMissing(usedAi);
   const voiceName = isKokoroVoice(voice) ? "English" : (TTS_VOICES.find((v) => v.id === voice)?.name ?? "English");
 
   const copy = async () => {
@@ -156,8 +179,8 @@ export function DocumentaryDialog({ link, pasted = null, onClose, onOpenProject 
     clearFilm();
     setFilmError(null);
     try {
-      setRun({ label: `${PROVIDER_NAME[ai.provider]} is writing the script…`, value: null });
-      const script = await writeDocumentaryScript(transcript.title, transcript.cues, { settings: ai, minutes, language: voiceName, style, signal: ctl.signal });
+      setRun({ label: `${PROVIDER_NAME[usedAi.provider]} is writing the script…`, value: null });
+      const script = await writeDocumentaryScript(transcript.title, transcript.cues, { settings: usedAi, minutes, language: voiceName, style, signal: ctl.signal });
       const result = await renderFilm({
         script,
         voice,
@@ -206,6 +229,7 @@ export function DocumentaryDialog({ link, pasted = null, onClose, onOpenProject 
   };
 
   return (
+    <>
     <Modal open={!!link || !!pasted} onClose={close} title="Transcript and documentary" width={film ? "max-w-6xl" : "max-w-3xl"}>
       <div className="space-y-5 p-5" data-documentary>
         {loading && (
@@ -273,7 +297,7 @@ export function DocumentaryDialog({ link, pasted = null, onClose, onOpenProject 
                 <Clapperboard size={17} aria-hidden /> Make a mini documentary
               </h3>
               <p className="mt-0.5 text-[13px] text-label-3">
-                {PROVIDER_NAME[ai.provider]} writes the script from this transcript, the narrator reads it, and the film is drawn on this device. Only the transcript text goes to {PROVIDER_NAME[ai.provider]}. Create Animation pictures every scene instead: icons, step flows, comparisons and big numbers that move.
+                {PROVIDER_NAME[usedAi.provider]} writes the script from this transcript, the narrator reads it, and the film is drawn on this device. Only the transcript text goes to {PROVIDER_NAME[usedAi.provider]}. Create Animation pictures every scene instead: icons, step flows, comparisons and big numbers that move.
               </p>
             </div>
 
@@ -318,11 +342,11 @@ export function DocumentaryDialog({ link, pasted = null, onClose, onOpenProject 
 
             <details className="rounded-xl border border-sys-gray4 bg-sys-gray5/40 p-3" open={!!missing} data-documentary-ai>
               <summary className="cursor-pointer text-[13px] font-semibold text-white">
-                Script writer: {PROVIDER_NAME[ai.provider]} · {activeModel(ai)}
+                Script writer: {PROVIDER_NAME[usedAi.provider]} · {activeModel(usedAi)}
                 {missing && <span className="ml-2 font-normal text-sys-orange">needs your key</span>}
               </summary>
               <div className="mt-3">
-                <AiModelFields settings={ai} onChange={updateAi} disabled={!!run} />
+                <AiModelFields settings={usedAi} onChange={updateAi} disabled={!!run} />
               </div>
             </details>
 
@@ -379,12 +403,14 @@ export function DocumentaryDialog({ link, pasted = null, onClose, onOpenProject 
                   </p>
                 )}
                 </div>
-                <VideoDocumentaryChat script={film.script} timeline={film.timeline} transcriptText={plainText} videoRef={videoRef} apiKey={ai.deepseekKey} model={ai.deepseekModel} onKey={(deepseekKey) => updateAi({ deepseekKey })} />
+                <VideoDocumentaryChat script={film.script} timeline={film.timeline} transcriptText={plainText} videoRef={videoRef} apiKey={website ? withSharedKey({ ...ai, provider: "deepseek" }, saved).deepseekKey : ai.deepseekKey} model={ai.deepseekModel} onKey={(deepseekKey) => updateAi({ deepseekKey })} />
               </div>
             )}
           </section>
         )}
       </div>
     </Modal>
+    {website && createPortal(<AiKeyDialog />, document.body)}
+    </>
   );
 }

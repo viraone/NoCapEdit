@@ -362,14 +362,16 @@ async function findViaOpenAiCompatible(system: string, user: string, opts: FindA
     }
   }
 
-  const call = async (mode: "json_schema" | "json_object") => {
+  const call = async (mode: "json_schema" | "json_object", dropTemperature: boolean) => {
+    const body = openAiRequestBody(model, system, promptUser, mode, extraBody);
+    if (dropTemperature) delete body.temperature;
     let res: Response;
     try {
       res = await fetch(`${base}/chat/completions`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
         signal: opts.signal,
-        body: JSON.stringify(openAiRequestBody(model, system, promptUser, mode, extraBody)),
+        body: JSON.stringify(body),
       });
     } catch (e) {
       if (opts.signal?.aborted) throw new DOMException("Cancelled", "AbortError");
@@ -378,15 +380,30 @@ async function findViaOpenAiCompatible(system: string, user: string, opts: FindA
     return res;
   };
   opts.onProgress?.(`Sending the transcript to ${model} at ${new URL(base).host}`);
-  let res = await call(initialMode);
-  if (res.status === 400 && initialMode === "json_schema") {
-    // Providers without structured outputs: ask for a plain JSON object instead.
-    const text = await res.text().catch(() => "");
-    if (/response_format|json_schema/i.test(text)) res = await call("json_object");
-    else throw new Error(`${label} rejected the request (400)${text ? `: ${text.slice(0, 200)}` : ""}`);
+  let mode = initialMode;
+  let dropTemperature = false;
+  let triedSchemaFix = false;
+  let triedTempFix = false;
+  let res = await call(mode, dropTemperature);
+  let lastErrorText = "";
+  while (res.status === 400) {
+    lastErrorText = await res.text().catch(() => "");
+    if (!triedSchemaFix && mode === "json_schema" && /response_format|json_schema/i.test(lastErrorText)) {
+      triedSchemaFix = true;
+      mode = "json_object";
+      res = await call(mode, dropTemperature);
+      continue;
+    }
+    if (!triedTempFix && /temperature/i.test(lastErrorText)) {
+      triedTempFix = true;
+      dropTemperature = true;
+      res = await call(mode, dropTemperature);
+      continue;
+    }
+    break;
   }
   if (!res.ok) {
-    const text = await res.text().catch(() => "");
+    const text = res.status === 400 ? lastErrorText : await res.text().catch(() => "");
     if (res.status === 401) throw new Error(`${label === "The API" ? "The API key was rejected" : `${label} rejected the API key`} (401). Check it in the Model section.`);
     if (res.status === 404) throw new Error(`The model "${model}" wasn't found at ${base} (404). Pick one from the list.`);
     if (res.status === 429) throw new Error(`${label} is rate-limiting or out of quota (429). Try again in a minute.`);
@@ -435,25 +452,33 @@ const anthropicHeaders = (apiKey: string): Record<string, string> => ({
   "anthropic-dangerous-direct-browser-access": "true",
 });
 
-/** Request body for the Anthropic Messages API: the clips schema is a forced tool call, so the answer is always structured. */
+/** Request body for the Anthropic Messages API: the clips schema is offered as a tool; the system text asks the model to call it once. */
 export function anthropicRequestBody(model: string, system: string, user: string): Record<string, unknown> {
   return {
     model,
-    max_tokens: 4096,
-    temperature: 0.2,
-    system,
+    max_tokens: 16000,
+    system: `${system}\n\nAnswer by calling the "clips" tool exactly once.`,
     messages: [{ role: "user", content: user }],
     tools: [{ name: "clips", description: "Report the chosen clips.", input_schema: AI_CLIPS_SCHEMA }],
-    tool_choice: { type: "tool", name: "clips" },
+    tool_choice: { type: "auto" },
   };
 }
 
 /** Pulls the clips out of a Messages API reply (tool_use input first, then any JSON text). */
-export function parseAnthropicClips(data: { content?: { type: string; input?: unknown; text?: string }[] }): AiClip[] {
-  const tool = data.content?.find((c) => c.type === "tool_use");
+export function parseAnthropicClips(data: { content?: { type: string; input?: unknown; text?: string }[]; stop_reason?: string }): AiClip[] {
+  const tool = data.content?.find((c) => c.type === "tool_use" && (c as { name?: string }).name === "clips");
   if (tool && tool.input && typeof tool.input === "object") return ((tool.input as { clips?: AiClip[] }).clips ?? []) as AiClip[];
   const text = data.content?.filter((c) => c.type === "text").map((c) => c.text ?? "").join("\n") ?? "";
-  return parseClips(text);
+  if (text.trim()) {
+    try {
+      return parseClips(text);
+    } catch {
+      /* fall through to stop_reason handling */
+    }
+  }
+  if (data.stop_reason === "max_tokens") throw new Error("Claude ran out of room before finishing the answer. Try again or pick a shorter transcript.");
+  if (data.stop_reason === "refusal") throw new Error("Claude declined to answer.");
+  throw new Error("The model's answer wasn't valid JSON. Try again.");
 }
 
 /** Sends the transcript to Anthropic with the user's own key. The transcript (not the video) leaves the device. */
@@ -483,7 +508,7 @@ async function findViaAnthropic(system: string, user: string, opts: FindAiOption
     throw new Error(`Anthropic returned ${res.status}${detail ? `: ${detail}` : ""}`);
   }
   opts.onProgress?.(`${anthropicModel} is choosing clips`);
-  return parseAnthropicClips((await res.json()) as { content?: { type: string; input?: unknown; text?: string }[] });
+  return parseAnthropicClips((await res.json()) as { content?: { type: string; input?: unknown; text?: string }[]; stop_reason?: string });
 }
 
 /** Claude model ids this key can use (GET /v1/models). */

@@ -153,13 +153,71 @@ describe("findAiHighlights", () => {
       await expect(findAiHighlights(cues, { settings: { ...cloud, apiKey: "" }, ...opts })).rejects.toThrow(/Add your API key/);
     });
 
+    it("retries without temperature when the model rejects it", async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(new Response('{"error":{"message":"Unsupported value: \'temperature\' does not support 0.2 with this model. Only the default (1) value is supported."}}', { status: 400 }))
+        .mockResolvedValueOnce(answer(JSON.stringify({ clips: [clip(1, 4, 8, { title: "No temp" })] })));
+      vi.stubGlobal("fetch", fetchMock);
+      const out = await findAiHighlights(cues, { settings: cloud, ...opts });
+      expect(out[0]).toMatchObject({ title: "No temp" });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const first = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body));
+      expect(first.temperature).toBe(0.2);
+      const second = JSON.parse(String((fetchMock.mock.calls[1] as unknown as [string, RequestInit])[1].body));
+      expect(second.temperature).toBeUndefined();
+    });
+
+    it("handles response_format then temperature in sequence", async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(new Response('{"error":{"message":"response_format json_schema is not supported"}}', { status: 400 }))
+        .mockResolvedValueOnce(new Response('{"error":{"message":"Unsupported value: \'temperature\' does not support 0.2 with this model."}}', { status: 400 }))
+        .mockResolvedValueOnce(answer(JSON.stringify({ clips: [clip(1, 4, 7, { title: "Both fixed" })] })));
+      vi.stubGlobal("fetch", fetchMock);
+      const out = await findAiHighlights(cues, { settings: cloud, ...opts });
+      expect(out[0]).toMatchObject({ title: "Both fixed" });
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      const third = JSON.parse(String((fetchMock.mock.calls[2] as unknown as [string, RequestInit])[1].body));
+      expect(third.response_format).toEqual({ type: "json_object" });
+      expect(third.temperature).toBeUndefined();
+    });
+
+    it("handles temperature then response_format in sequence", async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(new Response('{"error":{"message":"Unsupported value: \'temperature\' does not support 0.2 with this model."}}', { status: 400 }))
+        .mockResolvedValueOnce(new Response('{"error":{"message":"response_format json_schema is not supported"}}', { status: 400 }))
+        .mockResolvedValueOnce(answer(JSON.stringify({ clips: [clip(1, 4, 7, { title: "Temp first" })] })));
+      vi.stubGlobal("fetch", fetchMock);
+      const out = await findAiHighlights(cues, { settings: cloud, ...opts });
+      expect(out[0]).toMatchObject({ title: "Temp first" });
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      const third = JSON.parse(String((fetchMock.mock.calls[2] as unknown as [string, RequestInit])[1].body));
+      expect(third.response_format).toEqual({ type: "json_object" });
+      expect(third.temperature).toBeUndefined();
+    });
+
+    it("gives a plain error for an unrelated 400", async () => {
+      vi.stubGlobal("fetch", vi.fn(async () => new Response('{"error":{"message":"bad model"}}', { status: 400 })));
+      await expect(findAiHighlights(cues, { settings: cloud, ...opts })).rejects.toThrow(/bad model/);
+    });
+
+    it("does not retry the same problem twice", async () => {
+      const tempErr = () => new Response('{"error":{"message":"Unsupported value: \'temperature\' does not support 0.2 with this model."}}', { status: 400 });
+      const fetchMock = vi.fn().mockResolvedValueOnce(tempErr()).mockResolvedValueOnce(tempErr());
+      vi.stubGlobal("fetch", fetchMock);
+      await expect(findAiHighlights(cues, { settings: cloud, ...opts })).rejects.toThrow(/temperature/);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
   });
 
   describe("Anthropic provider", () => {
     const claude: AiSettings = { ...settings, provider: "anthropic", anthropicKey: "sk-ant-test", anthropicModel: "claude-sonnet-5-5" };
     const toolAnswer = (input: unknown, status = 200) => new Response(JSON.stringify({ content: [{ type: "tool_use", name: "clips", input }] }), { status });
 
-    it("posts the transcript to the Messages API as a forced tool call with the user's key", async () => {
+    it("posts the transcript to the Messages API with auto tool_choice and no temperature", async () => {
       const fetchMock = vi.fn(async () => toolAnswer({ clips: [clip(1, 4, 9, { title: "Best bit" })] }));
       vi.stubGlobal("fetch", fetchMock);
       const progress: string[] = [];
@@ -173,11 +231,46 @@ describe("findAiHighlights", () => {
       expect(headers["anthropic-dangerous-direct-browser-access"]).toBe("true");
       const body = JSON.parse(String(init.body));
       expect(body.model).toBe("claude-sonnet-5-5");
-      expect(body.tool_choice).toEqual({ type: "tool", name: "clips" });
+      expect(body.temperature).toBeUndefined();
+      expect(body.top_p).toBeUndefined();
+      expect(body.top_k).toBeUndefined();
+      expect(body.tool_choice).toEqual({ type: "auto" });
+      expect(body.max_tokens).toBeGreaterThanOrEqual(16000);
       expect(body.tools[0].input_schema.required).toEqual(["clips"]);
       expect(body.system).toContain("clips");
+      expect(body.system).toContain("Answer by calling the \"clips\" tool exactly once.");
       expect(body.messages[0].content).toContain("[3] 15.0-20.0 Sentence 3.");
       expect(progress[0]).toContain("claude-sonnet-5-5");
+    });
+
+    it("reads a thinking block then tool_use reply", async () => {
+      const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+        content: [
+          { type: "thinking", thinking: "Let me pick the best clips..." },
+          { type: "tool_use", name: "clips", input: { clips: [clip(1, 4, 9, { title: "Best bit" })] } },
+        ],
+        stop_reason: "tool_use",
+      }), { status: 200 }));
+      vi.stubGlobal("fetch", fetchMock);
+      const out = await findAiHighlights(cues, { settings: claude, ...opts });
+      expect(out[0]).toMatchObject({ start: 5, end: 25, title: "Best bit", score: 9 });
+    });
+
+    it("reads fenced JSON text when the model skipped the tool", async () => {
+      const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+        content: [
+          { type: "text", text: '```json\n{"clips":[{"startLine":1,"endLine":4,"title":"Best bit","hook":"h","reason":"r","score":7}]}\n```' },
+        ],
+        stop_reason: "end_turn",
+      }), { status: 200 }));
+      vi.stubGlobal("fetch", fetchMock);
+      const out = await findAiHighlights(cues, { settings: claude, ...opts });
+      expect(out[0]).toMatchObject({ start: 5, end: 25, title: "Best bit", score: 7 });
+    });
+
+    it("explains max_tokens and refusal stop reasons", async () => {
+      expect(() => parseAnthropicClips({ content: [], stop_reason: "max_tokens" })).toThrow(/ran out of room/);
+      expect(() => parseAnthropicClips({ content: [], stop_reason: "refusal" })).toThrow(/declined to answer/);
     });
 
     it("reads a text answer when the model skipped the tool, and explains errors", async () => {
@@ -190,7 +283,7 @@ describe("findAiHighlights", () => {
       await expect(findAiHighlights(cues, { settings: claude, ...opts })).rejects.toThrow(/400: max_tokens too large/);
       vi.stubGlobal("fetch", vi.fn());
       await expect(findAiHighlights(cues, { settings: { ...claude, anthropicKey: "" }, ...opts })).rejects.toThrow(/Anthropic API key/);
-      expect(anthropicRequestBody("m", "sys", "usr").max_tokens).toBe(4096);
+      expect(anthropicRequestBody("m", "sys", "usr").max_tokens).toBeGreaterThanOrEqual(16000);
     });
 
   });

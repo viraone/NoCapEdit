@@ -206,4 +206,86 @@ describe("sharedKey", () => {
     expect(found?.key).toBe("fake-qwen-key-000111222333")
     expect(found?.model).toBe("qwen3.7-plus")
   })
+
+  it("new gemini key sets geminiModel", () => {
+    saveSharedKey({ company: "gemini", key: GEMINI_KEY, model: "gemini-3.5-flash-lite", pictures: false })
+    expect(loadAiSettings().geminiModel).toBe("gemini-3.5-flash-lite")
+  })
+
+  it("model-only change updates geminiModel and keeps provider ollama", () => {
+    saveSharedKey({ company: "gemini", key: GEMINI_KEY, model: "gemini-3.5-flash-lite", pictures: false })
+    saveAiSettings({ ...DEFAULT_AI_SETTINGS, provider: "ollama" })
+    saveSharedKey({ company: "gemini", key: GEMINI_KEY, model: "gemini-2.5-flash", pictures: false })
+    const settings = loadAiSettings()
+    expect(settings.provider).toBe("ollama")
+    expect(settings.geminiModel).toBe("gemini-2.5-flash")
+  })
+
+  it("identical re-save keeps a model the user picked in Reels", () => {
+    saveSharedKey({ company: "gemini", key: GEMINI_KEY, model: "gemini-3.5-flash-lite", pictures: false })
+    saveAiSettings({ ...DEFAULT_AI_SETTINGS, provider: "gemini", geminiKey: GEMINI_KEY, geminiModel: "user-picked" })
+    saveSharedKey({ company: "gemini", key: GEMINI_KEY, model: "gemini-3.5-flash-lite", pictures: false })
+    expect(loadAiSettings().geminiModel).toBe("user-picked")
+  })
+
+  it("openai on the official base sets apiModel", () => {
+    saveSharedKey({ company: "openai", key: "fake-openai-key-000111222333", model: "gpt-5-mini", pictures: false })
+    expect(loadAiSettings().apiModel).toBe("gpt-5-mini")
+  })
+
+  it("openai saved while Reels is on custom base leaves apiModel unchanged", () => {
+    saveAiSettings({ ...DEFAULT_AI_SETTINGS, provider: "openai", apiBase: "http://my.box/v1", apiKey: CUSTOM_KEY })
+    saveSharedKey({ company: "openai", key: "fake-openai-key-000111222333", model: "gpt-5-mini", pictures: false })
+    expect(loadAiSettings().apiModel).toBe(DEFAULT_AI_SETTINGS.apiModel)
+  })
+
+  it("catch-up turns default apiModel into saved model, leaves others alone, and does not run twice", () => {
+    saveKey({ company: "openai", key: "fake-openai-key-000111222333", model: "gpt-5-mini", pictures: false })
+    saveAiSettings({ ...DEFAULT_AI_SETTINGS, provider: "openai", apiBase: "https://api.openai.com/v1", apiKey: "fake-openai-key-000111222333", apiModel: "gpt-4o-mini" })
+    bringOverOldKeys()
+    expect(loadAiSettings().apiModel).toBe("gpt-5-mini")
+    
+    saveKey({ company: "openai", key: "fake-openai-key-000111222333", model: "gpt-5-mini", pictures: false })
+    saveAiSettings({ ...DEFAULT_AI_SETTINGS, provider: "openai", apiBase: "https://api.openai.com/v1", apiKey: "fake-openai-key-000111222333", apiModel: "gpt-4.1" })
+    bringOverOldKeys()
+    expect(loadAiSettings().apiModel).toBe("gpt-4.1")
+  })
+
+  it("catch-up runs when moved flag is already set", () => {
+    store.set(MOVED_ITEM, "1")
+    saveKey({ company: "openai", key: "fake-openai-key-000111222333", model: "gpt-5-mini", pictures: false })
+    saveAiSettings({ ...DEFAULT_AI_SETTINGS, provider: "openai", apiBase: "https://api.openai.com/v1", apiKey: "fake-openai-key-000111222333", apiModel: "gpt-4o-mini" })
+    bringOverOldKeys()
+    expect(loadAiSettings().apiModel).toBe("gpt-5-mini")
+  })
+
+  it("catch-up with no settings item switches provider to shared key company and applies model", () => {
+    store.set(MOVED_ITEM, "1")
+    saveKey({ company: "anthropic", key: ANTHROPIC_KEY, model: "claude-opus-5-5", pictures: false })
+    bringOverOldKeys()
+    const settings = loadAiSettings()
+    expect(settings.provider).toBe("anthropic")
+    expect(settings.anthropicModel).toBe("claude-opus-5-5")
+    expect(settings.anthropicKey).toBe("")
+  })
+
+  it("catch-up with no settings item and deepseek key sets provider deepseek not ollama", () => {
+    store.set(MOVED_ITEM, "1")
+    saveKey({ company: "deepseek", key: "fake-deepseek-key-000111222333", model: DEFAULT_AI_SETTINGS.deepseekModel, pictures: false })
+    bringOverOldKeys()
+    const settings = loadAiSettings()
+    expect(settings.provider).toBe("deepseek")
+    expect(settings.deepseekModel).toBe(DEFAULT_AI_SETTINGS.deepseekModel)
+  })
+
+  it("catch-up with existing settings item keeps provider and does not save when model unchanged", () => {
+    saveAiSettings({ ...DEFAULT_AI_SETTINGS, provider: "ollama" })
+    store.set(MOVED_ITEM, "1")
+    saveKey({ company: "anthropic", key: ANTHROPIC_KEY, model: DEFAULT_AI_SETTINGS.anthropicModel, pictures: false })
+    const before = store.get(SETTINGS_ITEM)
+    bringOverOldKeys()
+    const after = store.get(SETTINGS_ITEM)
+    expect(after).toBe(before)
+    expect(loadAiSettings().provider).toBe("ollama")
+  })
 })

@@ -63,7 +63,7 @@ export function modelRequest(s: AiSettings, system: string, user: string): Model
           // The key is the visitor's own and stays in their browser; Anthropic requires this opt-in for browser calls.
           "anthropic-dangerous-direct-browser-access": "true",
         },
-        body: { model, max_tokens: 8192, temperature: 0.5, system, messages: [{ role: "user", content: user }] },
+        body: { model, max_tokens: 16000, system, messages: [{ role: "user", content: user }] },
         readText: (d) => ((d as { content?: { type: string; text?: string }[] }).content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("\n"),
       };
     case "gemini":
@@ -103,6 +103,23 @@ async function ask(s: AiSettings, system: string, user: string, signal?: AbortSi
     if (signal?.aborted) throw new DOMException("Cancelled", "AbortError");
     throw new Error(s.provider === "ollama" ? "Couldn't reach Ollama on this computer. Is it running?" : `Couldn't reach ${where}. Check your connection.`, { cause: e });
   }
+
+  if (res.status === 400 && ["openai", "xai", "deepseek"].includes(s.provider)) {
+    const errText = await res.text();
+    if (errText.toLowerCase().includes("temperature")) {
+      const retryBody = { ...req.body };
+      delete retryBody.temperature;
+      try {
+        res = await fetch(req.url, { method: "POST", headers: req.headers, body: JSON.stringify(retryBody), signal });
+      } catch (e) {
+        if (signal?.aborted) throw new DOMException("Cancelled", "AbortError");
+        throw new Error(s.provider === "ollama" ? "Couldn't reach Ollama on this computer. Is it running?" : `Couldn't reach ${where}. Check your connection.`, { cause: e });
+      }
+    } else {
+      throw new Error(`The AI service answered ${res.status}. Try again.`);
+    }
+  }
+
   if (res.status === 401 || res.status === 403) throw new Error("The API key was rejected. Check it in the AI settings.");
   if (res.status === 429) throw new Error("The AI service says too many requests. Wait a minute and try again.");
   if (!res.ok) throw new Error(`The AI service answered ${res.status}. Try again.`);

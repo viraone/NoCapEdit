@@ -138,7 +138,7 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
       }}
       data-ai-key-dialog
     >
-      <p className="text-sm text-label-2">This one key is saved in this browser and used by Reels, the Highlight reel and the AI coach.</p>
+      <p className="text-sm text-label-2">This one key is saved in this browser and used by Reels, the Highlight reel, the AI coach and the documentary maker.</p>
       <div className="space-y-1">
         <label htmlFor="ai-company" className={LABEL_CLASS}>Company</label>
         <select id="ai-company" value={company} onChange={(e) => changeCompany(e.target.value as CompanyId)} className={INPUT_CLASS} data-ai-company>
@@ -193,7 +193,7 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
         <p className="text-[13px] text-label-3">{name} reads words only, so the picture checks will not run.</p>
       )}
       <p className="text-xs text-label-3">
-        The key is kept in this browser and sent only to {name}. It is not saved in projects or exports. When you use them, Reels sends the transcript and the Highlight reel sends the words of your moments to {name}. {name} bills you for what the AI uses, so use a key with a spending limit. On a shared computer, press Remove when you finish.
+        The key is kept in this browser and sent only to {name}. It is not saved in projects or exports. When you use them, Reels sends the transcript and the Highlight reel sends the words of your moments to {name}. The documentary maker sends the transcript text when you create a documentary, and its chat sends your questions with that text to {name}. {name} bills you for what the AI uses, so use a key with a spending limit. On a shared computer, press Remove when you finish.
       </p>
       <p role="status" data-ai-status className="text-xs text-label-2">{status}</p>
       <div className="flex items-center justify-between gap-3">

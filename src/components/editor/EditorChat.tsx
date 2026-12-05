@@ -1,11 +1,13 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MessageCircle } from "lucide-react";
 import { DocumentaryChat } from "@/components/start/DocumentaryChat";
 import { filmTimeAt } from "@/lib/documentary/editorChat";
 import { loadAiSettings, saveAiSettings, type AiSettings } from "@/lib/edit/aiHighlights";
 import { engine } from "@/lib/playback/engine";
 import { useEditor } from "@/store/editorStore";
+import { useSharedKey } from "@/components/ai/useSharedKey";
+import { withSharedKey, subscribeSharedKey } from "@/lib/ai/sharedKey";
 
 /**
  * The documentary chat inside the editor, on the right of the picture. Shown only for a project that was
@@ -18,6 +20,21 @@ export function EditorChat() {
   const now = useEditor((s) => (s.project?.documentary ? Math.floor(filmTimeAt(s.project.documentary, s.project.clips, s.currentTime)) : 0));
   const [open, setOpen] = useState(true);
   const [ai, setAi] = useState<AiSettings>(() => loadAiSettings());
+  const { website, saved } = useSharedKey();
+  const apiKey = website ? withSharedKey({ ...ai, provider: "deepseek" }, saved).deepseekKey : ai.deepseekKey;
+
+  // Reload the stored settings whenever the shared key changes (other tabs, add/remove) and once
+  // after mount, so settings moved by useSharedKey's one-time step are picked up.
+  useEffect(() => {
+    const reload = () => setAi(loadAiSettings());
+    const id = setTimeout(reload, 0);
+    const unsub = subscribeSharedKey(reload);
+    return () => {
+      clearTimeout(id);
+      unsub();
+    };
+  }, []);
+
   if (!doc) return null;
 
   const onAsk = () => {
@@ -35,7 +52,7 @@ export function EditorChat() {
     <>
       {/* Hidden, not unmounted, so closing the column keeps the conversation. */}
       <aside className={open ? "flex w-[22rem] shrink-0 flex-col" : "hidden"} data-editor-chat>
-        <DocumentaryChat script={doc.script} timeline={doc.timeline} transcriptText={doc.transcript} now={now} onAsk={onAsk} apiKey={ai.deepseekKey} model={ai.deepseekModel} onKey={onKey} fill onClose={() => setOpen(false)} />
+        <DocumentaryChat script={doc.script} timeline={doc.timeline} transcriptText={doc.transcript} now={now} onAsk={onAsk} apiKey={apiKey} model={ai.deepseekModel} onKey={onKey} fill onClose={() => setOpen(false)} />
       </aside>
       {/* When the Notes button is also showing, this one sits under it: pushed down one button height and pulled right by its own width plus the row's gap-3. */}
       {!open && (

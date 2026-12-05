@@ -22,6 +22,7 @@ const OPENAI_BASE = "https://api.openai.com/v1"
 const OPENROUTER_BASE = "https://openrouter.ai/api/v1"
 const SETTINGS_ITEM = "reelflow.ai"
 const MOVED_ITEM = "nocap.aiKey.moved.v1"
+const MODEL_MOVED_ITEM = "nocap.aiKey.model.v1"
 
 function normBase(base: string): string {
   return base.trim().replace(/\/+$/, "")
@@ -35,6 +36,27 @@ function markMoved(): void {
   } catch {
     /* ignore */
   }
+}
+
+function markModelMoved(): void {
+  try {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(MODEL_MOVED_ITEM, "1")
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+function isModelMoved(): boolean {
+  try {
+    if (typeof window !== "undefined") {
+      return window.localStorage.getItem(MODEL_MOVED_ITEM) === "1"
+    }
+  } catch {
+    /* ignore */
+  }
+  return false
 }
 
 /** Which company the Reels choice talks to; null for ollama, xai and the user's own server. */
@@ -55,6 +77,37 @@ export function companyOfChoice(settings: AiSettings): CompanyId | null {
     }
     default:
       return null
+  }
+}
+
+/** Sets the Reels model field for the saved key's company, if that company is the one Reels talks to. */
+function applyModelForCompany(settings: AiSettings, company: CompanyId, model: string): AiSettings {
+  switch (company) {
+    case "gemini": {
+      const copy: AiSettings = { ...settings }
+      copy.geminiModel = model
+      return copy
+    }
+    case "anthropic": {
+      const copy: AiSettings = { ...settings }
+      copy.anthropicModel = model
+      return copy
+    }
+    case "deepseek": {
+      const copy: AiSettings = { ...settings }
+      copy.deepseekModel = model
+      return copy
+    }
+    case "openai":
+    case "openrouter":
+    case "qwen": {
+      if (companyOfChoice({ ...settings, provider: "openai" }) === company) {
+        const copy: AiSettings = { ...settings }
+        copy.apiModel = model
+        return copy
+      }
+      return settings
+    }
   }
 }
 
@@ -249,16 +302,21 @@ export function saveSharedKey(entry: Parameters<typeof saveKey>[0]): boolean {
   if (!saveKey(entry)) return false
   const saved = loadKey()
   if (!saved) return true
-  if (!previous || previous.company !== saved.company || previous.key !== saved.key) {
+  const changed = !previous || previous.company !== saved.company || previous.key !== saved.key || previous.model !== saved.model
+  if (changed) {
     let settings = loadAiSettings()
     if (previous && previous.key !== saved.key) {
       settings = blankKeysEqual(settings, previous.key)
     }
-    settings = withoutCompanyKey(settings, saved.company)
-    settings = switchToKey(settings, saved)
+    if (!previous || previous.company !== saved.company || previous.key !== saved.key) {
+      settings = withoutCompanyKey(settings, saved.company)
+      settings = switchToKey(settings, saved)
+    }
+    settings = applyModelForCompany(settings, saved.company, saved.model)
     saveAiSettings(settings)
   }
   markMoved()
+  markModelMoved()
   notify()
   return true
 }
@@ -294,7 +352,10 @@ export function bringOverOldKeys(): void {
   } catch {
     return
   }
-  if (marked === "1") return
+  if (marked === "1") {
+    catchUpModel()
+    return
+  }
   const shared = loadKey()
   const settings = loadAiSettings()
   let wrote = false
@@ -322,7 +383,74 @@ export function bringOverOldKeys(): void {
     }
   }
   markMoved()
+  catchUpModel()
   if (wrote) notify()
+}
+
+function catchUpModel(): void {
+  if (isModelMoved()) return
+  markModelMoved()
+  const shared = loadKey()
+  if (!shared) return
+  const settings = loadAiSettings()
+
+  let hasItem = false
+  try {
+    if (typeof window !== "undefined") {
+      hasItem = window.localStorage.getItem(SETTINGS_ITEM) !== null
+    }
+  } catch {
+    /* ignore */
+  }
+
+  if (!hasItem) {
+    let next = switchToKey(settings, shared)
+    next = applyModelForCompany(next, shared.company, shared.model)
+    saveAiSettings(next)
+    notify()
+    return
+  }
+
+  let defaultModel = ""
+  switch (shared.company) {
+    case "gemini":
+      defaultModel = DEFAULT_AI_SETTINGS.geminiModel
+      break
+    case "anthropic":
+      defaultModel = DEFAULT_AI_SETTINGS.anthropicModel
+      break
+    case "deepseek":
+      defaultModel = DEFAULT_AI_SETTINGS.deepseekModel
+      break
+    case "openai":
+    case "openrouter":
+    case "qwen":
+      defaultModel = DEFAULT_AI_SETTINGS.apiModel
+      break
+  }
+  let currentModel = ""
+  switch (shared.company) {
+    case "gemini":
+      currentModel = settings.geminiModel
+      break
+    case "anthropic":
+      currentModel = settings.anthropicModel
+      break
+    case "deepseek":
+      currentModel = settings.deepseekModel
+      break
+    case "openai":
+    case "openrouter":
+    case "qwen":
+      currentModel = settings.apiModel
+      break
+  }
+  if (currentModel !== defaultModel) return
+  const next = applyModelForCompany(settings, shared.company, shared.model)
+  if (next !== settings) {
+    saveAiSettings(next)
+    notify()
+  }
 }
 
 type Listener = () => void
