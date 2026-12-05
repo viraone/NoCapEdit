@@ -21,7 +21,16 @@ import type { Highlight } from "./highlights";
 import { uid } from "@/lib/utils/id";
 import { cutCueToWindow } from "@/lib/captions/clipText";
 import { reelCaptionSettings } from "@/lib/edit/reelSubtitles";
-import { quickCut } from "@/lib/edit/quickCut";
+import { quickCut, type CutMethod } from "@/lib/edit/quickCut";
+import type { RunTimer, ReelTimer, ReelPart } from "@/lib/edit/runTimes";
+
+function timed<T>(timer: ReelTimer | undefined, name: ReelPart, work: () => Promise<T>): Promise<T> {
+  return timer ? timer.part(name, work) : work();
+}
+
+function timedStep<T>(timer: RunTimer | undefined, name: string, work: () => Promise<T>): Promise<T> {
+  return timer ? timer.step(name, work) : work();
+}
 
 /** Count and length the user last chose, shared by the Reels and Subtitles panels. */
 export interface ReelSettings {
@@ -147,6 +156,7 @@ export interface MakeReelsOptions {
   settings: AiSettings;
   onProgress?: ReelProgressFn;
   signal?: AbortSignal;
+  timer?: RunTimer;
 }
 
 export interface MakeReelsResult {
@@ -167,6 +177,8 @@ export interface TrimMediaOptions {
   onRetry?: () => void;
   /** Engine start-up messages ("Loading video engine", and a fallback to the standard engine). */
   onStatus?: (message: string) => void;
+  /** Called with the method that produced the result. */
+  onMethod?: (m: CutMethod) => void;
 }
 
 /** Longest the worker may take to hand back a finished cut, and to answer each housekeeping call after it. */
@@ -185,14 +197,21 @@ export async function trimMedia(blob: Blob, sourceStart: number, seconds: number
       signal: o.signal,
       onProgress: o.onProgress,
     });
-    if (result) return result.blob;
+    if (result) {
+      o.onMethod?.(result.method);
+      return result.blob;
+    }
   }
   try {
-    return await trimMediaOnce(blob, sourceStart, seconds, o);
+    const blobOut = await trimMediaOnce(blob, sourceStart, seconds, o);
+    o.onMethod?.("ffmpeg");
+    return blobOut;
   } catch (e) {
     if (!(e instanceof FFmpegHungError) || o.signal?.aborted) throw e;
     o.onRetry?.();
-    return trimMediaOnce(blob, sourceStart, seconds, o);
+    const blobOut = await trimMediaOnce(blob, sourceStart, seconds, o);
+    o.onMethod?.("ffmpeg");
+    return blobOut;
   }
 }
 
@@ -243,7 +262,7 @@ async function trimMediaOnce(blob: Blob, sourceStart: number, seconds: number, o
 }
 
 /** Cuts the reel's stored range out of the source into the reel project: media, framing, captions and thumbnail. */
-async function fillReel(source: VideoProject, reel: VideoProject, o: Pick<MakeReelsOptions, "onProgress" | "signal"> & { detector?: DetectorSession }): Promise<VideoProject> {
+async function fillReel(source: VideoProject, reel: VideoProject, o: Pick<MakeReelsOptions, "onProgress" | "signal"> & { detector?: DetectorSession; timer?: ReelTimer }): Promise<VideoProject> {
   const info = reel.reel!;
   const layouts = layoutClips(source.clips);
   // Reels are cut from a single clip: the one under the range's start.
@@ -264,18 +283,19 @@ async function fillReel(source: VideoProject, reel: VideoProject, o: Pick<MakeRe
   o.onProgress?.({ ...cutting, progress: null });
   // When the fast engine would not start the standard one does the cut, about ten times slower: say so.
   let engineNote = "";
-  const media = await trimMedia(asset.blob, sourceStart, seconds, {
+  const media = await timed(o.timer, "cut", () => trimMedia(asset.blob, sourceStart, seconds, {
     signal: o.signal,
     onProgress: (f) => o.onProgress?.({ ...cutting, detail: cutting.detail + engineNote, progress: f }),
     onStatus: (m) => {
       if (/did not start/.test(m)) engineNote = " · the standard video engine is slower";
     },
     onRetry: () => o.onProgress?.({ stage: "The video engine stalled", detail: "Starting it again and retrying this cut", progress: null }),
-  });
+    onMethod: (m) => o.timer?.method(m),
+  }));
   if (o.signal?.aborted) throw abortError();
 
   const file = new File([media], `${reel.name.replace(/[\\/:*?"<>|]+/g, " ")}.mp4`, { type: "video/mp4" });
-  const { clip, blob } = await importVideo(file, reel.id, (m) => o.onProgress?.({ stage: m, progress: null }));
+  const { clip, blob } = await timed(o.timer, "import", () => importVideo(file, reel.id, (m) => o.onProgress?.({ stage: m, progress: null })));
   const source0 = layout.clip;
   // The clip is trimmed to the shown range inside the media; the slack sits outside its in/out points.
   const inPoint = Math.min(shown.start - covered.start, Math.max(0, clip.duration - 0.1));
@@ -290,7 +310,7 @@ async function fillReel(source: VideoProject, reel: VideoProject, o: Pick<MakeRe
   try {
     const url = URL.createObjectURL(blob);
     try {
-      const keyframes = await autoReframe({ videoUrl: url, clip: finished, frame: { width: frame.width, height: frame.height }, signal: o.signal, detector: o.detector, onProgress: (m, p) => o.onProgress?.({ stage: "Following the face", detail: m, progress: p }) });
+      const keyframes = await timed(o.timer, "follow", () => autoReframe({ videoUrl: url, clip: finished, frame: { width: frame.width, height: frame.height }, signal: o.signal, detector: o.detector, onProgress: (m, p) => o.onProgress?.({ stage: "Following the face", detail: m, progress: p }) }));
       finished.reframe = { keyframes, label: "Face tracking" };
     } finally {
       URL.revokeObjectURL(url);
@@ -305,8 +325,10 @@ async function fillReel(source: VideoProject, reel: VideoProject, o: Pick<MakeRe
   reel.cues = cuesForRange(source.cues, shown.start, shown.end);
   reel.reel = { ...info, ...reelOrigin(layout), end: shown.end, media: covered };
   if (reel.reel) delete reel.reel.unfilled;
-  await saveProject(reel);
-  await updateProjectThumbnail(reel.id, blob, inPoint + Math.min(1, (outPoint - inPoint) / 2));
+  await timed(o.timer, "finish", async () => {
+    await saveProject(reel);
+    await updateProjectThumbnail(reel.id, blob, inPoint + Math.min(1, (outPoint - inPoint) / 2));
+  });
   return unfollowed ? Object.assign(reel, { _unfollowed: true }) : reel;
 }
 
@@ -326,8 +348,11 @@ async function makeReel(source: VideoProject, h: Highlight, index: number, o: Ma
   await saveProject(reel);
   // Every step reports with this reel's place in the run, so the panel can say "Cutting reel 4 of 12".
   const onProgress: ReelProgressFn = (p) => o.onProgress?.({ ...p, reel: { n: run.n, of: run.of, title } });
+  const reelTimer = o.timer?.reel(title);
   try {
-    return await fillReel(source, reel, { signal: o.signal, onProgress, detector });
+    const result = await fillReel(source, reel, { signal: o.signal, onProgress, detector, timer: reelTimer });
+    reelTimer?.done();
+    return result;
   } catch (e) {
     await deleteProject(reel.id).catch(() => undefined);
     throw e;
@@ -356,14 +381,14 @@ export async function makeReels(o: MakeReelsOptions): Promise<MakeReelsResult> {
   if (!project.clips.length) throw new Error("Add a video first.");
   if (!project.cues.length) throw new Error("Generate captions first; the model reads the transcript.");
   o.onProgress?.({ stage: `Asking ${activeModel(o.settings)} for the ${o.count} best moments`, progress: null });
-  const highlights = await findAiHighlights(project.cues, {
+  const highlights = await timedStep(o.timer, "Picking moments", () => findAiHighlights(project.cues, {
     settings: o.settings,
     count: o.count,
     minSeconds: Math.max(8, Math.round(o.targetSeconds * 0.8)),
     maxSeconds: Math.round(o.targetSeconds * 1.2),
     signal: o.signal,
     onProgress: (m) => o.onProgress?.({ stage: m, progress: null }),
-  });
+  }));
   const listed = await listReels(project.id);
   const existing: VideoProject[] = [];
   for (const r of listed) {
@@ -379,7 +404,7 @@ export async function makeReels(o: MakeReelsOptions): Promise<MakeReelsResult> {
   let skipped = 0;
   let unfollowed = 0;
   const detector = createDetectorSession();
-  try {
+  const loop = async () => {
     for (const [i, h] of highlights.entries()) {
       if (o.signal?.aborted) throw abortError();
       if (overlapsExisting(h.start, h.end, [...nonEmptyExisting, ...made].map((r) => r.reel!))) {
@@ -391,6 +416,9 @@ export async function makeReels(o: MakeReelsOptions): Promise<MakeReelsResult> {
       if ((reel as { _unfollowed?: boolean })._unfollowed) unfollowed++;
       made.push(reel);
     }
+  };
+  try {
+    await timedStep(o.timer, "Cutting reels", loop);
   } finally {
     detector.close();
   }

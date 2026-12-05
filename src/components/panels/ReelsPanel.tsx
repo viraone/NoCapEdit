@@ -15,6 +15,7 @@ import { ReelPreview } from "./ReelPreview";
 import { ReelCard } from "./reels/ReelCard";
 import { ReelTiles } from "./reels/ReelTiles";
 import { ReelSubtitlesBar } from "./reels/ReelSubtitlesBar";
+import { ReelRunTimes } from "./reels/ReelRunTimes";
 import { StepStrip } from "./reels/StepStrip";
 import { STALL_NOTICE_SECONDS, STRETCH_STEP } from "./reels/constants";
 import { useEditor } from "@/store/editorStore";
@@ -34,6 +35,7 @@ import { getFormat } from "@/lib/models/formats";
 import { applyGeneratedCaptions, generateCaptions, hasSpeechTrack, type CaptionJobProgress } from "@/lib/speech/generateCaptions";
 import { DEFAULT_WHISPER_MODEL } from "@/lib/speech/transcriber";
 import { checkReelSubtitles } from "@/lib/edit/checkReelSubtitles";
+import { useRunTimes, type ActiveRun } from "./reels/useRunTimes";
 import { CAPTION_RULES } from "@/lib/speech/captionBuilder";
 import { getPreset } from "@/lib/captions/presets";
 import { resetMlWorker } from "@/lib/speech/mlClient";
@@ -49,6 +51,7 @@ import { CalmPanel, CalmGroup, CalmRow, calmPrimary } from "@/components/ui/Calm
 
 export function ReelsPanel() {
   const project = useProject();
+  const times = useRunTimes();
   const router = useRouter();
   const format = getFormat(project.formatId);
   /** Inside a reel the panel lists its siblings from the source video instead of cutting more. */
@@ -206,7 +209,7 @@ export function ReelsPanel() {
     };
   }, []);
 
-  const run = async () => {
+  const run = async (active?: ActiveRun) => {
     if (job || captionJob) return;
     if (website && companyOfChoice(usedAi) !== null && ownReelsKey(usedAi) === "") {
       useKeyUi.getState().openWindow();
@@ -218,6 +221,8 @@ export function ReelsPanel() {
       void makeSubtitlesThenReels();
       return;
     }
+    const activeRun = active ?? times.begin(project.id);
+    const { timer, end } = activeRun;
     setError(null);
     setNote(null);
     const controller = new AbortController();
@@ -226,10 +231,10 @@ export function ReelsPanel() {
     setJob({ stage: "Starting", progress: null, started: nowMs(), at: nowMs() });
     try {
       setJob((j) => (j ? { ...j, stage: "Checking for subtitles on screen", at: nowMs() } : j));
-      await checkReelSubtitles(useEditor.getState().project!, {
+      await timer.step("Checking for subtitles", () => checkReelSubtitles(useEditor.getState().project!, {
         signal: controller.signal,
         onProgress: (fraction) => setJob((j) => (j ? { ...j, progress: fraction, stage: "Checking for subtitles on screen", at: nowMs() } : j)),
-      });
+      }));
       setJob((j) => (j ? { ...j, progress: null, stage: "Starting", at: nowMs() } : j));
       const result = await makeReels({
         project: useEditor.getState().project!,
@@ -237,6 +242,7 @@ export function ReelsPanel() {
         targetSeconds: settings.targetSeconds,
         settings: usedAi,
         signal: controller.signal,
+        timer,
         onProgress: (p) => setJob((j) => (j ? { ...p, started: j.started, at: nowMs() } : j)),
       });
       await refreshReels();
@@ -244,11 +250,16 @@ export function ReelsPanel() {
       const dup = result.skipped ? ` ${result.skipped} already existed and ${result.skipped === 1 ? "was" : "were"} skipped.` : "";
       const unfollowed = result.unfollowed > 0 ? ` ${result.unfollowed} ${result.unfollowed === 1 ? "was" : "were"} made without face following: the person detector would not load.` : "";
       setNote(`${result.made.length} reel${result.made.length === 1 ? "" : "s"} ready.${short}${dup}${unfollowed}`);
+      end("done");
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") {
         await refreshReels();
         setNote("Stopped. The reels finished so far are in the list; press Make reels to add the rest.");
-      } else setError((e instanceof Error ? e.message : String(e)) + (/reach Ollama/i.test(String(e)) ? permissionHint : ""));
+        end("cancelled");
+      } else {
+        setError((e instanceof Error ? e.message : String(e)) + (/reach Ollama/i.test(String(e)) ? permissionHint : ""));
+        end("failed");
+      }
     } finally {
       abortRef.current = null;
       setJob(null);
@@ -279,9 +290,11 @@ export function ReelsPanel() {
     setCaptionJob({ message: "Getting ready", progress: null });
     setTwoStep(true);
     useEditor.getState().setNotice("Step 1 of 2: making the subtitles. The reels come right after.");
+    const activeRun = times.begin(project.id);
+    const { timer, end } = activeRun;
     let ready = false;
     try {
-      const g = await generateCaptions({
+      const g = await timer.step("Making subtitles", () => generateCaptions({
         clips: current.clips,
         model: DEFAULT_WHISPER_MODEL,
         language,
@@ -291,23 +304,31 @@ export function ReelsPanel() {
         rules: { ...CAPTION_RULES, maxWords: getPreset(current.subtitleStyle.presetId).wordsPerCue ?? CAPTION_RULES.maxWords },
         signal: controller.signal,
         onProgress: setCaptionJob,
-      });
+      }));
       // The user may have moved on to another project while it ran.
-      if (useEditor.getState().project?.id !== current.id) return;
+      if (useEditor.getState().project?.id !== current.id) {
+        end("cancelled");
+        return;
+      }
       if (!g) {
         setCaptionError("No speech was found in the video, so there is no transcript to read.");
+        end("failed");
         return;
       }
       useEditor.getState().update((p) => void applyGeneratedCaptions(p, cuesAtStart, g, language, false, current.clips));
       useEditor.getState().setNotice(`Step 2 of 2: subtitles done (${g.cues.length} captions). Finding the best moments and cutting the reels now.`);
       ready = true;
     } catch (e) {
-      if (!(e instanceof DOMException && e.name === "AbortError")) setCaptionError(e instanceof Error ? e.message : String(e));
+      if (e instanceof DOMException && e.name === "AbortError") end("cancelled");
+      else {
+        setCaptionError(e instanceof Error ? e.message : String(e));
+        end("failed");
+      }
     } finally {
       captionAbortRef.current = null;
       setCaptionJob(null);
     }
-    if (ready) void run();
+    if (ready) void run(activeRun);
     else setTwoStep(false);
   };
   // "Make reels" from the project menu lands here: with captions it runs, without them it asks
@@ -445,9 +466,21 @@ export function ReelsPanel() {
       onChanged={() => void refreshReels()}
     />
   ) : null;
+  /** The run times box sits right under the subtitles bar wherever it shows, and never while a job runs. */
+  const runTimes = !isReel && !job && !captionJob ? (
+    <div className="mt-2">
+      <ReelRunTimes runs={times.runs} projectId={project.id} />
+    </div>
+  ) : null;
+  const banner = subtitlesBar || runTimes ? (
+    <>
+      {subtitlesBar}
+      {runTimes}
+    </>
+  ) : null;
   const tiles = showTiles ? (
     <ReelTiles
-      banner={subtitlesBar}
+      banner={banner}
       reels={reels}
       project={project}
       thumbs={thumbs}
@@ -740,7 +773,7 @@ export function ReelsPanel() {
                 </Button>
               </div>
             ) : !job ? (
-              <button type="button" className={calmPrimary} onClick={run} disabled={!project.clips.length} title={hasCues ? "Find the best moments and cut them into reels" : "Makes the subtitles first, then finds the best moments and cuts them into reels"}>
+              <button type="button" className={calmPrimary} onClick={() => void run()} disabled={!project.clips.length} title={hasCues ? "Find the best moments and cut them into reels" : "Makes the subtitles first, then finds the best moments and cuts them into reels"}>
                 <Clapperboard size={14} /> Make reels
               </button>
             ) : (
@@ -790,10 +823,14 @@ export function ReelsPanel() {
         </CalmRow>
         <CalmRow id="reels-list" title={`Reels${reels.length ? ` (${reels.length})` : ""}`} defaultOpen>
           {reels.length === 0 ? (
-            <EmptyState icon={<Clapperboard size={20} />} title="No reels yet" description="Press Make reels; each one shows up here and on the start screen. Double-click a reel to edit it, press its thumbnail to preview." />
+            <>
+              <EmptyState icon={<Clapperboard size={20} />} title="No reels yet" description="Press Make reels; each one shows up here and on the start screen. Double-click a reel to edit it, press its thumbnail to preview." />
+              {runTimes}
+            </>
           ) : (
             <>
               {showTiles ? null : subtitlesBar}
+              {showTiles ? null : runTimes}
               {reelList()}
               <Button variant="secondary" size="sm" className="w-full" onClick={() => void recaptionAll()} disabled={!!job || !!captionJob} title="Replaces every reel's captions with this video's, for the part each reel shows" data-recaption-all>
                 <Captions size={13} /> Captions again on all reels
