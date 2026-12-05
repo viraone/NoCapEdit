@@ -18,6 +18,7 @@ import { useAiStyle } from "@/lib/phone/aiStyle";
 import { exportFits } from "@/lib/phone/exportFits";
 import { bakedMusicName } from "@/lib/phone/bakedMusic";
 import { exportForPhone } from "@/lib/phone/exportForPhone";
+import { takeStill } from "@/lib/phone/projectStill";
 import { scheduleBridge } from "@/lib/schedule/scheduleBridge";
 import { useScheduleWindow } from "@/lib/schedule/scheduleStore";
 import { friendlyExportError } from "@/lib/export/friendlyError";
@@ -75,7 +76,7 @@ function Body({ done }: { done: FinishedExport | null }) {
   const phoneRound = usePhone((s) => s.phoneRound);
   const [making, setMaking] = useState<number | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const [posting, setPosting] = useState<{ video: Blob; name: string; fromProject: boolean } | null>(null);
+  const [posting, setPosting] = useState<{ video: Blob; name: string; fromProject: boolean; project: ReturnType<typeof useEditor.getState>["project"] } | null>(null);
 
   useEffect(() => {
     const api = phoneBridge();
@@ -200,7 +201,7 @@ function Body({ done }: { done: FinishedExport | null }) {
         return;
       }
       setStatus(null);
-      setPosting({ video, name: fromName, fromProject });
+      setPosting({ video, name: fromName, fromProject, project: fromProject ? useEditor.getState().project : null });
       if (what === "reel") setReelOpen(true);
       else setStoryOpen(true);
       return;
@@ -231,7 +232,7 @@ function Body({ done }: { done: FinishedExport | null }) {
             )}
           </div>
         )}
-        <button type="button" className={calmPrimary} disabled={!ready || !info?.instagram || busy} onClick={() => void act("reel")} title="Caption, location, tags." data-instagram-reel><Clapperboard size={18} /> Post / Reel</button>
+        <button type="button" className={calmPrimary} disabled={!ready || !info?.instagram || busy} onClick={() => void act("reel")} title="A picture post or a Reel: caption, location, tags." data-instagram-reel><Clapperboard size={18} /> Post / Reel</button>
         </>
       }>
         {info && emulatorIsOff(info) && (
@@ -331,6 +332,8 @@ function Body({ done }: { done: FinishedExport | null }) {
             setPhoneOpen(true);
             return ensureSent(posting.video, posting.name, onLabel);
           }}
+          onShowPhone={() => setPhoneOpen(true)}
+          projectStill={posting.project ? () => takeStill(posting.video, posting.project!) : undefined}
         />
       )}
       {posting && (

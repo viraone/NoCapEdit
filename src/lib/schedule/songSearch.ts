@@ -1,3 +1,5 @@
+import { closeArtist } from "./closeArtist";
+
 export interface SongSuggestion { title: string; artist: string }
 export const MAX_SUGGESTIONS = 8;
 
@@ -65,6 +67,26 @@ export function suggestionsFrom(body: unknown, typed: string): SongSuggestion[] 
     if (typeof trackName !== "string" || typeof artistName !== "string") continue;
 
     const artist = matchingArtist(artistName, typed);
+    if (artist === null) continue;
+
+    const title = trackName.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').trim();
+    const key = plain(title);
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    out.push({ title, artist });
+  }
+
+  if (out.length > 0) return out;
+
+  for (const row of results) {
+    if (out.length >= MAX_SUGGESTIONS) break;
+    if (row === null || typeof row !== "object") continue;
+    const trackName = (row as { trackName?: unknown }).trackName;
+    const artistName = (row as { artistName?: unknown }).artistName;
+    if (typeof trackName !== "string" || typeof artistName !== "string") continue;
+
+    const artist = closeArtist(artistName, typed);
     if (artist === null) continue;
 
     const title = trackName.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').trim();

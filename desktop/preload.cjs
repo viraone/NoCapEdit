@@ -110,6 +110,10 @@ contextBridge.exposeInMainWorld("nocapDesktop", {
     },
     cancel: () => ipcRenderer.invoke("phone:cancel"),
     share: () => ipcRenderer.invoke("phone:share"),
+    // A feed post from a picture: the JPEG's bytes go over, never a file path.
+    picture: (data) => ipcRenderer.invoke("phone:picture", data),
+    post: (uri, options) => ipcRenderer.invoke("phone:post", uri, options),
+    sharePost: () => ipcRenderer.invoke("phone:sharePost"),
   },
   // "AI polish" for a caption (desktop/captionAi.mjs): the key stays in the shell.
   caption: {
@@ -131,6 +135,10 @@ contextBridge.exposeInMainWorld("nocapDesktop", {
     postPackage: (ask) => ipcRenderer.invoke("caption:package", ask),
     // Numbers read off screenshots of Instagram Insights: they go to the Mac Studio only.
     insights: (ask) => ipcRenderer.invoke("caption:insights", ask),
+  },
+  // Names and Instagram handles for "Tag people" (desktop/handlesHost.mjs). The page never sees the secret.
+  handles: {
+    list: () => ipcRenderer.invoke("handles:list"),
   },
   // Exports saved straight into a folder the user picked (desktop/exportFolderHost.mjs). The page
   // gives a file name, never a path; the folder comes from the Mac's own folder window.

@@ -2,18 +2,23 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Clapperboard, MapPin, MessageSquare, Scissors, Send, Sparkles, Undo2 } from "lucide-react";
+import { Clapperboard, MapPin, MessageSquare, Music, Scissors, Send, Sparkles, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, textareaClass } from "@/components/ui/Field";
 import { afterRun } from "@/lib/phone/afterRun";
 import { parsePeople, phoneBridge, type ReelOptions, type ReelOutcome } from "@/lib/phone/phoneBridge";
+import { tagNames } from "@/lib/phone/postPicture";
 import { loadReelChoices, saveReelChoices, typeableNote } from "@/lib/phone/reelChoices";
-import { Card, DialogHeader, SwitchRow, dialogClass, goButtonClass } from "./dialogParts";
+import { Card, DialogHeader, SwitchRow, dialogClass, goButtonClass, segment, segmentRow } from "./dialogParts";
+import { PostPictureCard, type ChosenPicture } from "./PostPictureCard";
+import { CHANGED, type Still } from "@/lib/phone/projectStill";
+import { SongSuggestions } from "@/components/schedule/SongSuggestions";
+import { TagSuggestions } from "./TagSuggestions";
 
 /** Seconds the final Instagram screen is shown before Share is tapped, with a button to cancel. */
 const SHARE_COUNTDOWN = 6;
 
-type Run = { cancelled: boolean; busy: boolean };
+type Run = { cancelled: boolean; busy: boolean; mode: "post" | "reel" };
 
 type Phase = { kind: "form" } | { kind: "running"; label: string } | { kind: "countdown"; left: number; outcome: ReelOutcome } | { kind: "done"; headline: string; outcome: ReelOutcome | null; ok: boolean };
 
@@ -21,7 +26,7 @@ type Phase = { kind: "form" } | { kind: "running"; label: string } | { kind: "co
  * The Post / Reel window: what Instagram should be walked through on the phone, then Go.
  * `prepare` copies the video to the phone (once) and returns its gallery address.
  */
-export function PostReelDialog({ open, onClose, prepare }: { open: boolean; onClose: () => void; prepare: (onLabel: (label: string) => void) => Promise<string> }) {
+export function PostReelDialog({ open, onClose, prepare, onShowPhone, projectStill }: { open: boolean; onClose: () => void; prepare: (onLabel: (label: string) => void) => Promise<string>; onShowPhone?: () => void; projectStill?: () => Promise<Still> }) {
   const saved = useRef(loadReelChoices());
   const [keepFull, setKeepFull] = useState(saved.current.keepFull);
   const [next, setNext] = useState(saved.current.next);
@@ -30,6 +35,10 @@ export function PostReelDialog({ open, onClose, prepare }: { open: boolean; onCl
   const [caption, setCaption] = useState("");
   const [location, setLocation] = useState(saved.current.location);
   const [people, setPeople] = useState("");
+  const [song, setSong] = useState("");
+  const [artist, setArtist] = useState("");
+  const [mode, setMode] = useState<"post" | "reel">("post");
+  const [picture, setPicture] = useState<ChosenPicture | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "form" });
   const [ai, setAi] = useState<{ available: boolean; spare: boolean; busy: boolean; error: string | null; before: string | null }>({ available: false, spare: false, busy: false, error: null, before: null });
   const runRef = useRef<Run | null>(null);
@@ -75,9 +84,15 @@ export function PostReelDialog({ open, onClose, prepare }: { open: boolean; onCl
       };
       run.busy = true;
       try {
-        show({ kind: "running", label: "Sharing the reel (Instagram can take a minute)" });
-        const r = await api!.share();
-        show({ kind: "done", ok: r.shared, outcome, headline: r.shared ? "Shared. Instagram is uploading the reel." : r.why || "Share was tapped, but Instagram was still on the caption screen 90 seconds later, so it may not have posted. Look at the phone panel before sharing again, or it could post twice." });
+        if (run.mode === "post") {
+          show({ kind: "running", label: "Sharing the post (Instagram can take a minute)" });
+          const r = await api!.sharePost();
+          show({ kind: "done", ok: r.shared, outcome, headline: r.shared ? "Shared. Instagram is uploading the post." : r.why || "Share was tapped, but Instagram was still on the New post screen 90 seconds later, so it may not have posted. Look at the phone panel before sharing again, or it could post twice." });
+        } else {
+          show({ kind: "running", label: "Sharing the reel (Instagram can take a minute)" });
+          const r = await api!.share();
+          show({ kind: "done", ok: r.shared, outcome, headline: r.shared ? "Shared. Instagram is uploading the reel." : r.why || "Share was tapped, but Instagram was still on the caption screen 90 seconds later, so it may not have posted. Look at the phone panel before sharing again, or it could post twice." });
+        }
       } catch (e) {
         show({ kind: "done", ok: false, outcome, headline: e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : "Share could not be tapped. Finish in the phone panel." });
       } finally {
@@ -100,30 +115,45 @@ export function PostReelDialog({ open, onClose, prepare }: { open: boolean; onCl
   };
 
   const go = async () => {
+    if (mode === "post" && picture?.stillFits && !picture.stillFits()) {
+      setPicture(null);
+      setPhase({ kind: "done", ok: false, outcome: null, headline: CHANGED });
+      return;
+    }
     const api = phoneBridge();
     if (!api) return;
-    const run: Run = { cancelled: false, busy: true };
+    if (mode === "post" && !picture) return;
+    const run: Run = { cancelled: false, busy: true, mode };
     runRef.current = run;
     const show = (p: Phase) => {
       if (runRef.current === run) setPhase(p);
     };
     saveReelChoices({ keepFull, next, share, location });
-    const options: ReelOptions = { keepFull, next, overlay: overlay.trim(), caption: caption.trim(), location: location.trim(), people: parsePeople(people) };
-    show({ kind: "running", label: "Sending the video to the phone" });
     api.onStep((label) => {
       if (runRef.current === run) setPhase((p) => (p.kind === "running" ? { kind: "running", label } : p));
     });
     try {
-      const uri = await prepare((label) => show({ kind: "running", label }));
-      if (run.cancelled) throw new Error("Stopped.");
-      const outcome = await api.reel(uri, options);
-      const next = afterRun(outcome, share, run.cancelled);
-      if (next === "countdown") show({ kind: "countdown", left: SHARE_COUNTDOWN, outcome });
-      else if (next === "ready") show({ kind: "done", ok: true, outcome, headline: "Ready on the caption screen. Tap Share in the phone panel when you want to post." });
-      else if (next === "held") show({ kind: "done", ok: false, outcome, headline: "Not shared, because something did not go through. Check it in the phone panel, and share it there if it looks right." });
-      else if (next === "trim") show({ kind: "done", ok: true, outcome, headline: "Instagram's trim tools are open. Finish in the phone panel." });
-      else if (next === "editor") show({ kind: "done", ok: true, outcome, headline: "Stopped on the Reel editor. Finish in the phone panel." });
-      else if (next === "stopped") show({ kind: "done", ok: false, outcome, headline: "Stopped. Instagram is where it was left, in the phone panel." });
+      let outcome: ReelOutcome;
+      if (mode === "post") {
+        onShowPhone?.();
+        show({ kind: "running", label: "Sending the picture to the phone" });
+        const uri = await api.picture(picture!.data);
+        if (run.cancelled) throw new Error("Stopped.");
+        outcome = await api.post(uri, { caption: caption.trim(), location: location.trim(), people: tagNames(people), song: song.trim(), artist: artist.trim() });
+      } else {
+        const options: ReelOptions = { keepFull, next, overlay: overlay.trim(), caption: caption.trim(), location: location.trim(), people: parsePeople(people) };
+        show({ kind: "running", label: "Sending the video to the phone" });
+        const uri = await prepare((label) => show({ kind: "running", label }));
+        if (run.cancelled) throw new Error("Stopped.");
+        outcome = await api.reel(uri, options);
+      }
+      const after = afterRun(outcome, share, run.cancelled);
+      if (after === "countdown") show({ kind: "countdown", left: SHARE_COUNTDOWN, outcome });
+      else if (after === "ready") show({ kind: "done", ok: true, outcome, headline: mode === "post" ? "Ready on the New post screen. Tap Share in the phone panel when you want to post." : "Ready on the caption screen. Tap Share in the phone panel when you want to post." });
+      else if (after === "held") show({ kind: "done", ok: false, outcome, headline: "Not shared, because something did not go through. Check it in the phone panel, and share it there if it looks right." });
+      else if (after === "trim") show({ kind: "done", ok: true, outcome, headline: "Instagram's trim tools are open. Finish in the phone panel." });
+      else if (after === "editor") show({ kind: "done", ok: true, outcome, headline: "Stopped on the Reel editor. Finish in the phone panel." });
+      else if (after === "stopped") show({ kind: "done", ok: false, outcome, headline: "Stopped. Instagram is where it was left, in the phone panel." });
       else show({ kind: "done", ok: false, outcome, headline: outcome.error ?? "A step failed. Finish in the phone panel." });
     } catch (e) {
       show({ kind: "done", ok: false, outcome: null, headline: e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : "The emulator did not answer." });
@@ -145,6 +175,7 @@ export function PostReelDialog({ open, onClose, prepare }: { open: boolean; onCl
 
   const captionNote = typeableNote(caption);
   const busy = phase.kind === "running" || phase.kind === "countdown";
+  const songHalfFilled = mode === "post" && ((song.trim() === "") !== (artist.trim() === ""));
 
   if (!open) return null;
   // On the page itself, not inside the Export column, which would show through it and box it in.
@@ -163,7 +194,17 @@ export function PostReelDialog({ open, onClose, prepare }: { open: boolean; onCl
     >
       <DialogHeader icon={<Clapperboard size={20} />} title="Post / Reel" onClose={close} closeData={{ "data-reel-close": "" }} />
       <div className="min-h-0 overflow-y-auto p-3">
+        <div className={segmentRow}>
+          <button type="button" data-post-mode="post" aria-pressed={mode === "post"} className={segment(mode === "post")} disabled={busy} onClick={() => { setMode("post"); setPhase({ kind: "form" }); }}>
+            Post
+          </button>
+          <button type="button" data-post-mode="reel" aria-pressed={mode === "reel"} className={segment(mode === "reel")} disabled={busy} onClick={() => { setMode("reel"); setPhase({ kind: "form" }); }}>
+            Reel
+          </button>
+        </div>
         <fieldset disabled={busy} className="space-y-2.5 disabled:opacity-60">
+          {mode === "post" && <PostPictureCard picture={picture} onChange={setPicture} projectStill={projectStill} />}
+          {mode === "reel" && (
           <Card icon={<Scissors size={16} />} tone="bg-sys-blue/15 text-sys-blue">
             <SwitchRow data={{ "data-reel-check": "keepFull" }} checked={keepFull} onChange={setKeepFull} label="Keep the full clip" hint="Off: stop on the trim tools to cut it there." />
             <Field label="Text on the video" hint="Optional. Placed in the middle of the picture.">
@@ -171,6 +212,7 @@ export function PostReelDialog({ open, onClose, prepare }: { open: boolean; onCl
             </Field>
             <SwitchRow data={{ "data-reel-check": "next" }} checked={next} onChange={setNext} label="Tap Next" hint="Off: stop on the Reel editor." />
           </Card>
+          )}
           <Card icon={<MessageSquare size={16} />} tone="bg-sys-pink/15 text-sys-pink">
             <Field
               label="Caption"
@@ -202,16 +244,29 @@ export function PostReelDialog({ open, onClose, prepare }: { open: boolean; onCl
             </Field>
             {ai.error && <p className="rf-read-note rf-error">{ai.error}</p>}
           </Card>
+          {mode === "post" && (
+            <Card icon={<Music size={16} />} tone="bg-sys-purple/15 text-sys-purple">
+              <Field label="Song" hint="Optional. Added only when Instagram has exactly this song by this artist. If it cannot be added, the setup stops and nothing is shared.">
+                <Input value={song} onChange={(e) => setSong(e.target.value)} placeholder="Song title" data-post-song />
+              </Field>
+              <Field label="Artist">
+                <Input value={artist} onChange={(e) => setArtist(e.target.value)} placeholder="Artist name" data-post-artist />
+              </Field>
+              <SongSuggestions artist={artist} song={song} onPick={(s) => { setSong(s.title); setArtist(s.artist); }} />
+              {songHalfFilled && <p className="rf-read-note rf-warn">Type both the song and the artist.</p>}
+            </Card>
+          )}
           <Card icon={<MapPin size={16} />} tone="bg-sys-green/15 text-sys-green">
-            <Field label="Location" hint="Optional. The exact match, or else the first result.">
+            <Field label="Location" hint={mode === "post" ? "Optional. Instagram's exact name for the place. Anything else is not added, and nothing is shared." : "Optional. The exact match, or else the first result."}>
               <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Name of the venue" maxLength={80} data-reel-location />
             </Field>
-            <Field label="Tag people" hint="Optional. Usernames with spaces between. Exact matches only.">
+            <Field label="Tag people" hint={mode === "post" ? "Optional. Up to 15 usernames with spaces between. Exact matches only: if one is not tagged, nothing is shared by itself." : "Optional. Usernames with spaces between. Exact matches only."}>
               <Input value={people} onChange={(e) => setPeople(e.target.value)} placeholder="@name @another" data-reel-people />
             </Field>
+            <TagSuggestions text={people} onPick={setPeople} />
           </Card>
           <Card icon={<Send size={16} />} tone="bg-sys-orange/15 text-sys-orange">
-            <SwitchRow data={{ "data-reel-check": "share" }} checked={share} onChange={setShare} label="Tap Share" hint={`Posts publicly, and to Threads and Facebook if "Also share on" is on. Waits ${SHARE_COUNTDOWN} seconds first so you can cancel. Off: stop on the caption screen.`} />
+            <SwitchRow data={{ "data-reel-check": "share" }} checked={share} onChange={setShare} label="Tap Share" hint={mode === "post" ? `Posts publicly to the feed. Facebook and Threads are switched off for this post. Waits ${SHARE_COUNTDOWN} seconds first so you can cancel. Off: stop on the New post screen.` : `Posts publicly, and to Threads and Facebook if "Also share on" is on. Waits ${SHARE_COUNTDOWN} seconds first so you can cancel. Off: stop on the caption screen.`} />
           </Card>
         </fieldset>
       </div>
@@ -224,11 +279,11 @@ export function PostReelDialog({ open, onClose, prepare }: { open: boolean; onCl
         )}
         {phase.kind === "countdown" && (
           <div className="space-y-2 rounded-2xl border border-sys-orange/40 bg-sys-orange/10 p-2.5" data-reel-countdown>
-            <p className="rf-read-note">Everything is filled in. Check the phone panel, including &ldquo;Also share on&rdquo; further down. Tapping Share in {phase.left} s.</p>
+            <p className="rf-read-note">Everything is filled in. Check the phone panel{mode === "post" ? "" : <>, including &ldquo;Also share on&rdquo; further down</>}. Tapping Share in {phase.left} s.</p>
             <Button
               variant="danger"
               size="sm"
-              onClick={() => setPhase({ kind: "done", ok: true, outcome: phase.outcome, headline: "Not shared. Instagram is on the caption screen; tap Share in the phone panel when you want to post." })}
+              onClick={() => setPhase({ kind: "done", ok: true, outcome: phase.outcome, headline: runRef.current?.mode === "post" ? "Not shared. Instagram is on the New post screen; tap Share in the phone panel when you want to post." : "Not shared. Instagram is on the caption screen; tap Share in the phone panel when you want to post." })}
               data-reel-countdown-cancel
             >
               Cancel, do not share
@@ -271,7 +326,7 @@ export function PostReelDialog({ open, onClose, prepare }: { open: boolean; onCl
               Close
             </Button>
           )}
-          <button type="button" onClick={() => void go()} disabled={busy} data-reel-go className={goButtonClass}>
+          <button type="button" onClick={() => void go()} disabled={busy || (mode === "post" && !picture) || songHalfFilled} data-reel-go className={goButtonClass}>
             <Send size={15} /> {phase.kind === "done" ? "Go again" : "Go"}
           </button>
         </div>

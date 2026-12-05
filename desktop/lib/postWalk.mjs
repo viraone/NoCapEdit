@@ -302,7 +302,7 @@ function verifyFinalState(phone, reads, options, chosen) {
 
 /**
  * @param {PostPhone} phone
- * @param {{caption: string, location: string, music: {title: string, artist: string} | null}} options
+ * @param {{caption: string, location: string, music: {title: string, artist: string} | null, afterLocation?: () => Promise<unknown>}} options
  * @returns {Promise<{ready: boolean, why: string, notes: string[]}>}
  */
 export async function walkPost(phone, options) {
@@ -315,6 +315,7 @@ export async function walkPost(phone, options) {
     let chosen = null;
     if (options.music) chosen = await stepMusic(phone, options.music, notes);
     if (options.location) await stepLocation(phone, options.location, notes);
+    if (options.afterLocation) await options.afterLocation();
     await stepCrossPosting(phone);
 
     phone.step("Checking everything");

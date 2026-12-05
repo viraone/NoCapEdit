@@ -100,6 +100,20 @@ export interface DesktopPhoneBridge {
   onStep(fn: ((label: string) => void) | null): void;
   cancel(): Promise<void>;
   share(): Promise<{ shared: boolean; why?: string }>;
+  /** Puts a JPEG in the phone's gallery, returns its address. */
+  picture(data: Uint8Array): Promise<string>;
+  /** Walks a feed post of that picture up to Share. */
+  post(uri: string, options: PostOptions): Promise<ReelOutcome>;
+  /** Taps Share on the post that was just prepared. */
+  sharePost(): Promise<{ shared: boolean; why?: string }>;
+}
+
+export interface PostOptions {
+  caption: string;
+  location: string;
+  people: string[];
+  song?: string;
+  artist?: string;
 }
 
 /** The phone bridge, or null on the website. */

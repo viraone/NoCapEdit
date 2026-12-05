@@ -6,7 +6,7 @@
 // command of its own, it only picks from the fixed list below (desktop/preload.cjs).
 //
 // Sharing is its own call ("phone:share"), made only when the page asks for it.
-import { app, ipcMain } from "electron";
+import { app, ipcMain, nativeImage } from "electron";
 import { execFile, execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
@@ -18,7 +18,9 @@ import { cleanMentions, findMentionRow } from "./lib/mentions.mjs";
 import { Busy, createGate } from "./lib/oneAtATime.mjs";
 import { byThemAlone, pickTrack } from "./lib/songPick.mjs";
 import { clearlyNoSong, hasStickers } from "./lib/storyDraft.mjs";
+import { clearingKeys, guardedSteps } from "./lib/guardedType.mjs";
 import { runPost } from "./lib/postRun.mjs";
+import { keepingShape, preparePost, shapeChoice, sharePrepared, windowPostWanted } from "./lib/windowPost.mjs";
 import { highlightNames, highlightsInView, onProfile } from "./lib/highlights.mjs";
 import { AFTER_MS, BEFORE_MS, insightDate, insightNumbers, oldestInView, rowKey, rowsAged } from "./lib/results.mjs";
 import {
@@ -421,11 +423,14 @@ function stopScreen() {
 
 const whole = (/** @type {unknown} */ n, max = 10_000) => (typeof n === "number" && Number.isFinite(n) ? Math.min(max, Math.max(0, Math.round(n))) : null);
 
-/** Types text into whatever has the cursor. Returns the characters it could not type. */
-async function typeText(/** @type {string} */ serial, /** @type {string} */ text) {
+/** Types text into whatever has the cursor. `asWritten` keeps a keyboard from capitalising sentence starts. Returns the characters it could not type. */
+async function typeText(/** @type {string} */ serial, /** @type {string} */ text, asWritten = false) {
   const { lines, dropped } = typeable(text.slice(0, 2500));
   for (let i = 0; i < lines.length; i++) {
-    for (const piece of inputTextPieces(lines[i])) await sh(serial, ["input", "text", piece], 30_000);
+    for (const step of asWritten ? guardedSteps(lines[i]) : [{ text: lines[i] }]) {
+      if ("keys" in step) await sh(serial, ["input", "keyevent", ...step.keys.map(String)], 30_000);
+      else for (const piece of inputTextPieces(step.text)) await sh(serial, ["input", "text", piece], 30_000);
+    }
     if (i < lines.length - 1) await sh(serial, ["input", "keyevent", "66"]);
   }
   return dropped;
@@ -568,12 +573,16 @@ async function waitFor(serial, want, ms = 20_000) {
 
 const tap = (/** @type {string} */ serial, /** @type {{ x: number, y: number }} */ n) => sh(serial, ["input", "tap", String(n.x), String(n.y)]);
 
+/** The Post window's prepared post, until it is shared or Instagram is handed anything else. @type {import("./lib/windowPost.mjs").Wanted | null} */
+let waitingPost = null;
+
 /**
  * Closes Instagram and opens it again, before anything is handed to it. With an editor left open (a
  * run that failed, or one half done by hand) Instagram shows that old draft instead of the new media,
  * and the steps would work on, and could share, the wrong thing. Only ever on an emulator.
  */
 async function startInstagramFresh(/** @type {string} */ serial) {
+  waitingPost = null;
   await sh(serial, ["am", "force-stop", INSTAGRAM], 15_000);
   // A handoff to an Instagram that is not running yet lands on its home feed, so it is started first.
   await sh(serial, ["monkey", "-p", INSTAGRAM, "-c", "android.intent.category.LAUNCHER", "1"], 30_000);
@@ -694,7 +703,7 @@ async function runReel(sender, uri, raw, mine) {
         const { hit } = await shareScreen();
         await tap(serial, hit);
         await wait(900);
-        const dropped = await typeText(serial, o.caption);
+        const dropped = await typeText(serial, o.caption, true);
         if (dropped.length) notes.push(`Left out of the caption (the phone cannot type them): ${dropped.join(" ")}`);
         // The tick at the top right closes the keyboard and keeps the caption.
         const nodes = await look(serial);
@@ -781,8 +790,8 @@ async function typeChecked(serial, fieldId, text) {
     if (!field) return false;
     await tap(serial, field);
     await wait(1400);
-    if (field.text && attempt > 0) await sh(serial, ["input", "keyevent", ...Array(Math.min(250, field.text.length + 4)).fill("67")], 30_000);
-    await typeText(serial, text);
+    if (field.text && attempt > 0) for (const keys of clearingKeys(field.text.length)) await sh(serial, ["input", "keyevent", ...keys.map(String)], 60_000);
+    await typeText(serial, text, fieldId === "caption_input_text_view");
     await wait(700);
     const now = findUi(await look(serial), { id: fieldId });
     if (now && now.text.trim() === text.trim()) return true;
@@ -1729,7 +1738,9 @@ export async function postScheduledStory(job, hooks) {
       await sh(serial, ["wm", "dismiss-keyguard"]).catch(() => "");
       hooks.step("Sending it to the phone");
       if (job.kind === "post") {
-        const phone = postPhone(serial, await pushPicture(job.file, job.name), hooks.step, mine);
+        const size = nativeImage.createFromPath(job.file).getSize();
+        if (!size.width || !size.height) return fail("The flyer could not be read. Nothing was posted.");
+        const phone = keepingShape(postPhone(serial, await pushPicture(job.file, job.name), hooks.step, mine), shapeChoice(size.width, size.height));
         return await runPost(phone, /** @type {Parameters<typeof runPost>[1]} */ (/** @type {unknown} */ (job)), hooks);
       }
       const { uri } = await pushToPhone(job.file, job.name);
@@ -1891,6 +1902,54 @@ function postPhone(serial, uri, step, mine) {
 export const postScheduledPost = (job, hooks) => postScheduledStory({ ...job, kind: "post", audience: "story", highlight: "" }, hooks);
 /** Every step of it except Share. @param {Parameters<typeof postScheduledPost>[0]} job @param {{ step(label: string): void }} hooks */
 export const rehearseScheduledPost = (job, hooks) => rehearseScheduledStory({ ...job, kind: "post", audience: "story", highlight: "" }, hooks);
+
+// ---- The Post window's picture post -----------------------------------------------------------
+
+/** Puts the picture chosen in the window (a JPEG the page made) in the phone's gallery. */
+async function receivePicture(/** @type {unknown} */ data) {
+  if (!(data instanceof Uint8Array) || data.length > 20e6 || data[0] !== 0xff || data[1] !== 0xd8 || data[2] !== 0xff) throw new Error("That is not a picture the phone can take.");
+  const size = nativeImage.createFromBuffer(Buffer.from(data)).getSize();
+  if (!size.width || !size.height) throw new Error("That picture could not be read.");
+  const file = path.join(os.tmpdir(), `nocap-post-${process.pid}-${Date.now()}.jpg`);
+  await fsp.writeFile(file, data);
+  try {
+    const uri = await pushPicture(file, `post-${Date.now()}`);
+    receivedPicture = { uri, choice: shapeChoice(size.width, size.height) };
+    return uri;
+  } finally {
+    await fsp.rm(file, { force: true });
+  }
+}
+
+/** The last picture the window sent, and the Ratio choice that keeps its shape. */
+let receivedPicture = { uri: "", choice: "" };
+
+/** Walks a feed post up to Share. @param {import("electron").WebContents} sender @param {string} uri @param {Record<string, unknown>} raw @param {{ cancelled: boolean }} mine */
+async function runWindowPost(sender, uri, raw, mine) {
+  waitingPost = null;
+  const failed = (/** @type {string} */ error) => ({ ready: false, stoppedAt: "failed", error, notes: [], problems: [] });
+  const wanted = windowPostWanted(raw);
+  if (!wanted.ok) return failed(wanted.why);
+  if (!/^content:\/\/media\/external\/images\/media\/\d+$/.test(uri) || uri !== receivedPicture.uri) return failed("bad picture address");
+  try {
+    const step = (/** @type {string} */ label) => {
+      if (!sender.isDestroyed()) sender.send("phone:step", label);
+    };
+    const out = await preparePost(postPhone(await requireDevice(), uri, step, mine), wanted.value, receivedPicture.choice);
+    if (out.ready && out.problems.length === 0 && !mine.cancelled) waitingPost = wanted.value;
+    return out;
+  } catch (err) {
+    return failed(err instanceof Error ? err.message : String(err));
+  }
+}
+
+/** Taps Share on the prepared post. Only ever called when the page asks, after its own countdown. */
+async function shareWindowPost(/** @type {{ cancelled: boolean }} */ mine) {
+  const wanted = waitingPost;
+  waitingPost = null; // one try: a second tap could post twice
+  if (!wanted) return { shared: false, why: "No post is waiting to be shared. Press Go again." };
+  return sharePrepared(postPhone(await requireDevice(), "", () => {}, mine), wanted);
+}
 
 /** Whether the phone could post right now. Starts nothing. */
 export async function phoneReady() {
@@ -2133,4 +2192,7 @@ export function registerPhone() {
   handle("phone:highlightCover", (event, name, jpeg) => gate.run(async (job) => withStillScreen(await requireDevice(), () => setHighlightCover(event.sender, name, jpeg, job))));
   handle("phone:cancel", () => gate.cancel());
   handle("phone:share", () => gate.run((job) => shareReel(job)));
+  handle("phone:picture", (_event, data) => receivePicture(data));
+  handle("phone:post", (event, uri, options) => gate.run((job) => runWindowPost(event.sender, String(uri), options && typeof options === "object" ? options : {}, job)));
+  handle("phone:sharePost", () => gate.run((job) => shareWindowPost(job)));
 }

@@ -12,6 +12,7 @@ import path from "node:path";
 import { registerCaptionAi } from "./captionAi.mjs";
 import { registerExportFolder } from "./exportFolderHost.mjs";
 import { registerFfmpegHost } from "./ffmpegHost.mjs";
+import { registerHandles } from "./handlesHost.mjs";
 import { registerPhone } from "./phoneHost.mjs";
 import { registerSchedule, scheduleKeepsRunning, scheduleQuitStopped } from "./scheduleHost.mjs";
 import { handleStudioRequest, isStudioRequest, registerStudio } from "./studioProxy.mjs";
@@ -195,6 +196,7 @@ if (!app.requestSingleInstanceLock()) {
     registerPhone();
     registerCaptionAi();
     registerExportFolder();
+    registerHandles();
     try {
       registerSchedule({ show: showSchedule });
     } catch (error) {
