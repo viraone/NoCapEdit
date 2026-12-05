@@ -23,14 +23,14 @@ import { cutCueToWindow } from "@/lib/captions/clipText";
 
 /** Count and length the user last chose, shared by the Reels and Subtitles panels. */
 export interface ReelSettings {
-  count: 3 | 5 | 8 | 12 | 15;
+  count: 3 | 5 | 8 | 12 | 15 | 20;
   targetSeconds: 15 | 30 | 60;
 }
-export const REEL_COUNTS: ReelSettings["count"][] = [3, 5, 8, 12, 15];
+export const REEL_COUNTS: ReelSettings["count"][] = [3, 5, 8, 12, 15, 20];
 const REEL_SETTINGS_KEY = "reelflow.reels";
 /** Bumped when the default count changes, so a count saved under the old default is reset once. */
-const REEL_SETTINGS_VERSION = 3;
-export const DEFAULT_REEL_SETTINGS: ReelSettings = { count: 15, targetSeconds: 30 };
+const REEL_SETTINGS_VERSION = 4;
+export const DEFAULT_REEL_SETTINGS: ReelSettings = { count: 20, targetSeconds: 30 };
 
 export function loadReelSettings(): ReelSettings {
   try {
