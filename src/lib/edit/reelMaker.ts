@@ -21,6 +21,7 @@ import type { Highlight } from "./highlights";
 import { uid } from "@/lib/utils/id";
 import { cutCueToWindow } from "@/lib/captions/clipText";
 import { reelCaptionSettings } from "@/lib/edit/reelSubtitles";
+import { quickCut } from "@/lib/edit/quickCut";
 
 /** Count and length the user last chose, shared by the Reels and Subtitles panels. */
 export interface ReelSettings {
@@ -171,6 +172,14 @@ const HOUSEKEEPING_SECONDS = 20;
  * single-threaded when the threaded engine was the one that stalled; a second stall is an error, never an endless wait.
  */
 export async function trimMedia(blob: Blob, sourceStart: number, seconds: number, o: TrimMediaOptions = {}): Promise<Blob> {
+  const isDesktop = typeof window !== "undefined" && !!(window as { nocapDesktop?: { ffmpeg?: unknown } }).nocapDesktop?.ffmpeg;
+  if (!isDesktop) {
+    const result = await quickCut(blob, sourceStart, seconds, {
+      signal: o.signal,
+      onProgress: o.onProgress,
+    });
+    if (result) return result.blob;
+  }
   try {
     return await trimMediaOnce(blob, sourceStart, seconds, o);
   } catch (e) {
