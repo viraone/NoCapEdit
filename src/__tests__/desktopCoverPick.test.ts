@@ -43,4 +43,14 @@ describe("parseCoverReply", () => {
     expect(r!.titles).toEqual(["A", "B", "C"]);
     expect(r!.watermarks).toBe("");
   });
+  it("prefers short titles (3 words or fewer) first", () => {
+    const r = parseCoverReply('{"best":0,"why":"x","titles":["Why you should never date Jordan","Jordan Girls","Psychopath Test","Named Jordan"],"watermarks":""}', 3);
+    expect(r).not.toBeNull();
+    expect(r!.titles).toEqual(["Jordan Girls", "Psychopath Test", "Named Jordan"]);
+  });
+  it("orders short before long", () => {
+    const r = parseCoverReply('{"best":0,"why":"x","titles":["One two three four","Cats"],"watermarks":""}', 3);
+    expect(r).not.toBeNull();
+    expect(r!.titles).toEqual(["Cats", "One two three four"]);
+  });
 });

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import { useCover } from "@/lib/coach/coverStore";
 import { coachPrint } from "@/lib/coach/banner";
-import { drawCover } from "@/lib/coach/coverArt";
+import { coverProject, drawCover, type CoverSpot } from "@/lib/coach/coverArt";
 import { grabFrames } from "@/lib/coach/grabFrames";
 import { saveExportFile } from "@/lib/utils/exportFolder";
 import { aiName } from "@/lib/chat/chatBridge";
@@ -24,6 +24,7 @@ export function CoverPicker() {
   const aiNote = useCover((s) => s.aiNote);
   const error = useCover((s) => s.error);
   const print = useCover((s) => s.print);
+  const spot = useCover((s) => s.spot);
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -39,7 +40,7 @@ export function CoverPicker() {
   const showStills = (view === "asking" || view === "done") && stills.length > 0;
   const showDone = view === "done";
 
-  const currentKey = `${pick}|${title}|${stills.length}`;
+  const currentKey = `${pick}|${title}|${spot}|${stills.length}`;
   const showSaved = savedName !== null && savedKey === currentKey;
   const showError = saveError !== null && savedKey === currentKey;
 
@@ -54,7 +55,7 @@ export function CoverPicker() {
 
     const run = async () => {
       try {
-        const blob = await drawCover(still.jpeg, title);
+        const blob = await drawCover(still.jpeg, title, spot);
         if (cancelled) return;
         const url = URL.createObjectURL(blob);
         setPreviewUrl(url);
@@ -68,7 +69,7 @@ export function CoverPicker() {
     return () => {
       cancelled = true;
     };
-  }, [stills, pick, title]);
+  }, [stills, pick, title, spot]);
 
   // Revoke effect
   useEffect(() => {
@@ -91,11 +92,11 @@ export function CoverPicker() {
     setDownloaded(false);
 
     try {
-      const fullStills = await grabFrames(project, assetUrls, [still.time], undefined, 1920);
+      const fullStills = await grabFrames(coverProject(project), assetUrls, [still.time], undefined, 1920);
       const fullStill = fullStills[0];
       if (!fullStill) throw new Error("No frame");
 
-      const blob = await drawCover(fullStill.jpeg, title);
+      const blob = await drawCover(fullStill.jpeg, title, spot);
       
       let cleanName = project.name || "cover";
       cleanName = cleanName.replace(/[\/\\:*?"<>|]/g, "");
@@ -242,10 +243,30 @@ export function CoverPicker() {
               type="text"
               maxLength={32}
               aria-label="Cover title"
+              placeholder="1 to 3 words"
               value={title}
               onChange={(e) => useCover.getState().setTitle(e.target.value)}
               className="w-full rounded border border-sys-gray4 bg-sys-gray4 px-2 py-1 text-[12px] text-white focus:border-sys-blue focus:outline-none"
             />
+            <p className="text-[11px] text-label-3">1 to 3 words read best.</p>
+            <div className="flex flex-wrap gap-1">
+              {(["top", "middle", "low"] as CoverSpot[]).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  data-cover-spot={s}
+                  aria-pressed={spot === s}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => useCover.getState().setSpot(s)}
+                  className={
+                    "rounded-lg px-2.5 py-1 text-[12px] " +
+                    (spot === s ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
+                  }
+                >
+                  {s === "top" ? "High" : s === "middle" ? "Middle" : "Low"}
+                </button>
+              ))}
+            </div>
             {titles.length > 0 && (
               <div className="flex flex-wrap gap-1">
                 {titles.map((t, i) => (

@@ -3,7 +3,7 @@ import { useEditor } from "@/store/editorStore";
 import { coachPrint } from "@/lib/coach/banner";
 import { videoLength } from "@/lib/coach/projectInput";
 import { reelFacts } from "@/lib/chat/reelFacts";
-import { coverTimes } from "@/lib/coach/coverArt";
+import { coverProject, coverTimes, type CoverSpot } from "@/lib/coach/coverArt";
 import { grabFrames, type Still } from "@/lib/coach/grabFrames";
 import { askCoverPick } from "@/lib/chat/chatBridge";
 
@@ -21,9 +21,11 @@ interface CoverState {
   aiBy: string | null;
   aiNote: string | null;
   error: string | null;
+  spot: CoverSpot;
   run(): Promise<void>;
   setPick(i: number): void;
   setTitle(t: string): void;
+  setSpot(s: CoverSpot): void;
 }
 
 let runCounter = 0;
@@ -42,6 +44,7 @@ export const useCover = create<CoverState>((set, get) => ({
   aiBy: null,
   aiNote: null,
   error: null,
+  spot: "low",
 
   async run(): Promise<void> {
     const editor = useEditor.getState();
@@ -68,6 +71,7 @@ export const useCover = create<CoverState>((set, get) => ({
       aiBy: null,
       aiNote: null,
       error: null,
+      spot: "low",
     });
 
     const checkAlive = (): boolean => {
@@ -82,7 +86,7 @@ export const useCover = create<CoverState>((set, get) => ({
     try {
       const duration = videoLength(project);
       const times = coverTimes(duration);
-      const stills = await grabFrames(project, assetUrls, times);
+      const stills = await grabFrames(coverProject(project), assetUrls, times);
       if (!checkAlive()) return;
 
       if (stills.length === 0) {
@@ -131,5 +135,9 @@ export const useCover = create<CoverState>((set, get) => ({
 
   setTitle(t: string): void {
     set({ title: t.slice(0, 32) });
+  },
+
+  setSpot(s: CoverSpot): void {
+    set({ spot: s });
   },
 }));
