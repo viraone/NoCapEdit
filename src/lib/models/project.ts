@@ -344,6 +344,8 @@ export interface ReelInfo {
   sourceOffset?: number;
   /** The source's video file the reel was cut from; set together with sourceOffset. */
   sourceAssetId?: string;
+  /** True from when the reel project is created until its video is in it. */
+  unfilled?: boolean;
 }
 
 /** The post written for the video: what to paste when it is shared. */

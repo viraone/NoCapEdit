@@ -12,6 +12,7 @@ import type { PoseLandmarker as PoseLandmarkerT } from "@mediapipe/tasks-vision"
 import { withBase } from "@/lib/basePath";
 import { seekFrame } from "@/lib/media/seekFrame";
 import { cameraPath, type SubjectSample } from "./cameraPath";
+import { lazyResource, type LazyResource } from "./lazyResource";
 
 export { cameraPath, subjectPathToPan, type SubjectSample } from "./cameraPath";
 
@@ -51,6 +52,8 @@ export interface ReframeOptions {
   fps?: number;
   onProgress?: (message: string, progress: number | null) => void;
   signal?: AbortSignal;
+  /** A detector shared by several calls, so it is loaded once; the caller closes it. */
+  detector?: DetectorSession;
 }
 
 interface Found {
@@ -59,10 +62,16 @@ interface Found {
   size: number;
 }
 
-interface Locator {
+export interface Locator {
   /** Every head seen in the current frame (fractions of the source); empty when nobody is seen. */
   locate(video: HTMLVideoElement): Found[];
   close(): void;
+}
+
+export type DetectorSession = LazyResource<Locator>;
+
+export function createDetectorSession(onProgress?: ReframeOptions["onProgress"]): DetectorSession {
+  return lazyResource(() => loadLocator(onProgress), { limitMs: 45_000, tries: 2, dispose: (l) => l.close() });
 }
 
 /**
@@ -140,7 +149,7 @@ async function loadLocator(onProgress?: ReframeOptions["onProgress"]): Promise<L
 
 /** Follows the person over the clip's trimmed range, noting cuts between shots. */
 export async function detectSubjectPath(o: ReframeOptions): Promise<SubjectSample[]> {
-  const locator = await loadLocator(o.onProgress);
+  const session = o.detector ?? createDetectorSession(o.onProgress);
   const video = document.createElement("video");
   video.muted = true;
   video.playsInline = true;
@@ -165,7 +174,10 @@ export async function detectSubjectPath(o: ReframeOptions): Promise<SubjectSampl
   let prevT = inPoint;
   /** A cut seen since the last face sample, waiting to be attached to the next one. */
   let cutAt: number | null = null;
+  let locator: Locator;
   try {
+    o.onProgress?.("Loading the person detector", null);
+    locator = await session.get(o.signal);
     for (let i = 0; i <= total; i++) {
       if (o.signal?.aborted) throw new DOMException("Cancelled", "AbortError");
       const t = Math.min(outPoint, inPoint + i / fps);
@@ -211,7 +223,7 @@ export async function detectSubjectPath(o: ReframeOptions): Promise<SubjectSampl
       o.onProgress?.(`Scanning ${Math.round(t - inPoint)} s of ${Math.round(outPoint - inPoint)} s · ${seen}${shots}${skipped ? ` · ${skipped} frame${skipped === 1 ? "" : "s"} skipped` : ""}`, i / total);
     }
   } finally {
-    locator.close();
+    if (!o.detector) session.close();
     video.removeAttribute("src");
     video.load();
   }

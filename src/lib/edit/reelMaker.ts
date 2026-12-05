@@ -15,7 +15,7 @@ import { deleteProject, getAsset, listProjects, saveProject } from "@/lib/storag
 import { importVideo, updateProjectThumbnail } from "@/lib/media/import";
 import { FFmpegHungError, ffmpegEngine } from "@/lib/ffmpegEngine";
 import { withDeadline } from "@/lib/ffmpeg/deadline";
-import { autoReframe } from "@/lib/tracking/autoReframe";
+import { autoReframe, createDetectorSession, type DetectorSession } from "@/lib/tracking/autoReframe";
 import { activeModel, findAiHighlights, type AiSettings } from "./aiHighlights";
 import type { Highlight } from "./highlights";
 import { uid } from "@/lib/utils/id";
@@ -112,6 +112,11 @@ export function isEmptyReel(p: Pick<VideoProject, "reel" | "clips">): boolean {
   return !!p.reel && p.clips.length === 0;
 }
 
+/** True only when the reel is empty AND was marked as never filled (abandoned). */
+export function isAbandonedReel(p: VideoProject): boolean {
+  return isEmptyReel(p) && p.reel?.unfilled === true;
+}
+
 /** Reels already cut from `sourceId`, in order. */
 export async function listReels(sourceId: string): Promise<VideoProject[]> {
   const all = await listProjects();
@@ -148,6 +153,8 @@ export interface MakeReelsResult {
   made: VideoProject[];
   skipped: number;
   found: number;
+  /** Reels made without face following because the person detector would not load. */
+  unfollowed: number;
 }
 
 const abortError = () => new DOMException("Cancelled", "AbortError");
@@ -236,7 +243,7 @@ async function trimMediaOnce(blob: Blob, sourceStart: number, seconds: number, o
 }
 
 /** Cuts the reel's stored range out of the source into the reel project: media, framing, captions and thumbnail. */
-async function fillReel(source: VideoProject, reel: VideoProject, o: Pick<MakeReelsOptions, "onProgress" | "signal">): Promise<VideoProject> {
+async function fillReel(source: VideoProject, reel: VideoProject, o: Pick<MakeReelsOptions, "onProgress" | "signal"> & { detector?: DetectorSession }): Promise<VideoProject> {
   const info = reel.reel!;
   const layouts = layoutClips(source.clips);
   // Reels are cut from a single clip: the one under the range's start.
@@ -279,29 +286,32 @@ async function fillReel(source: VideoProject, reel: VideoProject, o: Pick<MakeRe
   // A phone recording is already upright, but the comedian still moves; the tracker keeps them centred.
   const landscape = clip.width > clip.height && frame.height > frame.width;
   o.onProgress?.({ stage: "Following the face", progress: null });
+  let unfollowed = false;
   try {
     const url = URL.createObjectURL(blob);
     try {
-      const keyframes = await autoReframe({ videoUrl: url, clip: finished, frame: { width: frame.width, height: frame.height }, signal: o.signal, onProgress: (m, p) => o.onProgress?.({ stage: "Following the face", detail: m, progress: p }) });
+      const keyframes = await autoReframe({ videoUrl: url, clip: finished, frame: { width: frame.width, height: frame.height }, signal: o.signal, detector: o.detector, onProgress: (m, p) => o.onProgress?.({ stage: "Following the face", detail: m, progress: p }) });
       finished.reframe = { keyframes, label: "Face tracking" };
     } finally {
       URL.revokeObjectURL(url);
     }
   } catch (e) {
     if (e instanceof DOMException && e.name === "AbortError") throw e;
+    if (e instanceof Error && e.name === "LoadFailedError") unfollowed = true;
     // No face found. A wide picture in a tall frame falls back to fitting the whole picture; any other stays as cut.
     if (landscape) finished.zoom = fitZoom({ width: clip.width, height: clip.height }, { width: frame.width, height: frame.height });
   }
   reel.clips = [finished];
   reel.cues = cuesForRange(source.cues, shown.start, shown.end);
   reel.reel = { ...info, ...reelOrigin(layout), end: shown.end, media: covered };
+  if (reel.reel) delete reel.reel.unfilled;
   await saveProject(reel);
   await updateProjectThumbnail(reel.id, blob, inPoint + Math.min(1, (outPoint - inPoint) / 2));
-  return reel;
+  return unfollowed ? Object.assign(reel, { _unfollowed: true }) : reel;
 }
 
 /** Builds one reel project from a highlight of the source project. A failed or cancelled cut leaves nothing behind. */
-async function makeReel(source: VideoProject, h: Highlight, index: number, o: MakeReelsOptions, run: { n: number; of: number }): Promise<VideoProject> {
+async function makeReel(source: VideoProject, h: Highlight, index: number, o: MakeReelsOptions, run: { n: number; of: number }, detector?: DetectorSession): Promise<VideoProject> {
   const layouts = layoutClips(source.clips);
   const total = layouts[layouts.length - 1].end;
   const { start, end } = padRange(h.start, h.end, total);
@@ -312,12 +322,12 @@ async function makeReel(source: VideoProject, h: Highlight, index: number, o: Ma
   reel.captions = reelCaptionSettings(source);
   reel.sourceProjectId = source.id;
   const at = locateFrame(layouts, start + 0.01);
-  reel.reel = { index, title, score: h.score, hook: h.hook, start, end, ...(at ? reelOrigin(at.primary) : {}) };
+  reel.reel = { index, title, score: h.score, hook: h.hook, start, end, unfilled: true, ...(at ? reelOrigin(at.primary) : {}) };
   await saveProject(reel);
   // Every step reports with this reel's place in the run, so the panel can say "Cutting reel 4 of 12".
   const onProgress: ReelProgressFn = (p) => o.onProgress?.({ ...p, reel: { n: run.n, of: run.of, title } });
   try {
-    return await fillReel(source, reel, { signal: o.signal, onProgress });
+    return await fillReel(source, reel, { signal: o.signal, onProgress, detector });
   } catch (e) {
     await deleteProject(reel.id).catch(() => undefined);
     throw e;
@@ -337,7 +347,7 @@ export async function recutReel(o: RecutOptions): Promise<VideoProject> {
   if (!o.source.clips.length) throw new Error("The source video has no clips to cut from.");
   const reel = structuredClone(o.reel);
   reel.reel = reelOnSource(reel.reel!, o.source.clips);
-  return fillReel(o.source, reel, o);
+  return fillReel(o.source, reel, { signal: o.signal, onProgress: o.onProgress });
 }
 
 /** Finds the best moments with the chosen model (Ollama by default) and cuts each into its own reel project. */
@@ -354,20 +364,37 @@ export async function makeReels(o: MakeReelsOptions): Promise<MakeReelsResult> {
     signal: o.signal,
     onProgress: (m) => o.onProgress?.({ stage: m, progress: null }),
   });
-  const existing = await listReels(project.id);
+  const listed = await listReels(project.id);
+  const existing: VideoProject[] = [];
+  for (const r of listed) {
+    if (isAbandonedReel(r)) {
+      await deleteProject(r.id).catch(() => undefined);
+    } else {
+      existing.push(r);
+    }
+  }
   let index = existing.reduce((m, r) => Math.max(m, r.reel?.index ?? 0), 0);
+  const nonEmptyExisting = existing.filter((r) => !isEmptyReel(r));
   const made: VideoProject[] = [];
   let skipped = 0;
-  for (const [i, h] of highlights.entries()) {
-    if (o.signal?.aborted) throw abortError();
-    if (overlapsExisting(h.start, h.end, [...existing, ...made].map((r) => r.reel!))) {
-      skipped++;
-      continue;
+  let unfollowed = 0;
+  const detector = createDetectorSession();
+  try {
+    for (const [i, h] of highlights.entries()) {
+      if (o.signal?.aborted) throw abortError();
+      if (overlapsExisting(h.start, h.end, [...nonEmptyExisting, ...made].map((r) => r.reel!))) {
+        skipped++;
+        continue;
+      }
+      index++;
+      const reel = await makeReel(project, h, index, o, { n: i + 1, of: highlights.length }, detector);
+      if ((reel as { _unfollowed?: boolean })._unfollowed) unfollowed++;
+      made.push(reel);
     }
-    index++;
-    made.push(await makeReel(project, h, index, o, { n: i + 1, of: highlights.length }));
+  } finally {
+    detector.close();
   }
-  return { made, skipped, found: highlights.length };
+  return { made, skipped, found: highlights.length, unfollowed };
 }
 
 /** Keeps helper types close to the module for callers. */
