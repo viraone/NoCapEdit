@@ -2,6 +2,7 @@
 import { useEditor } from "@/store/editorStore";
 import { importVideo, updateProjectThumbnail } from "@/lib/media/import";
 import { isImageFile, toClipFile } from "@/lib/media/stillVideo";
+import { shouldLinkFile, type HandleLike } from "@/lib/storage/assetHandle";
 import { uid } from "@/lib/utils/id";
 import { importErrorText } from "@/lib/media/importFeedback";
 import { pictureFit } from "@/lib/models/pictureFit";
@@ -19,7 +20,7 @@ export function useImportClips() {
   const error = useEditor((s) => s.importError);
   const stillLength = useStillLength();
 
-  const onFiles = async (files: File[]) => {
+  const onFiles = async (files: File[], handles?: (HandleLike | undefined)[]) => {
     const state = useEditor.getState();
     const project = state.project;
     if (!project || state.importStatus) return;
@@ -41,7 +42,9 @@ export function useImportClips() {
           const status = (s: string) => current() && state.setImportStatus(`${s} (${i + 1}/${files.length})`);
           // Images (flyers, posters) become STILL_SECONDS-long still clips.
           const file = await toClipFile(raw, status, frame);
-          const { clip, blob } = await importVideo(file, project.id, status, assetId, isImageFile(raw));
+          const handle = handles?.[i];
+          const link = handle && !isImageFile(raw) && shouldLinkFile(raw.size, true) ? handle : undefined;
+          const { clip, blob } = await importVideo(file, project.id, status, assetId, isImageFile(raw), link);
           if (!current()) continue;
           state.registerAsset(assetId, blob);
           const isFirst = useEditor.getState().project?.clips.length === 0;

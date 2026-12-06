@@ -1,6 +1,7 @@
 /** Import flows: everything is stored in IndexedDB on the user's device. */
 import { createClip, type AudioStatus, type Clip } from "@/lib/models/project";
 import { putAsset, putPeaks, putThumbs, putProjectThumb } from "@/lib/storage/db";
+import type { HandleLike } from "@/lib/storage/assetHandle";
 import { uid } from "@/lib/utils/id";
 import { decodeAudio, peaksFromSamples } from "@/lib/ffmpeg/waveform";
 import { audioStatusFor, findAudioTrack } from "./audioStatus";
@@ -24,10 +25,16 @@ export async function importVideo(
   assetId: string = uid("asset"),
   /** A picture made into a silent video: no sound to read and one frame to copy, so the import skips both. */
   still = false,
+  /** When set, the asset is stored as a pointer to the file on disk instead of a copy. */
+  link?: HandleLike,
 ): Promise<ImportedVideo> {
   onStatus?.(`Reading ${file.name}`);
   const info = await probeVideo(file);
-  await putAsset({ id: assetId, projectId, name: file.name, type: file.type, size: file.size, blob: file, createdAt: Date.now() });
+  await putAsset(
+    link
+      ? { id: assetId, projectId, name: file.name, type: file.type, size: file.size, blob: new Blob([]), handle: link, createdAt: Date.now() }
+      : { id: assetId, projectId, name: file.name, type: file.type, size: file.size, blob: file, createdAt: Date.now() },
+  );
 
   onStatus?.("Analysing audio and frames");
   let hasAudio = true;

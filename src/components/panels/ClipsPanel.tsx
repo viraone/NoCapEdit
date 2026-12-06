@@ -75,7 +75,7 @@ export function ClipsPanel() {
       />
       <CalmPanel
         bar={
-          <FileDrop accept="video/*,image/*" multiple onFiles={onFiles} disabled={!!status} className="rf-calm-drop">
+          <FileDrop accept="video/*,image/*" multiple onFiles={onFiles} disabled={!!status} className="rf-calm-drop" linkable>
             <Upload size={18} className="text-label-2" />
             <span className="text-[13px] font-semibold">Add video or image files</span>
           </FileDrop>
