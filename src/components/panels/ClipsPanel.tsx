@@ -18,10 +18,12 @@ import { Button } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { CalmPanel, CalmGroup } from "@/components/ui/Calm";
 import { StockSection } from "./StockSection";
+import { OfflineNotice } from "./OfflineNotice";
 
 export function ClipsPanel() {
   const project = useProject();
   const selection = useEditor((s) => s.selection);
+  const offlineAssets = useEditor((s) => s.offlineAssets);
   const { update, select, seek, setTool, setNotice } = useEditor.getState();
   const { onFiles, status, error } = useImportClips();
   const [cleanupNote, setCleanupNote] = useState<string | null>(null);
@@ -170,6 +172,9 @@ export function ClipsPanel() {
                       <Trash2 size={13} />
                     </Button>
                   </div>
+                  {offlineAssets[clip.assetId] && (
+                    <OfflineNotice assetId={clip.assetId} name={clip.name} reason={offlineAssets[clip.assetId]} />
+                  )}
                 </li>
               );
             })}

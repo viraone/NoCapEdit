@@ -38,6 +38,11 @@ export async function exportBackup(projectId: string, sink: BackupSink, onProgre
   const project = await getProject(projectId);
   if (!project) throw new Error("Project not found.");
   const assets = await listProjectAssets(projectId);
+  for (const a of assets) {
+    if (a.offline) {
+      throw new Error(`${a.name} is a big video kept on your computer and can't be opened right now (${a.offline === "missing" ? "the file was moved or deleted" : "the browser needs your OK to open it"}). Reconnect it in the Clips panel, then back up again.`);
+    }
+  }
   let pending = Promise.resolve();
   const zip = new Zip((err, chunk) => {
     if (err) throw err;

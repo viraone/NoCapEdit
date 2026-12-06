@@ -8,6 +8,7 @@ import { engine } from "@/lib/playback/engine";
 import { sameProject } from "@/lib/utils/same";
 import { nextRetryDelay } from "@/lib/saveRetry";
 import { clampDockHeight, readStoredDockHeight, storeDockHeight } from "@/components/timeline/dockLayout";
+import type { AssetOffline } from "@/lib/storage/assetHandle";
 
 export type ToolId = "clips" | "trim" | "subtitles" | "transcript" | "style" | "text" | "picture" | "music" | "reels" | "recap" | "post" | "reframe" | "export" | "instagram";
 
@@ -39,6 +40,8 @@ export interface EditorState {
   isPlaying: boolean;
   selection: Selection | null;
   assetUrls: Record<string, string>;
+  /** Linked videos that could not be opened right now, by asset id. */
+  offlineAssets: Record<string, AssetOffline>;
   timelineZoom: number;
   /** Height of the timeline dock (px), dragged via the grip above it and remembered across sessions. */
   timelineHeight: number;
@@ -102,6 +105,8 @@ export interface EditorState {
   requestStretch(side: "before" | "after", seconds: number): void;
   registerAsset(assetId: string, blob: Blob): string;
   releaseAsset(assetId: string): void;
+  /** A linked asset that was offline is readable again: its new blob replaces the old (useless) URL. */
+  assetReconnected(assetId: string, file: Blob): void;
   setImportStatus(status: string | null): void;
   setImportError(error: string | null): void;
   markAssetPending(assetId: string): void;
@@ -248,6 +253,7 @@ export const useEditor = create<EditorState>()(
     isPlaying: false,
     selection: null,
     assetUrls: {},
+    offlineAssets: {},
     timelineZoom: 80,
     timelineHeight: readStoredDockHeight(),
     canvasZoom: "fit",
@@ -280,10 +286,12 @@ export const useEditor = create<EditorState>()(
         const assets = await listProjectAssets(id);
         const assetUrls: Record<string, string> = {};
         for (const a of assets) assetUrls[a.id] = URL.createObjectURL(a.blob);
+        const offlineAssets: Record<string, AssetOffline> = {};
+        for (const a of assets) if (a.offline) offlineAssets[a.id] = a.offline;
         const sourceProject = project.sourceProjectId ? ((await getProject(project.sourceProjectId)) ?? null) : null;
         // The source may have been trimmed since the reel was cut; its ranges follow.
         if (project.reel && sourceProject) project.reel = reelOnSource(project.reel, sourceProject.clips);
-        set({ project, sourceProject, assetUrls, loading: false, past: [], future: [], currentTime: 0, isPlaying: false, selection: null, tool: "clips", panelOpen: true });
+        set({ project, sourceProject, assetUrls, offlineAssets, loading: false, past: [], future: [], currentTime: 0, isPlaying: false, selection: null, tool: "clips", panelOpen: true });
         return true;
       } catch (e) {
         set({ loading: false, error: e instanceof Error ? e.message : String(e) });
@@ -301,7 +309,7 @@ export const useEditor = create<EditorState>()(
         clearTimeout(noticeTimer);
         noticeTimer = null;
       }
-      set({ project: null, sourceProject: null, assetUrls: {}, past: [], future: [], txSnapshot: null, selection: null, currentTime: 0, isPlaying: false, editRequest: null, stretchRequest: null, reelRun: false, importStatus: null, importError: null, pendingAssetIds: [], notice: null, saveState: "saved", journalFailed: false });
+      set({ project: null, sourceProject: null, assetUrls: {}, offlineAssets: {}, past: [], future: [], txSnapshot: null, selection: null, currentTime: 0, isPlaying: false, editRequest: null, stretchRequest: null, reelRun: false, importStatus: null, importError: null, pendingAssetIds: [], notice: null, saveState: "saved", journalFailed: false });
     },
 
     update(fn, opts = {}) {
@@ -442,6 +450,17 @@ export const useEditor = create<EditorState>()(
         const next = { ...s.assetUrls };
         delete next[assetId];
         return { assetUrls: next };
+      });
+    },
+
+    assetReconnected(assetId, file) {
+      const url = get().assetUrls[assetId];
+      if (url) URL.revokeObjectURL(url);
+      const newUrl = URL.createObjectURL(file);
+      set((s) => {
+        const offline = { ...s.offlineAssets };
+        delete offline[assetId];
+        return { assetUrls: { ...s.assetUrls, [assetId]: newUrl }, offlineAssets: offline };
       });
     },
   })),
