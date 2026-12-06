@@ -5,6 +5,7 @@
  */
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import { normalizeProject, remapAssetIds, type VideoProject } from "@/lib/models/project";
+import { readHandle, type HandleLike, type AssetOffline } from "./assetHandle";
 
 export interface AssetRecord {
   id: string;
@@ -14,6 +15,10 @@ export interface AssetRecord {
   size: number;
   blob: Blob;
   createdAt: number;
+  /** Present only for a linked asset; the stored `blob` is then an empty Blob. */
+  handle?: HandleLike;
+  /** Set only on records RETURNED by reads, when the linked file could not be opened right now; never written. */
+  offline?: AssetOffline;
 }
 
 export interface PeaksRecord {
@@ -188,19 +193,37 @@ export async function deleteVersion(id: string): Promise<void> {
 
 // ---------- assets ----------
 
+/**
+ * Resolve a linked record's handle into a real blob. Records without a handle
+ * are returned exactly as stored. Never prompts, never throws.
+ */
+async function resolveLinked(record: AssetRecord): Promise<AssetRecord> {
+  if (!record.handle) return record;
+  const result = await readHandle(record.handle);
+  if ("file" in result) {
+    return { ...record, blob: result.file };
+  }
+  return { ...record, blob: record.blob, offline: result.offline };
+}
+
 export async function putAsset(record: AssetRecord): Promise<void> {
   const db = await getDb();
-  await db.put("assets", record);
+  // Never persist `offline`: it is a read-time-only marker.
+  const toStore = { ...record };
+  delete toStore.offline;
+  await db.put("assets", toStore);
 }
 
 export async function getAsset(id: string): Promise<AssetRecord | undefined> {
   const db = await getDb();
-  return db.get("assets", id);
+  const record = await db.get("assets", id);
+  return record ? resolveLinked(record) : undefined;
 }
 
 export async function listProjectAssets(projectId: string): Promise<AssetRecord[]> {
   const db = await getDb();
-  return db.getAllFromIndex("assets", "by-project", projectId);
+  const records = await db.getAllFromIndex("assets", "by-project", projectId);
+  return Promise.all(records.map(resolveLinked));
 }
 
 export async function deleteAsset(id: string): Promise<void> {
