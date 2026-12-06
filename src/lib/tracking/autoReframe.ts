@@ -13,6 +13,7 @@ import { withBase } from "@/lib/basePath";
 import { seekFrame } from "@/lib/media/seekFrame";
 import { cameraPath, type SubjectSample } from "./cameraPath";
 import { lazyResource, type LazyResource } from "./lazyResource";
+import { waistUpZoom, percentileSize, SIZE_PERCENTILE, WAIST_UP_HEAD_Y, FACE_TO_SHOULDERS } from "./framing";
 
 export { cameraPath, subjectPathToPan, type SubjectSample } from "./cameraPath";
 
@@ -138,7 +139,7 @@ async function loadLocator(onProgress?: ReframeOptions["onProgress"]): Promise<L
         .sort((a, b) => (b.categories[0]?.score ?? 0) - (a.categories[0]?.score ?? 0))[0];
       const b = best?.boundingBox;
       if (!b) return [];
-      return [{ x: (b.originX + b.width / 2) / video.videoWidth, y: (b.originY + b.height / 2) / video.videoHeight, size: b.width / video.videoWidth }];
+      return [{ x: (b.originX + b.width / 2) / video.videoWidth, y: (b.originY + b.height / 2) / video.videoHeight, size: (b.width / video.videoWidth) * FACE_TO_SHOULDERS }];
     },
     close() {
       pose?.close();
@@ -230,7 +231,7 @@ export async function detectSubjectPath(o: ReframeOptions): Promise<SubjectSampl
   return samples;
 }
 
-export async function autoReframe(o: ReframeOptions): Promise<Keyframe[]> {
+async function collectSamples(o: ReframeOptions): Promise<SubjectSample[]> {
   const samples = await detectSubjectPath(o);
   // With localStorage reelflow.debug=1 the raw detections are logged, so a bad camera path can be
   // replayed through cameraPath() in a test.
@@ -240,5 +241,24 @@ export async function autoReframe(o: ReframeOptions): Promise<Keyframe[]> {
     /* storage unavailable */
   }
   if (samples.length < 2) throw new Error("Nobody was found in this clip. Try a clip where the person is in view.");
+  return samples;
+}
+
+export async function autoReframe(o: ReframeOptions): Promise<Keyframe[]> {
+  const samples = await collectSamples(o);
   return cameraPath(samples, o.clip, o.frame);
+}
+
+export interface WaistUpReframe {
+  keyframes: Keyframe[];
+  zoom: number;
+  wanted: number;
+  capped: boolean;
+}
+
+export async function autoReframeWaistUp(o: ReframeOptions): Promise<WaistUpReframe> {
+  const samples = await collectSamples(o);
+  const w = waistUpZoom({ size: percentileSize(samples, SIZE_PERCENTILE), source: { width: o.clip.width, height: o.clip.height }, frame: o.frame });
+  const keyframes = cameraPath(samples, { ...o.clip, zoom: w.zoom }, o.frame, { headY: WAIST_UP_HEAD_Y });
+  return { keyframes, zoom: w.zoom, wanted: w.wanted, capped: w.capped };
 }

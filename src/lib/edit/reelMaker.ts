@@ -15,7 +15,7 @@ import { deleteProject, getAsset, listProjects, saveProject } from "@/lib/storag
 import { importVideo, updateProjectThumbnail } from "@/lib/media/import";
 import { FFmpegHungError, ffmpegEngine } from "@/lib/ffmpegEngine";
 import { withDeadline } from "@/lib/ffmpeg/deadline";
-import { autoReframe, createDetectorSession, type DetectorSession } from "@/lib/tracking/autoReframe";
+import { autoReframeWaistUp, createDetectorSession, type DetectorSession } from "@/lib/tracking/autoReframe";
 import { activeModel, findAiHighlights, type AiSettings } from "./aiHighlights";
 import type { Highlight } from "./highlights";
 import { uid } from "@/lib/utils/id";
@@ -175,6 +175,8 @@ export interface MakeReelsResult {
   found: number;
   /** Reels made without face following because the person detector would not load. */
   unfollowed: number;
+  /** Reels whose waist-up framing was capped because the source was too small to reach the target sharply. */
+  tightLimited: number;
   /** Moments the model named that lie past the end of the video (or have no usable length); no reel is made for them. */
   pastEnd?: number;
 }
@@ -319,11 +321,14 @@ async function fillReel(source: VideoProject, reel: VideoProject, o: Pick<MakeRe
   const landscape = clip.width > clip.height && frame.height > frame.width;
   o.onProgress?.({ stage: "Following the face", progress: null });
   let unfollowed = false;
+  let capped = false;
   try {
     const url = URL.createObjectURL(blob);
     try {
-      const keyframes = await timed(o.timer, "follow", () => autoReframe({ videoUrl: url, clip: finished, frame: { width: frame.width, height: frame.height }, signal: o.signal, detector: o.detector, onProgress: (m, p) => o.onProgress?.({ stage: "Following the face", detail: m, progress: p }) }));
-      finished.reframe = { keyframes, label: "Face tracking" };
+      const r = await timed(o.timer, "follow", () => autoReframeWaistUp({ videoUrl: url, clip: finished, frame: { width: frame.width, height: frame.height }, signal: o.signal, detector: o.detector, onProgress: (m, p) => o.onProgress?.({ stage: "Following the face", detail: m, progress: p }) }));
+      finished.zoom = r.zoom;
+      finished.reframe = { keyframes: r.keyframes, label: "Face tracking", zoom: r.zoom };
+      capped = r.capped;
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -341,7 +346,7 @@ async function fillReel(source: VideoProject, reel: VideoProject, o: Pick<MakeRe
     await saveProject(reel);
     await updateProjectThumbnail(reel.id, blob, inPoint + Math.min(1, (outPoint - inPoint) / 2));
   });
-  return unfollowed ? Object.assign(reel, { _unfollowed: true }) : reel;
+  return Object.assign(reel, { _unfollowed: unfollowed, _tightLimited: capped });
 }
 
 /** Builds one reel project from a highlight of the source project. A failed or cancelled cut leaves nothing behind. */
@@ -415,6 +420,7 @@ export async function makeReels(o: MakeReelsOptions): Promise<MakeReelsResult> {
   const made: VideoProject[] = [];
   let skipped = 0;
   let unfollowed = 0;
+  let tightLimited = 0;
   let pastEnd = 0;
   const layouts = layoutClips(project.clips);
   const total = layouts[layouts.length - 1].end;
@@ -433,6 +439,7 @@ export async function makeReels(o: MakeReelsOptions): Promise<MakeReelsResult> {
       index++;
       const reel = await makeReel(project, h, index, o, { n: i + 1, of: highlights.length }, detector);
       if ((reel as { _unfollowed?: boolean })._unfollowed) unfollowed++;
+      if ((reel as { _tightLimited?: boolean })._tightLimited) tightLimited++;
       made.push(reel);
     }
   };
@@ -441,7 +448,7 @@ export async function makeReels(o: MakeReelsOptions): Promise<MakeReelsResult> {
   } finally {
     detector.close();
   }
-  return { made, skipped, found: highlights.length, unfollowed, pastEnd };
+  return { made, skipped, found: highlights.length, unfollowed, tightLimited, pastEnd };
 }
 
 /** Keeps helper types close to the module for callers. */

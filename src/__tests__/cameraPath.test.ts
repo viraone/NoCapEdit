@@ -213,6 +213,52 @@ describe("pickSubject (several people reported at one moment)", () => {
   });
 });
 
+describe("subjectPathToPan headY (where the head sits vertically)", () => {
+  // A 16:9 source zoomed 2x into a 1080x1920 frame: plenty of vertical slack.
+  const zoomClip = { width: 1920, height: 1080, zoom: 2 } as Clip;
+  const tallFrame = { width: 1080, height: 1920 };
+  const sample = at(0, 0.5);
+
+  it("headY 0.5 matches the default call exactly", () => {
+    const def = subjectPathToPan([sample], zoomClip, tallFrame)[0].y;
+    const explicit = subjectPathToPan([sample], zoomClip, tallFrame, 0.5)[0].y;
+    expect(explicit).toBe(def);
+  });
+
+  it("headY 0.3 puts the head 20% of the frame height higher (panY smaller by ~0.2)", () => {
+    const y05 = subjectPathToPan([sample], zoomClip, tallFrame, 0.5)[0].y;
+    const y03 = subjectPathToPan([sample], zoomClip, tallFrame, 0.3)[0].y;
+    expect(y03 - y05).toBeCloseTo(-0.2, 6);
+  });
+
+  it("with no vertical slack (zoom 1, 16:9 into 16:9) panY stays 0 for any headY", () => {
+    const sqClip = { width: 1920, height: 1080, zoom: 1 } as Clip;
+    const sqFrame = { width: 1920, height: 1080 };
+    expect(subjectPathToPan([sample], sqClip, sqFrame, 0.3)[0].y).toBeCloseTo(0, 10);
+    expect(subjectPathToPan([sample], sqClip, sqFrame, 0.5)[0].y).toBeCloseTo(0, 10);
+    expect(subjectPathToPan([sample], sqClip, sqFrame, 0.7)[0].y).toBeCloseTo(0, 10);
+  });
+});
+
+describe("cameraPath headY option", () => {
+  const zoomClip = { width: 1920, height: 1080, zoom: 2 } as Clip;
+  const tallFrame = { width: 1080, height: 1920 };
+  const samples = Array.from({ length: 40 }, (_, i) => at(i / 4, 0.5));
+
+  it("headY 0.3 produces keyframes whose y differ from the default", () => {
+    const def = cameraPath(samples, zoomClip, tallFrame);
+    const head = cameraPath(samples, zoomClip, tallFrame, { headY: 0.3 });
+    expect(head.length).toBe(def.length);
+    for (let i = 0; i < head.length; i++) expect(head[i].y).not.toBe(def[i].y);
+  });
+
+  it("headY 0.5 equals the default call", () => {
+    const def = cameraPath(samples, zoomClip, tallFrame);
+    const explicit = cameraPath(samples, zoomClip, tallFrame, { headY: 0.5 });
+    expect(explicit).toEqual(def);
+  });
+});
+
 describe("cameraPath when the performer turns away and walks off to the side (third recorded stand-up clip)", () => {
   // 32 s from the same show, recorded with the detector reporting everyone it sees. From 15 to 23 s he is
   // side-on or facing away; from 24 to 25.25 s the only detection is a head in the audience at the lower left,

@@ -54,15 +54,17 @@ export interface CameraOptions {
   restSpeed?: number;
   /** A leap away that leaps back within this many seconds is the detector seeing someone else, not a cut. */
   excursion?: number;
+  /** Where the head should sit, as a fraction of the frame height from the top. 0.5 (the default) centres it. */
+  headY?: number;
 }
 
-const DEFAULTS: Required<CameraOptions> = { deadZone: 0.16, settle: 1.2, maxSpeed: 0.8, fps: 12, jump: 0.15, jumpWithin: 0.6, rest: 0.03, restSpeed: 0.06, excursion: 8 };
+const DEFAULTS: Required<CameraOptions> = { deadZone: 0.16, settle: 1.2, maxSpeed: 0.8, fps: 12, jump: 0.15, jumpWithin: 0.6, rest: 0.03, restSpeed: 0.06, excursion: 8, headY: 0.5 };
 
 /**
  * Converts subject positions into pan keyframes (source time) that keep the
  * subject centred, clamped so the frame stays fully covered by the source.
  */
-export function subjectPathToPan(samples: SubjectSample[], clip: Clip, frame: Frame): Keyframe[] {
+export function subjectPathToPan(samples: SubjectSample[], clip: Clip, frame: Frame, headY = 0.5): Keyframe[] {
   const p = computePlacement({ width: clip.width, height: clip.height }, { zoom: clip.zoom, pan: { x: 0, y: 0 } }, frame);
   const maxPanX = Math.max(0, (p.dw - frame.width) / 2 / frame.width);
   const maxPanY = Math.max(0, (p.dh - frame.height) / 2 / frame.height);
@@ -70,7 +72,7 @@ export function subjectPathToPan(samples: SubjectSample[], clip: Clip, frame: Fr
     const sx = s.x * clip.width * p.scale;
     const sy = s.y * clip.height * p.scale;
     const dx = frame.width / 2 - sx;
-    const dy = frame.height / 2 - sy;
+    const dy = frame.height * headY - sy;
     const panX = (dx - (frame.width - p.dw) / 2) / frame.width;
     const panY = (dy - (frame.height - p.dh) / 2) / frame.height;
     return { t: s.t, x: clamp(panX, -maxPanX, maxPanX), y: clamp(panY, -maxPanY, maxPanY) };
@@ -282,7 +284,7 @@ export function cameraPath(samples: SubjectSample[], clip: Clip, frame: Frame, o
   const o = { ...DEFAULTS, ...options };
   const out: Keyframe[] = [];
   for (const shot of splitShots(dropExcursions(dropSpikes(pickSubject(samples, o.jump), o.jump), o.jump, o.excursion), o)) {
-    const pans = subjectPathToPan(median3(shot.samples), clip, frame);
+    const pans = subjectPathToPan(median3(shot.samples), clip, frame, o.headY);
     const prev = out[out.length - 1];
     // Hold the previous shot's framing right up to the cut, then start the new shot framed.
     if (prev && prev.t < shot.start - 0.001) out.push({ t: shot.start - 0.001, x: prev.x, y: prev.y });
