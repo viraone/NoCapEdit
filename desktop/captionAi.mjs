@@ -32,6 +32,7 @@ import { validShotAsk, shotMessages, parseShotReply } from "./lib/insightsShot.m
 import { validPackageAsk, packageMessages, parsePackageReply } from "./lib/postPackage.mjs";
 import { studioChat } from "./studioProxy.mjs";
 import { asGeminiReply, keyFromFile, parseDeepseekConfig, toDeepseekRequest } from "./lib/deepseek.mjs";
+import { spareVisionRequest } from "./lib/spareVision.mjs";
 
 const CONFIG_FILE = process.env.NOCAP_GEMINI_CONFIG ?? path.join(os.homedir(), ".config", "nocap-edit", "gemini.json");
 
@@ -204,41 +205,65 @@ async function titleClips(texts) {
 }
 
 /**
- * A hook coach that looks at stills of the video: the Mac Studio only, never any other service.
- * @param {{ facts: string, measures: string, frames: { time: number, jpeg: string }[] }} ask
- * @returns {Promise<{ ok: true, reply: unknown, by: "Mac Studio" } | { ok: false, why: string }>}
+ * Asks the Mac Studio with stills; when it does not answer, asks DeepSeek with the same messages,
+ * pictures included. Shared by the hook coach and the cover picker.
+ * @param {unknown[]} messages
+ * @param {{ temperature: number, maxTokens: number, parse: (content: unknown) => unknown, tag: string }} opts
+ * @returns {Promise<{ ok: true, reply: unknown, by: "Mac Studio" | "DeepSeek" } | { ok: false, why: string }>}
  */
-async function coachHook(ask) {
-  let content;
+async function studioThenSpare(messages, { temperature, maxTokens, parse, tag }) {
+  let why;
   try {
-    content = await studioChat({ messages: coachMessages(ask), temperature: 0.3, max_tokens: 1400 }, 120_000);
+    const content = await studioChat({ messages, temperature, max_tokens: maxTokens }, 120_000);
+    const reply = parse(content);
+    if (reply) return { ok: true, reply, by: "Mac Studio" };
+    why = "The Mac Studio's answer could not be read.";
   } catch (e) {
     const msg = e instanceof Error ? e.message : "";
-    console.error("[coach]", msg);
-    return { ok: false, why: msg.includes("not set up") ? "The Mac Studio is not set up." : "The Mac Studio did not answer." };
+    console.error(`[${tag}]`, msg);
+    why = msg.includes("not set up") ? "The Mac Studio is not set up." : "The Mac Studio did not answer.";
   }
-  const reply = parseHookReply(content);
-  if (!reply) return { ok: false, why: "The Mac Studio's answer could not be read." };
-  return { ok: true, reply, by: "Mac Studio" };
+  const spare = await loadSpare();
+  if (!spare) return { ok: false, why };
+  try {
+    const reply = await askDeepseek(spare, spareVisionRequest(messages, temperature, maxTokens));
+    const parsed = parse(/** @type {any} */ (reply)?.candidates?.[0]?.content?.parts?.[0]?.text);
+    if (parsed) return { ok: true, reply: parsed, by: "DeepSeek" };
+    console.error(`[${tag}]`, "DeepSeek's answer could not be read");
+  } catch (e) {
+    console.error(`[${tag}]`, e instanceof Error ? e.message : e);
+  }
+  return { ok: false, why: `${why} DeepSeek did not help.` };
 }
 
 /**
- * Picks the cover picture from stills of the video: the Mac Studio only, never any other service.
+ * A hook coach that looks at stills of the video: the Mac Studio first, and only when it does not
+ * answer are the same pictures and the video's words sent to DeepSeek's cloud, if it is set up.
+ * @param {{ facts: string, measures: string, frames: { time: number, jpeg: string }[] }} ask
+ * @returns {Promise<{ ok: true, reply: unknown, by: "Mac Studio" | "DeepSeek" } | { ok: false, why: string }>}
+ */
+async function coachHook(ask) {
+  return studioThenSpare(coachMessages(ask), {
+    temperature: 0.3,
+    maxTokens: 1400,
+    parse: (content) => parseHookReply(content),
+    tag: "coach",
+  });
+}
+
+/**
+ * Picks the cover picture from stills of the video: the Mac Studio first, and only when it does
+ * not answer are the same pictures and the video's words sent to DeepSeek's cloud, if it is set up.
  * @param {{ facts: string, frames: { time: number, jpeg: string }[] }} ask
- * @returns {Promise<{ ok: true, reply: unknown, by: "Mac Studio" } | { ok: false, why: string }>}
+ * @returns {Promise<{ ok: true, reply: unknown, by: "Mac Studio" | "DeepSeek" } | { ok: false, why: string }>}
  */
 async function coverPick(ask) {
-  let content;
-  try {
-    content = await studioChat({ messages: coverMessages(ask), temperature: 0.2, max_tokens: 700 }, 120_000);
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : "";
-    console.error("[coverpick]", msg);
-    return { ok: false, why: msg.includes("not set up") ? "The Mac Studio is not set up." : "The Mac Studio did not answer." };
-  }
-  const reply = parseCoverReply(content, ask.frames.length);
-  if (!reply) return { ok: false, why: "The Mac Studio's answer could not be read." };
-  return { ok: true, reply, by: "Mac Studio" };
+  return studioThenSpare(coverMessages(ask), {
+    temperature: 0.2,
+    maxTokens: 700,
+    parse: (content) => parseCoverReply(content, ask.frames.length),
+    tag: "coverpick",
+  });
 }
 
 /**
