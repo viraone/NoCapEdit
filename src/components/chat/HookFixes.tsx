@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Sparkles } from "lucide-react";
 import type { CoachReply } from "@/lib/chat/chatBridge";
 import { useReelChat } from "@/lib/chat/chatStore";
+import { canFixFromChat } from "@/lib/coach/fixDoable";
 
 interface HookFixesProps {
   ai: CoachReply;
@@ -30,16 +31,20 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
               {i + 1}
             </span>
             <span className="flex-1 text-[12px] text-white">{fix}</span>
-            <button
-              data-hook-fix
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => askAbout(`Fix this in my video's opening: ${fix}`)}
-              className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-bg px-2.5 py-1.5 text-[12px] text-white whitespace-nowrap"
-            >
-              <Sparkles size={12} />
-              Fix with AI
-            </button>
+            {canFixFromChat(fix) ? (
+              <button
+                data-hook-fix
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => askAbout(`Fix this in my video's opening: ${fix}`)}
+                className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-bg px-2.5 py-1.5 text-[12px] text-white whitespace-nowrap"
+              >
+                <Sparkles size={12} />
+                Fix with AI
+              </button>
+            ) : (
+              <span className="text-[12px] text-coach-mute whitespace-nowrap">Do this by hand</span>
+            )}
           </div>
         ))
       )}
