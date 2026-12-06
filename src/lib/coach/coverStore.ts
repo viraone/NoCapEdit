@@ -3,7 +3,17 @@ import { useEditor } from "@/store/editorStore";
 import { coachPrint } from "@/lib/coach/banner";
 import { videoLength } from "@/lib/coach/projectInput";
 import { reelFacts } from "@/lib/chat/reelFacts";
-import { coverProject, coverTimes, type CoverSpot } from "@/lib/coach/coverArt";
+import {
+  coverProject,
+  coverTimes,
+  loadCoverFont,
+  loadCoverStyle,
+  saveCoverFont,
+  saveCoverStyle,
+  type CoverFont,
+  type CoverSpot,
+  type CoverStyle,
+} from "@/lib/coach/coverArt";
 import { grabFrames, type Still } from "@/lib/coach/grabFrames";
 import { askCoverPick } from "@/lib/chat/chatBridge";
 
@@ -22,10 +32,14 @@ interface CoverState {
   aiNote: string | null;
   error: string | null;
   spot: CoverSpot;
+  style: CoverStyle;
+  font: CoverFont;
   run(): Promise<void>;
   setPick(i: number): void;
   setTitle(t: string): void;
   setSpot(s: CoverSpot): void;
+  setStyle(s: CoverStyle): void;
+  setFont(f: CoverFont): void;
 }
 
 let runCounter = 0;
@@ -45,6 +59,8 @@ export const useCover = create<CoverState>((set, get) => ({
   aiNote: null,
   error: null,
   spot: "low",
+  style: loadCoverStyle(),
+  font: loadCoverFont(),
 
   async run(): Promise<void> {
     const editor = useEditor.getState();
@@ -139,5 +155,15 @@ export const useCover = create<CoverState>((set, get) => ({
 
   setSpot(s: CoverSpot): void {
     set({ spot: s });
+  },
+
+  setStyle(s: CoverStyle): void {
+    set({ style: s });
+    saveCoverStyle(s);
+  },
+
+  setFont(f: CoverFont): void {
+    set({ font: f });
+    saveCoverFont(f);
   },
 }));

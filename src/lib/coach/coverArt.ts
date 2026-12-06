@@ -1,4 +1,4 @@
-import type { VideoProject } from "@/lib/models/project";
+import type { FontKey, VideoProject } from "@/lib/models/project";
 
 export function coverProject(project: VideoProject): VideoProject {
   return {
@@ -70,21 +70,167 @@ export const COVER_SPOT_Y: Record<CoverSpot, number> = {
   low: 0.68,
 };
 
+export type CoverStyle = "white" | "yellow" | "white-box" | "black-box" | "red-box";
+
+export type CoverFont = "montserrat" | "bebas" | "bangers" | "inter";
+
+export const DEFAULT_COVER_STYLE: CoverStyle = "white";
+export const DEFAULT_COVER_FONT: CoverFont = "montserrat";
+
+export interface CoverStyleDef {
+  label: string;
+  /** Colour of the letters. */
+  fill: string;
+  /** Outline colour; null for the box styles, which have no outline. */
+  stroke: string | null;
+  /** Fill of the rounded box behind each line; null for the plain styles. */
+  box: string | null;
+  /** The soft drop shadow of today's cover look. */
+  shadow: boolean;
+}
+
+/** The styles in the order the buttons show them, the default first. */
+export const COVER_STYLE_KEYS: readonly CoverStyle[] = ["white", "yellow", "white-box", "black-box", "red-box"];
+
+export const COVER_STYLES: Record<CoverStyle, CoverStyleDef> = {
+  white: { label: "White", fill: "white", stroke: "black", box: null, shadow: true },
+  yellow: { label: "Yellow", fill: "#ffe600", stroke: "black", box: null, shadow: true },
+  "white-box": { label: "White box", fill: "#111111", stroke: null, box: "white", shadow: true },
+  "black-box": { label: "Black box", fill: "white", stroke: null, box: "black", shadow: true },
+  "red-box": { label: "Red box", fill: "white", stroke: null, box: "#dc2626", shadow: true },
+};
+
+export interface CoverFontDef {
+  label: string;
+  /** The key src/lib/captions/fonts.ts knows this font by. */
+  key: FontKey;
+  /** A weight the font really ships; Bebas Neue and Bangers only have 400. */
+  weight: number;
+}
+
+/** The fonts in the order the buttons show them, the default first. */
+export const COVER_FONT_KEYS: readonly CoverFont[] = ["montserrat", "bebas", "bangers", "inter"];
+
+export const COVER_FONTS: Record<CoverFont, CoverFontDef> = {
+  montserrat: { label: "Montserrat", key: "montserrat", weight: 900 },
+  bebas: { label: "Bebas", key: "bebas", weight: 400 },
+  bangers: { label: "Bangers", key: "bangers", weight: 400 },
+  inter: { label: "Inter", key: "inter", weight: 900 },
+};
+
+const COVER_STYLE_KEY = "reelflow.cover.style";
+const COVER_FONT_KEY = "reelflow.cover.font";
+
+function isCoverStyle(value: string): value is CoverStyle {
+  return Object.prototype.hasOwnProperty.call(COVER_STYLES, value);
+}
+
+function isCoverFont(value: string): value is CoverFont {
+  return Object.prototype.hasOwnProperty.call(COVER_FONTS, value);
+}
+
+/** A stored style; null, a bad value or a typo gives White. */
+export function parseCoverStyle(value: string | null | undefined): CoverStyle {
+  if (typeof value !== "string" || !isCoverStyle(value)) return DEFAULT_COVER_STYLE;
+  return value;
+}
+
+/** A stored font; null, a bad value or a typo gives Montserrat. */
+export function parseCoverFont(value: string | null | undefined): CoverFont {
+  if (typeof value !== "string" || !isCoverFont(value)) return DEFAULT_COVER_FONT;
+  return value;
+}
+
+/** The remembered style; missing or broken localStorage gives White. */
+export function loadCoverStyle(): CoverStyle {
+  try {
+    return parseCoverStyle(localStorage.getItem(COVER_STYLE_KEY));
+  } catch {
+    return DEFAULT_COVER_STYLE;
+  }
+}
+
+export function saveCoverStyle(style: CoverStyle): void {
+  try {
+    localStorage.setItem(COVER_STYLE_KEY, style);
+  } catch {
+    // No storage (or it is full): the look just is not remembered.
+  }
+}
+
+/** The remembered font; missing or broken localStorage gives Montserrat. */
+export function loadCoverFont(): CoverFont {
+  try {
+    return parseCoverFont(localStorage.getItem(COVER_FONT_KEY));
+  } catch {
+    return DEFAULT_COVER_FONT;
+  }
+}
+
+export function saveCoverFont(font: CoverFont): void {
+  try {
+    localStorage.setItem(COVER_FONT_KEY, font);
+  } catch {
+    // No storage (or it is full): the look just is not remembered.
+  }
+}
+
+/** How much of the font size sits between a line's letters and its box edge. */
+export interface CoverBoxPad {
+  x: number;
+  y: number;
+}
+
+/** Space between two stacked line boxes, as a fraction of the font size. */
+export const COVER_BOX_GAP = 0.14;
+
+/** Padding of the box styles; the plain styles have none. */
+export function coverBoxPad(style: CoverStyle): CoverBoxPad {
+  return COVER_STYLES[style].box === null ? { x: 0, y: 0 } : { x: 0.28, y: 0.14 };
+}
+
+/** Height of the rounded box behind one line, in pixels; 0 for the plain styles. */
+export function coverBoxHeight(fontSize: number, style: CoverStyle): number {
+  const { y } = coverBoxPad(style);
+  return y > 0 ? fontSize * (1 + y * 2) : 0;
+}
+
+/**
+ * Distance between the middles of two stacked lines, in pixels. A box line gets a
+ * box plus a gap, so the boxes of neighbouring lines never sit on each other's letters.
+ */
+export function coverLineHeight(fontSize: number, style: CoverStyle): number {
+  const box = coverBoxHeight(fontSize, style);
+  return box > 0 ? box + fontSize * COVER_BOX_GAP : fontSize;
+}
+
 export function coverLayout(
   title: string,
   measureAt: (line: string, fontSize: number) => number,
   canvasWidth: number,
+  fit: { padX?: number } = {},
 ): { lines: string[]; fontSize: number } {
   const trimmed = title.trim().replace(/\s+/g, " ");
   if (!trimmed) return { lines: [], fontSize: 0 };
 
+  const padX = fit.padX ?? 0;
   const maxFontSize = canvasWidth * 0.19;
   const maxLineWidth = canvasWidth * 0.86;
   const words = trimmed.toUpperCase().split(" ");
 
-  const candidates: string[][] = [words];
+  // Every way the title can sit on one, two or three lines, and never more.
+  const candidates: string[][] = [[words.join(" ")]];
   for (let i = 1; i < words.length; i++) {
     candidates.push([words.slice(0, i).join(" "), words.slice(i).join(" ")]);
+  }
+  for (let i = 1; i < words.length - 1; i++) {
+    for (let j = i + 1; j < words.length; j++) {
+      candidates.push([
+        words.slice(0, i).join(" "),
+        words.slice(i, j).join(" "),
+        words.slice(j).join(" "),
+      ]);
+    }
   }
 
   let best: { lines: string[]; fontSize: number } | null = null;
@@ -92,7 +238,8 @@ export function coverLayout(
   for (const lines of candidates) {
     let widestAtMax = 0;
     for (const line of lines) {
-      widestAtMax = Math.max(widestAtMax, measureAt(line, maxFontSize));
+      // The box's padding grows with the font, so it counts towards the line width.
+      widestAtMax = Math.max(widestAtMax, measureAt(line, maxFontSize) + maxFontSize * padX * 2);
     }
     const fontSize = widestAtMax <= maxLineWidth
       ? maxFontSize
@@ -114,11 +261,34 @@ export function coverLayout(
   return best ?? { lines: [], fontSize: 0 };
 }
 
+function roundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number,
+): void {
+  const r = Math.max(0, Math.min(radius, width / 2, height / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + width, y, x + width, y + height, r);
+  ctx.arcTo(x + width, y + height, x, y + height, r);
+  ctx.arcTo(x, y + height, x, y, r);
+  ctx.arcTo(x, y, x + width, y, r);
+  ctx.closePath();
+}
+
 export async function drawCover(
   jpeg: string,
   title: string,
   spot: CoverSpot = "low",
+  style: CoverStyle = DEFAULT_COVER_STYLE,
+  font: CoverFont = DEFAULT_COVER_FONT,
 ): Promise<Blob> {
+  const styleDef = COVER_STYLES[style] ?? COVER_STYLES[DEFAULT_COVER_STYLE];
+  const fontDef = COVER_FONTS[font] ?? COVER_FONTS[DEFAULT_COVER_FONT];
+
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = async () => {
@@ -138,17 +308,24 @@ export async function drawCover(
         try {
           const { ensureFontsLoaded, fontFamily } = await import("@/lib/captions/fonts");
           await ensureFontsLoaded();
-          fontStack = fontFamily("montserrat");
+          fontStack = fontFamily(fontDef.key);
+          // Load the exact face at its real weight before anything is measured or drawn.
+          try {
+            await document.fonts.load(`${fontDef.weight} 24px ${fontStack}`);
+          } catch {
+            // A face the browser will not load just leaves the fallback in use.
+          }
         } catch {
           fontStack = "sans-serif";
         }
 
+        const pad = coverBoxPad(style);
         const measureAt = (line: string, fontSize: number) => {
-          ctx.font = `900 ${fontSize}px ${fontStack}`;
+          ctx.font = `${fontDef.weight} ${fontSize}px ${fontStack}`;
           return ctx.measureText(line).width;
         };
 
-        const { lines, fontSize } = coverLayout(trimmed, measureAt, canvas.width);
+        const { lines, fontSize } = coverLayout(trimmed, measureAt, canvas.width, { padX: pad.x });
         if (lines.length === 0) {
           canvas.toBlob(
             (blob) => {
@@ -161,35 +338,63 @@ export async function drawCover(
           return;
         }
 
-        const lineHeight = fontSize * 1.0;
+        const lineHeight = coverLineHeight(fontSize, style);
         const blockHeight = lines.length * lineHeight;
         const centerY = canvas.height * COVER_SPOT_Y[spot];
         const startY = centerY - blockHeight / 2 + lineHeight / 2;
 
-        ctx.font = `900 ${fontSize}px ${fontStack}`;
+        ctx.font = `${fontDef.weight} ${fontSize}px ${fontStack}`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.lineJoin = "round";
-        ctx.lineWidth = fontSize * 0.16;
-        ctx.strokeStyle = "black";
-        ctx.fillStyle = "white";
 
-        lines.forEach((line, i) => {
-          const y = startY + i * lineHeight;
-          ctx.shadowColor = "rgba(0,0,0,0.6)";
-          ctx.shadowBlur = fontSize * 0.14;
-          ctx.shadowOffsetY = fontSize * 0.07;
-          ctx.strokeText(line, canvas.width / 2, y);
-        });
+        if (styleDef.box !== null) {
+          const boxHeight = coverBoxHeight(fontSize, style);
+          const radius = fontSize * 0.22;
+          ctx.fillStyle = styleDef.box;
+          if (styleDef.shadow) {
+            ctx.shadowColor = "rgba(0,0,0,0.6)";
+            ctx.shadowBlur = fontSize * 0.14;
+            ctx.shadowOffsetY = fontSize * 0.07;
+          }
 
-        ctx.shadowColor = "transparent";
-        ctx.shadowBlur = 0;
-        ctx.shadowOffsetY = 0;
+          // Every box first, then every word: a shadow can never sit on a letter.
+          lines.forEach((line, i) => {
+            const width = measureAt(line, fontSize) + pad.x * 2 * fontSize;
+            const y = startY + i * lineHeight;
+            roundedRect(ctx, canvas.width / 2 - width / 2, y - boxHeight / 2, width, boxHeight, radius);
+            ctx.fill();
+          });
 
-        lines.forEach((line, i) => {
-          const y = startY + i * lineHeight;
-          ctx.fillText(line, canvas.width / 2, y);
-        });
+          ctx.shadowColor = "transparent";
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetY = 0;
+
+          ctx.fillStyle = styleDef.fill;
+          lines.forEach((line, i) => {
+            ctx.fillText(line, canvas.width / 2, startY + i * lineHeight);
+          });
+        } else {
+          ctx.lineJoin = "round";
+          ctx.lineWidth = fontSize * 0.16;
+          ctx.strokeStyle = styleDef.stroke ?? "black";
+          ctx.fillStyle = styleDef.fill;
+
+          lines.forEach((line, i) => {
+            const y = startY + i * lineHeight;
+            ctx.shadowColor = "rgba(0,0,0,0.6)";
+            ctx.shadowBlur = fontSize * 0.14;
+            ctx.shadowOffsetY = fontSize * 0.07;
+            ctx.strokeText(line, canvas.width / 2, y);
+          });
+
+          ctx.shadowColor = "transparent";
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetY = 0;
+
+          lines.forEach((line, i) => {
+            ctx.fillText(line, canvas.width / 2, startY + i * lineHeight);
+          });
+        }
       }
 
       canvas.toBlob(

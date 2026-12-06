@@ -3,7 +3,15 @@ import { useEffect, useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import { useCover } from "@/lib/coach/coverStore";
 import { coachPrint } from "@/lib/coach/banner";
-import { coverProject, drawCover, type CoverSpot } from "@/lib/coach/coverArt";
+import {
+  COVER_FONTS,
+  COVER_FONT_KEYS,
+  COVER_STYLES,
+  COVER_STYLE_KEYS,
+  coverProject,
+  drawCover,
+  type CoverSpot,
+} from "@/lib/coach/coverArt";
 import { grabFrames } from "@/lib/coach/grabFrames";
 import { saveExportFile } from "@/lib/utils/exportFolder";
 import { aiName } from "@/lib/chat/chatBridge";
@@ -25,6 +33,8 @@ export function CoverPicker() {
   const error = useCover((s) => s.error);
   const print = useCover((s) => s.print);
   const spot = useCover((s) => s.spot);
+  const style = useCover((s) => s.style);
+  const font = useCover((s) => s.font);
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -40,7 +50,7 @@ export function CoverPicker() {
   const showStills = (view === "asking" || view === "done") && stills.length > 0;
   const showDone = view === "done";
 
-  const currentKey = `${pick}|${title}|${spot}|${stills.length}`;
+  const currentKey = `${pick}|${title}|${spot}|${style}|${font}|${stills.length}`;
   const showSaved = savedName !== null && savedKey === currentKey;
   const showError = saveError !== null && savedKey === currentKey;
 
@@ -55,7 +65,7 @@ export function CoverPicker() {
 
     const run = async () => {
       try {
-        const blob = await drawCover(still.jpeg, title, spot);
+        const blob = await drawCover(still.jpeg, title, spot, style, font);
         if (cancelled) return;
         const url = URL.createObjectURL(blob);
         setPreviewUrl(url);
@@ -69,7 +79,7 @@ export function CoverPicker() {
     return () => {
       cancelled = true;
     };
-  }, [stills, pick, title, spot]);
+  }, [stills, pick, title, spot, style, font]);
 
   // Revoke effect
   useEffect(() => {
@@ -96,7 +106,7 @@ export function CoverPicker() {
       const fullStill = fullStills[0];
       if (!fullStill) throw new Error("No frame");
 
-      const blob = await drawCover(fullStill.jpeg, title, spot);
+      const blob = await drawCover(fullStill.jpeg, title, spot, style, font);
       
       let cleanName = project.name || "cover";
       cleanName = cleanName.replace(/[\/\\:*?"<>|]/g, "");
@@ -264,6 +274,44 @@ export function CoverPicker() {
                   }
                 >
                   {s === "top" ? "High" : s === "middle" ? "Middle" : "Low"}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="mr-0.5 text-[11px] text-label-3">Style</span>
+              {COVER_STYLE_KEYS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  data-cover-style={s}
+                  aria-pressed={style === s}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => useCover.getState().setStyle(s)}
+                  className={
+                    "rounded-lg px-2.5 py-1 text-[12px] " +
+                    (style === s ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
+                  }
+                >
+                  {COVER_STYLES[s].label}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="mr-0.5 text-[11px] text-label-3">Font</span>
+              {COVER_FONT_KEYS.map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  data-cover-font={f}
+                  aria-pressed={font === f}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => useCover.getState().setFont(f)}
+                  className={
+                    "rounded-lg px-2.5 py-1 text-[12px] " +
+                    (font === f ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
+                  }
+                >
+                  {COVER_FONTS[f].label}
                 </button>
               ))}
             </div>
