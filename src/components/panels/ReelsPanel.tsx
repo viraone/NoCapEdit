@@ -87,6 +87,7 @@ export function ReelsPanel() {
   const [twoStep, setTwoStep] = useState(false);
   const [captionError, setCaptionError] = useState<string | null>(null);
   const captionAbortRef = useRef<AbortController | null>(null);
+  const [punchIns, setPunchIns] = useState(false);
   const [preview, setPreview] = useState<VideoProject | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Inside a one-clip reel: how much of the source video its clip can still be dragged out to show.
@@ -243,6 +244,7 @@ export function ReelsPanel() {
         settings: usedAi,
         signal: controller.signal,
         timer,
+        punchIns,
         onProgress: (p) => setJob((j) => (j ? { ...p, started: j.started, at: nowMs() } : j)),
       });
       await refreshReels();
@@ -250,7 +252,9 @@ export function ReelsPanel() {
       const dup = result.skipped ? ` ${result.skipped} already existed and ${result.skipped === 1 ? "was" : "were"} skipped.` : "";
       const past = (result.pastEnd ?? 0) > 0 ? ` ${result.pastEnd} moment${result.pastEnd === 1 ? "" : "s"} past the end of the video ${result.pastEnd === 1 ? "was" : "were"} left out.` : "";
       const unfollowed = result.unfollowed > 0 ? ` ${result.unfollowed} ${result.unfollowed === 1 ? "was" : "were"} made without face following: the person detector would not load.` : "";
-      setNote(`${result.made.length} reel${result.made.length === 1 ? "" : "s"} ready.${short}${dup}${past}${unfollowed}`);
+      const punched = result.punchedIn > 0 ? ` ${result.punchedIn} ${result.punchedIn === 1 ? "has" : "have"} punch-ins on the laughs.` : "";
+      const punchFail = result.punchInsFailed > 0 ? ` Punch-ins were skipped on ${result.punchInsFailed}: the laugh finder would not load.` : "";
+      setNote(`${result.made.length} reel${result.made.length === 1 ? "" : "s"} ready.${short}${dup}${past}${unfollowed}${punched}${punchFail}`);
       end("done");
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") {
@@ -358,7 +362,7 @@ export function ReelsPanel() {
     try {
       const source = isReel ? await getProject(listOwner) : useEditor.getState().project!;
       if (!source) throw new Error("The source video is no longer on this device.");
-      await recutReel({ source, reel: r, signal: controller.signal, onProgress: (p) => setJob((j) => (j ? { ...p, started: j.started, at: nowMs() } : j)) });
+      await recutReel({ source, reel: r, signal: controller.signal, punchIns, onProgress: (p) => setJob((j) => (j ? { ...p, started: j.started, at: nowMs() } : j)) });
       await refreshReels();
       if (r.id === project.id) {
         await useEditor.getState().loadProject(r.id);
@@ -807,6 +811,13 @@ export function ReelsPanel() {
               </Select>
             </Field>
           </div>
+          <label className="flex items-start gap-2 text-xs">
+            <input type="checkbox" checked={punchIns} onChange={(e) => setPunchIns(e.target.checked)} disabled={!!job} data-punch-ins />
+            <span>
+              <b>Punch in on punchlines</b>
+              <span className="rf-read-note block">Cuts in closer on the laughs. Reels made this way can&apos;t use More video or Captions again from the source.</span>
+            </span>
+          </label>
           {!hasCues && !captionJob && project.clips.length > 0 && (
             <p className="rf-read-note flex items-start gap-2" data-reels-no-captions>
               <Captions size={14} className="mt-[2px] shrink-0" />

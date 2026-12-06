@@ -23,6 +23,8 @@ import { cutCueToWindow } from "@/lib/captions/clipText";
 import { reelCaptionSettings } from "@/lib/edit/reelSubtitles";
 import { quickCut, type CutMethod } from "@/lib/edit/quickCut";
 import type { RunTimer, ReelTimer, ReelPart } from "@/lib/edit/runTimes";
+import { planPunchIns, tightZoom, splitForPunchIns } from "@/lib/edit/punchIns";
+import { findLaughs } from "@/lib/recap/findLaughs";
 
 function timed<T>(timer: ReelTimer | undefined, name: ReelPart, work: () => Promise<T>): Promise<T> {
   return timer ? timer.part(name, work) : work();
@@ -167,6 +169,7 @@ export interface MakeReelsOptions {
   onProgress?: ReelProgressFn;
   signal?: AbortSignal;
   timer?: RunTimer;
+  punchIns?: boolean;
 }
 
 export interface MakeReelsResult {
@@ -177,6 +180,10 @@ export interface MakeReelsResult {
   unfollowed: number;
   /** Reels whose waist-up framing was capped because the source was too small to reach the target sharply. */
   tightLimited: number;
+  /** Reels that got punch-ins on the laughs. */
+  punchedIn: number;
+  /** Reels where the punch-ins option was on but the laugh step failed. */
+  punchInsFailed: number;
   /** Moments the model named that lie past the end of the video (or have no usable length); no reel is made for them. */
   pastEnd?: number;
 }
@@ -276,7 +283,7 @@ async function trimMediaOnce(blob: Blob, sourceStart: number, seconds: number, o
 }
 
 /** Cuts the reel's stored range out of the source into the reel project: media, framing, captions and thumbnail. */
-async function fillReel(source: VideoProject, reel: VideoProject, o: Pick<MakeReelsOptions, "onProgress" | "signal"> & { detector?: DetectorSession; timer?: ReelTimer }): Promise<VideoProject> {
+async function fillReel(source: VideoProject, reel: VideoProject, o: Pick<MakeReelsOptions, "onProgress" | "signal" | "punchIns"> & { detector?: DetectorSession; timer?: ReelTimer }): Promise<VideoProject> {
   const info = reel.reel!;
   const layouts = layoutClips(source.clips);
   // Reels are cut from a single clip: the one under the range's start.
@@ -338,7 +345,30 @@ async function fillReel(source: VideoProject, reel: VideoProject, o: Pick<MakeRe
     // No face found. A wide picture in a tall frame falls back to fitting the whole picture; any other stays as cut.
     if (landscape) finished.zoom = fitZoom({ width: clip.width, height: clip.height }, { width: frame.width, height: frame.height });
   }
-  reel.clips = [finished];
+
+  let pieces: Clip[] = [finished];
+  let punched = false;
+  let punchFailed = false;
+
+  if (o.punchIns && finished.reframe) {
+    const tight = tightZoom(finished.zoom, { width: finished.width, height: finished.height }, { width: frame.width, height: frame.height });
+    if (tight !== null) {
+      o.onProgress?.({ stage: "Finding the laughs", progress: null });
+      try {
+        const laughs = await findLaughs({ clips: [finished], signal: o.signal });
+        const ranges = planPunchIns(laughs, (finished.outPoint - finished.inPoint) / finished.speed);
+        if (ranges.length) {
+          pieces = splitForPunchIns(finished, ranges, tight, () => uid("clip"));
+          punched = true;
+        }
+      } catch (e) {
+        if (o.signal?.aborted) throw e;
+        punchFailed = true;
+      }
+    }
+  }
+
+  reel.clips = pieces;
   reel.cues = cuesForRange(source.cues, shown.start, shown.end);
   reel.reel = { ...info, ...reelOrigin(layout), end: shown.end, media: covered };
   if (reel.reel) delete reel.reel.unfilled;
@@ -346,7 +376,7 @@ async function fillReel(source: VideoProject, reel: VideoProject, o: Pick<MakeRe
     await saveProject(reel);
     await updateProjectThumbnail(reel.id, blob, inPoint + Math.min(1, (outPoint - inPoint) / 2));
   });
-  return Object.assign(reel, { _unfollowed: unfollowed, _tightLimited: capped });
+  return Object.assign(reel, { _unfollowed: unfollowed, _tightLimited: capped, _punched: punched, _punchFailed: punchFailed });
 }
 
 /** Builds one reel project from a highlight of the source project. A failed or cancelled cut leaves nothing behind. */
@@ -367,7 +397,7 @@ async function makeReel(source: VideoProject, h: Highlight, index: number, o: Ma
   const onProgress: ReelProgressFn = (p) => o.onProgress?.({ ...p, reel: { n: run.n, of: run.of, title } });
   const reelTimer = o.timer?.reel(title);
   try {
-    const result = await fillReel(source, reel, { signal: o.signal, onProgress, detector, timer: reelTimer });
+    const result = await fillReel(source, reel, { signal: o.signal, onProgress, detector, timer: reelTimer, punchIns: o.punchIns });
     reelTimer?.done();
     return result;
   } catch (e) {
@@ -381,6 +411,7 @@ export interface RecutOptions {
   reel: VideoProject;
   onProgress?: ReelProgressFn;
   signal?: AbortSignal;
+  punchIns?: boolean;
 }
 
 /** Cuts an empty reel again from the range it remembers, without asking the model. */
@@ -389,7 +420,7 @@ export async function recutReel(o: RecutOptions): Promise<VideoProject> {
   if (!o.source.clips.length) throw new Error("The source video has no clips to cut from.");
   const reel = structuredClone(o.reel);
   reel.reel = reelOnSource(reel.reel!, o.source.clips);
-  return fillReel(o.source, reel, { signal: o.signal, onProgress: o.onProgress });
+  return fillReel(o.source, reel, { signal: o.signal, onProgress: o.onProgress, punchIns: o.punchIns });
 }
 
 /** Finds the best moments with the chosen model (Ollama by default) and cuts each into its own reel project. */
@@ -421,6 +452,8 @@ export async function makeReels(o: MakeReelsOptions): Promise<MakeReelsResult> {
   let skipped = 0;
   let unfollowed = 0;
   let tightLimited = 0;
+  let punchedIn = 0;
+  let punchInsFailed = 0;
   let pastEnd = 0;
   const layouts = layoutClips(project.clips);
   const total = layouts[layouts.length - 1].end;
@@ -440,6 +473,8 @@ export async function makeReels(o: MakeReelsOptions): Promise<MakeReelsResult> {
       const reel = await makeReel(project, h, index, o, { n: i + 1, of: highlights.length }, detector);
       if ((reel as { _unfollowed?: boolean })._unfollowed) unfollowed++;
       if ((reel as { _tightLimited?: boolean })._tightLimited) tightLimited++;
+      if ((reel as { _punched?: boolean })._punched) punchedIn++;
+      if ((reel as { _punchFailed?: boolean })._punchFailed) punchInsFailed++;
       made.push(reel);
     }
   };
@@ -448,7 +483,7 @@ export async function makeReels(o: MakeReelsOptions): Promise<MakeReelsResult> {
   } finally {
     detector.close();
   }
-  return { made, skipped, found: highlights.length, unfollowed, tightLimited, pastEnd };
+  return { made, skipped, found: highlights.length, unfollowed, tightLimited, punchedIn, punchInsFailed, pastEnd };
 }
 
 /** Keeps helper types close to the module for callers. */
