@@ -15,6 +15,10 @@ import {
 import { grabFrames } from "@/lib/coach/grabFrames";
 import { saveExportFile } from "@/lib/utils/exportFolder";
 import { aiName } from "@/lib/chat/chatBridge";
+import { fontFamily } from "@/lib/captions/fonts";
+
+const TEXT_STYLE_KEYS = COVER_STYLE_KEYS.filter((s) => COVER_STYLES[s].box === null);
+const BOX_STYLE_KEYS = COVER_STYLE_KEYS.filter((s) => COVER_STYLES[s].box !== null);
 
 export function CoverPicker() {
   const project = useEditor((s) => s.project);
@@ -278,42 +282,86 @@ export function CoverPicker() {
               ))}
             </div>
             <div className="flex flex-wrap items-center gap-1">
-              <span className="mr-0.5 text-[11px] text-label-3">Style</span>
-              {COVER_STYLE_KEYS.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  data-cover-style={s}
-                  aria-pressed={style === s}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => useCover.getState().setStyle(s)}
-                  className={
-                    "rounded-lg px-2.5 py-1 text-[12px] " +
-                    (style === s ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
-                  }
-                >
-                  {COVER_STYLES[s].label}
-                </button>
-              ))}
+              <span className="mr-0.5 text-[11px] text-label-3">Text</span>
+              {TEXT_STYLE_KEYS.map((s) => {
+                const def = COVER_STYLES[s];
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    data-cover-style={s}
+                    aria-pressed={style === s}
+                    aria-label={def.label}
+                    title={def.label}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => useCover.getState().setStyle(s)}
+                    className={
+                      "rounded-lg border px-2 py-1 text-[15px] font-extrabold leading-none " +
+                      (style === s
+                        ? "border-sys-blue ring-2 ring-sys-blue ring-offset-1 ring-offset-sys-gray5"
+                        : "border-coach-edge")
+                    }
+                    style={{
+                      backgroundColor: "#52525b",
+                      color: def.fill,
+                      WebkitTextStroke: `3px ${def.stroke ?? "transparent"}`,
+                      paintOrder: "stroke fill",
+                    }}
+                  >
+                    Aa
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="mr-0.5 text-[11px] text-label-3">Box</span>
+              {BOX_STYLE_KEYS.map((s) => {
+                const def = COVER_STYLES[s];
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    data-cover-style={s}
+                    aria-pressed={style === s}
+                    aria-label={def.label}
+                    title={def.label}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => useCover.getState().setStyle(s)}
+                    className={
+                      "rounded-lg border px-2 py-1 text-[13px] font-extrabold leading-none " +
+                      (style === s
+                        ? "border-sys-blue ring-2 ring-sys-blue ring-offset-1 ring-offset-sys-gray5"
+                        : "border-coach-edge")
+                    }
+                    style={{ backgroundColor: def.box ?? "transparent", color: def.fill }}
+                  >
+                    Aa
+                  </button>
+                );
+              })}
             </div>
             <div className="flex flex-wrap items-center gap-1">
               <span className="mr-0.5 text-[11px] text-label-3">Font</span>
-              {COVER_FONT_KEYS.map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  data-cover-font={f}
-                  aria-pressed={font === f}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => useCover.getState().setFont(f)}
-                  className={
-                    "rounded-lg px-2.5 py-1 text-[12px] " +
-                    (font === f ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
-                  }
-                >
-                  {COVER_FONTS[f].label}
-                </button>
-              ))}
+              {COVER_FONT_KEYS.map((f) => {
+                const def = COVER_FONTS[f];
+                return (
+                  <button
+                    key={f}
+                    type="button"
+                    data-cover-font={f}
+                    aria-pressed={font === f}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => useCover.getState().setFont(f)}
+                    className={
+                      "rounded-lg px-2.5 py-1 text-[12px] " +
+                      (font === f ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
+                    }
+                    style={{ fontFamily: fontFamily(def.key), fontWeight: def.weight }}
+                  >
+                    {def.label}
+                  </button>
+                );
+              })}
             </div>
             {titles.length > 0 && (
               <div className="flex flex-wrap gap-1">

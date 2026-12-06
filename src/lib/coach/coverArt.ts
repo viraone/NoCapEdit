@@ -70,9 +70,33 @@ export const COVER_SPOT_Y: Record<CoverSpot, number> = {
   low: 0.68,
 };
 
-export type CoverStyle = "white" | "yellow" | "white-box" | "black-box" | "red-box";
+export type CoverStyle =
+  | "white"
+  | "yellow"
+  | "cyan"
+  | "green"
+  | "orange"
+  | "pink"
+  | "red"
+  | "black"
+  | "white-box"
+  | "black-box"
+  | "red-box"
+  | "yellow-box"
+  | "blue-box"
+  | "green-box"
+  | "pink-box"
+  | "purple-box";
 
-export type CoverFont = "montserrat" | "bebas" | "bangers" | "inter";
+export type CoverFont =
+  | "montserrat"
+  | "bebas"
+  | "bangers"
+  | "inter"
+  | "marker"
+  | "playfair"
+  | "grotesk"
+  | "courier";
 
 export const DEFAULT_COVER_STYLE: CoverStyle = "white";
 export const DEFAULT_COVER_FONT: CoverFont = "montserrat";
@@ -89,15 +113,43 @@ export interface CoverStyleDef {
   shadow: boolean;
 }
 
-/** The styles in the order the buttons show them, the default first. */
-export const COVER_STYLE_KEYS: readonly CoverStyle[] = ["white", "yellow", "white-box", "black-box", "red-box"];
+/** The styles in the order the buttons show them: the eight text styles, then the eight box styles. */
+export const COVER_STYLE_KEYS: readonly CoverStyle[] = [
+  "white",
+  "yellow",
+  "cyan",
+  "green",
+  "orange",
+  "pink",
+  "red",
+  "black",
+  "white-box",
+  "black-box",
+  "red-box",
+  "yellow-box",
+  "blue-box",
+  "green-box",
+  "pink-box",
+  "purple-box",
+];
 
 export const COVER_STYLES: Record<CoverStyle, CoverStyleDef> = {
   white: { label: "White", fill: "white", stroke: "black", box: null, shadow: true },
   yellow: { label: "Yellow", fill: "#ffe600", stroke: "black", box: null, shadow: true },
+  cyan: { label: "Cyan", fill: "#22d3ee", stroke: "black", box: null, shadow: true },
+  green: { label: "Green", fill: "#4ade80", stroke: "black", box: null, shadow: true },
+  orange: { label: "Orange", fill: "#fb923c", stroke: "black", box: null, shadow: true },
+  pink: { label: "Pink", fill: "#f472b6", stroke: "black", box: null, shadow: true },
+  red: { label: "Red", fill: "#ef4444", stroke: "white", box: null, shadow: true },
+  black: { label: "Black", fill: "#111111", stroke: "white", box: null, shadow: true },
   "white-box": { label: "White box", fill: "#111111", stroke: null, box: "white", shadow: true },
   "black-box": { label: "Black box", fill: "white", stroke: null, box: "black", shadow: true },
   "red-box": { label: "Red box", fill: "white", stroke: null, box: "#dc2626", shadow: true },
+  "yellow-box": { label: "Yellow box", fill: "#111111", stroke: null, box: "#ffe600", shadow: true },
+  "blue-box": { label: "Blue box", fill: "white", stroke: null, box: "#2563eb", shadow: true },
+  "green-box": { label: "Green box", fill: "white", stroke: null, box: "#16a34a", shadow: true },
+  "pink-box": { label: "Pink box", fill: "white", stroke: null, box: "#db2777", shadow: true },
+  "purple-box": { label: "Purple box", fill: "white", stroke: null, box: "#7c3aed", shadow: true },
 };
 
 export interface CoverFontDef {
@@ -109,13 +161,26 @@ export interface CoverFontDef {
 }
 
 /** The fonts in the order the buttons show them, the default first. */
-export const COVER_FONT_KEYS: readonly CoverFont[] = ["montserrat", "bebas", "bangers", "inter"];
+export const COVER_FONT_KEYS: readonly CoverFont[] = [
+  "montserrat",
+  "bebas",
+  "bangers",
+  "inter",
+  "marker",
+  "playfair",
+  "grotesk",
+  "courier",
+];
 
 export const COVER_FONTS: Record<CoverFont, CoverFontDef> = {
   montserrat: { label: "Montserrat", key: "montserrat", weight: 900 },
   bebas: { label: "Bebas", key: "bebas", weight: 400 },
   bangers: { label: "Bangers", key: "bangers", weight: 400 },
   inter: { label: "Inter", key: "inter", weight: 900 },
+  marker: { label: "Marker", key: "marker", weight: 400 },
+  playfair: { label: "Playfair", key: "playfair", weight: 900 },
+  grotesk: { label: "Grotesk", key: "grotesk", weight: 700 },
+  courier: { label: "Courier", key: "courier", weight: 700 },
 };
 
 const COVER_STYLE_KEY = "reelflow.cover.style";

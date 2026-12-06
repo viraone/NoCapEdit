@@ -149,7 +149,7 @@ describe("coverProject", () => {
 
 describe("COVER_STYLES", () => {
   it("lists every style once, with the default White first", () => {
-    expect(COVER_STYLE_KEYS).toHaveLength(5);
+    expect(COVER_STYLE_KEYS).toHaveLength(16);
     expect(COVER_STYLE_KEYS[0]).toBe("white");
     expect(DEFAULT_COVER_STYLE).toBe("white");
     expect([...COVER_STYLE_KEYS].sort()).toEqual(Object.keys(COVER_STYLES).sort());
@@ -165,12 +165,54 @@ describe("COVER_STYLES", () => {
     });
   });
 
-  it("gives Yellow a bright fill with the same outline and shadow", () => {
-    const yellow = COVER_STYLES.yellow;
-    expect(yellow.fill).toBe("#ffe600");
-    expect(yellow.stroke).toBe(COVER_STYLES.white.stroke);
-    expect(yellow.shadow).toBe(COVER_STYLES.white.shadow);
-    expect(yellow.box).toBeNull();
+  it("keeps the old Yellow exactly", () => {
+    expect(COVER_STYLES.yellow).toEqual({
+      label: "Yellow",
+      fill: "#ffe600",
+      stroke: "black",
+      box: null,
+      shadow: true,
+    });
+  });
+
+  it("orders the eight text styles, then the eight box styles", () => {
+    expect(COVER_STYLE_KEYS).toEqual([
+      "white",
+      "yellow",
+      "cyan",
+      "green",
+      "orange",
+      "pink",
+      "red",
+      "black",
+      "white-box",
+      "black-box",
+      "red-box",
+      "yellow-box",
+      "blue-box",
+      "green-box",
+      "pink-box",
+      "purple-box",
+    ]);
+    expect(COVER_STYLE_KEYS.slice(0, 8).every((s) => COVER_STYLES[s].box === null)).toBe(true);
+    expect(COVER_STYLE_KEYS.slice(8).every((s) => COVER_STYLES[s].box !== null)).toBe(true);
+  });
+
+  it("gives each new text style its exact colours", () => {
+    expect(COVER_STYLES.cyan).toMatchObject({ fill: "#22d3ee", stroke: "black", box: null });
+    expect(COVER_STYLES.green).toMatchObject({ fill: "#4ade80", stroke: "black", box: null });
+    expect(COVER_STYLES.orange).toMatchObject({ fill: "#fb923c", stroke: "black", box: null });
+    expect(COVER_STYLES.pink).toMatchObject({ fill: "#f472b6", stroke: "black", box: null });
+    expect(COVER_STYLES.red).toMatchObject({ fill: "#ef4444", stroke: "white", box: null });
+    expect(COVER_STYLES.black).toMatchObject({ fill: "#111111", stroke: "white", box: null });
+  });
+
+  it("gives each new box style its exact colours", () => {
+    expect(COVER_STYLES["yellow-box"]).toMatchObject({ fill: "#111111", box: "#ffe600", stroke: null });
+    expect(COVER_STYLES["blue-box"]).toMatchObject({ fill: "white", box: "#2563eb", stroke: null });
+    expect(COVER_STYLES["green-box"]).toMatchObject({ fill: "white", box: "#16a34a", stroke: null });
+    expect(COVER_STYLES["pink-box"]).toMatchObject({ fill: "white", box: "#db2777", stroke: null });
+    expect(COVER_STYLES["purple-box"]).toMatchObject({ fill: "white", box: "#7c3aed", stroke: null });
   });
 
   it("draws each box style without an outline", () => {
@@ -179,27 +221,84 @@ describe("COVER_STYLES", () => {
     expect(COVER_STYLES["red-box"]).toMatchObject({ fill: "white", stroke: null, box: "#dc2626" });
   });
 
+  it("keeps the soft shadow on every style", () => {
+    for (const key of COVER_STYLE_KEYS) expect(COVER_STYLES[key].shadow).toBe(true);
+  });
+
+  it("gives every style a different look", () => {
+    const looks = COVER_STYLE_KEYS.map((s) => {
+      const def = COVER_STYLES[s];
+      return `${def.fill}|${def.stroke}|${def.box}`;
+    });
+    expect(new Set(looks).size).toBe(COVER_STYLE_KEYS.length);
+  });
+
+  it("never lets a box style draw its letters in the box colour", () => {
+    for (const key of COVER_STYLE_KEYS) {
+      const def = COVER_STYLES[key];
+      if (def.box === null) continue;
+      expect(def.fill).not.toBe(def.box);
+    }
+  });
+
+  it("never lets a text style draw its outline in the fill colour", () => {
+    for (const key of COVER_STYLE_KEYS) {
+      const def = COVER_STYLES[key];
+      if (def.box !== null) continue;
+      expect(def.fill).not.toBe(def.stroke);
+    }
+  });
+
   it("labels every style for its button", () => {
     expect(COVER_STYLE_KEYS.map((s) => COVER_STYLES[s].label)).toEqual([
       "White",
       "Yellow",
+      "Cyan",
+      "Green",
+      "Orange",
+      "Pink",
+      "Red",
+      "Black",
       "White box",
       "Black box",
       "Red box",
+      "Yellow box",
+      "Blue box",
+      "Green box",
+      "Pink box",
+      "Purple box",
     ]);
   });
 });
 
 describe("COVER_FONTS", () => {
-  it("lists Montserrat first as the default", () => {
+  it("lists Montserrat first as the default, then the other seven", () => {
     expect(DEFAULT_COVER_FONT).toBe("montserrat");
-    expect(COVER_FONT_KEYS).toEqual(["montserrat", "bebas", "bangers", "inter"]);
+    expect(COVER_FONT_KEYS).toEqual([
+      "montserrat",
+      "bebas",
+      "bangers",
+      "inter",
+      "marker",
+      "playfair",
+      "grotesk",
+      "courier",
+    ]);
     expect(COVER_FONT_KEYS.map((f) => COVER_FONTS[f].label)).toEqual([
       "Montserrat",
       "Bebas",
       "Bangers",
       "Inter",
+      "Marker",
+      "Playfair",
+      "Grotesk",
+      "Courier",
     ]);
+  });
+
+  it("lists each font once", () => {
+    expect(COVER_FONT_KEYS).toHaveLength(8);
+    expect([...COVER_FONT_KEYS].sort()).toEqual(Object.keys(COVER_FONTS).sort());
   });
 
   it("uses a weight each bundled font really has", () => {
@@ -207,11 +306,20 @@ describe("COVER_FONTS", () => {
     expect(COVER_FONTS.inter).toMatchObject({ key: "inter", weight: 900 });
     expect(COVER_FONTS.bebas).toMatchObject({ key: "bebas", weight: 400 });
     expect(COVER_FONTS.bangers).toMatchObject({ key: "bangers", weight: 400 });
+    expect(COVER_FONTS.marker).toMatchObject({ key: "marker", weight: 400 });
+    expect(COVER_FONTS.playfair).toMatchObject({ key: "playfair", weight: 900 });
+    expect(COVER_FONTS.grotesk).toMatchObject({ key: "grotesk", weight: 700 });
+    expect(COVER_FONTS.courier).toMatchObject({ key: "courier", weight: 700 });
   });
 });
 
 describe("parseCoverStyle and parseCoverFont", () => {
-  it("keeps good stored values", () => {
+  it("keeps every good stored value", () => {
+    for (const style of COVER_STYLE_KEYS) expect(parseCoverStyle(style)).toBe(style);
+    for (const font of COVER_FONT_KEYS) expect(parseCoverFont(font)).toBe(font);
+  });
+
+  it("still loads choices saved before the new options", () => {
     expect(parseCoverStyle("yellow")).toBe("yellow");
     expect(parseCoverStyle("red-box")).toBe("red-box");
     expect(parseCoverFont("bebas")).toBe("bebas");
@@ -219,7 +327,7 @@ describe("parseCoverStyle and parseCoverFont", () => {
   });
 
   it("falls back to the defaults for missing, empty and bad values", () => {
-    for (const bad of [null, undefined, "", "White", "orange", "toString", "__proto__"]) {
+    for (const bad of [null, undefined, "", "White", "teal", "toString", "__proto__"]) {
       expect(parseCoverStyle(bad)).toBe("white");
       expect(parseCoverFont(bad)).toBe("montserrat");
     }
@@ -247,6 +355,24 @@ describe("cover style storage", () => {
     saveCoverStyle("black-box");
     saveCoverFont("bebas");
     expect(loadCoverStyle()).toBe("black-box");
+    expect(loadCoverFont()).toBe("bebas");
+  });
+
+  it("remembers every new style and font", () => {
+    for (const style of COVER_STYLE_KEYS) {
+      saveCoverStyle(style);
+      expect(loadCoverStyle()).toBe(style);
+    }
+    for (const font of COVER_FONT_KEYS) {
+      saveCoverFont(font);
+      expect(loadCoverFont()).toBe(font);
+    }
+  });
+
+  it("still loads a style and font saved before the new options", () => {
+    store.set("reelflow.cover.style", "yellow");
+    store.set("reelflow.cover.font", "bebas");
+    expect(loadCoverStyle()).toBe("yellow");
     expect(loadCoverFont()).toBe("bebas");
   });
 
