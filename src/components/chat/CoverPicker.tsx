@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import { useCover } from "@/lib/coach/coverStore";
 import { coachPrint } from "@/lib/coach/banner";
@@ -11,8 +11,10 @@ import {
   coverProject,
   coverOnlyFontFamily,
   drawCover,
+  effectiveCoverPos,
   type CoverSpot,
 } from "@/lib/coach/coverArt";
+import { dragFraction, movedCoverPos, nudgedCoverPos } from "@/lib/coach/coverDrag";
 import "@/lib/coach/coverFonts"; // registers next/font family names for the cover buttons and canvas
 import { grabFrames } from "@/lib/coach/grabFrames";
 import { saveExportFile } from "@/lib/utils/exportFolder";
@@ -41,6 +43,7 @@ export function CoverPicker() {
   const spot = useCover((s) => s.spot);
   const style = useCover((s) => s.style);
   const font = useCover((s) => s.font);
+  const pos = useCover((s) => s.pos);
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -48,6 +51,17 @@ export function CoverPicker() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedKey, setSavedKey] = useState<string | null>(null);
   const [downloaded, setDownloaded] = useState(false);
+  const [dragging, setDragging] = useState(false);
+
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const dragRef = useRef<{
+    startX: number;
+    startY: number;
+    start: { x: number; y: number };
+    lastMove: number;
+    lastDx: number;
+    lastDy: number;
+  } | null>(null);
 
   const openProjectId = project?.id ?? null;
   const view = (projectId !== null && openProjectId !== projectId) ? "idle" : status;
@@ -56,7 +70,7 @@ export function CoverPicker() {
   const showStills = (view === "asking" || view === "done") && stills.length > 0;
   const showDone = view === "done";
 
-  const currentKey = `${pick}|${title}|${spot}|${style}|${font}|${stills.length}`;
+  const currentKey = `${pick}|${title}|${spot}|${style}|${font}|${pos ? pos.x + "," + pos.y : ""}|${stills.length}`;
   const showSaved = savedName !== null && savedKey === currentKey;
   const showError = saveError !== null && savedKey === currentKey;
 
@@ -71,7 +85,7 @@ export function CoverPicker() {
 
     const run = async () => {
       try {
-        const blob = await drawCover(still.jpeg, title, spot, style, font);
+        const blob = await drawCover(still.jpeg, title, spot, style, font, pos);
         if (cancelled) return;
         const url = URL.createObjectURL(blob);
         setPreviewUrl(url);
@@ -85,7 +99,7 @@ export function CoverPicker() {
     return () => {
       cancelled = true;
     };
-  }, [stills, pick, title, spot, style, font]);
+  }, [stills, pick, title, spot, style, font, pos]);
 
   // Revoke effect
   useEffect(() => {
@@ -112,7 +126,7 @@ export function CoverPicker() {
       const fullStill = fullStills[0];
       if (!fullStill) throw new Error("No frame");
 
-      const blob = await drawCover(fullStill.jpeg, title, spot, style, font);
+      const blob = await drawCover(fullStill.jpeg, title, spot, style, font, pos);
       
       let cleanName = project.name || "cover";
       cleanName = cleanName.replace(/[\/\\:*?"<>|]/g, "");
@@ -140,6 +154,68 @@ export function CoverPicker() {
     const m = Math.floor(t / 60);
     const s = Math.floor(t % 60);
     return `${m}:${s.toString().padStart(2, "0")}`;
+  };
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const img = imgRef.current;
+    if (!img) return;
+    const start = effectiveCoverPos(spot, pos);
+    dragRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      start,
+      lastMove: 0,
+      lastDx: 0,
+      lastDy: 0,
+    };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDragging(true);
+  };
+
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (!d) return;
+    const img = imgRef.current;
+    if (!img) return;
+    const rect = img.getBoundingClientRect();
+    const dx = dragFraction(e.clientX - d.startX, rect.width);
+    const dy = dragFraction(e.clientY - d.startY, rect.height);
+    d.lastDx = dx;
+    d.lastDy = dy;
+    const now = Date.now();
+    if (now - d.lastMove < 50) return;
+    d.lastMove = now;
+    useCover.getState().setPos(movedCoverPos(d.start, dx, dy));
+  };
+
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (!d) return;
+    e.currentTarget.releasePointerCapture(e.pointerId);
+    const img = imgRef.current;
+    if (img) {
+      const rect = img.getBoundingClientRect();
+      const dx = dragFraction(e.clientX - d.startX, rect.width);
+      const dy = dragFraction(e.clientY - d.startY, rect.height);
+      if (dx !== 0 || dy !== 0) {
+        useCover.getState().setPos(movedCoverPos(d.start, dx, dy));
+      }
+    }
+    dragRef.current = null;
+    setDragging(false);
+  };
+
+  const onPointerCancel = () => {
+    dragRef.current = null;
+    setDragging(false);
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const next = nudgedCoverPos(effectiveCoverPos(spot, pos), e.key, e.shiftKey);
+    if (next !== null) {
+      e.preventDefault();
+      useCover.getState().setPos(next);
+    }
   };
 
   return (
@@ -266,23 +342,38 @@ export function CoverPicker() {
             />
             <p className="text-[11px] text-label-3">1 to 3 words read best.</p>
             <div className="flex flex-wrap gap-1">
-              {(["top", "middle", "low"] as CoverSpot[]).map((s) => (
+              {(["top", "middle", "low"] as CoverSpot[]).map((s) => {
+                const pressed = pos === null && spot === s;
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    data-cover-spot={s}
+                    aria-pressed={pressed}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => useCover.getState().setSpot(s)}
+                    className={
+                      "rounded-lg px-2.5 py-1 text-[12px] " +
+                      (pressed ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
+                    }
+                  >
+                    {s === "top" ? "High" : s === "middle" ? "Middle" : "Low"}
+                  </button>
+                );
+              })}
+              {pos !== null && pos.x !== 0.5 && (
                 <button
-                  key={s}
                   type="button"
-                  data-cover-spot={s}
-                  aria-pressed={spot === s}
+                  data-cover-centre
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => useCover.getState().setSpot(s)}
-                  className={
-                    "rounded-lg px-2.5 py-1 text-[12px] " +
-                    (spot === s ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
-                  }
+                  onClick={() => useCover.getState().setPos({ x: 0.5, y: effectiveCoverPos(spot, pos).y })}
+                  className="rounded-lg px-2.5 py-1 text-[12px] bg-coach-raise text-white border border-coach-edge"
                 >
-                  {s === "top" ? "High" : s === "middle" ? "Middle" : "Low"}
+                  Centre sideways
                 </button>
-              ))}
+              )}
             </div>
+            <p className="text-[11px] text-label-3">Drag the picture to move the words.</p>
             <div className="flex flex-wrap items-center gap-1">
               <span className="mr-0.5 text-[11px] text-label-3">Text</span>
               {TEXT_STYLE_KEYS.map((s) => {
@@ -386,14 +477,34 @@ export function CoverPicker() {
 
           {previewUrl && (
             <div className="flex justify-center">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                data-cover-preview
-                src={previewUrl}
-                alt=""
-                className="rounded object-cover"
-                style={{ width: 160 }}
-              />
+              <div
+                data-cover-drag
+                tabIndex={0}
+                role="group"
+                aria-label="Cover picture. Drag to move the words, or use the arrow keys."
+                onPointerDown={onPointerDown}
+                onPointerMove={onPointerMove}
+                onPointerUp={onPointerUp}
+                onPointerCancel={onPointerCancel}
+                onKeyDown={onKeyDown}
+                className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-sys-blue"
+                style={{
+                  cursor: dragging ? "grabbing" : "grab",
+                  touchAction: "none",
+                  userSelect: "none",
+                }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  ref={imgRef}
+                  data-cover-preview
+                  src={previewUrl}
+                  alt=""
+                  draggable={false}
+                  className="rounded object-cover"
+                  style={{ width: 220 }}
+                />
+              </div>
             </div>
           )}
 

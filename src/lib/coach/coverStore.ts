@@ -11,6 +11,7 @@ import {
   saveCoverFont,
   saveCoverStyle,
   type CoverFont,
+  type CoverPos,
   type CoverSpot,
   type CoverStyle,
 } from "@/lib/coach/coverArt";
@@ -34,12 +35,14 @@ interface CoverState {
   spot: CoverSpot;
   style: CoverStyle;
   font: CoverFont;
+  pos: CoverPos | null;
   run(): Promise<void>;
   setPick(i: number): void;
   setTitle(t: string): void;
   setSpot(s: CoverSpot): void;
   setStyle(s: CoverStyle): void;
   setFont(f: CoverFont): void;
+  setPos(p: CoverPos | null): void;
 }
 
 let runCounter = 0;
@@ -61,6 +64,7 @@ export const useCover = create<CoverState>((set, get) => ({
   spot: "low",
   style: loadCoverStyle(),
   font: loadCoverFont(),
+  pos: null,
 
   async run(): Promise<void> {
     const editor = useEditor.getState();
@@ -88,6 +92,7 @@ export const useCover = create<CoverState>((set, get) => ({
       aiNote: null,
       error: null,
       spot: "low",
+      pos: null,
     });
 
     const checkAlive = (): boolean => {
@@ -154,7 +159,7 @@ export const useCover = create<CoverState>((set, get) => ({
   },
 
   setSpot(s: CoverSpot): void {
-    set({ spot: s });
+    set({ spot: s, pos: null });
   },
 
   setStyle(s: CoverStyle): void {
@@ -165,5 +170,9 @@ export const useCover = create<CoverState>((set, get) => ({
   setFont(f: CoverFont): void {
     set({ font: f });
     saveCoverFont(f);
+  },
+
+  setPos(p: CoverPos | null): void {
+    set({ pos: p });
   },
 }));

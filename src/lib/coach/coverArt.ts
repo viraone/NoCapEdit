@@ -62,6 +62,8 @@ export function wrapTitle(
 
 export const COVER_TITLE_Y = 0.68;
 
+export interface CoverPos { x: number; y: number }
+
 export type CoverSpot = "top" | "middle" | "low";
 
 export const COVER_SPOT_Y: Record<CoverSpot, number> = {
@@ -69,6 +71,45 @@ export const COVER_SPOT_Y: Record<CoverSpot, number> = {
   middle: 0.5,
   low: 0.68,
 };
+
+export function effectiveCoverPos(spot: CoverSpot, pos: CoverPos | null): CoverPos {
+  return pos ?? { x: 0.5, y: COVER_SPOT_Y[spot] };
+}
+
+export function clampCoverPos(
+  pos: CoverPos,
+  block: { width: number; height: number },
+  canvas: { width: number; height: number },
+): CoverPos {
+  const margin = canvas.width * 0.02;
+
+  const minX = margin + block.width / 2;
+  const maxX = canvas.width - margin - block.width / 2;
+  let cx: number;
+  if (minX > maxX) {
+    cx = canvas.width / 2;
+  } else {
+    cx = Math.max(minX, Math.min(maxX, pos.x * canvas.width));
+  }
+
+  const minY = margin + block.height / 2;
+  const maxY = canvas.height - margin - block.height / 2;
+  let cy: number;
+  if (minY > maxY) {
+    cy = canvas.height / 2;
+  } else {
+    cy = Math.max(minY, Math.min(maxY, pos.y * canvas.height));
+  }
+
+  return { x: cx / canvas.width, y: cy / canvas.height };
+}
+
+export function snapCoverPos(pos: CoverPos): CoverPos {
+  let x = Math.max(0, Math.min(1, pos.x));
+  const y = Math.max(0, Math.min(1, pos.y));
+  if (Math.abs(x - 0.5) < 0.02) x = 0.5;
+  return { x, y };
+}
 
 export type CoverStyle =
   | "white"
@@ -396,6 +437,7 @@ export async function drawCover(
   spot: CoverSpot = "low",
   style: CoverStyle = DEFAULT_COVER_STYLE,
   font: CoverFont = DEFAULT_COVER_FONT,
+  pos: CoverPos | null = null,
 ): Promise<Blob> {
   const styleDef = COVER_STYLES[style] ?? COVER_STYLES[DEFAULT_COVER_STYLE];
   const fontDef = COVER_FONTS[font] ?? COVER_FONTS[DEFAULT_COVER_FONT];
@@ -457,7 +499,20 @@ export async function drawCover(
 
         const lineHeight = coverLineHeight(fontSize, style);
         const blockHeight = lines.length * lineHeight;
-        const centerY = canvas.height * COVER_SPOT_Y[spot];
+
+        let centerX = canvas.width / 2;
+        let centerY = canvas.height * COVER_SPOT_Y[spot];
+
+        if (pos !== null) {
+          let widest = 0;
+          for (const line of lines) {
+            widest = Math.max(widest, measureAt(line, fontSize) + pad.x * 2 * fontSize);
+          }
+          const clamped = clampCoverPos(pos, { width: widest, height: blockHeight }, { width: canvas.width, height: canvas.height });
+          centerX = clamped.x * canvas.width;
+          centerY = clamped.y * canvas.height;
+        }
+
         const startY = centerY - blockHeight / 2 + lineHeight / 2;
 
         ctx.font = `${fontDef.weight} ${fontSize}px ${fontStack}`;
@@ -478,7 +533,7 @@ export async function drawCover(
           lines.forEach((line, i) => {
             const width = measureAt(line, fontSize) + pad.x * 2 * fontSize;
             const y = startY + i * lineHeight;
-            roundedRect(ctx, canvas.width / 2 - width / 2, y - boxHeight / 2, width, boxHeight, radius);
+            roundedRect(ctx, centerX - width / 2, y - boxHeight / 2, width, boxHeight, radius);
             ctx.fill();
           });
 
@@ -488,7 +543,7 @@ export async function drawCover(
 
           ctx.fillStyle = styleDef.fill;
           lines.forEach((line, i) => {
-            ctx.fillText(line, canvas.width / 2, startY + i * lineHeight);
+            ctx.fillText(line, centerX, startY + i * lineHeight);
           });
         } else {
           ctx.lineJoin = "round";
@@ -501,7 +556,7 @@ export async function drawCover(
             ctx.shadowColor = "rgba(0,0,0,0.6)";
             ctx.shadowBlur = fontSize * 0.14;
             ctx.shadowOffsetY = fontSize * 0.07;
-            ctx.strokeText(line, canvas.width / 2, y);
+            ctx.strokeText(line, centerX, y);
           });
 
           ctx.shadowColor = "transparent";
@@ -509,7 +564,7 @@ export async function drawCover(
           ctx.shadowOffsetY = 0;
 
           lines.forEach((line, i) => {
-            ctx.fillText(line, canvas.width / 2, startY + i * lineHeight);
+            ctx.fillText(line, centerX, startY + i * lineHeight);
           });
         }
       }

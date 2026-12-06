@@ -8,20 +8,24 @@ import {
   COVER_STYLE_KEYS,
   DEFAULT_COVER_FONT,
   DEFAULT_COVER_STYLE,
+  clampCoverPos,
   coverBoxHeight,
   coverBoxPad,
   coverLayout,
   coverLineHeight,
   coverProject,
   coverTimes,
+  effectiveCoverPos,
   loadCoverFont,
   loadCoverStyle,
   parseCoverFont,
   parseCoverStyle,
   saveCoverFont,
   saveCoverStyle,
+  snapCoverPos,
   wrapTitle,
 } from "@/lib/coach/coverArt";
+import { useCover } from "@/lib/coach/coverStore";
 
 describe("coverTimes", () => {
   it("returns empty array for invalid input", () => {
@@ -482,5 +486,80 @@ describe("box layout", () => {
     expect(coverLayout("hi", measureAt, canvasWidth, { padX })).toEqual(
       coverLayout("hi", measureAt, canvasWidth),
     );
+  });
+});
+
+describe("effectiveCoverPos", () => {
+  it("returns the preset when pos is null", () => {
+    expect(effectiveCoverPos("top", null)).toEqual({ x: 0.5, y: 0.25 });
+    expect(effectiveCoverPos("middle", null)).toEqual({ x: 0.5, y: 0.5 });
+    expect(effectiveCoverPos("low", null)).toEqual({ x: 0.5, y: 0.68 });
+  });
+
+  it("returns pos when given", () => {
+    expect(effectiveCoverPos("top", { x: 0.3, y: 0.7 })).toEqual({ x: 0.3, y: 0.7 });
+  });
+});
+
+describe("clampCoverPos", () => {
+  const canvas = { width: 1000, height: 2000 };
+  const block = { width: 400, height: 300 };
+
+  it("clamps a pos near the top-left corner", () => {
+    expect(clampCoverPos({ x: 0.05, y: 0.01 }, block, canvas)).toEqual({ x: 0.22, y: 0.085 });
+  });
+
+  it("clamps a pos near the bottom-right corner", () => {
+    expect(clampCoverPos({ x: 0.99, y: 0.99 }, block, canvas)).toEqual({ x: 0.78, y: 0.915 });
+  });
+
+  it("leaves a pos already inside unchanged", () => {
+    expect(clampCoverPos({ x: 0.5, y: 0.5 }, block, canvas)).toEqual({ x: 0.5, y: 0.5 });
+  });
+
+  it("centres on x when the block is wider than the room", () => {
+    const wideBlock = { width: 1200, height: 300 };
+    expect(clampCoverPos({ x: 0.1, y: 0.5 }, wideBlock, canvas)).toEqual({ x: 0.5, y: 0.5 });
+  });
+});
+
+describe("snapCoverPos", () => {
+  it("snaps x to 0.5 when within 0.02", () => {
+    expect(snapCoverPos({ x: 0.51, y: 0.3 })).toEqual({ x: 0.5, y: 0.3 });
+  });
+
+  it("clamps y to 1 when out of range", () => {
+    expect(snapCoverPos({ x: 0.53, y: 1.4 })).toEqual({ x: 0.53, y: 1 });
+  });
+
+  it("clamps x to 0 when negative", () => {
+    expect(snapCoverPos({ x: -0.1, y: 0.5 })).toEqual({ x: 0, y: 0.5 });
+  });
+});
+
+describe("coverStore pos", () => {
+  beforeEach(() => {
+    useCover.setState({ pos: null, spot: "low", style: "white", font: "montserrat" });
+  });
+
+  it("setPos then setSpot('top') leaves pos null", () => {
+    useCover.getState().setPos({ x: 0.3, y: 0.7 });
+    expect(useCover.getState().pos).toEqual({ x: 0.3, y: 0.7 });
+    useCover.getState().setSpot("top");
+    expect(useCover.getState().pos).toBeNull();
+    expect(useCover.getState().spot).toBe("top");
+  });
+
+  it("setPos stores the object", () => {
+    useCover.getState().setPos({ x: 0.4, y: 0.6 });
+    expect(useCover.getState().pos).toEqual({ x: 0.4, y: 0.6 });
+  });
+
+  it("after setPos, style and font are unchanged", () => {
+    useCover.getState().setStyle("yellow");
+    useCover.getState().setFont("bebas");
+    useCover.getState().setPos({ x: 0.2, y: 0.8 });
+    expect(useCover.getState().style).toBe("yellow");
+    expect(useCover.getState().font).toBe("bebas");
   });
 });
