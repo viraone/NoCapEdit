@@ -21,7 +21,12 @@ import { saveExportFile } from "@/lib/utils/exportFolder";
 import { aiName } from "@/lib/chat/chatBridge";
 import { fontFamily } from "@/lib/captions/fonts";
 
-const TEXT_STYLE_KEYS = COVER_STYLE_KEYS.filter((s) => COVER_STYLES[s].box === null);
+const TEXT_STYLE_KEYS = COVER_STYLE_KEYS.filter(
+  (s) => COVER_STYLES[s].box === null && !COVER_STYLES[s].hollow && !COVER_STYLES[s].glow && !COVER_STYLES[s].gradient,
+);
+const OUTLINE_STYLE_KEYS = COVER_STYLE_KEYS.filter((s) => COVER_STYLES[s].hollow === true);
+const GLOW_STYLE_KEYS = COVER_STYLE_KEYS.filter((s) => !!COVER_STYLES[s].glow);
+const GRADIENT_STYLE_KEYS = COVER_STYLE_KEYS.filter((s) => !!COVER_STYLES[s].gradient);
 const BOX_STYLE_KEYS = COVER_STYLE_KEYS.filter((s) => COVER_STYLES[s].box !== null);
 
 export function CoverPicker() {
@@ -419,6 +424,106 @@ export function CoverPicker() {
                     }}
                   >
                     Aa
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="mr-0.5 text-[11px] text-label-3">Outline</span>
+              {OUTLINE_STYLE_KEYS.map((s) => {
+                const def = COVER_STYLES[s];
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    data-cover-style={s}
+                    aria-pressed={style === s}
+                    aria-label={def.label}
+                    title={def.label}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => useCover.getState().setStyle(s)}
+                    className={
+                      "rounded-lg border px-2 py-1 text-[15px] font-extrabold leading-none " +
+                      (style === s
+                        ? "border-sys-blue ring-2 ring-sys-blue ring-offset-1 ring-offset-sys-gray5"
+                        : "border-coach-edge")
+                    }
+                    style={{
+                      backgroundColor: "#52525b",
+                      color: "transparent",
+                      WebkitTextStroke: `1.5px ${def.stroke ?? "transparent"}`,
+                    }}
+                  >
+                    Aa
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="mr-0.5 text-[11px] text-label-3">Glow</span>
+              {GLOW_STYLE_KEYS.map((s) => {
+                const def = COVER_STYLES[s];
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    data-cover-style={s}
+                    aria-pressed={style === s}
+                    aria-label={def.label}
+                    title={def.label}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => useCover.getState().setStyle(s)}
+                    className={
+                      "rounded-lg border px-2 py-1 text-[15px] font-extrabold leading-none " +
+                      (style === s
+                        ? "border-sys-blue ring-2 ring-sys-blue ring-offset-1 ring-offset-sys-gray5"
+                        : "border-coach-edge")
+                    }
+                    style={{
+                      backgroundColor: "#18181b",
+                      color: def.fill,
+                      textShadow: `0 0 4px ${def.glow}, 0 0 9px ${def.glow}`,
+                    }}
+                  >
+                    Aa
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="mr-0.5 text-[11px] text-label-3">Gradient</span>
+              {GRADIENT_STYLE_KEYS.map((s) => {
+                const def = COVER_STYLES[s];
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    data-cover-style={s}
+                    aria-pressed={style === s}
+                    aria-label={def.label}
+                    title={def.label}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => useCover.getState().setStyle(s)}
+                    className={
+                      "rounded-lg border px-2 py-1 text-[15px] font-extrabold leading-none " +
+                      (style === s
+                        ? "border-sys-blue ring-2 ring-sys-blue ring-offset-1 ring-offset-sys-gray5"
+                        : "border-coach-edge")
+                    }
+                    style={{
+                      backgroundColor: "#18181b",
+                    }}
+                  >
+                    <span
+                      style={{
+                        backgroundImage: `linear-gradient(to bottom, ${(def.gradient ?? []).join(", ")})`,
+                        WebkitBackgroundClip: "text",
+                        backgroundClip: "text",
+                        color: "transparent",
+                      }}
+                    >
+                      Aa
+                    </span>
                   </button>
                 );
               })}

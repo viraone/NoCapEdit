@@ -156,7 +156,7 @@ describe("coverProject", () => {
 
 describe("COVER_STYLES", () => {
   it("lists every style once, with the default White first", () => {
-    expect(COVER_STYLE_KEYS).toHaveLength(16);
+    expect(COVER_STYLE_KEYS).toHaveLength(31);
     expect(COVER_STYLE_KEYS[0]).toBe("white");
     expect(DEFAULT_COVER_STYLE).toBe("white");
     expect([...COVER_STYLE_KEYS].sort()).toEqual(Object.keys(COVER_STYLES).sort());
@@ -182,7 +182,7 @@ describe("COVER_STYLES", () => {
     });
   });
 
-  it("orders the eight text styles, then the eight box styles", () => {
+  it("orders the eight text styles, then the four outline styles, then the five glow styles, then the six gradient styles, then the eight box styles", () => {
     expect(COVER_STYLE_KEYS).toEqual([
       "white",
       "yellow",
@@ -192,6 +192,21 @@ describe("COVER_STYLES", () => {
       "pink",
       "red",
       "black",
+      "outline-white",
+      "outline-yellow",
+      "outline-cyan",
+      "outline-pink",
+      "glow-pink",
+      "glow-cyan",
+      "glow-green",
+      "glow-yellow",
+      "glow-white",
+      "grad-sunset",
+      "grad-fire",
+      "grad-ocean",
+      "grad-gold",
+      "grad-candy",
+      "grad-rainbow",
       "white-box",
       "black-box",
       "red-box",
@@ -201,8 +216,8 @@ describe("COVER_STYLES", () => {
       "pink-box",
       "purple-box",
     ]);
-    expect(COVER_STYLE_KEYS.slice(0, 8).every((s) => COVER_STYLES[s].box === null)).toBe(true);
-    expect(COVER_STYLE_KEYS.slice(8).every((s) => COVER_STYLES[s].box !== null)).toBe(true);
+    expect(COVER_STYLE_KEYS.slice(0, 23).every((s) => COVER_STYLES[s].box === null)).toBe(true);
+    expect(COVER_STYLE_KEYS.slice(23).every((s) => COVER_STYLES[s].box !== null)).toBe(true);
   });
 
   it("gives each new text style its exact colours", () => {
@@ -228,16 +243,56 @@ describe("COVER_STYLES", () => {
     expect(COVER_STYLES["red-box"]).toMatchObject({ fill: "white", stroke: null, box: "#dc2626" });
   });
 
-  it("keeps the soft shadow on every style", () => {
-    for (const key of COVER_STYLE_KEYS) expect(COVER_STYLES[key].shadow).toBe(true);
+  it("keeps the soft shadow on every style except the glow styles", () => {
+    for (const key of COVER_STYLE_KEYS) {
+      const def = COVER_STYLES[key];
+      if (key.startsWith("glow-")) expect(def.shadow).toBe(false);
+      else expect(def.shadow).toBe(true);
+    }
   });
 
   it("gives every style a different look", () => {
     const looks = COVER_STYLE_KEYS.map((s) => {
       const def = COVER_STYLES[s];
-      return `${def.fill}|${def.stroke}|${def.box}`;
+      return `${def.fill}|${def.stroke}|${def.box}|${def.glow ?? ""}|${def.gradient?.join(",") ?? ""}|${def.hollow ?? false}`;
     });
     expect(new Set(looks).size).toBe(COVER_STYLE_KEYS.length);
+  });
+
+  it("gives every key in COVER_STYLE_KEYS a definition", () => {
+    for (const key of COVER_STYLE_KEYS) {
+      expect(COVER_STYLES[key]).toBeDefined();
+    }
+  });
+
+  it("gives the outline styles hollow true, transparent fill and a stroke", () => {
+    for (const key of ["outline-white", "outline-yellow", "outline-cyan", "outline-pink"] as const) {
+      const def = COVER_STYLES[key];
+      expect(def.hollow).toBe(true);
+      expect(def.fill).toBe("transparent");
+      expect(def.stroke).not.toBeNull();
+      expect(def.box).toBeNull();
+    }
+  });
+
+  it("gives the glow styles a glow colour and shadow false", () => {
+    for (const key of ["glow-pink", "glow-cyan", "glow-green", "glow-yellow", "glow-white"] as const) {
+      const def = COVER_STYLES[key];
+      expect(def.glow).toBeDefined();
+      expect(def.shadow).toBe(false);
+      expect(def.stroke).toBe("rgba(0,0,0,0.55)");
+      expect(def.box).toBeNull();
+    }
+  });
+
+  it("gives the gradient styles at least 2 stops and a black stroke", () => {
+    for (const key of ["grad-sunset", "grad-fire", "grad-ocean", "grad-gold", "grad-candy", "grad-rainbow"] as const) {
+      const def = COVER_STYLES[key];
+      expect(def.gradient).toBeDefined();
+      expect(def.gradient!.length).toBeGreaterThanOrEqual(2);
+      expect(def.stroke).toBe("black");
+      expect(def.box).toBeNull();
+    }
   });
 
   it("never lets a box style draw its letters in the box colour", () => {
@@ -266,6 +321,21 @@ describe("COVER_STYLES", () => {
       "Pink",
       "Red",
       "Black",
+      "Outline white",
+      "Outline yellow",
+      "Outline cyan",
+      "Outline pink",
+      "Glow pink",
+      "Glow cyan",
+      "Glow green",
+      "Glow yellow",
+      "Glow white",
+      "Sunset",
+      "Fire",
+      "Ocean",
+      "Gold",
+      "Candy",
+      "Rainbow",
       "White box",
       "Black box",
       "Red box",
@@ -363,10 +433,16 @@ describe("parseCoverStyle and parseCoverFont", () => {
   });
 
   it("falls back to the defaults for missing, empty and bad values", () => {
-    for (const bad of [null, undefined, "", "White", "teal", "toString", "__proto__"]) {
+    for (const bad of [null, undefined, "", "White", "teal", "toString", "__proto__", "glow"]) {
       expect(parseCoverStyle(bad)).toBe("white");
       expect(parseCoverFont(bad)).toBe("montserrat");
     }
+  });
+
+  it("accepts the new style keys", () => {
+    expect(parseCoverStyle("glow-pink")).toBe("glow-pink");
+    expect(parseCoverStyle("grad-rainbow")).toBe("grad-rainbow");
+    expect(parseCoverStyle("outline-cyan")).toBe("outline-cyan");
   });
 });
 

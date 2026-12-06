@@ -129,6 +129,21 @@ export type CoverStyle =
   | "pink"
   | "red"
   | "black"
+  | "outline-white"
+  | "outline-yellow"
+  | "outline-cyan"
+  | "outline-pink"
+  | "glow-pink"
+  | "glow-cyan"
+  | "glow-green"
+  | "glow-yellow"
+  | "glow-white"
+  | "grad-sunset"
+  | "grad-fire"
+  | "grad-ocean"
+  | "grad-gold"
+  | "grad-candy"
+  | "grad-rainbow"
   | "white-box"
   | "black-box"
   | "red-box"
@@ -170,9 +185,15 @@ export interface CoverStyleDef {
   box: string | null;
   /** The soft drop shadow of today's cover look. */
   shadow: boolean;
+  /** A glow colour for the glow styles. */
+  glow?: string;
+  /** Gradient stops from the top of the words to the bottom, for the gradient styles. */
+  gradient?: readonly string[];
+  /** Outline only, no fill. */
+  hollow?: boolean;
 }
 
-/** The styles in the order the buttons show them: the eight text styles, then the eight box styles. */
+/** The styles in the order the buttons show them: the eight text styles, then the four outline styles, then the five glow styles, then the six gradient styles, then the eight box styles. */
 export const COVER_STYLE_KEYS: readonly CoverStyle[] = [
   "white",
   "yellow",
@@ -182,6 +203,21 @@ export const COVER_STYLE_KEYS: readonly CoverStyle[] = [
   "pink",
   "red",
   "black",
+  "outline-white",
+  "outline-yellow",
+  "outline-cyan",
+  "outline-pink",
+  "glow-pink",
+  "glow-cyan",
+  "glow-green",
+  "glow-yellow",
+  "glow-white",
+  "grad-sunset",
+  "grad-fire",
+  "grad-ocean",
+  "grad-gold",
+  "grad-candy",
+  "grad-rainbow",
   "white-box",
   "black-box",
   "red-box",
@@ -209,6 +245,21 @@ export const COVER_STYLES: Record<CoverStyle, CoverStyleDef> = {
   "green-box": { label: "Green box", fill: "white", stroke: null, box: "#16a34a", shadow: true },
   "pink-box": { label: "Pink box", fill: "white", stroke: null, box: "#db2777", shadow: true },
   "purple-box": { label: "Purple box", fill: "white", stroke: null, box: "#7c3aed", shadow: true },
+  "outline-white": { label: "Outline white", fill: "transparent", stroke: "#ffffff", box: null, shadow: true, hollow: true },
+  "outline-yellow": { label: "Outline yellow", fill: "transparent", stroke: "#ffe600", box: null, shadow: true, hollow: true },
+  "outline-cyan": { label: "Outline cyan", fill: "transparent", stroke: "#22d3ee", box: null, shadow: true, hollow: true },
+  "outline-pink": { label: "Outline pink", fill: "transparent", stroke: "#f472b6", box: null, shadow: true, hollow: true },
+  "glow-pink": { label: "Glow pink", fill: "#fff0fb", stroke: "rgba(0,0,0,0.55)", box: null, shadow: false, glow: "#ff2bd6" },
+  "glow-cyan": { label: "Glow cyan", fill: "#e6fcff", stroke: "rgba(0,0,0,0.55)", box: null, shadow: false, glow: "#00e5ff" },
+  "glow-green": { label: "Glow green", fill: "#eaffe6", stroke: "rgba(0,0,0,0.55)", box: null, shadow: false, glow: "#39ff14" },
+  "glow-yellow": { label: "Glow yellow", fill: "#fffbe0", stroke: "rgba(0,0,0,0.55)", box: null, shadow: false, glow: "#ffe600" },
+  "glow-white": { label: "Glow white", fill: "#ffffff", stroke: "rgba(0,0,0,0.55)", box: null, shadow: false, glow: "#ffffff" },
+  "grad-sunset": { label: "Sunset", fill: "#ff7a00", stroke: "black", box: null, shadow: true, gradient: ["#ffe600", "#ff7a00", "#ff2d55"] },
+  "grad-fire": { label: "Fire", fill: "#ff6a00", stroke: "black", box: null, shadow: true, gradient: ["#fff200", "#ff6a00", "#e60000"] },
+  "grad-ocean": { label: "Ocean", fill: "#38bdf8", stroke: "black", box: null, shadow: true, gradient: ["#7df9ff", "#2563eb"] },
+  "grad-gold": { label: "Gold", fill: "#f5b800", stroke: "black", box: null, shadow: true, gradient: ["#fff3b0", "#f5b800", "#b8860b"] },
+  "grad-candy": { label: "Candy", fill: "#e879f9", stroke: "black", box: null, shadow: true, gradient: ["#ff9a9e", "#e879f9", "#7c3aed"] },
+  "grad-rainbow": { label: "Rainbow", fill: "#22c55e", stroke: "black", box: null, shadow: true, gradient: ["#ef4444", "#ffe600", "#22c55e", "#3b82f6", "#a855f7"] },
 };
 
 export interface CoverFontDef {
@@ -553,6 +604,91 @@ export async function drawCover(
           ctx.shadowOffsetY = 0;
 
           ctx.fillStyle = styleDef.fill;
+          lines.forEach((line, i) => {
+            ctx.fillText(line, centerX, startY + i * lineHeight);
+          });
+        } else if (styleDef.hollow) {
+          ctx.lineJoin = "round";
+          ctx.lineWidth = fontSize * 0.07;
+          ctx.strokeStyle = styleDef.stroke ?? "black";
+
+          lines.forEach((line, i) => {
+            const y = startY + i * lineHeight;
+            if (styleDef.shadow) {
+              ctx.shadowColor = "rgba(0,0,0,0.6)";
+              ctx.shadowBlur = fontSize * 0.14;
+              ctx.shadowOffsetY = fontSize * 0.07;
+            }
+            ctx.strokeText(line, centerX, y);
+          });
+
+          ctx.shadowColor = "transparent";
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetY = 0;
+        } else if (styleDef.glow) {
+          const glowColor = styleDef.glow;
+
+          // Glow pass 1: shadowBlur = fontSize * 0.5
+          ctx.shadowColor = glowColor;
+          ctx.shadowBlur = fontSize * 0.5;
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = 0;
+          ctx.fillStyle = glowColor;
+          lines.forEach((line, i) => {
+            ctx.fillText(line, centerX, startY + i * lineHeight);
+          });
+
+          // Glow pass 2: shadowBlur = fontSize * 0.25
+          ctx.shadowBlur = fontSize * 0.25;
+          lines.forEach((line, i) => {
+            ctx.fillText(line, centerX, startY + i * lineHeight);
+          });
+
+          // Reset shadow
+          ctx.shadowColor = "transparent";
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = 0;
+
+          // Thin outline
+          ctx.lineJoin = "round";
+          ctx.lineWidth = fontSize * 0.05;
+          ctx.strokeStyle = styleDef.stroke ?? "black";
+          lines.forEach((line, i) => {
+            ctx.strokeText(line, centerX, startY + i * lineHeight);
+          });
+
+          // Crisp fill
+          ctx.fillStyle = styleDef.fill;
+          lines.forEach((line, i) => {
+            ctx.fillText(line, centerX, startY + i * lineHeight);
+          });
+        } else if (styleDef.gradient && styleDef.gradient.length >= 2) {
+          const top = centerY - blockHeight / 2;
+          const bottom = centerY + blockHeight / 2;
+          const grad = ctx.createLinearGradient(0, top, 0, bottom);
+          const n = styleDef.gradient.length;
+          styleDef.gradient.forEach((color, i) => {
+            grad.addColorStop(i / (n - 1), color);
+          });
+
+          ctx.lineJoin = "round";
+          ctx.lineWidth = fontSize * 0.16;
+          ctx.strokeStyle = styleDef.stroke ?? "black";
+          ctx.fillStyle = grad;
+
+          lines.forEach((line, i) => {
+            const y = startY + i * lineHeight;
+            ctx.shadowColor = "rgba(0,0,0,0.6)";
+            ctx.shadowBlur = fontSize * 0.14;
+            ctx.shadowOffsetY = fontSize * 0.07;
+            ctx.strokeText(line, centerX, y);
+          });
+
+          ctx.shadowColor = "transparent";
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetY = 0;
+
           lines.forEach((line, i) => {
             ctx.fillText(line, centerX, startY + i * lineHeight);
           });
