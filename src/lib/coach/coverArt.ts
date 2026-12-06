@@ -88,14 +88,23 @@ export type CoverStyle =
   | "pink-box"
   | "purple-box";
 
+/** Fonts the cover tool bundles itself, outside the editor's font list. */
+export type CoverOnlyFont = "anton" | "oswald" | "archivo" | "spartan" | "poppins" | "luckiest";
+
 export type CoverFont =
   | "montserrat"
+  | "anton"
+  | "oswald"
+  | "archivo"
+  | "spartan"
+  | "poppins"
   | "bebas"
   | "bangers"
+  | "luckiest"
   | "inter"
-  | "marker"
-  | "playfair"
   | "grotesk"
+  | "playfair"
+  | "marker"
   | "courier";
 
 export const DEFAULT_COVER_STYLE: CoverStyle = "white";
@@ -154,8 +163,8 @@ export const COVER_STYLES: Record<CoverStyle, CoverStyleDef> = {
 
 export interface CoverFontDef {
   label: string;
-  /** The key src/lib/captions/fonts.ts knows this font by. */
-  key: FontKey;
+  /** The key src/lib/captions/fonts.ts knows this font by; absent for cover-only fonts. */
+  key?: FontKey;
   /** A weight the font really ships; Bebas Neue and Bangers only have 400. */
   weight: number;
 }
@@ -163,25 +172,62 @@ export interface CoverFontDef {
 /** The fonts in the order the buttons show them, the default first. */
 export const COVER_FONT_KEYS: readonly CoverFont[] = [
   "montserrat",
+  "anton",
+  "oswald",
+  "archivo",
+  "spartan",
+  "poppins",
   "bebas",
   "bangers",
+  "luckiest",
   "inter",
-  "marker",
-  "playfair",
   "grotesk",
+  "playfair",
+  "marker",
   "courier",
 ];
 
 export const COVER_FONTS: Record<CoverFont, CoverFontDef> = {
   montserrat: { label: "Montserrat", key: "montserrat", weight: 900 },
+  anton: { label: "Anton", weight: 400 },
+  oswald: { label: "Oswald", weight: 700 },
+  archivo: { label: "Archivo Black", weight: 400 },
+  spartan: { label: "League Spartan", weight: 900 },
+  poppins: { label: "Poppins", weight: 900 },
   bebas: { label: "Bebas", key: "bebas", weight: 400 },
   bangers: { label: "Bangers", key: "bangers", weight: 400 },
+  luckiest: { label: "Luckiest Guy", weight: 400 },
   inter: { label: "Inter", key: "inter", weight: 900 },
-  marker: { label: "Marker", key: "marker", weight: 400 },
-  playfair: { label: "Playfair", key: "playfair", weight: 900 },
   grotesk: { label: "Grotesk", key: "grotesk", weight: 700 },
+  playfair: { label: "Playfair", key: "playfair", weight: 900 },
+  marker: { label: "Marker", key: "marker", weight: 400 },
   courier: { label: "Courier", key: "courier", weight: 700 },
 };
+
+/** Stacks used until src/lib/coach/coverFonts.ts registers the next/font families. */
+const COVER_ONLY_FALLBACKS: Record<CoverOnlyFont, string> = {
+  anton: "Anton, Impact, sans-serif",
+  oswald: "Oswald, 'Arial Narrow', sans-serif",
+  archivo: "'Archivo Black', 'Arial Black', sans-serif",
+  spartan: "'League Spartan', system-ui, sans-serif",
+  poppins: "Poppins, system-ui, sans-serif",
+  luckiest: "'Luckiest Guy', Impact, sans-serif",
+};
+
+let coverOnlyFamilies: Partial<Record<CoverOnlyFont, string>> = {};
+
+/** Called once by src/lib/coach/coverFonts.ts with the font-family strings from next/font. */
+export function registerCoverFontFamilies(map: Partial<Record<CoverOnlyFont, string>>): void {
+  coverOnlyFamilies = { ...coverOnlyFamilies, ...map };
+}
+
+/** The family stack for a cover-only font; null for the editor's fonts. */
+export function coverOnlyFontFamily(font: CoverFont): string | null {
+  const def = COVER_FONTS[font] ?? COVER_FONTS[DEFAULT_COVER_FONT];
+  if (def.key) return null;
+  const only = font as CoverOnlyFont;
+  return coverOnlyFamilies[only] ?? COVER_ONLY_FALLBACKS[only] ?? "sans-serif";
+}
 
 const COVER_STYLE_KEY = "reelflow.cover.style";
 const COVER_FONT_KEY = "reelflow.cover.font";
@@ -371,17 +417,23 @@ export async function drawCover(
       if (trimmed) {
         let fontStack = "sans-serif";
         try {
-          const { ensureFontsLoaded, fontFamily } = await import("@/lib/captions/fonts");
-          await ensureFontsLoaded();
-          fontStack = fontFamily(fontDef.key);
-          // Load the exact face at its real weight before anything is measured or drawn.
-          try {
-            await document.fonts.load(`${fontDef.weight} 24px ${fontStack}`);
-          } catch {
-            // A face the browser will not load just leaves the fallback in use.
+          if (fontDef.key) {
+            const { ensureFontsLoaded, fontFamily } = await import("@/lib/captions/fonts");
+            await ensureFontsLoaded();
+            fontStack = fontFamily(fontDef.key);
+          } else {
+            fontStack = coverOnlyFontFamily(font) ?? "sans-serif";
           }
         } catch {
           fontStack = "sans-serif";
+        }
+        // Load the exact face at its real weight before anything is measured or drawn,
+        // so a newly picked font never lays out in its fallback.
+        try {
+          await document.fonts.load(`${fontDef.weight} 24px ${fontStack}`);
+          await document.fonts.ready;
+        } catch {
+          // A face the browser will not load just leaves the fallback in use.
         }
 
         const pad = coverBoxPad(style);

@@ -272,32 +272,44 @@ describe("COVER_STYLES", () => {
 });
 
 describe("COVER_FONTS", () => {
-  it("lists Montserrat first as the default, then the other seven", () => {
+  it("lists Montserrat first as the default, then the other thirteen", () => {
     expect(DEFAULT_COVER_FONT).toBe("montserrat");
     expect(COVER_FONT_KEYS).toEqual([
       "montserrat",
+      "anton",
+      "oswald",
+      "archivo",
+      "spartan",
+      "poppins",
       "bebas",
       "bangers",
+      "luckiest",
       "inter",
-      "marker",
-      "playfair",
       "grotesk",
+      "playfair",
+      "marker",
       "courier",
     ]);
     expect(COVER_FONT_KEYS.map((f) => COVER_FONTS[f].label)).toEqual([
       "Montserrat",
+      "Anton",
+      "Oswald",
+      "Archivo Black",
+      "League Spartan",
+      "Poppins",
       "Bebas",
       "Bangers",
+      "Luckiest Guy",
       "Inter",
-      "Marker",
-      "Playfair",
       "Grotesk",
+      "Playfair",
+      "Marker",
       "Courier",
     ]);
   });
 
   it("lists each font once", () => {
-    expect(COVER_FONT_KEYS).toHaveLength(8);
+    expect(COVER_FONT_KEYS).toHaveLength(14);
     expect([...COVER_FONT_KEYS].sort()).toEqual(Object.keys(COVER_FONTS).sort());
   });
 
@@ -310,6 +322,18 @@ describe("COVER_FONTS", () => {
     expect(COVER_FONTS.playfair).toMatchObject({ key: "playfair", weight: 900 });
     expect(COVER_FONTS.grotesk).toMatchObject({ key: "grotesk", weight: 700 });
     expect(COVER_FONTS.courier).toMatchObject({ key: "courier", weight: 700 });
+    expect(COVER_FONTS.anton).toMatchObject({ weight: 400 });
+    expect(COVER_FONTS.oswald).toMatchObject({ weight: 700 });
+    expect(COVER_FONTS.archivo).toMatchObject({ weight: 400 });
+    expect(COVER_FONTS.spartan).toMatchObject({ weight: 900 });
+    expect(COVER_FONTS.poppins).toMatchObject({ weight: 900 });
+    expect(COVER_FONTS.luckiest).toMatchObject({ weight: 400 });
+  });
+
+  it("keeps the six new fonts out of the editor's font list", () => {
+    for (const font of ["anton", "oswald", "archivo", "spartan", "poppins", "luckiest"] as const) {
+      expect(COVER_FONTS[font].key).toBeUndefined();
+    }
   });
 });
 
@@ -324,6 +348,11 @@ describe("parseCoverStyle and parseCoverFont", () => {
     expect(parseCoverStyle("red-box")).toBe("red-box");
     expect(parseCoverFont("bebas")).toBe("bebas");
     expect(parseCoverFont("inter")).toBe("inter");
+  });
+
+  it("accepts a font added for the cover tool", () => {
+    expect(parseCoverFont("archivo")).toBe("archivo");
+    expect(parseCoverFont("luckiest")).toBe("luckiest");
   });
 
   it("falls back to the defaults for missing, empty and bad values", () => {
@@ -356,6 +385,11 @@ describe("cover style storage", () => {
     saveCoverFont("bebas");
     expect(loadCoverStyle()).toBe("black-box");
     expect(loadCoverFont()).toBe("bebas");
+  });
+
+  it("remembers a font added for the cover tool", () => {
+    saveCoverFont("spartan");
+    expect(loadCoverFont()).toBe("spartan");
   });
 
   it("remembers every new style and font", () => {

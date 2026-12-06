@@ -9,9 +9,11 @@ import {
   COVER_STYLES,
   COVER_STYLE_KEYS,
   coverProject,
+  coverOnlyFontFamily,
   drawCover,
   type CoverSpot,
 } from "@/lib/coach/coverArt";
+import "@/lib/coach/coverFonts"; // registers next/font family names for the cover buttons and canvas
 import { grabFrames } from "@/lib/coach/grabFrames";
 import { saveExportFile } from "@/lib/utils/exportFolder";
 import { aiName } from "@/lib/chat/chatBridge";
@@ -344,6 +346,7 @@ export function CoverPicker() {
               <span className="mr-0.5 text-[11px] text-label-3">Font</span>
               {COVER_FONT_KEYS.map((f) => {
                 const def = COVER_FONTS[f];
+                const family = def.key ? fontFamily(def.key) : coverOnlyFontFamily(f) ?? "sans-serif";
                 return (
                   <button
                     key={f}
@@ -356,7 +359,7 @@ export function CoverPicker() {
                       "rounded-lg px-2.5 py-1 text-[12px] " +
                       (font === f ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
                     }
-                    style={{ fontFamily: fontFamily(def.key), fontWeight: def.weight }}
+                    style={{ fontFamily: family, fontWeight: def.weight }}
                   >
                     {def.label}
                   </button>
