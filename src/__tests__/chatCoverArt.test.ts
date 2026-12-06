@@ -3,12 +3,15 @@ import type { VideoProject } from "@/lib/models/project";
 import {
   COVER_FONTS,
   COVER_FONT_KEYS,
+  COVER_SIZE_MAX,
+  COVER_SIZE_MIN,
   COVER_SPOT_Y,
   COVER_STYLES,
   COVER_STYLE_KEYS,
   DEFAULT_COVER_FONT,
   DEFAULT_COVER_STYLE,
   clampCoverPos,
+  clampCoverSize,
   coverBoxHeight,
   coverBoxPad,
   coverLayout,
@@ -539,7 +542,7 @@ describe("snapCoverPos", () => {
 
 describe("coverStore pos", () => {
   beforeEach(() => {
-    useCover.setState({ pos: null, spot: "low", style: "white", font: "montserrat" });
+    useCover.setState({ pos: null, spot: "low", style: "white", font: "montserrat", size: 1 });
   });
 
   it("setPos then setSpot('top') leaves pos null", () => {
@@ -561,5 +564,61 @@ describe("coverStore pos", () => {
     useCover.getState().setPos({ x: 0.2, y: 0.8 });
     expect(useCover.getState().style).toBe("yellow");
     expect(useCover.getState().font).toBe("bebas");
+  });
+});
+
+describe("clampCoverSize", () => {
+  it("returns 1 for NaN or non-finite input", () => {
+    expect(clampCoverSize(NaN)).toBe(1);
+    expect(clampCoverSize(Infinity)).toBe(1);
+    expect(clampCoverSize(-Infinity)).toBe(1);
+  });
+
+  it("clamps to the min and max", () => {
+    expect(clampCoverSize(0.1)).toBe(0.4);
+    expect(clampCoverSize(1.6)).toBe(1);
+  });
+
+  it("rounds to 2 decimals", () => {
+    expect(clampCoverSize(0.456)).toBe(0.46);
+  });
+
+  it("leaves a valid value unchanged", () => {
+    expect(clampCoverSize(0.7)).toBe(0.7);
+  });
+});
+
+describe("COVER_SIZE constants", () => {
+  it("has expected min and max", () => {
+    expect(COVER_SIZE_MIN).toBe(0.4);
+    expect(COVER_SIZE_MAX).toBe(1);
+  });
+});
+
+describe("coverStore size", () => {
+  beforeEach(() => {
+    useCover.setState({ pos: null, spot: "low", style: "white", font: "montserrat", size: 1 });
+  });
+
+  it("initial size is 1", () => {
+    expect(useCover.getState().size).toBe(1);
+  });
+
+  it("setSize(0.1) stores 0.4", () => {
+    useCover.getState().setSize(0.1);
+    expect(useCover.getState().size).toBe(0.4);
+  });
+
+  it("setSize(0.7) stores 0.7", () => {
+    useCover.getState().setSize(0.7);
+    expect(useCover.getState().size).toBe(0.7);
+  });
+
+  it("setSpot and setPos leave size alone", () => {
+    useCover.getState().setSize(0.7);
+    useCover.getState().setSpot("top");
+    expect(useCover.getState().size).toBe(0.7);
+    useCover.getState().setPos({ x: 0.3, y: 0.3 });
+    expect(useCover.getState().size).toBe(0.7);
   });
 });

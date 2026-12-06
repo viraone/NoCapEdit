@@ -4,6 +4,7 @@ import { coachPrint } from "@/lib/coach/banner";
 import { videoLength } from "@/lib/coach/projectInput";
 import { reelFacts } from "@/lib/chat/reelFacts";
 import {
+  clampCoverSize,
   coverProject,
   coverTimes,
   loadCoverFont,
@@ -36,6 +37,7 @@ interface CoverState {
   style: CoverStyle;
   font: CoverFont;
   pos: CoverPos | null;
+  size: number;
   run(): Promise<void>;
   setPick(i: number): void;
   setTitle(t: string): void;
@@ -43,6 +45,7 @@ interface CoverState {
   setStyle(s: CoverStyle): void;
   setFont(f: CoverFont): void;
   setPos(p: CoverPos | null): void;
+  setSize(n: number): void;
 }
 
 let runCounter = 0;
@@ -65,6 +68,7 @@ export const useCover = create<CoverState>((set, get) => ({
   style: loadCoverStyle(),
   font: loadCoverFont(),
   pos: null,
+  size: 1,
 
   async run(): Promise<void> {
     const editor = useEditor.getState();
@@ -93,6 +97,7 @@ export const useCover = create<CoverState>((set, get) => ({
       error: null,
       spot: "low",
       pos: null,
+      size: 1,
     });
 
     const checkAlive = (): boolean => {
@@ -174,5 +179,9 @@ export const useCover = create<CoverState>((set, get) => ({
 
   setPos(p: CoverPos | null): void {
     set({ pos: p });
+  },
+
+  setSize(n: number): void {
+    set({ size: clampCoverSize(n) });
   },
 }));

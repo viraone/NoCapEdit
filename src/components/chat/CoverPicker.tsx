@@ -44,6 +44,7 @@ export function CoverPicker() {
   const style = useCover((s) => s.style);
   const font = useCover((s) => s.font);
   const pos = useCover((s) => s.pos);
+  const size = useCover((s) => s.size);
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -70,7 +71,7 @@ export function CoverPicker() {
   const showStills = (view === "asking" || view === "done") && stills.length > 0;
   const showDone = view === "done";
 
-  const currentKey = `${pick}|${title}|${spot}|${style}|${font}|${pos ? pos.x + "," + pos.y : ""}|${stills.length}`;
+  const currentKey = `${pick}|${title}|${spot}|${style}|${font}|${pos ? pos.x + "," + pos.y : ""}|${size}|${stills.length}`;
   const showSaved = savedName !== null && savedKey === currentKey;
   const showError = saveError !== null && savedKey === currentKey;
 
@@ -85,7 +86,7 @@ export function CoverPicker() {
 
     const run = async () => {
       try {
-        const blob = await drawCover(still.jpeg, title, spot, style, font, pos);
+        const blob = await drawCover(still.jpeg, title, spot, style, font, pos, size);
         if (cancelled) return;
         const url = URL.createObjectURL(blob);
         setPreviewUrl(url);
@@ -99,7 +100,7 @@ export function CoverPicker() {
     return () => {
       cancelled = true;
     };
-  }, [stills, pick, title, spot, style, font, pos]);
+  }, [stills, pick, title, spot, style, font, pos, size]);
 
   // Revoke effect
   useEffect(() => {
@@ -126,7 +127,7 @@ export function CoverPicker() {
       const fullStill = fullStills[0];
       if (!fullStill) throw new Error("No frame");
 
-      const blob = await drawCover(fullStill.jpeg, title, spot, style, font, pos);
+      const blob = await drawCover(fullStill.jpeg, title, spot, style, font, pos, size);
       
       let cleanName = project.name || "cover";
       cleanName = cleanName.replace(/[\/\\:*?"<>|]/g, "");
@@ -374,6 +375,22 @@ export function CoverPicker() {
               )}
             </div>
             <p className="text-[11px] text-label-3">Drag the picture to move the words.</p>
+            <div className="flex items-center gap-2">
+              <span className="mr-0.5 text-[11px] text-label-3">Size</span>
+              <input
+                type="range"
+                min={40}
+                max={100}
+                step={5}
+                value={Math.round(size * 100)}
+                data-cover-size
+                aria-label="Size of the words"
+                onChange={(e) => useCover.getState().setSize(Number(e.target.value) / 100)}
+                className="h-1"
+                style={{ width: 140, accentColor: "#0a84ff" }}
+              />
+              <span className="text-[11px] text-label-3">{Math.round(size * 100)}%</span>
+            </div>
             <div className="flex flex-wrap items-center gap-1">
               <span className="mr-0.5 text-[11px] text-label-3">Text</span>
               {TEXT_STYLE_KEYS.map((s) => {

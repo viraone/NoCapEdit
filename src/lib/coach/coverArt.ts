@@ -62,6 +62,15 @@ export function wrapTitle(
 
 export const COVER_TITLE_Y = 0.68;
 
+export const COVER_SIZE_MIN = 0.4;
+export const COVER_SIZE_MAX = 1;
+
+export function clampCoverSize(n: number): number {
+  if (!Number.isFinite(n)) return 1;
+  const clamped = Math.max(COVER_SIZE_MIN, Math.min(COVER_SIZE_MAX, n));
+  return Math.round(clamped * 100) / 100;
+}
+
 export interface CoverPos { x: number; y: number }
 
 export type CoverSpot = "top" | "middle" | "low";
@@ -438,6 +447,7 @@ export async function drawCover(
   style: CoverStyle = DEFAULT_COVER_STYLE,
   font: CoverFont = DEFAULT_COVER_FONT,
   pos: CoverPos | null = null,
+  size: number = 1,
 ): Promise<Blob> {
   const styleDef = COVER_STYLES[style] ?? COVER_STYLES[DEFAULT_COVER_STYLE];
   const fontDef = COVER_FONTS[font] ?? COVER_FONTS[DEFAULT_COVER_FONT];
@@ -484,7 +494,7 @@ export async function drawCover(
           return ctx.measureText(line).width;
         };
 
-        const { lines, fontSize } = coverLayout(trimmed, measureAt, canvas.width, { padX: pad.x });
+        const { lines, fontSize: layoutFontSize } = coverLayout(trimmed, measureAt, canvas.width, { padX: pad.x });
         if (lines.length === 0) {
           canvas.toBlob(
             (blob) => {
@@ -497,6 +507,7 @@ export async function drawCover(
           return;
         }
 
+        const fontSize = layoutFontSize * clampCoverSize(size);
         const lineHeight = coverLineHeight(fontSize, style);
         const blockHeight = lines.length * lineHeight;
 
