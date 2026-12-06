@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cuesForRange, DEFAULT_REEL_SETTINGS, isEmptyReel, loadReelSettings, mediaWindow, overlapsExisting, padRange, REEL_HANDLE, reelName, saveReelSettings } from "@/lib/edit/reelMaker";
+import { cuesForRange, DEFAULT_REEL_SETTINGS, isEmptyReel, loadReelSettings, mediaWindow, MIN_MOMENT_SECONDS, momentFitsVideo, overlapsExisting, padRange, REEL_HANDLE, reelName, saveReelSettings } from "@/lib/edit/reelMaker";
 import type { CaptionCue } from "@/lib/models/project";
 
 const cue = (id: string, start: number, end: number, words?: [number, number][]): CaptionCue =>
@@ -37,6 +37,19 @@ describe("reel maker helpers", () => {
     expect(overlapsExisting(105, 135, existing)).toBe(true);
     expect(overlapsExisting(120, 150, existing)).toBe(false);
     expect(overlapsExisting(200, 230, existing)).toBe(false);
+  });
+
+  it("keeps a moment only when enough of it lies inside the video", () => {
+    expect(MIN_MOMENT_SECONDS).toBe(1);
+    expect(momentFitsVideo(1.6, 38.4, 40.07)).toBe(true);
+    expect(momentFitsVideo(41.6, 45, 40.07)).toBe(false);
+    expect(momentFitsVideo(39.5, 45, 40.07)).toBe(false);
+    expect(momentFitsVideo(30, 45, 40.07)).toBe(true);
+    expect(momentFitsVideo(10, 10, 40)).toBe(false);
+    expect(momentFitsVideo(20, 10, 40)).toBe(false);
+    expect(momentFitsVideo(-5, 0.5, 40)).toBe(false);
+    expect(momentFitsVideo(NaN, 10, 40)).toBe(false);
+    expect(momentFitsVideo(0, 10, 0)).toBe(false);
   });
 
   it("spots a reel whose cut never finished", () => {

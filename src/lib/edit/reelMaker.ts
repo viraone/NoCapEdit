@@ -111,6 +111,16 @@ export function overlapsExisting(start: number, end: number, existing: Pick<Reel
   return existing.some((r) => Math.min(end, r.end) - Math.max(start, r.start) > len * 0.5);
 }
 
+/** A moment is usable only when at least this many seconds of it lie inside the video. */
+export const MIN_MOMENT_SECONDS = 1;
+
+/** True when enough of the moment (start, end on the project's timeline) lies inside the video, which runs from 0 to `total`. */
+export function momentFitsVideo(start: number, end: number, total: number): boolean {
+  if (!Number.isFinite(start) || !Number.isFinite(end) || !Number.isFinite(total)) return false;
+  const inside = Math.min(end, total) - Math.max(start, 0);
+  return inside >= MIN_MOMENT_SECONDS;
+}
+
 export function reelName(sourceName: string, index: number, title: string): string {
   const t = title.trim().replace(/\s+/g, " ").slice(0, 60);
   return `${sourceName} · Reel ${index} · ${t || "Untitled"}`;
@@ -165,6 +175,8 @@ export interface MakeReelsResult {
   found: number;
   /** Reels made without face following because the person detector would not load. */
   unfollowed: number;
+  /** Moments the model named that lie past the end of the video (or have no usable length); no reel is made for them. */
+  pastEnd?: number;
 }
 
 const abortError = () => new DOMException("Cancelled", "AbortError");
@@ -403,10 +415,17 @@ export async function makeReels(o: MakeReelsOptions): Promise<MakeReelsResult> {
   const made: VideoProject[] = [];
   let skipped = 0;
   let unfollowed = 0;
+  let pastEnd = 0;
+  const layouts = layoutClips(project.clips);
+  const total = layouts[layouts.length - 1].end;
   const detector = createDetectorSession();
   const loop = async () => {
     for (const [i, h] of highlights.entries()) {
       if (o.signal?.aborted) throw abortError();
+      if (!momentFitsVideo(h.start, h.end, total)) {
+        pastEnd++;
+        continue;
+      }
       if (overlapsExisting(h.start, h.end, [...nonEmptyExisting, ...made].map((r) => r.reel!))) {
         skipped++;
         continue;
@@ -422,7 +441,7 @@ export async function makeReels(o: MakeReelsOptions): Promise<MakeReelsResult> {
   } finally {
     detector.close();
   }
-  return { made, skipped, found: highlights.length, unfollowed };
+  return { made, skipped, found: highlights.length, unfollowed, pastEnd };
 }
 
 /** Keeps helper types close to the module for callers. */

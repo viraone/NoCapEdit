@@ -248,8 +248,9 @@ export function ReelsPanel() {
       await refreshReels();
       const short = result.found < settings.count ? ` The model only found ${result.found} moment${result.found === 1 ? "" : "s"} that fit ${settings.targetSeconds} s.` : "";
       const dup = result.skipped ? ` ${result.skipped} already existed and ${result.skipped === 1 ? "was" : "were"} skipped.` : "";
+      const past = (result.pastEnd ?? 0) > 0 ? ` ${result.pastEnd} moment${result.pastEnd === 1 ? "" : "s"} past the end of the video ${result.pastEnd === 1 ? "was" : "were"} left out.` : "";
       const unfollowed = result.unfollowed > 0 ? ` ${result.unfollowed} ${result.unfollowed === 1 ? "was" : "were"} made without face following: the person detector would not load.` : "";
-      setNote(`${result.made.length} reel${result.made.length === 1 ? "" : "s"} ready.${short}${dup}${unfollowed}`);
+      setNote(`${result.made.length} reel${result.made.length === 1 ? "" : "s"} ready.${short}${dup}${past}${unfollowed}`);
       end("done");
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") {
