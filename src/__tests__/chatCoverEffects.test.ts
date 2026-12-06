@@ -181,4 +181,42 @@ describe("drawCover effects", () => {
       }
     }
   });
+
+  it("shadow-hard-pink", async () => {
+    const { calls } = await record("shadow-hard-pink" as CoverStyle);
+    const fills = calls.filter((c) => c.kind === "fill");
+    expect(fills.some((c) => c.fillStyle === "#ec4899")).toBe(true);
+    const last = fills[fills.length - 1];
+    expect(last.fillStyle).toBe("#ffffff");
+  });
+
+  it("shadow-soft", async () => {
+    const { calls } = await record("shadow-soft" as CoverStyle);
+    const fills = calls.filter((c) => c.kind === "fill");
+    expect(
+      fills.some(
+        (c) => (c.shadowBlur as number) > 0 && c.shadowColor === "rgba(0,0,0,0.85)",
+      ),
+    ).toBe(true);
+    const last = fills[fills.length - 1];
+    expect(last.shadowBlur).toBe(0);
+    expect(last.fillStyle).toBe("#ffffff");
+  });
+
+  it("3d-red", async () => {
+    const { calls } = await record("3d-red" as CoverStyle);
+    const fills = calls.filter((c) => c.kind === "fill");
+    const reds = fills.filter((c) => c.fillStyle === "#dc2626");
+    expect(reds.length).toBeGreaterThanOrEqual(28);
+    const last = fills[fills.length - 1];
+    expect(last.fillStyle).toBe("#ffffff");
+  });
+
+  it("white-no-red-pink", async () => {
+    const { calls } = await record("white" as CoverStyle);
+    for (const c of calls) {
+      expect(c.fillStyle).not.toBe("#dc2626");
+      expect(c.fillStyle).not.toBe("#ec4899");
+    }
+  });
 });

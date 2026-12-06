@@ -156,7 +156,7 @@ describe("coverProject", () => {
 
 describe("COVER_STYLES", () => {
   it("lists every style once, with the default White first", () => {
-    expect(COVER_STYLE_KEYS).toHaveLength(31);
+    expect(COVER_STYLE_KEYS).toHaveLength(43);
     expect(COVER_STYLE_KEYS[0]).toBe("white");
     expect(DEFAULT_COVER_STYLE).toBe("white");
     expect([...COVER_STYLE_KEYS].sort()).toEqual(Object.keys(COVER_STYLES).sort());
@@ -182,7 +182,7 @@ describe("COVER_STYLES", () => {
     });
   });
 
-  it("orders the eight text styles, then the four outline styles, then the five glow styles, then the six gradient styles, then the eight box styles", () => {
+  it("orders the eight text styles, then the four outline styles, then the five glow styles, then the six gradient styles, then the six shadow styles, then the six 3D styles, then the eight box styles", () => {
     expect(COVER_STYLE_KEYS).toEqual([
       "white",
       "yellow",
@@ -207,6 +207,18 @@ describe("COVER_STYLES", () => {
       "grad-gold",
       "grad-candy",
       "grad-rainbow",
+      "shadow-hard-white",
+      "shadow-hard-yellow",
+      "shadow-hard-pink",
+      "shadow-hard-blue",
+      "shadow-soft",
+      "shadow-long",
+      "3d-red",
+      "3d-yellow",
+      "3d-blue",
+      "3d-pink",
+      "3d-green",
+      "3d-black",
       "white-box",
       "black-box",
       "red-box",
@@ -216,8 +228,8 @@ describe("COVER_STYLES", () => {
       "pink-box",
       "purple-box",
     ]);
-    expect(COVER_STYLE_KEYS.slice(0, 23).every((s) => COVER_STYLES[s].box === null)).toBe(true);
-    expect(COVER_STYLE_KEYS.slice(23).every((s) => COVER_STYLES[s].box !== null)).toBe(true);
+    expect(COVER_STYLE_KEYS.slice(0, 35).every((s) => COVER_STYLES[s].box === null)).toBe(true);
+    expect(COVER_STYLE_KEYS.slice(35).every((s) => COVER_STYLES[s].box !== null)).toBe(true);
   });
 
   it("gives each new text style its exact colours", () => {
@@ -243,10 +255,10 @@ describe("COVER_STYLES", () => {
     expect(COVER_STYLES["red-box"]).toMatchObject({ fill: "white", stroke: null, box: "#dc2626" });
   });
 
-  it("keeps the soft shadow on every style except the glow styles", () => {
+  it("keeps the soft shadow on every style except the glow, shadow and 3D styles", () => {
     for (const key of COVER_STYLE_KEYS) {
       const def = COVER_STYLES[key];
-      if (key.startsWith("glow-")) expect(def.shadow).toBe(false);
+      if (key.startsWith("glow-") || key.startsWith("shadow-") || key.startsWith("3d-")) expect(def.shadow).toBe(false);
       else expect(def.shadow).toBe(true);
     }
   });
@@ -254,7 +266,7 @@ describe("COVER_STYLES", () => {
   it("gives every style a different look", () => {
     const looks = COVER_STYLE_KEYS.map((s) => {
       const def = COVER_STYLES[s];
-      return `${def.fill}|${def.stroke}|${def.box}|${def.glow ?? ""}|${def.gradient?.join(",") ?? ""}|${def.hollow ?? false}`;
+      return `${def.fill}|${def.stroke}|${def.box}|${def.glow ?? ""}|${def.gradient?.join(",") ?? ""}|${def.hollow ?? false}|${def.dropFx ? `${def.dropFx.color},${def.dropFx.dx},${def.dropFx.dy},${def.dropFx.blur}` : ""}|${def.extrude ? `${def.extrude.color},${def.extrude.depth}` : ""}`;
     });
     expect(new Set(looks).size).toBe(COVER_STYLE_KEYS.length);
   });
@@ -292,6 +304,38 @@ describe("COVER_STYLES", () => {
       expect(def.gradient!.length).toBeGreaterThanOrEqual(2);
       expect(def.stroke).toBe("black");
       expect(def.box).toBeNull();
+    }
+  });
+
+  it("gives every shadow style dropFx and no extrude", () => {
+    for (const key of ["shadow-hard-white", "shadow-hard-yellow", "shadow-hard-pink", "shadow-hard-blue", "shadow-soft", "shadow-long"] as const) {
+      const def = COVER_STYLES[key];
+      expect(def.dropFx).toBeDefined();
+      expect(def.extrude).toBeUndefined();
+      expect(def.stroke).toBe("black");
+      expect(def.box).toBeNull();
+      expect(def.shadow).toBe(false);
+    }
+  });
+
+  it("gives every 3D style extrude with depth > 0 and no dropFx", () => {
+    for (const key of ["3d-red", "3d-yellow", "3d-blue", "3d-pink", "3d-green", "3d-black"] as const) {
+      const def = COVER_STYLES[key];
+      expect(def.extrude).toBeDefined();
+      expect(def.extrude!.depth).toBeGreaterThan(0);
+      expect(def.dropFx).toBeUndefined();
+      expect(def.stroke).toBe("black");
+      expect(def.box).toBeNull();
+      expect(def.shadow).toBe(false);
+    }
+  });
+
+  it("gives no other style dropFx or extrude", () => {
+    for (const key of COVER_STYLE_KEYS) {
+      const def = COVER_STYLES[key];
+      if (key.startsWith("shadow-") || key.startsWith("3d-")) continue;
+      expect(def.dropFx).toBeUndefined();
+      expect(def.extrude).toBeUndefined();
     }
   });
 
@@ -336,6 +380,18 @@ describe("COVER_STYLES", () => {
       "Gold",
       "Candy",
       "Rainbow",
+      "Shadow white",
+      "Shadow yellow",
+      "Shadow pink",
+      "Shadow blue",
+      "Soft shadow",
+      "Long shadow",
+      "3D red",
+      "3D yellow",
+      "3D blue",
+      "3D pink",
+      "3D green",
+      "3D black",
       "White box",
       "Black box",
       "Red box",

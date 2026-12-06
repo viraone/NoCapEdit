@@ -144,6 +144,18 @@ export type CoverStyle =
   | "grad-gold"
   | "grad-candy"
   | "grad-rainbow"
+  | "shadow-hard-white"
+  | "shadow-hard-yellow"
+  | "shadow-hard-pink"
+  | "shadow-hard-blue"
+  | "shadow-soft"
+  | "shadow-long"
+  | "3d-red"
+  | "3d-yellow"
+  | "3d-blue"
+  | "3d-pink"
+  | "3d-green"
+  | "3d-black"
   | "white-box"
   | "black-box"
   | "red-box"
@@ -191,9 +203,13 @@ export interface CoverStyleDef {
   gradient?: readonly string[];
   /** Outline only, no fill. */
   hollow?: boolean;
+  /** A solid or soft copy of the words behind them. dx, dy and blur are fractions of the font size. */
+  dropFx?: { color: string; dx: number; dy: number; blur: number };
+  /** The words pushed back as a block. `depth` is a fraction of the font size, direction down and to the right. */
+  extrude?: { color: string; depth: number };
 }
 
-/** The styles in the order the buttons show them: the eight text styles, then the four outline styles, then the five glow styles, then the six gradient styles, then the eight box styles. */
+/** The styles in the order the buttons show them: eight text, four outline, five glow, six gradient, six shadow, six 3D, eight box styles; 43 in all. */
 export const COVER_STYLE_KEYS: readonly CoverStyle[] = [
   "white",
   "yellow",
@@ -218,6 +234,18 @@ export const COVER_STYLE_KEYS: readonly CoverStyle[] = [
   "grad-gold",
   "grad-candy",
   "grad-rainbow",
+  "shadow-hard-white",
+  "shadow-hard-yellow",
+  "shadow-hard-pink",
+  "shadow-hard-blue",
+  "shadow-soft",
+  "shadow-long",
+  "3d-red",
+  "3d-yellow",
+  "3d-blue",
+  "3d-pink",
+  "3d-green",
+  "3d-black",
   "white-box",
   "black-box",
   "red-box",
@@ -260,6 +288,18 @@ export const COVER_STYLES: Record<CoverStyle, CoverStyleDef> = {
   "grad-gold": { label: "Gold", fill: "#f5b800", stroke: "black", box: null, shadow: true, gradient: ["#fff3b0", "#f5b800", "#b8860b"] },
   "grad-candy": { label: "Candy", fill: "#e879f9", stroke: "black", box: null, shadow: true, gradient: ["#ff9a9e", "#e879f9", "#7c3aed"] },
   "grad-rainbow": { label: "Rainbow", fill: "#22c55e", stroke: "black", box: null, shadow: true, gradient: ["#ef4444", "#ffe600", "#22c55e", "#3b82f6", "#a855f7"] },
+  "shadow-hard-white": { label: "Shadow white", fill: "#ffffff", stroke: "black", box: null, shadow: false, dropFx: { color: "#000000", dx: 0.1, dy: 0.1, blur: 0 } },
+  "shadow-hard-yellow": { label: "Shadow yellow", fill: "#ffe600", stroke: "black", box: null, shadow: false, dropFx: { color: "#e11d48", dx: 0.1, dy: 0.1, blur: 0 } },
+  "shadow-hard-pink": { label: "Shadow pink", fill: "#ffffff", stroke: "black", box: null, shadow: false, dropFx: { color: "#ec4899", dx: 0.1, dy: 0.1, blur: 0 } },
+  "shadow-hard-blue": { label: "Shadow blue", fill: "#ffffff", stroke: "black", box: null, shadow: false, dropFx: { color: "#2563eb", dx: 0.1, dy: 0.1, blur: 0 } },
+  "shadow-soft": { label: "Soft shadow", fill: "#ffffff", stroke: "black", box: null, shadow: false, dropFx: { color: "rgba(0,0,0,0.85)", dx: 0, dy: 0.1, blur: 0.28 } },
+  "shadow-long": { label: "Long shadow", fill: "#ffffff", stroke: "black", box: null, shadow: false, dropFx: { color: "#000000", dx: 0.26, dy: 0.26, blur: 0.05 } },
+  "3d-red": { label: "3D red", fill: "#ffffff", stroke: "black", box: null, shadow: false, extrude: { color: "#dc2626", depth: 0.22 } },
+  "3d-yellow": { label: "3D yellow", fill: "#ffe600", stroke: "black", box: null, shadow: false, extrude: { color: "#b45309", depth: 0.22 } },
+  "3d-blue": { label: "3D blue", fill: "#ffffff", stroke: "black", box: null, shadow: false, extrude: { color: "#1d4ed8", depth: 0.22 } },
+  "3d-pink": { label: "3D pink", fill: "#ffffff", stroke: "black", box: null, shadow: false, extrude: { color: "#db2777", depth: 0.22 } },
+  "3d-green": { label: "3D green", fill: "#ffffff", stroke: "black", box: null, shadow: false, extrude: { color: "#15803d", depth: 0.22 } },
+  "3d-black": { label: "3D black", fill: "#fde047", stroke: "black", box: null, shadow: false, extrude: { color: "#111827", depth: 0.28 } },
 };
 
 export interface CoverFontDef {
@@ -691,6 +731,104 @@ export async function drawCover(
 
           lines.forEach((line, i) => {
             ctx.fillText(line, centerX, startY + i * lineHeight);
+          });
+        } else if (styleDef.dropFx) {
+          const fx = styleDef.dropFx;
+          const fs = fontSize;
+
+          // Shadow copy pass
+          ctx.lineJoin = "round";
+          ctx.lineWidth = fs * 0.16;
+          ctx.strokeStyle = fx.color;
+          ctx.fillStyle = fx.color;
+          if (fx.blur > 0) {
+            ctx.shadowColor = fx.color;
+            ctx.shadowBlur = fs * fx.blur;
+            ctx.shadowOffsetX = 0;
+            ctx.shadowOffsetY = 0;
+          } else {
+            ctx.shadowColor = "transparent";
+            ctx.shadowBlur = 0;
+            ctx.shadowOffsetX = 0;
+            ctx.shadowOffsetY = 0;
+          }
+          lines.forEach((line, i) => {
+            const y = startY + i * lineHeight;
+            ctx.strokeText(line, centerX + fs * fx.dx, y + fs * fx.dy);
+          });
+          lines.forEach((line, i) => {
+            const y = startY + i * lineHeight;
+            ctx.fillText(line, centerX + fs * fx.dx, y + fs * fx.dy);
+          });
+
+          // Reset shadow
+          ctx.shadowColor = "transparent";
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = 0;
+
+          // Face pass
+          ctx.lineJoin = "round";
+          ctx.lineWidth = fs * 0.16;
+          ctx.strokeStyle = styleDef.stroke ?? "black";
+          lines.forEach((line, i) => {
+            const y = startY + i * lineHeight;
+            ctx.strokeText(line, centerX, y);
+          });
+          ctx.fillStyle = styleDef.fill;
+          lines.forEach((line, i) => {
+            const y = startY + i * lineHeight;
+            ctx.fillText(line, centerX, y);
+          });
+        } else if (styleDef.extrude) {
+          const ex = styleDef.extrude;
+          const fs = fontSize;
+          const steps = 28;
+          const total = fs * ex.depth;
+
+          // Extrude pass
+          ctx.lineJoin = "round";
+          ctx.lineWidth = fs * 0.16;
+          ctx.strokeStyle = ex.color;
+          ctx.fillStyle = ex.color;
+          for (let s = steps; s >= 1; s--) {
+            const offset = total * s / steps;
+            if (s === steps) {
+              ctx.shadowColor = "rgba(0,0,0,0.6)";
+              ctx.shadowBlur = fs * 0.14;
+              ctx.shadowOffsetY = fs * 0.07;
+            } else {
+              ctx.shadowColor = "transparent";
+              ctx.shadowBlur = 0;
+              ctx.shadowOffsetY = 0;
+            }
+            lines.forEach((line, i) => {
+              const y = startY + i * lineHeight;
+              ctx.strokeText(line, centerX + offset, y + offset);
+            });
+            lines.forEach((line, i) => {
+              const y = startY + i * lineHeight;
+              ctx.fillText(line, centerX + offset, y + offset);
+            });
+          }
+
+          // Reset shadow
+          ctx.shadowColor = "transparent";
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetY = 0;
+
+          // Face pass
+          ctx.lineJoin = "round";
+          ctx.lineWidth = fs * 0.16;
+          ctx.strokeStyle = styleDef.stroke ?? "black";
+          lines.forEach((line, i) => {
+            const y = startY + i * lineHeight;
+            ctx.strokeText(line, centerX, y);
+          });
+          ctx.fillStyle = styleDef.fill;
+          lines.forEach((line, i) => {
+            const y = startY + i * lineHeight;
+            ctx.fillText(line, centerX, y);
           });
         } else {
           ctx.lineJoin = "round";

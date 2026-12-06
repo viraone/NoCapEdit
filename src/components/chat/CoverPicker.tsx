@@ -22,11 +22,13 @@ import { aiName } from "@/lib/chat/chatBridge";
 import { fontFamily } from "@/lib/captions/fonts";
 
 const TEXT_STYLE_KEYS = COVER_STYLE_KEYS.filter(
-  (s) => COVER_STYLES[s].box === null && !COVER_STYLES[s].hollow && !COVER_STYLES[s].glow && !COVER_STYLES[s].gradient,
+  (s) => COVER_STYLES[s].box === null && !COVER_STYLES[s].hollow && !COVER_STYLES[s].glow && !COVER_STYLES[s].gradient && !COVER_STYLES[s].dropFx && !COVER_STYLES[s].extrude,
 );
 const OUTLINE_STYLE_KEYS = COVER_STYLE_KEYS.filter((s) => COVER_STYLES[s].hollow === true);
 const GLOW_STYLE_KEYS = COVER_STYLE_KEYS.filter((s) => !!COVER_STYLES[s].glow);
 const GRADIENT_STYLE_KEYS = COVER_STYLE_KEYS.filter((s) => !!COVER_STYLES[s].gradient);
+const SHADOW_STYLE_KEYS = COVER_STYLE_KEYS.filter((s) => !!COVER_STYLES[s].dropFx);
+const THREED_STYLE_KEYS = COVER_STYLE_KEYS.filter((s) => !!COVER_STYLES[s].extrude);
 const BOX_STYLE_KEYS = COVER_STYLE_KEYS.filter((s) => COVER_STYLES[s].box !== null);
 
 export function CoverPicker() {
@@ -524,6 +526,70 @@ export function CoverPicker() {
                     >
                       Aa
                     </span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="mr-0.5 text-[11px] text-label-3">Shadow</span>
+              {SHADOW_STYLE_KEYS.map((s) => {
+                const def = COVER_STYLES[s];
+                const fx = def.dropFx!;
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    data-cover-style={s}
+                    aria-pressed={style === s}
+                    aria-label={def.label}
+                    title={def.label}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => useCover.getState().setStyle(s)}
+                    className={
+                      "rounded-lg border px-2 py-1 text-[15px] font-extrabold leading-none " +
+                      (style === s
+                        ? "border-sys-blue ring-2 ring-sys-blue ring-offset-1 ring-offset-sys-gray5"
+                        : "border-coach-edge")
+                    }
+                    style={{
+                      backgroundColor: "#52525b",
+                      color: def.fill,
+                      textShadow: fx.blur > 0 ? `0 3px 5px ${fx.color}` : `2px 2px 0 ${fx.color}`,
+                    }}
+                  >
+                    Aa
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="mr-0.5 text-[11px] text-label-3">3D</span>
+              {THREED_STYLE_KEYS.map((s) => {
+                const def = COVER_STYLES[s];
+                const ex = def.extrude!;
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    data-cover-style={s}
+                    aria-pressed={style === s}
+                    aria-label={def.label}
+                    title={def.label}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => useCover.getState().setStyle(s)}
+                    className={
+                      "rounded-lg border px-2 py-1 text-[15px] font-extrabold leading-none " +
+                      (style === s
+                        ? "border-sys-blue ring-2 ring-sys-blue ring-offset-1 ring-offset-sys-gray5"
+                        : "border-coach-edge")
+                    }
+                    style={{
+                      backgroundColor: "#52525b",
+                      color: def.fill,
+                      textShadow: `1px 1px 0 ${ex.color}, 2px 2px 0 ${ex.color}, 3px 3px 0 ${ex.color}, 4px 4px 0 ${ex.color}`,
+                    }}
+                  >
+                    Aa
                   </button>
                 );
               })}
