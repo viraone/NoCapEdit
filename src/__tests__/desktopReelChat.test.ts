@@ -81,6 +81,11 @@ describe("chatMessages", () => {
     expect(msgs[0].content).toContain("0:29.4 is 29.4 seconds");
     expect(msgs[0].content).toContain("make_captions");
     expect(msgs[0].content).toContain("never invent a quote or joke");
+    expect(msgs[0].content).toContain("cut_words");
+    expect(msgs[0].content).toContain("cut_fillers");
+    expect(msgs[0].content).toContain("tighten_pauses");
+    expect(msgs[0].content).toContain("one Undo");
+    expect(msgs[0].content).toContain("never paraphrase");
   });
 
   it("includes the schedule rules", () => {

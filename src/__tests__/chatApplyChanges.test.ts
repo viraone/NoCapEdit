@@ -304,4 +304,46 @@ describe("applyChanges", () => {
     applyChanges(p, [{ type: "make_captions", summary: "" }]);
     expect(p).toEqual(before);
   });
+
+  it("cut_fillers with two ranges shortens by about 1.0s", () => {
+    const p = makeProject();
+    applyChanges(p, [
+      { type: "cut_fillers", summary: "", ranges: [{ from: 2, to: 2.5 }, { from: 6, to: 6.5 }] }
+    ]);
+    const layouts = layoutClips(p.clips);
+    const totalLength = layouts.length ? layouts[layouts.length - 1].end : 0;
+    expect(totalLength).toBeCloseTo(22, 0);
+  });
+
+  it("overlapping ranges from tighten_pauses and cut_words are merged", () => {
+    const p = makeProject();
+    applyChanges(p, [
+      { type: "tighten_pauses", summary: "", ranges: [{ from: 3, to: 4 }] },
+      { type: "cut_words", summary: "", ranges: [{ from: 3.5, to: 5 }] }
+    ]);
+    const layouts = layoutClips(p.clips);
+    const totalLength = layouts.length ? layouts[layouts.length - 1].end : 0;
+    expect(totalLength).toBeCloseTo(21, 0);
+  });
+
+  it("cut_start together with cut_words gives about 21", () => {
+    const p = makeProject();
+    applyChanges(p, [
+      { type: "cut_start", summary: "", seconds: 1 },
+      { type: "cut_words", summary: "", ranges: [{ from: 10, to: 11 }] }
+    ]);
+    const layouts = layoutClips(p.clips);
+    const totalLength = layouts.length ? layouts[layouts.length - 1].end : 0;
+    expect(totalLength).toBeCloseTo(21, 0);
+  });
+
+  it("cut_words with range < 0.2s is skipped", () => {
+    const p = makeProject();
+    applyChanges(p, [
+      { type: "cut_words", summary: "", ranges: [{ from: 5, to: 5.1 }] }
+    ]);
+    const layouts = layoutClips(p.clips);
+    const totalLength = layouts.length ? layouts[layouts.length - 1].end : 0;
+    expect(totalLength).toBeCloseTo(23, 0);
+  });
 });

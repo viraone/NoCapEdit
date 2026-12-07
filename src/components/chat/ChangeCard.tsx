@@ -6,6 +6,7 @@ import { applyChanges } from "@/lib/chat/applyChanges";
 import { activeMoment } from "@/components/timeline/useActiveMoment";
 import { layoutClips } from "@/lib/models/timeline";
 import { makeCaptionsNow } from "@/lib/coach/makeCaptions";
+import { PreviewCutsButton } from "@/components/chat/PreviewCutsButton";
 import { useRef, useState } from "react";
 
 export function ChangeCard({ projectId, message }: { projectId: string; message: ChatMessage }) {
@@ -162,6 +163,9 @@ export function ChangeCard({ projectId, message }: { projectId: string; message:
       )}
       <div className="flex items-center gap-2">
         {status}
+        {hasChanges && !isMakeCaptions && now === proposal.basis && (
+          <PreviewCutsButton changes={proposal.changes} />
+        )}
         {error && <span className="text-[11px] text-sys-red">{error}</span>}
       </div>
       {captionsRunning && (

@@ -76,4 +76,29 @@ describe("timelineMarks", () => {
     const m = timelineMarks([{ type: "music_volume", summary: "s", percent: 20 }]);
     expect(m.music).toBe("AI: music 20%");
   });
+
+  it("cut_fillers with two ranges gives cuts of two entries", () => {
+    const m = timelineMarks([
+      { type: "cut_fillers", summary: "s", ranges: [{ from: 1, to: 2 }, { from: 5, to: 6 }] },
+    ]);
+    expect(m.cuts).toEqual([{ from: 1, to: 2 }, { from: 5, to: 6 }]);
+  });
+
+  it("overlapping ranges from cut_words and tighten_pauses are merged into one", () => {
+    const m = timelineMarks([
+      { type: "cut_words", summary: "s", ranges: [{ from: 1, to: 3 }] },
+      { type: "tighten_pauses", summary: "s", ranges: [{ from: 2, to: 4 }] },
+    ]);
+    expect(m.cuts).toEqual([{ from: 1, to: 4 }]);
+  });
+
+  it("cut_start seconds 1.5 gives cuts [{from:0,to:1.5}]", () => {
+    const m = timelineMarks([{ type: "cut_start", summary: "s", seconds: 1.5 }]);
+    expect(m.cuts).toEqual([{ from: 0, to: 1.5 }]);
+  });
+
+  it("a plan with only remove_piece gives cuts []", () => {
+    const m = timelineMarks([{ type: "remove_piece", summary: "s", clipId: "c1" }]);
+    expect(m.cuts).toEqual([]);
+  });
 });

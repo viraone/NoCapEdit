@@ -40,7 +40,6 @@ import { shortcutFor } from "@/lib/shortcuts";
 import { focusModality, isActivatableTarget } from "./spaceShortcut";
 import { useReelChat } from "@/lib/chat/chatStore";
 import { ReelChatButton } from "@/components/chat/ReelChatButton";
-import { ChatPlayBar } from "@/components/chat/ChatPlayBar";
 import { ReelChatPanel } from "@/components/chat/ReelChatPanel";
 import { useReelTiles } from "@/lib/reels/tilesStore";
 
@@ -174,7 +173,8 @@ export function EditorShell() {
       const action = shortcutFor(e);
       if (!action) return;
       const s = useEditor.getState();
-      // While the AI chat is open only play/pause, playhead movement and undo/redo act.
+      // While the AI chat is open only play/pause, playhead movement, undo/redo and the
+      // timeline editing actions act; everything else is blocked.
       if (useReelChat.getState().open) {
         switch (action) {
           case "play-pause":
@@ -203,6 +203,14 @@ export function EditorShell() {
           case "seek-end":
             s.seek(engine.duration);
             return;
+          case "split-at-playhead":
+          case "remove-selection":
+          case "clear-selection":
+          case "zoom-in":
+          case "zoom-out":
+            // Fall through to the normal handling below so these behave exactly as on the
+            // normal screen.
+            break;
           default:
             return;
         }
@@ -348,7 +356,7 @@ export function EditorShell() {
             )}
             <main className={cx("flex min-w-0 flex-1 flex-col gap-2", tilesShown && "hidden")}>
               <VideoCanvas />
-              {chatOpen ? <ChatPlayBar /> : <CanvasBar />}
+              {!chatOpen && <CanvasBar />}
             </main>
             <div ref={setTilesSlot} data-reel-tiles-slot className={tilesShown ? "flex min-h-0 min-w-0 flex-1 flex-col" : "hidden"} />
             {chatOpen && <ReelChatPanel />}
@@ -357,8 +365,8 @@ export function EditorShell() {
             </div>
           </div>
           <div className={tilesShown ? "hidden" : "contents"}>
-            {!chatOpen && <TimelineResizeHandle />}
-            {!chatOpen && <TimelineDock />}
+            <TimelineResizeHandle />
+            <TimelineDock />
           </div>
         </div>
         <PhonePanel />

@@ -17,6 +17,7 @@ import { ClipBlock } from "./ClipBlock";
 import { CueLane, AudioLane, MusicRow, Ruler, Playhead, HoverPreview } from "./lanes";
 import { CLIP_PAD, EDGE } from "./laneConstants";
 import { MomentTrack } from "./MomentTrack";
+import { ChatMarksLayer } from "./ChatMarksLayer";
 import { useMomentActive } from "./useActiveMoment";
 
 /** Whether a click at project time `t` (x px into the lane) would cut a clip: on a clip, clear of its trim handles. */
@@ -271,6 +272,7 @@ export function TimelineDock() {
           }}
         >
           <div className="relative" style={{ width: contentW, height: lanesH }}>
+            <ChatMarksLayer pxPerSec={pxPerSec} duration={duration} top={RULER_H + CUE_H} height={videoH} />
             <Ruler pxPerSec={pxPerSec} duration={duration} width={contentW} />
             <CueLane
               cues={project.cues}

@@ -1,5 +1,7 @@
 import type { PlannedChange } from "@/lib/chat/changeTypes";
 import type { ChatMessage } from "@/lib/chat/chatStore";
+import type { Range } from "@/lib/chat/transcriptCuts";
+import { mergeRanges } from "@/lib/chat/transcriptCuts";
 
 const EMPTY: PlannedChange[] = [];
 
@@ -23,6 +25,7 @@ export interface TimelineMarks {
   texts: string[];
   cues: string[];
   music: string | null;
+  cuts: Range[];
 }
 
 export function timelineMarks(changes: PlannedChange[]): TimelineMarks {
@@ -30,6 +33,7 @@ export function timelineMarks(changes: PlannedChange[]): TimelineMarks {
   const texts: string[] = [];
   const cues: string[] = [];
   let music: string | null = null;
+  const collected: Range[] = [];
 
   for (const change of changes) {
     switch (change.type) {
@@ -71,8 +75,24 @@ export function timelineMarks(changes: PlannedChange[]): TimelineMarks {
         music = "AI: music " + change.percent + "%";
         break;
       }
+      case "cut_words": {
+        for (const r of change.ranges) collected.push(r);
+        break;
+      }
+      case "cut_fillers": {
+        for (const r of change.ranges) collected.push(r);
+        break;
+      }
+      case "tighten_pauses": {
+        for (const r of change.ranges) collected.push(r);
+        break;
+      }
+      case "cut_start": {
+        collected.push({ from: 0, to: change.seconds });
+        break;
+      }
     }
   }
 
-  return { pieces, texts, cues, music };
+  return { pieces, texts, cues, music, cuts: mergeRanges(collected) };
 }

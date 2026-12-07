@@ -5,8 +5,15 @@ import type { Plan, PlannedChange } from "@/lib/chat/changeTypes";
 import { overlaysInside } from "@/lib/chat/applyChanges";
 import { findWords } from "@/lib/chat/findWords";
 import { layoutClips } from "@/lib/models/timeline";
+import { findPhraseRanges, fillerRanges, pauseRanges, mergeRanges, totalLength, type Range } from "@/lib/chat/transcriptCuts";
 
 const MAX_ENTRIES = 20;
+const MIN_CUT_LEN = 0.1999;
+
+function filterShortRanges(ranges: Range[]): Range[] {
+  const merged = mergeRanges(ranges);
+  return merged.filter((r) => r.to - r.from >= MIN_CUT_LEN);
+}
 
 function pieceLen(clip: { inPoint: number; outPoint: number; speed: number }): number {
   return (clip.outPoint - clip.inPoint) / clip.speed;
@@ -23,6 +30,12 @@ function parseTime(s: string): number | null {
   const sec = parseInt(m[2], 10);
   const frac = m[3] ? parseFloat("0." + m[3]) : 0;
   return min * 60 + sec + frac;
+}
+
+function fmtTime(s: number): string {
+  const min = Math.floor(s / 60);
+  const sec = s - min * 60;
+  return `${min}:${sec.toFixed(1)}`;
 }
 
 export function planChanges(project: VideoProject, raw: unknown[]): Plan {
@@ -296,6 +309,117 @@ export function planChanges(project: VideoProject, raw: unknown[]): Plan {
         type: "make_captions",
         summary: "Make captions from what is said in the video (takes a minute or two)",
       });
+    } else if (type === "cut_words") {
+      if (project.cues.length === 0) {
+        refused.push("There are no captions to search yet.");
+        continue;
+      }
+      const words = e.words;
+      if (typeof words !== "string") {
+        refused.push("Words must be a string.");
+        continue;
+      }
+      const trimmedWords = words.trim();
+      if (trimmedWords.length === 0 || trimmedWords.length > 200) {
+        refused.push("Words are empty or too long.");
+        continue;
+      }
+      const matches = findPhraseRanges(project, trimmedWords);
+      if (matches.length === 0) {
+        refused.push(`I could not find "${trimmedWords}" in the captions.`);
+        continue;
+      }
+      let match: Range;
+      if (matches.length > 1) {
+        const at = e.at;
+        if (typeof at === "string") {
+          const atSec = parseTime(at);
+          if (atSec !== null) {
+            let best = matches[0];
+            let bestDist = Math.abs(best.from - atSec);
+            for (let i = 1; i < matches.length; i++) {
+              const d = Math.abs(matches[i].from - atSec);
+              if (d < bestDist) {
+                best = matches[i];
+                bestDist = d;
+              }
+            }
+            match = best;
+          } else {
+            refused.push(`"${trimmedWords}" is said ${matches.length} times. Say where, for example at 0:34.`);
+            continue;
+          }
+        } else {
+          refused.push(`"${trimmedWords}" is said ${matches.length} times. Say where, for example at 0:34.`);
+          continue;
+        }
+      } else {
+        match = matches[0];
+      }
+      const filtered = filterShortRanges([match]);
+      if (filtered.length === 0) {
+        refused.push("Those cuts are too short to make (under 0.2 seconds each).");
+        continue;
+      }
+      const len = filtered[0].to - filtered[0].from;
+      const fromStr = fmtTime(filtered[0].from);
+      changes.push({
+        type: "cut_words",
+        ranges: filtered,
+        summary: `Cut "${trimmedWords}" (${fromStr}, ${len.toFixed(1)} s)`,
+      });
+    } else if (type === "cut_fillers") {
+      if (project.cues.length === 0) {
+        refused.push("There are no captions to search yet.");
+        continue;
+      }
+      const rawRanges = fillerRanges(project);
+      if (rawRanges.length === 0) {
+        refused.push("I found no ums or uhs in the captions.");
+        continue;
+      }
+      const ranges = filterShortRanges(rawRanges);
+      if (ranges.length === 0) {
+        refused.push("Those cuts are too short to make (under 0.2 seconds each).");
+        continue;
+      }
+      const n = ranges.length;
+      const total = totalLength(ranges);
+      changes.push({
+        type: "cut_fillers",
+        ranges,
+        summary: `Cut ${n} um${n === 1 ? "" : "s"} and uh${n === 1 ? "" : "s"} (${total.toFixed(1)} s in total)`,
+      });
+    } else if (type === "tighten_pauses") {
+      if (project.cues.length === 0) {
+        refused.push("There are no captions to search yet.");
+        continue;
+      }
+      let longerThan = 0.8;
+      if (e.longerThan !== undefined) {
+        if (typeof e.longerThan !== "number" || !Number.isFinite(e.longerThan)) {
+          refused.push("longerThan must be a number.");
+          continue;
+        }
+        longerThan = Math.min(3, Math.max(0.5, e.longerThan));
+      }
+      const rawRanges = pauseRanges(project, longerThan);
+      if (rawRanges.length === 0) {
+        refused.push("I found no long pauses.");
+        continue;
+      }
+      const ranges = filterShortRanges(rawRanges);
+      if (ranges.length === 0) {
+        refused.push("Those cuts are too short to make (under 0.2 seconds each).");
+        continue;
+      }
+      const n = ranges.length;
+      const total = totalLength(ranges);
+      changes.push({
+        type: "tighten_pauses",
+        ranges,
+        summary: `Shorten ${n} long pause${n === 1 ? "" : "s"} (saves ${total.toFixed(1)} s)`,
+      });
     } else {
       refused.push("It suggested something that is not possible here yet.");
     }
@@ -308,6 +432,42 @@ export function planChanges(project: VideoProject, raw: unknown[]): Plan {
     }
     changes.length = 0;
     changes.push(...kept);
+  }
+
+  const hasCuts = changes.some((c) => c.type === "cut_words" || c.type === "cut_fillers" || c.type === "tighten_pauses");
+  const hasPieceChanges = changes.some((c) => c.type === "remove_piece" || c.type === "move_piece" || c.type === "trim_piece");
+  if (hasCuts && hasPieceChanges) {
+    const kept = changes.filter((c) => c.type !== "remove_piece" && c.type !== "move_piece" && c.type !== "trim_piece");
+    if (kept.length < changes.length) {
+      refused.push("Piece changes wait: they would move the words that are being cut. Ask again after the cuts.");
+    }
+    changes.length = 0;
+    changes.push(...kept);
+  }
+
+  const cutTypes = new Set(["cut_words", "cut_fillers", "tighten_pauses", "cut_start"]);
+  const hasTimeCuts = changes.some((c) => cutTypes.has(c.type));
+  if (hasTimeCuts) {
+    const allRanges: Range[] = [];
+    for (const c of changes) {
+      if (c.type === "cut_words" || c.type === "cut_fillers" || c.type === "tighten_pauses") {
+        allRanges.push(...c.ranges);
+      } else if (c.type === "cut_start") {
+        allRanges.push({ from: 0, to: c.seconds });
+      }
+    }
+    const merged = mergeRanges(allRanges);
+    const totalCut = totalLength(merged);
+    const layouts = layoutClips(project.clips);
+    const videoLength = layouts.length ? Math.max(...layouts.map((l) => l.end)) : 0;
+    if (videoLength > 0 && totalCut > 0.7 * videoLength) {
+      const kept = changes.filter((c) => !cutTypes.has(c.type));
+      if (kept.length < changes.length) {
+        refused.push("That would cut most of the video.");
+      }
+      changes.length = 0;
+      changes.push(...kept);
+    }
   }
 
   return { changes, refused };

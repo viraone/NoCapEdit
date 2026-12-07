@@ -6,6 +6,7 @@ import { rippleTimeline } from "@/lib/models/ripple";
 import { findWords } from "@/lib/chat/findWords";
 import { cutRange } from "@/lib/coach/edits";
 import { putBanner } from "@/lib/coach/banner";
+import { mergeRanges, type Range } from "@/lib/chat/transcriptCuts";
 
 export function overlaysInside(project: VideoProject, clipId: string): TextOverlay[] {
   const layouts = layoutClips(project.clips);
@@ -116,11 +117,20 @@ export function applyChanges(draft: VideoProject, changes: PlannedChange[]): voi
     }
   }
 
-  const cutStartChanges = byType("cut_start");
-  if (cutStartChanges.length > 0) {
-    const c = cutStartChanges[0];
-    if (c.type === "cut_start") {
-      cutRange(draft, 0, c.seconds);
+  const allRanges: Range[] = [];
+  for (const c of changes) {
+    if (c.type === "cut_words" || c.type === "cut_fillers" || c.type === "tighten_pauses") {
+      allRanges.push(...c.ranges);
+    } else if (c.type === "cut_start") {
+      allRanges.push({ from: 0, to: c.seconds });
+    }
+  }
+
+  if (allRanges.length > 0) {
+    const merged = mergeRanges(allRanges);
+    const sorted = [...merged].sort((a, b) => b.from - a.from);
+    for (const r of sorted) {
+      cutRange(draft, r.from, r.to);
     }
   }
 

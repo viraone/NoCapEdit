@@ -419,6 +419,155 @@ describe("planChanges", () => {
     expect(plan.refused).toHaveLength(1);
     expect(plan.refused[0]).toBe("Other changes wait until the captions are ready. Ask again then.");
   });
+
+  it("accepts cut_words for a phrase said once", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "cut_words", words: "Hello guys" }]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("cut_words");
+    expect((plan.changes[0] as { ranges: unknown[] }).ranges).toHaveLength(1);
+    expect(plan.changes[0].summary).toContain("Hello guys");
+    expect(plan.refused).toHaveLength(0);
+  });
+
+  it("refuses cut_words when phrase not found", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "cut_words", words: "xyz" }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toContain("I could not find");
+  });
+
+  it("refuses cut_words when phrase said twice without at", () => {
+    const p = makeProject({
+      cues: [
+        { id: "c1", start: 1.0, end: 2.0, text: "Hello guys." },
+        { id: "c2", start: 5.0, end: 6.0, text: "Hello guys." },
+      ],
+    });
+    const plan = planChanges(p, [{ type: "cut_words", words: "Hello guys" }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toContain("Say where");
+  });
+
+  it("cut_words with at picks the nearer one", () => {
+    const p = makeProject({
+      cues: [
+        { id: "c1", start: 1.0, end: 2.0, text: "Hello guys." },
+        { id: "c2", start: 5.0, end: 6.0, text: "Hello guys." },
+      ],
+    });
+    const plan = planChanges(p, [{ type: "cut_words", words: "Hello guys", at: "0:05.0" }]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("cut_words");
+    expect(plan.refused).toHaveLength(0);
+  });
+
+  it("refuses cut_words when no cues", () => {
+    const p = makeProject({ cues: [] });
+    const plan = planChanges(p, [{ type: "cut_words", words: "Hello" }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toBe("There are no captions to search yet.");
+  });
+
+  it("accepts cut_fillers with um", () => {
+    const p = makeProject({
+      cues: [{ id: "c1", start: 1.0, end: 2.0, text: "Hello um guys." }],
+    });
+    const plan = planChanges(p, [{ type: "cut_fillers" }]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("cut_fillers");
+    expect(plan.refused).toHaveLength(0);
+  });
+
+  it("refuses cut_fillers when none found", () => {
+    const p = makeProject({
+      cues: [{ id: "c1", start: 1.0, end: 2.0, text: "Hello guys." }],
+    });
+    const plan = planChanges(p, [{ type: "cut_fillers" }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toBe("I found no ums or uhs in the captions.");
+  });
+
+  it("cut_fillers pads a very short um so it can really be cut", () => {
+    const p = makeProject({
+      cues: [
+        {
+          id: "c1",
+          start: 1.0,
+          end: 3.0,
+          text: "um hello um guys",
+          words: [
+            { text: "um", start: 1.0, end: 1.1 },
+            { text: "hello", start: 1.2, end: 1.7 },
+            { text: "um", start: 2.0, end: 2.4 },
+            { text: "guys", start: 2.5, end: 3.0 },
+          ],
+        },
+      ],
+    });
+    const plan = planChanges(p, [{ type: "cut_fillers" }]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("cut_fillers");
+    const ranges = (plan.changes[0] as { ranges: { from: number; to: number }[] }).ranges;
+    expect(ranges).toHaveLength(2);
+    expect(ranges.every((r) => r.to - r.from >= 0.1999)).toBe(true);
+    expect(plan.refused).toHaveLength(0);
+  });
+
+  it("accepts tighten_pauses with a long gap", () => {
+    const p = makeProject({
+      cues: [
+        { id: "c1", start: 1.0, end: 2.0, text: "Hello" },
+        { id: "c2", start: 3.5, end: 4.5, text: "guys" },
+      ],
+    });
+    const plan = planChanges(p, [{ type: "tighten_pauses" }]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("tighten_pauses");
+    expect(plan.refused).toHaveLength(0);
+  });
+
+  it("refuses tighten_pauses when none found", () => {
+    const p = makeProject({
+      cues: [
+        { id: "c1", start: 1.0, end: 2.0, text: "Hello" },
+        { id: "c2", start: 2.1, end: 3.1, text: "guys" },
+      ],
+    });
+    const plan = planChanges(p, [{ type: "tighten_pauses" }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toBe("I found no long pauses.");
+  });
+
+  it("cut_fillers + remove_piece keeps only the cut and refuses the piece change", () => {
+    const p = makeProject({
+      cues: [{ id: "c1", start: 1.0, end: 2.0, text: "Hello um guys." }],
+    });
+    const plan = planChanges(p, [
+      { type: "cut_fillers" },
+      { type: "remove_piece", piece: 1 },
+    ]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("cut_fillers");
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toContain("Piece changes wait");
+  });
+
+  it("refuses cut_words that would cut most of the video", () => {
+    const p = makeProject({
+      clips: [makeClip("short", 0, 10)],
+      cues: [{ id: "c1", start: 0.5, end: 9.5, text: "alpha beta gamma delta" }],
+    });
+    const plan = planChanges(p, [{ type: "cut_words", words: "alpha beta gamma delta" }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toBe("That would cut most of the video.");
+  });
 });
 
 describe("videoPrint", () => {

@@ -178,7 +178,7 @@ export function BannerIdeas() {
       {error && <p className="mt-1 text-[11px] text-sys-red">{error}</p>}
       {current && (
         <p className="mt-1 text-[11px] text-coach-mute">
-          Added clear of Instagram&apos;s buttons. If it covers a face, try the other position. Undo is under the video.
+          Added clear of Instagram&apos;s buttons. If it covers a face, try the other position. Undo is at the top of the window.
         </p>
       )}
     </div>
