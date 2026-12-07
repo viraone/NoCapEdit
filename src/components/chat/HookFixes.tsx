@@ -8,6 +8,7 @@ import { useEditor } from "@/store/editorStore";
 import { videoPrint } from "@/lib/chat/planChanges";
 import { canFixFromChat } from "@/lib/coach/fixDoable";
 import { fixIsDone } from "@/lib/chat/fixDone";
+import { fixAlreadyOnScreen } from "@/lib/coach/alreadyOnScreen";
 import { usePromise } from "@/lib/coach/promiseStore";
 import { openingKey, cutsPromise, fixTargetTime } from "@/lib/coach/promise";
 import { isStartTrimFix, promiseLine } from "@/lib/coach/promiseMatch";
@@ -52,19 +53,26 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
       {visibleFixes.length === 0 ? (
         <p className="mt-2 text-[12px] text-coach-mute">Nothing to fix from the pictures.</p>
       ) : (
-        visibleFixes.map((fix, i) => (
-          <div key={i} className="mt-2 flex items-center gap-2.5 rounded-[10px] bg-coach-raise px-2.5 py-2">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1c2c4d] text-[#8fb8ff] text-[11px]">
-              {i + 1}
-            </span>
-            <span className={`flex-1 text-[12px] text-white${canFixFromChat(fix) && fixIsDone(thread, fix, now) ? " opacity-60" : ""}`}>{fix}</span>
-            {canFixFromChat(fix) ? (
-              fixIsDone(thread, fix, now) ? (
+        visibleFixes.map((fix, i) => {
+          const doneApplied = fixIsDone(thread, fix, now);
+          const alreadyOnScreen = project && !doneApplied && fixAlreadyOnScreen(project, fix);
+          return (
+            <div key={i} className="mt-2 flex items-center gap-2.5 rounded-[10px] bg-coach-raise px-2.5 py-2">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1c2c4d] text-[#8fb8ff] text-[11px]">
+                {i + 1}
+              </span>
+              <span className={`flex-1 text-[12px] text-white${(doneApplied || alreadyOnScreen) ? " opacity-60" : ""}`}>{fix}</span>
+              {doneApplied ? (
                 <span className="flex items-center gap-1 text-[12px] text-sys-green whitespace-nowrap">
                   <Check size={12} />
                   Done. Applied.
                 </span>
-              ) : (
+              ) : alreadyOnScreen ? (
+                <span className="flex items-center gap-1 text-[12px] text-sys-green whitespace-nowrap">
+                  <Check size={12} />
+                  Done. Already on your video.
+                </span>
+              ) : canFixFromChat(fix) ? (
                 <button
                   data-hook-fix
                   type="button"
@@ -75,12 +83,12 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
                   <Sparkles size={12} />
                   Fix with AI
                 </button>
-              )
-            ) : (
-              <span className="text-[12px] text-coach-mute whitespace-nowrap">Do this by hand</span>
-            )}
-          </div>
-        ))
+              ) : (
+                <span className="text-[12px] text-coach-mute whitespace-nowrap">Do this by hand</span>
+              )}
+            </div>
+          );
+        })
       )}
 
       {hiddenCount > 0 && (
