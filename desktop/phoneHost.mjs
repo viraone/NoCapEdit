@@ -16,7 +16,7 @@ import { afterShare } from "./lib/afterShare.mjs";
 import { isAppUrl } from "./lib/appUrl.mjs";
 import { cleanMentions, findMentionRow } from "./lib/mentions.mjs";
 import { Busy, createGate } from "./lib/oneAtATime.mjs";
-import { byThemAlone, pickTrack } from "./lib/songPick.mjs";
+import { barNames, byThemAlone, pickTrack } from "./lib/songPick.mjs";
 import { clearlyNoSong, hasStickers } from "./lib/storyDraft.mjs";
 import { clearingKeys, guardedSteps } from "./lib/guardedType.mjs";
 import { runPost } from "./lib/postRun.mjs";
@@ -29,7 +29,6 @@ import {
   cleanLinkUrl,
   emulatorStatus,
   findHighlight,
-  sameTrack,
   findUi,
   firstDevice,
   inputTextPieces,
@@ -873,7 +872,8 @@ async function pickSong(serial, want, mine) {
     const nodes = await look(serial);
     if (!findUi(nodes, { id: "music_search_results_container" })) continue;
     results = true;
-    found = pickTrack(nodes, want.title, want.artist);
+    // true: a title with "(feat. …)" that no row carries may be the row without it (baseTrack in lib/phone.mjs).
+    found = pickTrack(nodes, want.title, want.artist, true);
   }
   if (!results) return no(`Instagram's music search showed no results, so ${label} was not added.`);
   if (found.count === 0) return no(`Instagram's music search has no song that is exactly ${label}, so no song was added.`);
@@ -883,7 +883,7 @@ async function pickSong(serial, want, mine) {
   await tap(serial, found.row);
   // The list can change under a tap, so the player bar has to name the same song before it is used.
   const bar = await waitFor(serial, { id: "audio_bar_select_tap_target" }, 12_000);
-  const named = bar ? sameTrack(bar.hit.desc, want.title, want.artist) : null;
+  const named = bar ? barNames(found.row.desc, bar.hit.desc, want.title, want.artist) : null;
   // A song by that artist alone must not turn into a version with others on it between row and bar.
   const widened = !!bar && byThemAlone(found.row.desc, want.title, want.artist) && !byThemAlone(bar.hit.desc, want.title, want.artist);
   if (!bar || !named || widened) return no(`Instagram did not show ${label} as the chosen song, so no song was added.`);

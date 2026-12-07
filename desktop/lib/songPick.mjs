@@ -1,7 +1,7 @@
 // Which row of Instagram's music search is the song asked for. findTrack also accepts a version that
 // merely has the artist among others, so "Bring Em Out" by T.I. matched the one by "T.I., Paul Wall"
 // too: three matches, none picked, and a scheduled Story was not shared (2026-12-02).
-import { findTrack, sameTrack } from "./phone.mjs";
+import { baseTrack, findTrack, sameTrack } from "./phone.mjs";
 
 /** @typedef {import("./phone.mjs").UiNode} UiNode */
 
@@ -18,9 +18,24 @@ export const byThemAlone = (desc, title, artist) => plain(sameTrack(desc, title,
  * findTrack, but the song by exactly that artist wins over versions with others on it. Without one,
  * findTrack's own rules stand.
  * @param {UiNode[]} nodes @param {string} title @param {string} artist
+ * @param {boolean} [lastResort] Stories only: with no such row at all, baseTrack's row counts (see phone.mjs)
  */
-export function pickTrack(nodes, title, artist) {
-  const all = findTrack(nodes, title, artist);
+export function pickTrack(nodes, title, artist, lastResort = false) {
+  const all = findTrack(nodes, title, artist, lastResort);
   const alone = findTrack(nodes.filter((n) => byThemAlone(n.desc, title, artist)), title, artist);
   return alone.count > 0 ? { ...alone, seen: all.seen } : all;
+}
+
+/**
+ * What the player bar names, when it is the song asked for. For a row that only the last resort accepted,
+ * the bar must name that very row's song: same title and artists as written, nothing wider.
+ * @param {string} rowDesc the row that was tapped @param {string} barDesc the player bar
+ * @param {string} title @param {string} artist
+ * @returns {{ title: string, artist: string } | null}
+ */
+export function barNames(rowDesc, barDesc, title, artist) {
+  if (sameTrack(rowDesc, title, artist)) return sameTrack(barDesc, title, artist);
+  const row = baseTrack(rowDesc, title, artist);
+  const bar = baseTrack(barDesc, title, artist);
+  return row && bar && plain(row.title) === plain(bar.title) && plain(row.artist) === plain(bar.artist) ? bar : null;
 }

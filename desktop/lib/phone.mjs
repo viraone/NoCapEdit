@@ -321,9 +321,10 @@ function exactTrack(desc, title, artist) {
  * @param {string} desc
  * @param {string} title
  * @param {string} artist
+ * @param {boolean} [groupNamed] the last resort, see baseTrack
  * @returns {{ title: string, artist: string } | null}
  */
-function looseTrack(desc, title, artist) {
+function looseTrack(desc, title, artist, groupNamed = false) {
   const nTitle = norm(title);
   const nArtist = norm(artist);
   if (!nTitle || !nArtist) return null;
@@ -360,7 +361,10 @@ function looseTrack(desc, title, artist) {
     if (!row.featured.every((f) => want.featured.includes(f))) { idx += 4; continue; }
 
     // d) every name in want.featured is in row.featured or in rowArtists.split(", ")
-    if (!want.featured.every((f) => row.featured.includes(f) || artistsList.includes(f))) { idx += 4; continue; }
+    const accounted = want.featured.every((f) => row.featured.includes(f) || artistsList.includes(f));
+    // …or, as the last resort, the row has no "(feat. …)" of its own and its first artist is the one asked for
+    const plainRow = groupNamed && want.featured.length > 0 && row.featured.length === 0 && artistsList[0] === nArtist;
+    if (!accounted && !plainRow) { idx += 4; continue; }
 
     // Return title and artist in the same way exactTrack does
     const lastBy = stripped.toLowerCase().lastIndexOf(" by ");
@@ -387,6 +391,21 @@ function looseTrack(desc, title, artist) {
  */
 export function sameTrack(desc, title, artist) {
   return exactTrack(desc, title, artist) ?? looseTrack(desc, title, artist);
+}
+
+/**
+ * The last resort, only for when no row is the song by sameTrack. Apple's list names a group's members
+ * where Instagram names the group: "Feel Good Inc. (feat. David Jolicoeur, Kelvin Mercer & Vincent Mason)"
+ * by Gorillaz is "Feel Good Inc." by "Gorillaz, De La Soul" there, and a scheduled Story was not shared
+ * (2026-12-07). So: the title asked for has a "(feat. …)", the row is that title without it and has none of
+ * its own, and the row's first artist is the artist asked for. The featured names are not compared.
+ * @param {string} desc
+ * @param {string} title
+ * @param {string} artist
+ * @returns {{ title: string, artist: string } | null} as sameTrack
+ */
+export function baseTrack(desc, title, artist) {
+  return looseTrack(desc, title, artist, true);
 }
 
 const FEATURED = /[([]\s*(?:featuring|feat\.?|ft\.?)\s+([^)\]]*)[)\]]/i;
@@ -431,9 +450,10 @@ export function songQuery(title, artist, max = 40) {
  * @param {UiNode[]} nodes
  * @param {string} title
  * @param {string} artist
+ * @param {boolean} [lastResort] also accept baseTrack's rows when no row is the song otherwise
  * @returns {{ row: UiNode | null, count: number, seen: string[] }}
  */
-export function findTrack(nodes, title, artist) {
+export function findTrack(nodes, title, artist, lastResort = false) {
   const prefixLower = "select track ";
   const rows = nodes.filter((n) => {
     if (n.id === "audio_bar_select_tap_target") return false;
@@ -445,6 +465,10 @@ export function findTrack(nodes, title, artist) {
   let candidates = rows.filter((n) => exactTrack(n.desc, title, artist) !== null);
   if (candidates.length === 0) {
     candidates = rows.filter((n) => looseTrack(n.desc, title, artist) !== null);
+  }
+  // Only when asked for (Stories), and only when nothing is the song by the two rules above.
+  if (candidates.length === 0 && lastResort) {
+    candidates = rows.filter((n) => baseTrack(n.desc, title, artist) !== null);
   }
 
   const isExplicit = (/** @type {UiNode} */ n) => /,\s*explicit\b(?=(,\s*\d+:\d{2})?\s*$)/i.test(n.desc);
