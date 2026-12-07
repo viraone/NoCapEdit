@@ -1,15 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useMemo } from "react";
-import { Sparkles, Play } from "lucide-react";
-import { useEditor } from "@/store/editorStore";
-import { engine } from "@/lib/playback/engine";
+import { useMemo } from "react";
 import { fmtTime } from "@/lib/chat/reelFacts";
-import { useReelChat } from "@/lib/chat/chatStore";
 import { pieceAtTime, type TimelinePiece } from "@/lib/chat/timelineModel";
 import { pieceLabel } from "@/lib/chat/pieceLabels";
 import { Filmstrip } from "@/components/timeline/Filmstrip";
 import { useSwipeRisks } from "@/components/chat/useSwipeRisks";
+import { useEditor } from "@/store/editorStore";
 
 interface ChatPieceActionsProps {
   pieces: TimelinePiece[];
@@ -27,78 +24,7 @@ export function ChatPieceActions({ pieces }: ChatPieceActionsProps) {
   const project = useEditor((s) => s.project);
   const risks = useSwipeRisks(project);
 
-  const unsubRef = useRef<(() => void) | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (unsubRef.current) {
-        unsubRef.current();
-        unsubRef.current = null;
-      }
-    };
-  }, []);
-
   if (!piece) return null;
-
-  const handleAsk = () => {
-    const text = `About piece ${piece.number} "${piece.name}" (${fmtTime(piece.start)} to ${fmtTime(piece.end)}): `;
-    useReelChat.getState().askAbout(text);
-  };
-
-  const handlePlay = () => {
-    // Clean up any existing watch
-    if (unsubRef.current) {
-      unsubRef.current();
-      unsubRef.current = null;
-    }
-
-    const start = piece.start;
-    const end = piece.end;
-
-    // Pause if playing
-    if (useEditor.getState().isPlaying) {
-      engine.pause();
-    }
-
-    // Seek to start
-    useEditor.getState().seek(start);
-
-    // Play
-    engine.play();
-
-    // Watch for end
-    unsubRef.current = useEditor.subscribe((state) => {
-      const { currentTime, isPlaying } = state;
-
-      // Stop watching if user pauses
-      if (!isPlaying) {
-        if (unsubRef.current) {
-          unsubRef.current();
-          unsubRef.current = null;
-        }
-        return;
-      }
-
-      // Stop watching if time jumps outside range
-      if (currentTime < start - 0.2 || currentTime > end + 0.5) {
-        if (unsubRef.current) {
-          unsubRef.current();
-          unsubRef.current = null;
-        }
-        return;
-      }
-
-      // Stop watching if reached end
-      if (currentTime >= end - 0.05) {
-        if (unsubRef.current) {
-          unsubRef.current();
-          unsubRef.current = null;
-        }
-        engine.pause();
-        useEditor.getState().seek(end - 0.02);
-      }
-    });
-  };
 
   const duration = piece.end - piece.start;
   const timeLabel = `${fmtTime(piece.start)} – ${fmtTime(piece.end)} · ${duration.toFixed(1)} s`;
@@ -128,27 +54,7 @@ export function ChatPieceActions({ pieces }: ChatPieceActionsProps) {
           </span>
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-2">
-        <button
-          type="button"
-          onClick={handleAsk}
-          data-chat-ask-piece
-          className="flex items-center gap-1.5 rounded-lg bg-coach-blue px-3 py-1.5 text-[12px] text-white"
-        >
-          <Sparkles size={14} />
-          Ask AI about this
-        </button>
-        <button
-          type="button"
-          onClick={handlePlay}
-          onMouseDown={(e) => e.preventDefault()}
-          data-chat-play-piece
-          className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-raise px-3 py-1.5 text-[12px] text-white"
-        >
-          <Play size={14} />
-          Play just this
-        </button>
-      </div>
+
     </div>
   );
 }
