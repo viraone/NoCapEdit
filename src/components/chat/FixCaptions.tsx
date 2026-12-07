@@ -12,8 +12,10 @@ import { FixConfirm } from "@/components/chat/FixConfirm";
 export function FixCaptions() {
   const [progress, setProgress] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const cancelledRef = useRef(false);
 
   const onYes = async (): Promise<string | null> => {
+    cancelledRef.current = false;
     const s = useEditor.getState();
     const project = s.project;
     if (!project || !project.clips.length) return "Open a project first.";
@@ -37,7 +39,11 @@ export function FixCaptions() {
         maxSpeakers: 3,
         rules,
         signal: controller.signal,
-        onProgress: (p) => setProgress(p.message),
+        onProgress: (p) => {
+          if (!cancelledRef.current) {
+            setProgress(p.message);
+          }
+        },
       });
       if (!g) return "No speech was found.";
       useEditor.getState().update((p) => void applyGeneratedCaptions(p, cuesAtStart, g, language, false, clipsAtStart));
@@ -56,7 +62,11 @@ export function FixCaptions() {
       buttonLabel="Make captions"
       summary="Make captions for this video on your computer. The first time, it downloads a speech model, so it can take a few minutes. Keep the app open until it finishes."
       progress={progress}
-      onCancel={() => abortRef.current?.abort()}
+      onCancel={() => {
+        cancelledRef.current = true;
+        abortRef.current?.abort();
+        setProgress("Cancelling… this stops at the next safe point.");
+      }}
       doneText="Done. Captions were added. Press Undo to take them back, then press Measure again to check the new result."
       onYes={onYes}
     />

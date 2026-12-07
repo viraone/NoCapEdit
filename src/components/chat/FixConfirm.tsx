@@ -80,7 +80,7 @@ export function FixConfirm(props: {
     return (
       <div className="rounded-[10px] border border-coach-line px-3 py-2.5 mt-2">
         {props.children}
-        <div className="text-[14px] text-white">{props.summary}</div>
+        <div data-fix-summary className="text-[14px] text-white">{props.summary}</div>
         <div className="text-[14px] text-white font-medium">
           Did you want to make this change?
         </div>
