@@ -363,15 +363,25 @@ describe("planChanges", () => {
     const plan = planChanges(p, [{ type: "cut_start", seconds: 0.1 }]);
     expect(plan.changes).toHaveLength(0);
     expect(plan.refused).toHaveLength(1);
-    expect(plan.refused[0]).toBe("Cut length must be between 0.2 and 5 seconds.");
+    expect(plan.refused[0]).toBe("Cut length must be between 0.2 and 60 seconds.");
   });
 
-  it("refuses cut_start 6", () => {
-    const p = makeProject();
-    const plan = planChanges(p, [{ type: "cut_start", seconds: 6 }]);
+  it("accepts cut_start 29.9", () => {
+    const p = makeProject({ clips: [makeClip("long", 0, 45)] });
+    const plan = planChanges(p, [{ type: "cut_start", seconds: 29.9 }]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("cut_start");
+    expect((plan.changes[0] as { seconds: number }).seconds).toBe(29.9);
+    expect(plan.changes[0].summary).toContain("Cut the first 29.9 seconds");
+    expect(plan.refused).toHaveLength(0);
+  });
+
+  it("refuses cut_start 61", () => {
+    const p = makeProject({ clips: [makeClip("long", 0, 45)] });
+    const plan = planChanges(p, [{ type: "cut_start", seconds: 61 }]);
     expect(plan.changes).toHaveLength(0);
     expect(plan.refused).toHaveLength(1);
-    expect(plan.refused[0]).toBe("Cut length must be between 0.2 and 5 seconds.");
+    expect(plan.refused[0]).toContain("0.2 and 60 seconds");
   });
 
   it("refuses cut_start longer than total minus 1", () => {

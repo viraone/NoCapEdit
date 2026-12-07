@@ -144,10 +144,19 @@ export function ChangeCard({ projectId, message }: { projectId: string; message:
           </ul>
         </div>
       )}
-      {proposal.refused.length > 0 && (
-        <div className="mb-1 space-y-0.5">
+      {proposal.refused.length > 0 && proposal.changes.length === 0 && (
+        <div className="mb-1 rounded border border-sys-red/30 bg-sys-red/10 p-2 space-y-0.5">
+          <p className="text-[12px] font-bold text-sys-red">Not done. Nothing was changed in your video.</p>
           {proposal.refused.map((r, i) => (
-            <p key={i} className="text-[11px] text-label-3">{r}</p>
+            <p key={i} className="text-[12px] text-sys-red">{r}</p>
+          ))}
+        </div>
+      )}
+      {proposal.refused.length > 0 && proposal.changes.length > 0 && (
+        <div className="mb-1 space-y-0.5">
+          <p className="text-[11px] text-sys-red">These could not be done:</p>
+          {proposal.refused.map((r, i) => (
+            <p key={i} className="text-[11px] text-sys-red">{r}</p>
           ))}
         </div>
       )}

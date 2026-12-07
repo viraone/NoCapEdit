@@ -268,12 +268,12 @@ export function planChanges(project: VideoProject, raw: unknown[]): Plan {
     } else if (type === "cut_start") {
       const seconds = e.seconds;
       if (typeof seconds !== "number" || !Number.isFinite(seconds)) {
-        refused.push("Cut length must be between 0.2 and 5 seconds.");
+        refused.push("Cut length must be between 0.2 and 60 seconds.");
         continue;
       }
       const rounded = Math.round(seconds * 10) / 10;
-      if (rounded < 0.2 || rounded > 5) {
-        refused.push("Cut length must be between 0.2 and 5 seconds.");
+      if (rounded < 0.2 || rounded > 60) {
+        refused.push("Cut length must be between 0.2 and 60 seconds.");
         continue;
       }
       const layouts = layoutClips(project.clips);
