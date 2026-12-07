@@ -20,13 +20,7 @@ export function FixFace() {
   const project = useEditor((s) => s.project);
   const isReel = !!project?.reel && !!project?.sourceProjectId;
 
-  const onYesGuide = (): string | null => {
-    if (activeMoment() !== null) return "Close the open moment first.";
-    setOpen(false);
-    useEditor.getState().setTool("reels");
-    useEditor.getState().setPanelOpen(true);
-    return null;
-  };
+  const [guideError, setGuideError] = useState<string | null>(null);
 
   const onYesReel = async (): Promise<string | null> => {
     cancelledRef.current = false;
@@ -71,12 +65,33 @@ export function FixFace() {
 
   if (!isReel) {
     return (
-      <FixConfirm
-        buttonLabel="Show me where"
-        summary={'Close the coach and open the Reels tool, where "Framing" is set. Choose "Waist-up (best for Reels)", then press "Cut this reel again". Nothing in your video changes until you do that. If the performer is very small in the original video, zooming can only help so much.'}
-        doneText="Opened the Reels tool. Look for Framing, choose Waist-up, then press Cut this reel again."
-        onYes={onYesGuide}
-      />
+      <div className="mt-2">
+        <div className="text-[14px] text-white">
+          This is the whole show, not a single reel, so there is nothing to re-cut here. The Reels panel makes the reels with Waist-up framing by default, which fits the comic&apos;s face better. Press Make reels there, or open one of your reels and come back to this report.
+        </div>
+        <div className="mt-2 flex gap-2">
+          <button
+            type="button"
+            data-fix-guide
+            onClick={() => {
+              if (activeMoment() !== null) {
+                setGuideError("Close the open moment first.");
+                return;
+              }
+              setGuideError(null);
+              setOpen(false);
+              useEditor.getState().setTool("reels");
+              useEditor.getState().setPanelOpen(true);
+            }}
+            className="rounded bg-sys-blue px-3 py-1.5 text-[14px] font-medium text-white hover:bg-sys-blue/90"
+          >
+            Take me to Reels
+          </button>
+        </div>
+        {guideError !== null && (
+          <div className="mt-2 text-[13px] text-coach-bad">{guideError}</div>
+        )}
+      </div>
     );
   }
 
