@@ -11,6 +11,8 @@ import { ensurePeaks } from "@/lib/media/peaksBackfill";
 import { getPeaks } from "@/lib/storage/db";
 import { findLaughs } from "@/lib/recap/findLaughs";
 import { coachInput, videoLength } from "@/lib/coach/projectInput";
+import { usePromise } from "@/lib/coach/promiseStore";
+import { openingKey, promiseFacts } from "@/lib/coach/promise";
 
 interface CoachState {
   projectId: string;
@@ -127,8 +129,10 @@ export const useCoach = create<CoachState>((set, get) => ({
       }
 
       set({ status: "asking" });
+      const saved = usePromise.getState().byProject[project.id];
+      const facts = reelFacts(project) + promiseFacts(saved?.promise, !!saved?.openingKey && saved.openingKey === openingKey(project));
       const answer = await askCoach({
-        facts: reelFacts(project),
+        facts,
         measures: measureLines(measures).map((m) => `${m.label}: ${m.value}`).join("\n"),
         frames: stills,
       });

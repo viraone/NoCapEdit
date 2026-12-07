@@ -10,6 +10,7 @@ import { HookSeconds } from "@/components/chat/HookSeconds";
 import { HookChecks } from "@/components/chat/HookChecks";
 import { HookOpening } from "@/components/chat/HookOpening";
 import HookFixes from "@/components/chat/HookFixes";
+import { PromiseCard } from "@/components/chat/PromiseCard";
 import { aiName } from "@/lib/chat/chatBridge";
 
 export function HookReport() {
@@ -88,6 +89,8 @@ export function HookReport() {
               <HookOpening measures={measures!} />
             </>
           )}
+
+          <PromiseCard />
 
           {ai && lines.length > 0 && verdict && (
             <HookFixes ai={ai} source={aiBy ?? ""} />

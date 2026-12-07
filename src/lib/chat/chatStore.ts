@@ -7,6 +7,8 @@ import { splitReply } from "@/lib/chat/splitReply";
 import { splitSchedule } from "@/lib/chat/splitSchedule";
 import { planChanges, videoPrint } from "@/lib/chat/planChanges";
 import type { PlannedChange } from "@/lib/chat/changeTypes";
+import { usePromise } from "@/lib/coach/promiseStore";
+import { openingKey, promiseFacts } from "@/lib/coach/promise";
 
 export interface Proposal {
   changes: PlannedChange[];
@@ -66,7 +68,8 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
       error: { ...s.error, [projectId]: "" },
     }));
 
-    const facts = reelFacts(project);
+    const saved = usePromise.getState().byProject[project.id];
+    const facts = reelFacts(project) + promiseFacts(saved?.promise, !!saved?.openingKey && saved.openingKey === openingKey(project));
     const turns: ChatTurn[] = thread.slice(-12).map((m) => {
       let t = m.text;
       if (m.role === "ai" && m.proposal && m.proposal.changes.length > 0) {
@@ -83,7 +86,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
       const { text: replyText, raw, broken } = splitReply(answer.reply);
       let proposal: Proposal | undefined;
       if (raw.length > 0) {
-        const plan = planChanges(project, raw);
+        const plan = planChanges(project, raw, { promise: saved?.promise });
         proposal = { ...plan, basis: videoPrint(project) };
       } else if (broken) {
         proposal = { changes: [], refused: ["Its suggested change could not be read. Ask again."], basis: videoPrint(project) };

@@ -8,6 +8,8 @@ import { activeMoment } from "@/components/timeline/useActiveMoment";
 import { FixConfirm } from "@/components/chat/FixConfirm";
 import { coachPrint } from "@/lib/coach/banner";
 import { useCoach } from "@/lib/coach/coachStore";
+import { usePromise } from "@/lib/coach/promiseStore";
+import { openingKey } from "@/lib/coach/promise";
 
 export function FixQuiet({ measures }: { measures: HookMeasures }) {
   const cut = quietStartCut(measures);
@@ -26,6 +28,12 @@ export function FixQuiet({ measures }: { measures: HookMeasures }) {
     });
     if (!ok) return "That part could not be cut. Try the Trim tool instead.";
     s.seek(0);
+    
+    const newProject = useEditor.getState().project;
+    if (newProject) {
+      usePromise.getState().lockOpening(newProject.id, openingKey(newProject));
+    }
+    
     return null;
   };
 

@@ -6,6 +6,8 @@ import { overlaysInside } from "@/lib/chat/applyChanges";
 import { findWords } from "@/lib/chat/findWords";
 import { layoutClips } from "@/lib/models/timeline";
 import { findPhraseRanges, fillerRanges, pauseRanges, mergeRanges, totalLength, type Range } from "@/lib/chat/transcriptCuts";
+import { cutsPromise } from "@/lib/coach/promise";
+import { promiseLine } from "@/lib/coach/promiseMatch";
 
 const MAX_ENTRIES = 20;
 const MIN_CUT_LEN = 0.1999;
@@ -38,7 +40,7 @@ function fmtTime(s: number): string {
   return `${min}:${sec.toFixed(1)}`;
 }
 
-export function planChanges(project: VideoProject, raw: unknown[]): Plan {
+export function planChanges(project: VideoProject, raw: unknown[], opts: { promise?: string } = {}): Plan {
   const changes: PlannedChange[] = [];
   const refused: string[] = [];
   const removedIds = new Set<string>();
@@ -294,6 +296,13 @@ export function planChanges(project: VideoProject, raw: unknown[]): Plan {
       if (rounded > total - 1) {
         refused.push("That would cut almost the whole video.");
         continue;
+      }
+      if (opts.promise && opts.promise.trim().length > 0) {
+        const line = promiseLine(project.cues, opts.promise);
+        if (line && cutsPromise(rounded, line)) {
+          refused.push(`That would cut the line your reel is about (said at ${fmtTime(line.start)}). Change the promise card first if you want that.`);
+          continue;
+        }
       }
       changes.push({
         type: "cut_start",

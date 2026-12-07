@@ -568,6 +568,28 @@ describe("planChanges", () => {
     expect(plan.refused).toHaveLength(1);
     expect(plan.refused[0]).toBe("That would cut most of the video.");
   });
+
+  it("refuses cut_start that cuts the promise line", () => {
+    const p = makeProject({
+      clips: [makeClip("long", 0, 45)],
+      cues: [{ id: "c1", start: 10, end: 12, text: "I got my citizenship" }],
+    });
+    const plan = planChanges(p, [{ type: "cut_start", seconds: 20 }], { promise: "got my citizenship" });
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toContain("line your reel is about");
+  });
+
+  it("accepts cut_start that does not cut the promise line", () => {
+    const p = makeProject({
+      clips: [makeClip("long", 0, 45)],
+      cues: [{ id: "c1", start: 10, end: 12, text: "I got my citizenship" }],
+    });
+    const plan = planChanges(p, [{ type: "cut_start", seconds: 9 }], { promise: "got my citizenship" });
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("cut_start");
+    expect(plan.refused).toHaveLength(0);
+  });
 });
 
 describe("videoPrint", () => {

@@ -7,6 +7,8 @@ import { activeMoment } from "@/components/timeline/useActiveMoment";
 import { layoutClips } from "@/lib/models/timeline";
 import { makeCaptionsNow } from "@/lib/coach/makeCaptions";
 import { PreviewCutsButton } from "@/components/chat/PreviewCutsButton";
+import { usePromise } from "@/lib/coach/promiseStore";
+import { openingKey } from "@/lib/coach/promise";
 import { useRef, useState } from "react";
 
 export function ChangeCard({ projectId, message }: { projectId: string; message: ChatMessage }) {
@@ -112,6 +114,11 @@ export function ChangeCard({ projectId, message }: { projectId: string; message:
                   s.seek(Math.min(currentTime, newDuration));
                 }
                 useReelChat.getState().markApplied(projectId, message.id, videoPrint(newProject));
+                
+                const hasCutStart = proposal.changes.some((c) => c.type === "cut_start");
+                if (hasCutStart) {
+                  usePromise.getState().lockOpening(newProject.id, openingKey(newProject));
+                }
               }
             }}
             className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90"

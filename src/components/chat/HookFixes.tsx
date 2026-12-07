@@ -8,6 +8,9 @@ import { useEditor } from "@/store/editorStore";
 import { videoPrint } from "@/lib/chat/planChanges";
 import { canFixFromChat } from "@/lib/coach/fixDoable";
 import { fixIsDone } from "@/lib/chat/fixDone";
+import { usePromise } from "@/lib/coach/promiseStore";
+import { openingKey, cutsPromise, fixTargetTime } from "@/lib/coach/promise";
+import { isStartTrimFix, promiseLine } from "@/lib/coach/promiseMatch";
 
 interface HookFixesProps {
   ai: CoachReply;
@@ -21,6 +24,23 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
   const threads = useReelChat((s) => s.threads);
   const thread = project ? threads[project.id] ?? [] : [];
   const now = project ? videoPrint(project) : "";
+  const byProject = usePromise((s) => s.byProject);
+
+  const saved = project ? byProject[project.id] : undefined;
+  const locked = !!saved?.openingKey && !!project && saved.openingKey === openingKey(project);
+  const line = project && saved?.promise ? promiseLine(project.cues, saved.promise) : null;
+
+  const visibleFixes = ai.fixes.filter((fix) => {
+    const done = fixIsDone(thread, fix, now);
+    if (done) return true;
+    if (!isStartTrimFix(fix)) return true;
+    const target = fixTargetTime(fix);
+    if (locked) return false;
+    if (target !== null && cutsPromise(target, line)) return false;
+    return true;
+  });
+
+  const hiddenCount = ai.fixes.length - visibleFixes.length;
 
   return (
     <div data-hook-ai className="rounded-xl border border-coach-line bg-coach-card p-3">
@@ -29,10 +49,10 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
         <span className="rounded-full bg-[#1c2c4d] text-[#8fb8ff] px-2.5 py-0.5 text-[11px]">{source}</span>
       </div>
 
-      {ai.fixes.length === 0 ? (
+      {visibleFixes.length === 0 ? (
         <p className="mt-2 text-[12px] text-coach-mute">Nothing to fix from the pictures.</p>
       ) : (
-        ai.fixes.map((fix, i) => (
+        visibleFixes.map((fix, i) => (
           <div key={i} className="mt-2 flex items-center gap-2.5 rounded-[10px] bg-coach-raise px-2.5 py-2">
             <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1c2c4d] text-[#8fb8ff] text-[11px]">
               {i + 1}
@@ -61,6 +81,25 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
             )}
           </div>
         ))
+      )}
+
+      {hiddenCount > 0 && (
+        <div data-hook-fix-hidden className="mt-2 text-[11px] text-coach-mute">
+          {locked ? (
+            <>
+              Your opening is set, so no more start trims are suggested.{" "}
+              <button
+                type="button"
+                onClick={() => project && usePromise.getState().unlockOpening(project.id)}
+                className="underline"
+              >
+                Suggest again
+              </button>
+            </>
+          ) : (
+            "A start trim was left out because it would cut the line your reel is about."
+          )}
+        </div>
       )}
 
       <button
