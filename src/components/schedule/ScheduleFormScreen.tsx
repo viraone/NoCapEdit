@@ -40,6 +40,8 @@ export interface ScheduleFormScreenProps {
   setLinkLabel: (v: string) => void;
   linkAt: StorySlot;
   setLinkAt: (v: StorySlot) => void;
+  linkPos: { x: number; y: number } | null;
+  setLinkPos: (v: { x: number; y: number } | null) => void;
   overlay: string;
   setOverlay: (v: string) => void;
   overlayAt: StorySlot;
@@ -83,6 +85,8 @@ export function ScheduleFormScreen(props: ScheduleFormScreenProps) {
     setLinkLabel,
     linkAt,
     setLinkAt,
+    linkPos,
+    setLinkPos,
     overlay,
     setOverlay,
     overlayAt,
@@ -181,7 +185,11 @@ export function ScheduleFormScreen(props: ScheduleFormScreenProps) {
           <Field label="Link sticker" hint="Optional. A web address people can tap.">
             <Input value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="example.com/tickets" maxLength={200} data-schedule-link />
           </Field>
-          <Field label="Sticker words" hint={typeableNote(linkLabel) ? CANNOT_TYPE : "Shown in place of the address."} right={<SlotPicker value={linkAt} onChange={setLinkAt} name="link" />}>
+          <Field
+            label="Sticker words"
+            hint={typeableNote(linkLabel) ? CANNOT_TYPE : linkPos ? "Placed where you dragged it." : "Shown in place of the address."}
+            right={<SlotPicker value={linkAt} onChange={(v) => { setLinkAt(v); setLinkPos(null); }} name="link" />}
+          >
             <Input value={linkLabel} onChange={(e) => setLinkLabel(e.target.value)} placeholder="SIGN UP NOW" maxLength={60} data-schedule-link-label />
           </Field>
           <RecentChips name="words" items={recent.words} onPick={(i) => setLinkLabel(recent.words[i])} />
@@ -204,7 +212,7 @@ export function ScheduleFormScreen(props: ScheduleFormScreenProps) {
         </Card>
       </FoldSection>
 
-      <StoryPreview thumb={thumb} name={name} linkUrl={linkUrl} linkLabel={linkLabel} linkAt={linkAt} overlay={overlay} overlayAt={overlayAt} />
+      <StoryPreview thumb={thumb} name={name} linkUrl={linkUrl} linkLabel={linkLabel} linkAt={linkAt} overlay={overlay} overlayAt={overlayAt} linkPos={linkPos} onLinkMove={setLinkPos} />
 
       <FoldSection name="music" label="Music from Instagram" used={!!(musicTitle.trim() || musicArtist.trim())}>
         <Card icon={<Music size={16} />} tone="bg-sys-pink/15 text-sys-pink">

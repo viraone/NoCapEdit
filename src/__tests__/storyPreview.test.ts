@@ -23,7 +23,7 @@ describe("previewSpots", () => {
         overlay: "",
         overlayAt: "top",
       })
-    ).toEqual([{ kind: "link", text: "EXAMPLE.COM", y: 0.79 }]);
+    ).toEqual([{ kind: "link", text: "EXAMPLE.COM", x: 0.5, y: 0.79 }]);
   });
 
   it("uses linkLabel when provided", () => {
@@ -35,7 +35,7 @@ describe("previewSpots", () => {
         overlay: "",
         overlayAt: "top",
       })
-    ).toEqual([{ kind: "link", text: "Tickets", y: 0.184 }]);
+    ).toEqual([{ kind: "link", text: "Tickets", x: 0.5, y: 0.184 }]);
   });
 
   it("lowers link y when overlay text exists and overlayAt equals linkAt", () => {
@@ -47,8 +47,8 @@ describe("previewSpots", () => {
       overlayAt: "bottom",
     });
     expect(result).toEqual([
-      { kind: "link", text: "EXAMPLE.COM", y: 0.884 },
-      { kind: "text", text: "Hi", y: 0.79 },
+      { kind: "link", text: "EXAMPLE.COM", x: 0.5, y: 0.884 },
+      { kind: "text", text: "Hi", x: 0.5, y: 0.79 },
     ]);
   });
 
@@ -61,8 +61,8 @@ describe("previewSpots", () => {
       overlayAt: "bottom",
     });
     expect(result).toEqual([
-      { kind: "link", text: "Go", y: 0.184 },
-      { kind: "text", text: "Hi", y: 0.79 },
+      { kind: "link", text: "Go", x: 0.5, y: 0.184 },
+      { kind: "text", text: "Hi", x: 0.5, y: 0.79 },
     ]);
   });
 
@@ -75,7 +75,7 @@ describe("previewSpots", () => {
         overlay: "Hello",
         overlayAt: "middle",
       })
-    ).toEqual([{ kind: "text", text: "Hello", y: 0.506 }]);
+    ).toEqual([{ kind: "text", text: "Hello", x: 0.5, y: 0.506 }]);
   });
 
   it("handles top slot for link", () => {
@@ -87,7 +87,7 @@ describe("previewSpots", () => {
         overlay: "",
         overlayAt: "top",
       })
-    ).toEqual([{ kind: "link", text: "L", y: 0.184 }]);
+    ).toEqual([{ kind: "link", text: "L", x: 0.5, y: 0.184 }]);
   });
 
   it("handles middle slot for link", () => {
@@ -99,7 +99,7 @@ describe("previewSpots", () => {
         overlay: "",
         overlayAt: "top",
       })
-    ).toEqual([{ kind: "link", text: "L", y: 0.506 }]);
+    ).toEqual([{ kind: "link", text: "L", x: 0.5, y: 0.506 }]);
   });
 
   it("handles bottom slot for link", () => {
@@ -111,7 +111,7 @@ describe("previewSpots", () => {
         overlay: "",
         overlayAt: "top",
       })
-    ).toEqual([{ kind: "link", text: "L", y: 0.79 }]);
+    ).toEqual([{ kind: "link", text: "L", x: 0.5, y: 0.79 }]);
   });
 
   it("handles top slot for text", () => {
@@ -123,7 +123,7 @@ describe("previewSpots", () => {
         overlay: "T",
         overlayAt: "top",
       })
-    ).toEqual([{ kind: "text", text: "T", y: 0.184 }]);
+    ).toEqual([{ kind: "text", text: "T", x: 0.5, y: 0.184 }]);
   });
 
   it("handles middle slot for text", () => {
@@ -135,7 +135,7 @@ describe("previewSpots", () => {
         overlay: "T",
         overlayAt: "middle",
       })
-    ).toEqual([{ kind: "text", text: "T", y: 0.506 }]);
+    ).toEqual([{ kind: "text", text: "T", x: 0.5, y: 0.506 }]);
   });
 
   it("handles bottom slot for text", () => {
@@ -147,7 +147,7 @@ describe("previewSpots", () => {
         overlay: "T",
         overlayAt: "bottom",
       })
-    ).toEqual([{ kind: "text", text: "T", y: 0.79 }]);
+    ).toEqual([{ kind: "text", text: "T", x: 0.5, y: 0.79 }]);
   });
 
   it("lowers link for top slot when overlay matches", () => {
@@ -160,8 +160,8 @@ describe("previewSpots", () => {
         overlayAt: "top",
       })
     ).toEqual([
-      { kind: "link", text: "L", y: 0.278 },
-      { kind: "text", text: "O", y: 0.184 },
+      { kind: "link", text: "L", x: 0.5, y: 0.278 },
+      { kind: "text", text: "O", x: 0.5, y: 0.184 },
     ]);
   });
 
@@ -175,8 +175,8 @@ describe("previewSpots", () => {
         overlayAt: "middle",
       })
     ).toEqual([
-      { kind: "link", text: "L", y: 0.601 },
-      { kind: "text", text: "O", y: 0.506 },
+      { kind: "link", text: "L", x: 0.5, y: 0.601 },
+      { kind: "text", text: "O", x: 0.5, y: 0.506 },
     ]);
   });
 
@@ -189,7 +189,7 @@ describe("previewSpots", () => {
         overlay: "",
         overlayAt: "top",
       })
-    ).toEqual([{ kind: "link", text: "FOO.COM", y: 0.184 }]);
+    ).toEqual([{ kind: "link", text: "FOO.COM", x: 0.5, y: 0.184 }]);
   });
 
   it("strips https:// from derived label", () => {
@@ -201,6 +201,45 @@ describe("previewSpots", () => {
         overlay: "",
         overlayAt: "top",
       })
-    ).toEqual([{ kind: "link", text: "BAR.COM", y: 0.184 }]);
+    ).toEqual([{ kind: "link", text: "BAR.COM", x: 0.5, y: 0.184 }]);
+  });
+
+  it("linkPos moves only the link spot", () => {
+    const result = previewSpots({
+      linkUrl: "https://example.com",
+      linkLabel: "L",
+      linkAt: "top",
+      overlay: "O",
+      overlayAt: "top",
+      linkPos: { x: 0.3, y: 0.4 },
+    });
+    expect(result).toEqual([
+      { kind: "link", text: "L", x: 0.3, y: 0.4 },
+      { kind: "text", text: "O", x: 0.5, y: 0.184 },
+    ]);
+  });
+
+  it("linkPos ignores the nudge", () => {
+    const result = previewSpots({
+      linkUrl: "https://example.com",
+      linkLabel: "L",
+      linkAt: "top",
+      overlay: "O",
+      overlayAt: "top",
+      linkPos: { x: 0.3, y: 0.4 },
+    });
+    expect(result[0].y).toBe(0.4);
+  });
+
+  it("linkPos null behaves like no linkPos", () => {
+    const result = previewSpots({
+      linkUrl: "https://example.com",
+      linkLabel: "L",
+      linkAt: "top",
+      overlay: "",
+      overlayAt: "top",
+      linkPos: null,
+    });
+    expect(result).toEqual([{ kind: "link", text: "L", x: 0.5, y: 0.184 }]);
   });
 });

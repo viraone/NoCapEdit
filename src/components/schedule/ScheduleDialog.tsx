@@ -81,6 +81,7 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
   const [linkUrl, setLinkUrl] = useState("");
   const [linkLabel, setLinkLabel] = useState("");
   const [linkAt, setLinkAt] = useState<StorySlot>("bottom");
+  const [linkPos, setLinkPos] = useState<{ x: number; y: number } | null>(null);
   const [overlay, setOverlay] = useState("");
   const [overlayAt, setOverlayAt] = useState<StorySlot>("top");
   const [musicTitle, setMusicTitle] = useState("");
@@ -149,6 +150,7 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
       setLinkUrl(item.options.linkUrl);
       setLinkLabel(item.options.linkLabel);
       setLinkAt(item.options.linkAt);
+      setLinkPos(item.options.linkPos ?? null);
       setOverlay(item.options.overlay);
       setOverlayAt(item.options.overlayAt);
       setMusicTitle(item.options.music?.title ?? "");
@@ -164,6 +166,7 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
         setLinkUrl(from.options.linkUrl);
         setLinkLabel(from.options.linkLabel);
         setLinkAt(from.options.linkAt);
+        setLinkPos(from.options.linkPos ?? null);
         setOverlay(from.options.overlay);
         setOverlayAt(from.options.overlayAt);
         setMusicTitle(from.options.music?.title ?? "");
@@ -177,6 +180,7 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
         setLinkUrl(DEFAULT_LINK_URL);
         setLinkLabel("");
         setLinkAt("bottom");
+        setLinkPos(null);
         setOverlay("");
         setOverlayAt("top");
         setMusicTitle("");
@@ -455,6 +459,7 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
       linkUrl: linkUrl.trim(),
       linkLabel: linkLabel.trim(),
       linkAt,
+      ...(linkPos ? { linkPos } : {}),
       music: wantsSong ? { title: musicTitle.trim(), artist: musicArtist.trim() } : null,
       mentions: mentionList(mentionText),
     };
@@ -563,7 +568,7 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
 
         {screen === "form" && (
           <ScheduleFormScreen
-            {...{ extraAt, setExtraAt, busy, changing, thumb, name, isPicture, atText, setAtText, linkUrl, setLinkUrl, linkLabel, setLinkLabel, linkAt, setLinkAt, overlay, setOverlay, overlayAt, setOverlayAt, musicTitle, setMusicTitle, musicArtist, setMusicArtist, mute, setMute, audience, setAudience, highlight, setHighlight, mentionText, setMentionText, repeat, setRepeat, wantsSong, halfSong, bakedSong, flyer, setFlyer, flyerId: changing?.id ?? draft?.draftId ?? "" }}
+            {...{ extraAt, setExtraAt, busy, changing, thumb, name, isPicture, atText, setAtText, linkUrl, setLinkUrl, linkLabel, setLinkLabel, linkAt, setLinkAt, linkPos, setLinkPos, overlay, setOverlay, overlayAt, setOverlayAt, musicTitle, setMusicTitle, musicArtist, setMusicArtist, mute, setMute, audience, setAudience, highlight, setHighlight, mentionText, setMentionText, repeat, setRepeat, wantsSong, halfSong, bakedSong, flyer, setFlyer, flyerId: changing?.id ?? draft?.draftId ?? "" }}
           />
         )}
 

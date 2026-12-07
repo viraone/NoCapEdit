@@ -15,6 +15,8 @@ export interface ScheduleOptions {
   linkUrl: string;
   linkLabel: string;
   linkAt: StorySlot;
+  /** Where the user dragged the link sticker in the preview, as fractions of the frame, or null. */
+  linkPos?: { x: number; y: number } | null;
   music: { title: string; artist: string } | null;
   /** Usernames without "@", mentioned after posting; their names do not show on the Story. */
   mentions: string[];

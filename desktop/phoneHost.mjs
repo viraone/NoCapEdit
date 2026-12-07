@@ -18,6 +18,7 @@ import { cleanMentions, findMentionRow } from "./lib/mentions.mjs";
 import { Busy, createGate } from "./lib/oneAtATime.mjs";
 import { barNames, byThemAlone, pickTrack } from "./lib/songPick.mjs";
 import { clearlyNoSong, hasStickers } from "./lib/storyDraft.mjs";
+import { cleanLinkPos, stickerTarget } from "./lib/stickerPos.mjs";
 import { clearingKeys, guardedSteps } from "./lib/guardedType.mjs";
 import { runPost } from "./lib/postRun.mjs";
 import { keepingShape, preparePost, shapeChoice, sharePrepared, windowPostWanted } from "./lib/windowPost.mjs";
@@ -812,13 +813,14 @@ async function typeChecked(serial, fieldId, text) {
  * @param {string} serial
  * @param {(n: import("./lib/phone.mjs").UiNode) => boolean} which
  * @param {number} targetY
+ * @param {number} [targetX] left out, the sticker keeps its place across the screen
  */
-async function dragSticker(serial, which, targetY) {
+async function dragSticker(serial, which, targetY, targetX) {
   for (let i = 0; i < 2; i++) {
     const node = (await look(serial)).find(which);
     if (!node) return false;
-    if (Math.abs(node.y - targetY) < 50) return true;
-    await sh(serial, ["input", "swipe", String(node.x), String(node.y), String(node.x), String(targetY), "900"]);
+    if (Math.abs(node.y - targetY) < 50 && (targetX === undefined || Math.abs(node.x - targetX) < 50)) return true;
+    await sh(serial, ["input", "swipe", String(node.x), String(node.y), String(targetX ?? node.x), String(targetY), "900"]);
     await wait(900);
   }
   return true;
@@ -940,6 +942,8 @@ async function runStory(sender, uri, raw, mine) {
     linkUrl: cleanLinkUrl(raw.linkUrl),
     linkLabel: typeof raw.linkLabel === "string" ? typeable(raw.linkLabel.trim().slice(0, 60)).lines.join(" ").trim() : "",
     linkAt: slot(raw.linkAt),
+    // Dragged in the preview: wins over linkAt.
+    linkPos: cleanLinkPos(raw.linkPos),
     music: wantedSong(raw.music),
   };
   /** @type {string[]} */
@@ -966,7 +970,8 @@ async function runStory(sender, uri, raw, mine) {
   const editor =() => need({ id: "your_story_share_shortcut_button" }, "the Story screen");
 
   try {
-    const height = screenSize(await sh(serial, ["wm", "size"], 6000))?.height ?? 2424;
+    const screen = screenSize(await sh(serial, ["wm", "size"], 6000));
+    const height = screen?.height ?? 2424;
 
     await step("Opening Instagram", async () => {
       await openInstagram(serial, "story", uri);
@@ -1041,7 +1046,13 @@ async function runStory(sender, uri, raw, mine) {
         if (!done) throw new Error("Instagram did not show the link's Done button. Finish in the phone panel.");
         await tap(serial, done);
         await editor();
-        await dragSticker(serial, isLinkSticker, storySlotY(o.linkAt, height, o.overlay !== "" && o.overlayAt === o.linkAt));
+        if (o.linkPos) {
+          const to = stickerTarget(o.linkPos, { width: screen?.width ?? 1080, height });
+          await dragSticker(serial, isLinkSticker, to.y, to.x);
+          // A place the user chose and did not get is a problem, so nothing is shared by itself.
+          const at = (await look(serial)).find(isLinkSticker);
+          if (!at || Math.abs(at.x - to.x) > 90 || Math.abs(at.y - to.y) > 90) problems.push("The link sticker did not move to where you dragged it; check it in the phone panel.");
+        } else await dragSticker(serial, isLinkSticker, storySlotY(o.linkAt, height, o.overlay !== "" && o.overlayAt === o.linkAt));
         notes.push(`Link sticker: ${o.linkUrl}`);
       });
     }

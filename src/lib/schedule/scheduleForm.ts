@@ -123,7 +123,8 @@ export function summaryLines(wanted: ScheduleWanted): string[] {
   const linkUrl = o.linkUrl.trim();
   const linkLabel = o.linkLabel.trim();
   if (linkUrl) {
-    lines.push(linkLabel ? `Link sticker: "${linkLabel}" to ${linkUrl}, ${slotWords(o.linkAt)}.` : `Link sticker: ${linkUrl}, ${slotWords(o.linkAt)}.`);
+    const place = o.linkPos ? "where you dragged it" : slotWords(o.linkAt);
+    lines.push(linkLabel ? `Link sticker: "${linkLabel}" to ${linkUrl}, ${place}.` : `Link sticker: ${linkUrl}, ${place}.`);
   }
 
   const overlay = o.overlay.trim();

@@ -1,10 +1,11 @@
 import { cleanLinkUrl } from "./phone.mjs";
 import { cleanMentions } from "./mentions.mjs";
+import { cleanLinkPos } from "./stickerPos.mjs";
 
 /**
  * @typedef {"top" | "middle" | "bottom"} Slot
  * @typedef {"scheduled" | "posting" | "sharing" | "shared" | "needsYou" | "missed"} Status
- * @typedef {{ mute: boolean, overlay: string, overlayAt: Slot, linkUrl: string, linkLabel: string, linkAt: Slot, music: { title: string, artist: string } | null, mentions: string[] }} StoryOptions
+ * @typedef {{ mute: boolean, overlay: string, overlayAt: Slot, linkUrl: string, linkLabel: string, linkAt: Slot, linkPos?: { x: number, y: number }, music: { title: string, artist: string } | null, mentions: string[] }} StoryOptions
  * @typedef {{ at: number, audience: "story" | "close", highlight: string, options: StoryOptions }} Wanted
  * @typedef {Wanted & { id: string, name: string, source: "picture" | "video", status: Status, note: string, details: string[], warned: boolean, maybePosted: boolean, createdAt: number, finishedAt: number | null }} Item
  * @typedef {{ paused: boolean, lastSharedAt: number | null, items: Item[] }} Queue
@@ -44,6 +45,12 @@ function trimMax(value, max) {
  */
 function asSlot(value, fallback) {
   return SLOTS.includes(value) ? value : fallback;
+}
+
+/** A dragged sticker position, only when there is one: Stories without it stay as they were. */
+function keptPos(/** @type {unknown} */ value) {
+  const linkPos = cleanLinkPos(value);
+  return linkPos ? { linkPos } : {};
 }
 
 /**
@@ -115,7 +122,7 @@ export function parseWanted(raw, now) {
       at,
       audience,
       highlight,
-      options: { mute, overlay, overlayAt, linkUrl, linkLabel, linkAt, music: musicValue, mentions: mentionsResult.handles },
+      options: { mute, overlay, overlayAt, linkUrl, linkLabel, linkAt, ...keptPos(options.linkPos), music: musicValue, mentions: mentionsResult.handles },
     },
   };
 }
@@ -297,7 +304,8 @@ export function parseQueue(text) {
         linkUrl: trimMax(asString(options.linkUrl), 200),
         linkLabel: trimMax(asString(options.linkLabel), 60),
         linkAt: asSlot(options.linkAt, "bottom"),
-        music: music ? { title: collapse(music.title), artist: collapse(music.artist) } : null,
+        ...keptPos(options.linkPos),
+        music: music ?{ title: collapse(music.title), artist: collapse(music.artist) } : null,
         mentions: cleanMentions(options.mentions).handles,
       },
     });

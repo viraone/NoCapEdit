@@ -4,8 +4,9 @@ export function previewSpots(o: {
   linkAt: "top" | "middle" | "bottom";
   overlay: string;
   overlayAt: "top" | "middle" | "bottom";
-}): { kind: "link" | "text"; text: string; y: number }[] {
-  const spots: { kind: "link" | "text"; text: string; y: number }[] = [];
+  linkPos?: { x: number; y: number } | null;
+}): { kind: "link" | "text"; text: string; x: number; y: number }[] {
+  const spots: { kind: "link" | "text"; text: string; x: number; y: number }[] = [];
 
   const linkUrlTrimmed = o.linkUrl.trim();
   const overlayTrimmed = o.overlay.trim();
@@ -22,19 +23,23 @@ export function previewSpots(o: {
       text = addr.toUpperCase();
     }
 
-    const baseY =
-      o.linkAt === "top" ? 0.184 : o.linkAt === "middle" ? 0.506 : 0.790;
-    const lowerY =
-      o.linkAt === "top" ? 0.278 : o.linkAt === "middle" ? 0.601 : 0.884;
+    if (o.linkPos) {
+      spots.push({ kind: "link", text, x: o.linkPos.x, y: o.linkPos.y });
+    } else {
+      const baseY =
+        o.linkAt === "top" ? 0.184 : o.linkAt === "middle" ? 0.506 : 0.790;
+      const lowerY =
+        o.linkAt === "top" ? 0.278 : o.linkAt === "middle" ? 0.601 : 0.884;
 
-    const y = overlayTrimmed !== "" && o.overlayAt === o.linkAt ? lowerY : baseY;
-    spots.push({ kind: "link", text, y });
+      const y = overlayTrimmed !== "" && o.overlayAt === o.linkAt ? lowerY : baseY;
+      spots.push({ kind: "link", text, x: 0.5, y });
+    }
   }
 
   if (overlayTrimmed !== "") {
     const y =
       o.overlayAt === "top" ? 0.184 : o.overlayAt === "middle" ? 0.506 : 0.790;
-    spots.push({ kind: "text", text: overlayTrimmed, y });
+    spots.push({ kind: "text", text: overlayTrimmed, x: 0.5, y });
   }
 
   return spots;

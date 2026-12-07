@@ -152,6 +152,15 @@ describe("summaryLines", () => {
     expect(lines).toEqual(["Share to: Your story.", "Link sticker: example.com, at the bottom."]);
   });
 
+  it("says where you dragged it when the link sticker was dragged", () => {
+    const lines = summaryLines(
+      wanted({
+        options: { mute: false, overlay: "", overlayAt: "top", linkUrl: "example.com", linkLabel: "TICKETS", linkAt: "bottom", linkPos: { x: 0.5, y: 0.4 }, music: null, mentions: [] },
+      }),
+    );
+    expect(lines).toEqual(["Share to: Your story.", 'Link sticker: "TICKETS" to example.com, where you dragged it.']);
+  });
+
   it("counts an Instagram song as the sound being muted", () => {
     const lines = summaryLines(
       wanted({
