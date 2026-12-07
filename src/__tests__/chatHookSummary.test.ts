@@ -16,6 +16,8 @@ const base: HookMeasures = {
   firstFaceAt: null,
   firstSmallFaceAt: null,
   openingLoudness: null,
+  openingSpeech: "",
+  firstOverlayAt: null,
 };
 
 describe("hookSummary", () => {
@@ -63,9 +65,13 @@ describe("lineTone", () => {
 
   it("speech good/bad/none", () => {
     expect(lineTone("First spoken word", { ...base, hasCaptions: true, firstWordAt: 1 })).toBe("good");
-    expect(lineTone("First spoken word", { ...base, hasCaptions: false })).toBe("bad");
+    expect(lineTone("First spoken word", { ...base, hasCaptions: false })).toBe("none");
     expect(lineTone("First spoken word", { ...base, hasCaptions: true, firstWordAt: 4 })).toBe("bad");
     expect(lineTone("First spoken word", { ...base, hasCaptions: true, firstWordAt: 2 })).toBe("none");
+  });
+
+  it("speech is neutral when captions are missing", () => {
+    expect(lineTone("First spoken word", { ...base, hasCaptions: false })).toBe("none");
   });
 
   it("text good/bad", () => {

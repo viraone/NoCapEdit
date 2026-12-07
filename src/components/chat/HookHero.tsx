@@ -13,7 +13,7 @@ const LEVEL_STYLES: Record<Level, { border: string; bg: string; accent: string }
   strong: { border: "border-[#1f5a41]", bg: "bg-[#121d18]", accent: "#5fe0a8" },
 };
 
-const TONE_CLASS: Record<string, string> = {
+export const TONE_CLASS: Record<string, string> = {
   good: "text-coach-good",
   bad: "text-coach-bad",
   warn: "text-coach-warn",

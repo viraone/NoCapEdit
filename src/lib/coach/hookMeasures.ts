@@ -36,6 +36,8 @@ export type HookMeasures = {
   firstFaceAt: number | null;
   firstSmallFaceAt: number | null;
   openingLoudness: number | null;
+  openingSpeech: string;
+  firstOverlayAt: number | null;
 };
 export function measureHook(input: HookInput): HookMeasures {
   let stillSeconds = 0;
@@ -63,6 +65,19 @@ export function measureHook(input: HookInput): HookMeasures {
     }
   }
   const openingText = uniqueTexts.join(" / ");
+
+  const openingSpeechItems = input.cues
+    .filter(c => c.start < 6)
+    .sort((a, b) => a.start - b.start)
+    .map(c => c.text.trim())
+    .filter(t => t !== "");
+  const openingSpeech = openingSpeechItems.join(" ");
+
+  const nonBlankTextsForOverlay = input.texts.filter(t => t.text.trim() !== "");
+  const firstOverlayAt = nonBlankTextsForOverlay.length > 0
+    ? Math.min(...nonBlankTextsForOverlay.map(t => t.start))
+    : null;
+
   const laughsChecked = input.laughs !== null;
   const firstLaughAt = input.laughs && input.laughs.length > 0 ? Math.min(...input.laughs) : null;
   const facesChecked = Array.isArray(input.faces) && input.faces.length > 0;
@@ -98,5 +113,7 @@ export function measureHook(input: HookInput): HookMeasures {
     firstFaceAt,
     firstSmallFaceAt,
     openingLoudness,
+    openingSpeech,
+    firstOverlayAt,
   };
 }

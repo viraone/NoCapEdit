@@ -7,6 +7,8 @@ import { measureLines } from "@/lib/coach/hookVerdict";
 import { BannerIdeas } from "@/components/chat/BannerIdeas";
 import { HookHero, HookNumbers } from "@/components/chat/HookHero";
 import { HookSeconds } from "@/components/chat/HookSeconds";
+import { HookChecks } from "@/components/chat/HookChecks";
+import { HookOpening } from "@/components/chat/HookOpening";
 import HookFixes from "@/components/chat/HookFixes";
 import { aiName } from "@/lib/chat/chatBridge";
 
@@ -82,6 +84,8 @@ export function HookReport() {
               <HookHero verdict={verdict} onAgain={() => useCoach.getState().run()} />
               {stills.length > 0 && <HookSeconds stills={stills} measures={measures!} />}
               <HookNumbers lines={lines} measures={measures!} toFix={verdict.bad.length} />
+              <HookChecks measures={measures!} />
+              <HookOpening measures={measures!} />
             </>
           )}
 

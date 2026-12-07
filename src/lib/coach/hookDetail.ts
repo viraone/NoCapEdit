@@ -1,0 +1,119 @@
+import type { HookMeasures } from "@/lib/coach/hookMeasures";
+import { HOOK_TARGETS } from "@/lib/coach/hookVerdict";
+
+export type CheckId = "face" | "captions" | "words" | "sound";
+export type CheckStatus = "good" | "bad" | "middle" | "unchecked";
+export type CheckDetail = {
+  id: CheckId;
+  title: string;
+  status: CheckStatus;
+  measured: string;
+  target: string;
+  note: string | null;
+};
+
+function fmtTime(s: number): string {
+  return `${s.toFixed(1)} s`;
+}
+
+export function hookCheckDetails(m: HookMeasures): CheckDetail[] {
+  const details: CheckDetail[] = [];
+
+  // face
+  {
+    const target = `A face filling the frame by ${fmtTime(HOOK_TARGETS.faceGoodBy)}`;
+    let status: CheckStatus;
+    let measured: string;
+    let note: string | null = null;
+    if (!m.facesChecked) {
+      status = "unchecked";
+      measured = "Not checked";
+    } else if (m.firstFaceAt !== null) {
+      measured = `Close face at ${fmtTime(m.firstFaceAt)}`;
+      if (m.firstFaceAt <= HOOK_TARGETS.faceGoodBy) {
+        status = "good";
+      } else if (m.firstFaceAt > HOOK_TARGETS.faceBadAfter) {
+        status = "bad";
+      } else {
+        status = "middle";
+      }
+    } else if (m.firstSmallFaceAt !== null) {
+      status = "bad";
+      measured = `No close face. A small face (wide shot) at ${fmtTime(m.firstSmallFaceAt)}`;
+      note = "The performer is in frame but small. A tighter shot would pass.";
+    } else {
+      status = "bad";
+      measured = "No face found in the pictures checked";
+    }
+    details.push({ id: "face", title: "Close face", status, measured, target, note });
+  }
+
+  // captions
+  {
+    const target = `Captions starting by ${fmtTime(HOOK_TARGETS.captionsGoodBy)}`;
+    let status: CheckStatus;
+    let measured: string;
+    if (!m.hasCaptions) {
+      status = "bad";
+      measured = "No captions on this video";
+    } else if (m.firstWordAt !== null) {
+      measured = `First word at ${fmtTime(m.firstWordAt)}`;
+      if (m.firstWordAt <= HOOK_TARGETS.captionsGoodBy) {
+        status = "good";
+      } else if (m.firstWordAt > HOOK_TARGETS.captionsBadAfter) {
+        status = "bad";
+      } else {
+        status = "middle";
+      }
+    } else {
+      status = "middle";
+      measured = "No captions on this video";
+    }
+    details.push({ id: "captions", title: "Captions", status, measured, target, note: null });
+  }
+
+  // words
+  {
+    const target = `Words on screen by ${fmtTime(HOOK_TARGETS.wordsGoodBy)}`;
+    let status: CheckStatus;
+    let measured: string;
+    if (m.firstTextAt === null) {
+      status = "bad";
+      measured = "Nothing to read on screen";
+    } else {
+      measured = `First words at ${fmtTime(m.firstTextAt)}`;
+      if (m.firstTextAt <= HOOK_TARGETS.wordsGoodBy) {
+        status = "good";
+      } else if (m.firstTextAt > HOOK_TARGETS.wordsBadAfter) {
+        status = "bad";
+      } else {
+        status = "middle";
+      }
+    }
+    const note = !m.hasCaptions && m.firstTextAt === null ? "Adding captions fixes this too." : null;
+    details.push({ id: "words", title: "Words on screen", status, measured, target, note });
+  }
+
+  // sound
+  {
+    const target = `At least ${HOOK_TARGETS.soundGood}% of average`;
+    let status: CheckStatus;
+    let measured: string;
+    if (m.openingLoudness === null) {
+      status = "unchecked";
+      measured = "Not measured";
+    } else {
+      measured = `${Math.round(m.openingLoudness)}% of the video's average in the first 3 s`;
+      if (m.openingLoudness < HOOK_TARGETS.soundBad) {
+        status = "bad";
+      } else if (m.openingLoudness >= HOOK_TARGETS.soundGood) {
+        status = "good";
+      } else {
+        status = "middle";
+      }
+    }
+    details.push({ id: "sound", title: "Opening sound", status, measured, target, note: null });
+  }
+
+  return details;
+}

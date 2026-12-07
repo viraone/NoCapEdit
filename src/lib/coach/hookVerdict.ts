@@ -2,6 +2,17 @@ import type { HookMeasures } from "@/lib/coach/hookMeasures";
 
 export type HookVerdict = { level: "weak" | "okay" | "strong"; good: string[]; bad: string[] };
 
+export const HOOK_TARGETS = {
+  faceGoodBy: 1,
+  faceBadAfter: 3,
+  captionsGoodBy: 1.5,
+  captionsBadAfter: 3,
+  wordsGoodBy: 0.5,
+  wordsBadAfter: 3,
+  soundGood: 100,
+  soundBad: 50,
+} as const;
+
 function fmtTime(s: number): string {
   return `${s.toFixed(1)} s`;
 }
@@ -12,9 +23,9 @@ export function hookVerdict(m: HookMeasures): HookVerdict {
 
   // face (only when m.facesChecked)
   if (m.facesChecked) {
-    if (m.firstFaceAt !== null && m.firstFaceAt <= 1) {
+    if (m.firstFaceAt !== null && m.firstFaceAt <= HOOK_TARGETS.faceGoodBy) {
       good.push(`A face fills the screen at ${fmtTime(m.firstFaceAt)}`);
-    } else if (m.firstFaceAt !== null && m.firstFaceAt > 3) {
+    } else if (m.firstFaceAt !== null && m.firstFaceAt > HOOK_TARGETS.faceBadAfter) {
       bad.push(`The first close face comes at ${fmtTime(m.firstFaceAt)}`);
     } else if (m.firstFaceAt === null) {
       bad.push("No close face in the pictures checked");
@@ -24,16 +35,16 @@ export function hookVerdict(m: HookMeasures): HookVerdict {
   // speech
   if (!m.hasCaptions) {
     bad.push("No captions: many people watch with the sound off");
-  } else if (m.firstWordAt !== null && m.firstWordAt <= 1.5) {
+  } else if (m.firstWordAt !== null && m.firstWordAt <= HOOK_TARGETS.captionsGoodBy) {
     good.push(`Someone is talking by ${fmtTime(m.firstWordAt)}`);
-  } else if (m.firstWordAt !== null && m.firstWordAt > 3) {
+  } else if (m.firstWordAt !== null && m.firstWordAt > HOOK_TARGETS.captionsBadAfter) {
     bad.push(`The first spoken words come at ${fmtTime(m.firstWordAt)}`);
   }
 
   // words on screen
-  if (m.firstTextAt !== null && m.firstTextAt <= 0.5) {
+  if (m.firstTextAt !== null && m.firstTextAt <= HOOK_TARGETS.wordsGoodBy) {
     good.push("Words are on screen from the start");
-  } else if (m.firstTextAt === null || m.firstTextAt > 3) {
+  } else if (m.firstTextAt === null || m.firstTextAt > HOOK_TARGETS.wordsBadAfter) {
     bad.push("Nothing to read in the first 3 s");
   }
 
@@ -49,9 +60,9 @@ export function hookVerdict(m: HookMeasures): HookVerdict {
 
   // loudness
   if (m.openingLoudness !== null) {
-    if (m.openingLoudness < 50) {
+    if (m.openingLoudness < HOOK_TARGETS.soundBad) {
       bad.push(`The first 3 s are much quieter than the rest (${m.openingLoudness}% of average)`);
-    } else if (m.openingLoudness >= 100) {
+    } else if (m.openingLoudness >= HOOK_TARGETS.soundGood) {
       good.push("The sound is strong from the start");
     }
   }
@@ -85,7 +96,7 @@ export function measureLines(m: HookMeasures): { label: string; value: string }[
   // First spoken word
   let wordValue: string;
   if (!m.hasCaptions) {
-    wordValue = "no captions";
+    wordValue = "unknown";
   } else if (m.firstWordAt === null) {
     wordValue = "no captions";
   } else {

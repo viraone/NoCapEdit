@@ -17,6 +17,8 @@ function makeMeasures(overrides: Partial<HookMeasures> = {}): HookMeasures {
     firstFaceAt: 0.5,
     firstSmallFaceAt: null,
     openingLoudness: 100,
+    openingSpeech: "",
+    firstOverlayAt: null,
     ...overrides,
   };
 }
@@ -99,5 +101,12 @@ describe("measureLines", () => {
       { label: "Cuts in first 3 s", value: "2" },
       { label: "Opens on a still", value: "4.0 s" },
     ]);
+  });
+
+  it("shows unknown for First spoken word when there are no captions", () => {
+    const m = makeMeasures({ hasCaptions: false, firstWordAt: null });
+    const lines = measureLines(m);
+    const spoken = lines.find((l) => l.label === "First spoken word");
+    expect(spoken?.value).toBe("unknown");
   });
 });

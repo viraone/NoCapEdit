@@ -31,7 +31,7 @@ export function lineTone(label: string, m: HookMeasures): Tone {
       return "none";
     }
     case "First spoken word": {
-      if (!m.hasCaptions) return "bad";
+      if (!m.hasCaptions) return "none";
       if (m.firstWordAt !== null && m.firstWordAt <= 1.5) return "good";
       if (m.firstWordAt !== null && m.firstWordAt > 3) return "bad";
       return "none";
