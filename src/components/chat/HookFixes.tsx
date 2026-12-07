@@ -12,6 +12,7 @@ import { fixAlreadyOnScreen } from "@/lib/coach/alreadyOnScreen";
 import { usePromise } from "@/lib/coach/promiseStore";
 import { openingKey, cutsPromise, fixTargetTime } from "@/lib/coach/promise";
 import { isStartTrimFix, promiseLine } from "@/lib/coach/promiseMatch";
+import { oneTitleFix, chosenTitleOnScreen } from "@/lib/coach/oneTitleFix";
 
 interface HookFixesProps {
   ai: CoachReply;
@@ -41,7 +42,32 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
     return true;
   });
 
-  const hiddenCount = ai.fixes.length - visibleFixes.length;
+  const isDone = (fix: string) => {
+    const doneApplied = fixIsDone(thread, fix, now);
+    const alreadyOnScreen = project && !doneApplied && fixAlreadyOnScreen(project, fix);
+    return !!doneApplied || !!alreadyOnScreen;
+  };
+
+  const appliedTitles: string[] = [];
+  for (const msg of thread) {
+    if (msg.proposal?.after) {
+      for (const change of msg.proposal.changes) {
+        if (change.type === "add_title") {
+          appliedTitles.push(change.words);
+        }
+      }
+    }
+  }
+
+  const onScreen: string[] = project
+    ? project.overlays
+        .filter((o) => o.kind === "text" && o.text)
+        .map((o) => (o.kind === "text" ? o.text : ""))
+    : [];
+
+  const shown = oneTitleFix(visibleFixes, isDone, chosenTitleOnScreen(appliedTitles, onScreen));
+
+  const hiddenCount = ai.fixes.length - visibleFixes.length; // the note below is about start trims only
 
   return (
     <div data-hook-ai className="rounded-xl border border-coach-line bg-coach-card p-3">
@@ -50,10 +76,10 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
         <span className="rounded-full bg-[#1c2c4d] text-[#8fb8ff] px-2.5 py-0.5 text-[11px]">{source}</span>
       </div>
 
-      {visibleFixes.length === 0 ? (
+      {shown.length === 0 ? (
         <p className="mt-2 text-[12px] text-coach-mute">Nothing to fix from the pictures.</p>
       ) : (
-        visibleFixes.map((fix, i) => {
+        shown.map((fix, i) => {
           const doneApplied = fixIsDone(thread, fix, now);
           const alreadyOnScreen = project && !doneApplied && fixAlreadyOnScreen(project, fix);
           return (
