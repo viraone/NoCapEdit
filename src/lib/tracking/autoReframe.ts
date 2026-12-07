@@ -13,7 +13,7 @@ import { withBase } from "@/lib/basePath";
 import { seekFrame } from "@/lib/media/seekFrame";
 import { cameraPath, type SubjectSample } from "./cameraPath";
 import { lazyResource, type LazyResource } from "./lazyResource";
-import { waistUpZoom, percentileSize, SIZE_PERCENTILE, WAIST_UP_HEAD_Y, FACE_TO_SHOULDERS } from "./framing";
+import { waistUpZoom, percentileSize, SIZE_PERCENTILE, FRAMING_PRESETS, FACE_TO_SHOULDERS, type ReelFraming } from "./framing";
 
 export { cameraPath, subjectPathToPan, type SubjectSample } from "./cameraPath";
 
@@ -256,9 +256,10 @@ export interface WaistUpReframe {
   capped: boolean;
 }
 
-export async function autoReframeWaistUp(o: ReframeOptions): Promise<WaistUpReframe> {
+export async function autoReframeWaistUp(o: ReframeOptions & { framing?: ReelFraming }): Promise<WaistUpReframe> {
   const samples = await collectSamples(o);
-  const w = waistUpZoom({ size: percentileSize(samples, SIZE_PERCENTILE), source: { width: o.clip.width, height: o.clip.height }, frame: o.frame });
-  const keyframes = cameraPath(samples, { ...o.clip, zoom: w.zoom }, o.frame, { headY: WAIST_UP_HEAD_Y });
+  const p = FRAMING_PRESETS[o.framing ?? "waist"];
+  const w = waistUpZoom({ size: percentileSize(samples, SIZE_PERCENTILE), source: { width: o.clip.width, height: o.clip.height }, frame: o.frame, target: p.target });
+  const keyframes = cameraPath(samples, { ...o.clip, zoom: w.zoom }, o.frame, { headY: p.headY });
   return { keyframes, zoom: w.zoom, wanted: w.wanted, capped: w.capped };
 }

@@ -21,6 +21,14 @@ export const FACE_TO_SHOULDERS = 2.6;
 /** A high percentile of the detected size, so moments when the comic is side-on do not shrink it. */
 export const SIZE_PERCENTILE = 0.8;
 
+export type ReelFraming = "waist" | "full" | "wide";
+export interface FramingPreset { target: number; headY: number }
+export const FRAMING_PRESETS: Record<ReelFraming, FramingPreset> = {
+  waist: { target: WAIST_UP_SHOULDERS, headY: WAIST_UP_HEAD_Y }, // today's default
+  full: { target: 0.2, headY: 0.25 },   // whole body, for physical bits
+  wide: { target: 0.01, headY: 0.5 },   // no extra zoom: zoom stays at 1 (cover fit), subject centred as before
+};
+
 export interface Size {
   width: number;
   height: number;

@@ -39,6 +39,7 @@ import { useRunTimes, type ActiveRun } from "./reels/useRunTimes";
 import { CAPTION_RULES } from "@/lib/speech/captionBuilder";
 import { getPreset } from "@/lib/captions/presets";
 import { resetMlWorker } from "@/lib/speech/mlClient";
+import type { ReelFraming } from "@/lib/tracking/framing";
 import type { VideoProject } from "@/lib/models/project";
 import { deleteProject, getProject, getProjectThumb, saveProject } from "@/lib/storage/db";
 import { formatTime, nowMs } from "@/lib/utils/time";
@@ -88,6 +89,7 @@ export function ReelsPanel() {
   const [captionError, setCaptionError] = useState<string | null>(null);
   const captionAbortRef = useRef<AbortController | null>(null);
   const [punchIns, setPunchIns] = useState(false);
+  const [framing, setFraming] = useState<ReelFraming>("waist");
   const [preview, setPreview] = useState<VideoProject | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Inside a one-clip reel: how much of the source video its clip can still be dragged out to show.
@@ -245,6 +247,7 @@ export function ReelsPanel() {
         signal: controller.signal,
         timer,
         punchIns,
+        framing,
         onProgress: (p) => setJob((j) => (j ? { ...p, started: j.started, at: nowMs() } : j)),
       });
       await refreshReels();
@@ -362,7 +365,7 @@ export function ReelsPanel() {
     try {
       const source = isReel ? await getProject(listOwner) : useEditor.getState().project!;
       if (!source) throw new Error("The source video is no longer on this device.");
-      await recutReel({ source, reel: r, signal: controller.signal, punchIns, onProgress: (p) => setJob((j) => (j ? { ...p, started: j.started, at: nowMs() } : j)) });
+      await recutReel({ source, reel: r, signal: controller.signal, punchIns, framing, onProgress: (p) => setJob((j) => (j ? { ...p, started: j.started, at: nowMs() } : j)) });
       await refreshReels();
       if (r.id === project.id) {
         await useEditor.getState().loadProject(r.id);
@@ -811,6 +814,20 @@ export function ReelsPanel() {
               </Select>
             </Field>
           </div>
+          <Field label="Framing">
+            <Select value={framing} onChange={(e) => setFraming(e.target.value as ReelFraming)} disabled={!!job} aria-label="Framing" data-framing>
+              <option value="waist">Waist-up (best for Reels)</option>
+              <option value="full">Full body (physical bits)</option>
+              <option value="wide">Wide (no zoom)</option>
+            </Select>
+          </Field>
+          <p className="rf-read-note">
+            {framing === "waist"
+              ? "The comic fills about two thirds of the frame, eyes in the top third. A 1080p video can only be zoomed so far before it goes soft; 4K keeps it sharp."
+              : framing === "full"
+                ? "Keeps the whole body in frame, for bits where the comic moves."
+                : "No extra zoom: the camera only follows the comic."}
+          </p>
           <label className="flex items-start gap-2 text-xs">
             <input type="checkbox" checked={punchIns} onChange={(e) => setPunchIns(e.target.checked)} disabled={!!job} data-punch-ins />
             <span>

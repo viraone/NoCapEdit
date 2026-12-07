@@ -7,6 +7,7 @@ import {
   medianSize,
   percentileSize,
   waistUpZoom,
+  FRAMING_PRESETS,
 } from "@/lib/tracking/framing";
 
 describe("waistUpZoom", () => {
@@ -64,6 +65,39 @@ describe("waistUpZoom", () => {
     expect(WAIST_UP_SHOULDERS).toBe(0.33);
     expect(MAX_UPSCALE).toBe(2.5);
     expect(ZOOM_LIMIT).toBe(4);
+  });
+});
+
+describe("FRAMING_PRESETS", () => {
+  const source = { width: 1920, height: 1080 };
+  const frame = { width: 1080, height: 1920 };
+
+  it("has exactly the keys waist, full, wide", () => {
+    expect(Object.keys(FRAMING_PRESETS).sort()).toEqual(["full", "waist", "wide"]);
+  });
+
+  it("waist preset gives the same zoom as calling waistUpZoom with no target", () => {
+    const size = 0.1;
+    const noTarget = waistUpZoom({ size, source, frame });
+    const waist = waistUpZoom({ size, source, frame, target: FRAMING_PRESETS.waist.target });
+    expect(waist.zoom).toBe(noTarget.zoom);
+    expect(waist.wanted).toBe(noTarget.wanted);
+    expect(waist.capped).toBe(noTarget.capped);
+  });
+
+  it("full preset gives a zoom <= waist's", () => {
+    const size = 0.1;
+    const waist = waistUpZoom({ size, source, frame, target: FRAMING_PRESETS.waist.target });
+    const full = waistUpZoom({ size, source, frame, target: FRAMING_PRESETS.full.target });
+    expect(full.zoom).toBeLessThanOrEqual(waist.zoom);
+  });
+
+  it("wide preset gives zoom exactly 1 and capped false for several sizes", () => {
+    for (const size of [0.05, 0.1, 0.3]) {
+      const r = waistUpZoom({ size, source, frame, target: FRAMING_PRESETS.wide.target });
+      expect(r.zoom).toBe(1);
+      expect(r.capped).toBe(false);
+    }
   });
 });
 

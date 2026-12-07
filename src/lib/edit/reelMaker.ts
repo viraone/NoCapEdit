@@ -16,6 +16,7 @@ import { importVideo, updateProjectThumbnail } from "@/lib/media/import";
 import { FFmpegHungError, ffmpegEngine } from "@/lib/ffmpegEngine";
 import { withDeadline } from "@/lib/ffmpeg/deadline";
 import { autoReframeWaistUp, createDetectorSession, type DetectorSession } from "@/lib/tracking/autoReframe";
+import type { ReelFraming } from "@/lib/tracking/framing";
 import { activeModel, findAiHighlights, type AiSettings } from "./aiHighlights";
 import type { Highlight } from "./highlights";
 import { uid } from "@/lib/utils/id";
@@ -170,6 +171,7 @@ export interface MakeReelsOptions {
   signal?: AbortSignal;
   timer?: RunTimer;
   punchIns?: boolean;
+  framing?: ReelFraming;
 }
 
 export interface MakeReelsResult {
@@ -283,7 +285,7 @@ async function trimMediaOnce(blob: Blob, sourceStart: number, seconds: number, o
 }
 
 /** Cuts the reel's stored range out of the source into the reel project: media, framing, captions and thumbnail. */
-async function fillReel(source: VideoProject, reel: VideoProject, o: Pick<MakeReelsOptions, "onProgress" | "signal" | "punchIns"> & { detector?: DetectorSession; timer?: ReelTimer }): Promise<VideoProject> {
+async function fillReel(source: VideoProject, reel: VideoProject, o: Pick<MakeReelsOptions, "onProgress" | "signal" | "punchIns" | "framing"> & { detector?: DetectorSession; timer?: ReelTimer }): Promise<VideoProject> {
   const info = reel.reel!;
   const layouts = layoutClips(source.clips);
   // Reels are cut from a single clip: the one under the range's start.
@@ -332,7 +334,7 @@ async function fillReel(source: VideoProject, reel: VideoProject, o: Pick<MakeRe
   try {
     const url = URL.createObjectURL(blob);
     try {
-      const r = await timed(o.timer, "follow", () => autoReframeWaistUp({ videoUrl: url, clip: finished, frame: { width: frame.width, height: frame.height }, signal: o.signal, detector: o.detector, onProgress: (m, p) => o.onProgress?.({ stage: "Following the face", detail: m, progress: p }) }));
+      const r = await timed(o.timer, "follow", () => autoReframeWaistUp({ videoUrl: url, clip: finished, frame: { width: frame.width, height: frame.height }, signal: o.signal, detector: o.detector, framing: o.framing, onProgress: (m, p) => o.onProgress?.({ stage: "Following the face", detail: m, progress: p }) }));
       finished.zoom = r.zoom;
       finished.reframe = { keyframes: r.keyframes, label: "Face tracking", zoom: r.zoom };
       capped = r.capped;
@@ -397,7 +399,7 @@ async function makeReel(source: VideoProject, h: Highlight, index: number, o: Ma
   const onProgress: ReelProgressFn = (p) => o.onProgress?.({ ...p, reel: { n: run.n, of: run.of, title } });
   const reelTimer = o.timer?.reel(title);
   try {
-    const result = await fillReel(source, reel, { signal: o.signal, onProgress, detector, timer: reelTimer, punchIns: o.punchIns });
+    const result = await fillReel(source, reel, { signal: o.signal, onProgress, detector, timer: reelTimer, punchIns: o.punchIns, framing: o.framing });
     reelTimer?.done();
     return result;
   } catch (e) {
@@ -412,6 +414,7 @@ export interface RecutOptions {
   onProgress?: ReelProgressFn;
   signal?: AbortSignal;
   punchIns?: boolean;
+  framing?: ReelFraming;
 }
 
 /** Cuts an empty reel again from the range it remembers, without asking the model. */
@@ -420,7 +423,7 @@ export async function recutReel(o: RecutOptions): Promise<VideoProject> {
   if (!o.source.clips.length) throw new Error("The source video has no clips to cut from.");
   const reel = structuredClone(o.reel);
   reel.reel = reelOnSource(reel.reel!, o.source.clips);
-  return fillReel(o.source, reel, { signal: o.signal, onProgress: o.onProgress, punchIns: o.punchIns });
+  return fillReel(o.source, reel, { signal: o.signal, onProgress: o.onProgress, punchIns: o.punchIns, framing: o.framing });
 }
 
 /** Finds the best moments with the chosen model (Ollama by default) and cuts each into its own reel project. */
