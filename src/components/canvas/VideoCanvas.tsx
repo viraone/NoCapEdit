@@ -13,6 +13,7 @@ import { panLimit, zoomForPan } from "@/lib/models/placement";
 import { manualPan, setManualPan, ZOOM_MAX, ZOOM_MIN } from "@/lib/models/project";
 import { Button } from "@/components/ui/Button";
 import { SafeZoneGuide } from "./SafeZoneGuide";
+import { useChatPreview } from "@/lib/chat/previewDraft";
 
 type DragKind = "move" | "resize" | "pan";
 interface DragState {
@@ -58,6 +59,7 @@ export function VideoCanvas() {
   const requestEdit = useEditor((s) => s.requestEdit);
   const beginTransaction = useEditor((s) => s.beginTransaction);
   const endTransaction = useEditor((s) => s.endTransaction);
+  const draft = useChatPreview((s) => s.draft);
 
   const format = getFormat(project.formatId);
   const fw = format.width;
@@ -393,7 +395,7 @@ export function VideoCanvas() {
   return (
     <div ref={containerRef} className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto p-1">
       <div ref={canvasRef} className="relative shrink-0 overflow-hidden rounded-2xl shadow-2xl shadow-black/60" style={{ width: cssW, height: cssH }}>
-        <CanvasRenderer project={project} frame={frame} cssWidth={cssW} cssHeight={cssH} tick={tick} images={getImage} onFrame={onFrame} className="block h-full w-full bg-black" />
+        <CanvasRenderer project={draft ?? project} frame={frame} cssWidth={cssW} cssHeight={cssH} tick={tick} images={getImage} onFrame={onFrame} className="block h-full w-full bg-black" />
         <SafeZoneGuide kind={project.safeZone} />
         {guides.map((g, i) => (
           <div
@@ -430,7 +432,12 @@ export function VideoCanvas() {
             </button>
           )}
           <span className="pointer-events-none absolute bottom-2 right-2 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white/90">{format.ratio}</span>
-          {selRect && (
+          {draft && (
+            <span data-chat-preview-badge className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white/90">
+              Preview · not applied
+            </span>
+          )}
+          {selRect && !draft && (
             <div
               className="pointer-events-none absolute border border-brand-400"
               style={{ left: selRect.x * scale, top: selRect.y * scale, width: selRect.w * scale, height: selRect.h * scale }}

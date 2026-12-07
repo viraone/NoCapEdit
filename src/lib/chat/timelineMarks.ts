@@ -26,6 +26,7 @@ export interface TimelineMarks {
   cues: string[];
   music: string | null;
   cuts: Range[];
+  highlights: { from: number; to: number; label: string }[];
 }
 
 export function timelineMarks(changes: PlannedChange[]): TimelineMarks {
@@ -34,6 +35,7 @@ export function timelineMarks(changes: PlannedChange[]): TimelineMarks {
   const cues: string[] = [];
   let music: string | null = null;
   const collected: Range[] = [];
+  const highlights: { from: number; to: number; label: string }[] = [];
 
   for (const change of changes) {
     switch (change.type) {
@@ -91,8 +93,24 @@ export function timelineMarks(changes: PlannedChange[]): TimelineMarks {
         collected.push({ from: 0, to: change.seconds });
         break;
       }
+      case "keep_laughs": {
+        for (const r of change.ranges) collected.push(r);
+        break;
+      }
+      case "fit_length": {
+        for (const r of change.ranges) collected.push(r);
+        break;
+      }
+      case "open_with_laugh": {
+        highlights.push({ from: change.from, to: change.to, label: "copied to the front" });
+        break;
+      }
+      case "zoom_laugh": {
+        highlights.push({ from: change.from, to: change.to, label: "zoom" });
+        break;
+      }
     }
   }
 
-  return { pieces, texts, cues, music, cuts: mergeRanges(collected) };
+  return { pieces, texts, cues, music, cuts: mergeRanges(collected), highlights };
 }

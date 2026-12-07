@@ -101,4 +101,37 @@ describe("timelineMarks", () => {
     const m = timelineMarks([{ type: "remove_piece", summary: "s", clipId: "c1" }]);
     expect(m.cuts).toEqual([]);
   });
+
+  it("keep_laughs ranges appear in cuts", () => {
+    const m = timelineMarks([
+      { type: "keep_laughs", summary: "s", ranges: [{ from: 1, to: 2 }, { from: 5, to: 6 }] },
+    ]);
+    expect(m.cuts).toEqual([{ from: 1, to: 2 }, { from: 5, to: 6 }]);
+  });
+
+  it("fit_length ranges appear in cuts", () => {
+    const m = timelineMarks([
+      { type: "fit_length", summary: "s", ranges: [{ from: 3, to: 4 }] },
+    ]);
+    expect(m.cuts).toEqual([{ from: 3, to: 4 }]);
+  });
+
+  it("open_with_laugh appears in highlights", () => {
+    const m = timelineMarks([
+      { type: "open_with_laugh", summary: "s", from: 1, to: 2 },
+    ]);
+    expect(m.highlights).toEqual([{ from: 1, to: 2, label: "copied to the front" }]);
+  });
+
+  it("zoom_laugh appears in highlights", () => {
+    const m = timelineMarks([
+      { type: "zoom_laugh", summary: "s", from: 3, to: 4 },
+    ]);
+    expect(m.highlights).toEqual([{ from: 3, to: 4, label: "zoom" }]);
+  });
+
+  it("no highlights when no highlight changes", () => {
+    const m = timelineMarks([{ type: "remove_piece", summary: "s", clipId: "c1" }]);
+    expect(m.highlights).toEqual([]);
+  });
 });

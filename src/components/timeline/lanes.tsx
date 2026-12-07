@@ -14,6 +14,7 @@ import { MusicLane } from "./MusicLane";
 import { CUE_H, RULER_H, visibleWindow } from "./dockLayout";
 import { EDGE, CLICK_SLOP } from "./laneConstants";
 import { StretchGhost, stretchGeometry } from "./ClipBlock";
+import { useChatPreview } from "@/lib/chat/previewDraft";
 
 /** Below this width (px) a caption chip has no room for words: it is drawn as a plain bar. */
 const CUE_LABEL_MIN_W = 30;
@@ -50,13 +51,14 @@ export function Playhead({ pxPerSec, scrollRef, height }: { pxPerSec: number; sc
   const currentTime = useEditor((s) => s.currentTime);
   const isPlaying = useEditor((s) => s.isPlaying);
   const seek = useEditor((s) => s.seek);
+  const previewing = useChatPreview((s) => s.draft !== null);
   const x = currentTime * pxPerSec;
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el || !isPlaying) return;
+    if (!el || !isPlaying || previewing) return;
     const view = el.clientWidth;
     if (x < el.scrollLeft || x > el.scrollLeft + view - 24) el.scrollLeft = Math.max(0, x - view * 0.15);
-  }, [x, isPlaying, scrollRef]);
+  }, [x, isPlaying, scrollRef, previewing]);
   const dragging = useRef(false);
   const timeAt = (clientX: number) => {
     const el = scrollRef.current!;
@@ -65,7 +67,7 @@ export function Playhead({ pxPerSec, scrollRef, height }: { pxPerSec: number; sc
   };
   return (
     <div
-      className="absolute top-0 z-20 w-0"
+      className={cx("absolute top-0 z-20 w-0", previewing && "hidden")}
       style={{ left: x, height }}
       onPointerDown={(e) => {
         e.stopPropagation();

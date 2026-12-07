@@ -6,7 +6,7 @@ import { applyChanges } from "@/lib/chat/applyChanges";
 import { activeMoment } from "@/components/timeline/useActiveMoment";
 import { layoutClips } from "@/lib/models/timeline";
 import { makeCaptionsNow } from "@/lib/coach/makeCaptions";
-import { PreviewCutsButton } from "@/components/chat/PreviewCutsButton";
+import { PreviewButton } from "@/components/chat/PreviewButton";
 import { usePromise } from "@/lib/coach/promiseStore";
 import { openingKey } from "@/lib/coach/promise";
 import { useRef, useState } from "react";
@@ -82,55 +82,67 @@ export function ChangeCard({ projectId, message }: { projectId: string; message:
         );
       } else {
         status = (
-          <button
-            type="button"
-            data-chat-apply
-            onClick={() => {
-              if (activeMoment() !== null) {
-                setError("Close the open moment first.");
-                return;
-              }
-              const s = useEditor.getState();
-              if (!s.project || s.project.id !== projectId) return;
-              if (videoPrint(s.project) !== proposal.basis) return;
-
-              const hadCutOrTitle = proposal.changes.some(
-                (c) => c.type === "cut_start" || c.type === "add_title"
-              );
-
-              s.update((draft) => {
-                applyChanges(draft, proposal.changes);
-              });
-              s.select(null);
-
-              const newProject = useEditor.getState().project;
-              if (newProject) {
-                if (hadCutOrTitle) {
-                  s.seek(0);
-                } else {
-                  const layouts = layoutClips(newProject.clips);
-                  const newDuration = layouts.reduce((max, l) => Math.max(max, l.end), 0);
-                  const currentTime = s.currentTime;
-                  s.seek(Math.min(currentTime, newDuration));
+          <>
+            <button
+              type="button"
+              data-chat-apply
+              onClick={() => {
+                if (activeMoment() !== null) {
+                  setError("Close the open moment first.");
+                  return;
                 }
-                useReelChat.getState().markApplied(projectId, message.id, videoPrint(newProject));
-                
-                const hasCutStart = proposal.changes.some(
-                  (c) =>
-                    c.type === "cut_start" ||
-                    c.type === "fit_length" ||
-                    c.type === "keep_laughs" ||
-                    c.type === "open_with_laugh"
+                const s = useEditor.getState();
+                if (!s.project || s.project.id !== projectId) return;
+                if (videoPrint(s.project) !== proposal.basis) return;
+
+                const hadCutOrTitle = proposal.changes.some(
+                  (c) => c.type === "cut_start" || c.type === "add_title"
                 );
-                if (hasCutStart) {
-                  usePromise.getState().lockOpening(newProject.id, openingKey(newProject));
+
+                s.update((draft) => {
+                  applyChanges(draft, proposal.changes);
+                });
+                s.select(null);
+
+                const newProject = useEditor.getState().project;
+                if (newProject) {
+                  if (hadCutOrTitle) {
+                    s.seek(0);
+                  } else {
+                    const layouts = layoutClips(newProject.clips);
+                    const newDuration = layouts.reduce((max, l) => Math.max(max, l.end), 0);
+                    const currentTime = s.currentTime;
+                    s.seek(Math.min(currentTime, newDuration));
+                  }
+                  useReelChat.getState().markApplied(projectId, message.id, videoPrint(newProject));
+                  
+                  const hasCutStart = proposal.changes.some(
+                    (c) =>
+                      c.type === "cut_start" ||
+                      c.type === "fit_length" ||
+                      c.type === "keep_laughs" ||
+                      c.type === "open_with_laugh"
+                  );
+                  if (hasCutStart) {
+                    usePromise.getState().lockOpening(newProject.id, openingKey(newProject));
+                  }
                 }
-              }
-            }}
-            className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90"
-          >
-            Apply
-          </button>
+              }}
+              className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90"
+            >
+              Apply
+            </button>
+            <button
+              type="button"
+              data-chat-no
+              onClick={() => {
+                useReelChat.getState().dismissProposal(projectId, message.id);
+              }}
+              className="rounded bg-sys-gray4 px-2 py-1 text-[12px] font-medium text-label-1 hover:bg-sys-gray4/80"
+            >
+              No
+            </button>
+          </>
         );
       }
     } else if (proposal.after && now === proposal.after) {
@@ -177,7 +189,7 @@ export function ChangeCard({ projectId, message }: { projectId: string; message:
       <div className="flex items-center gap-2">
         {status}
         {hasChanges && !isMakeCaptions && now === proposal.basis && (
-          <PreviewCutsButton changes={proposal.changes} />
+          <PreviewButton changes={proposal.changes} />
         )}
         {error && <span className="text-[11px] text-sys-red">{error}</span>}
       </div>

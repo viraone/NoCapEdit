@@ -37,6 +37,7 @@ interface ReelChatState {
   askAbout: (text: string) => void;
   send: (projectId: string, text: string, project: VideoProject) => Promise<void>;
   markApplied: (projectId: string, messageId: number, after: string) => void;
+  dismissProposal: (projectId: string, messageId: number) => void;
   clear: (projectId: string) => void;
 }
 
@@ -145,6 +146,20 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
           if (m.id !== messageId) return m;
           const proposal = m.proposal ?? { changes: [], refused: [], basis: "" };
           return { ...m, proposal: { ...proposal, after } };
+        }),
+      },
+    }));
+  },
+
+  dismissProposal(projectId: string, messageId: number) {
+    set((s) => ({
+      threads: {
+        ...s.threads,
+        [projectId]: (s.threads[projectId] ?? []).map((m) => {
+          if (m.id !== messageId) return m;
+          const copy = { ...m };
+          delete copy.proposal;
+          return copy;
         }),
       },
     }));

@@ -4,6 +4,7 @@ import { useEditor } from "@/store/editorStore";
 import { useTargetClip } from "@/components/panels/shared";
 import { engine } from "@/lib/playback/engine";
 import { projectDuration } from "@/lib/models/timeline";
+import { useChatPreview } from "@/lib/chat/previewDraft";
 import { captionsClearedNotice, cutAfter, cutBefore, moveClip, removeClip } from "@/lib/models/clipOps";
 import { musicIsCut, removeMusicSelection, removedMusicNotice } from "@/lib/models/musicTrim";
 import { formatTime, formatTimecode } from "@/lib/utils/time";
@@ -16,7 +17,13 @@ import { Button } from "@/components/ui/Button";
 export function TransportBar() {
   const isPlaying = useEditor((s) => s.isPlaying);
   const currentTime = useEditor((s) => s.currentTime);
-  const duration = useEditor((s) => (s.project ? projectDuration(s.project.clips) : 0));
+  const draft = useChatPreview((s) => s.draft);
+  const duration = useEditor((s) => {
+    if (draft) {
+      return projectDuration(draft.clips);
+    }
+    return s.project ? projectDuration(s.project.clips) : 0;
+  });
   const clipCount = useEditor((s) => s.project?.clips.length ?? 0);
   const canUndo = useEditor((s) => s.past.length > 0);
   // A Recap moment open on the timeline: every project control steps aside for the moment's own.

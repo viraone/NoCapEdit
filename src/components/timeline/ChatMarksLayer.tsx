@@ -36,6 +36,21 @@ export function ChatMarksLayer(props: { pxPerSec: number; duration: number; top:
           />
         );
       })}
+      {marks.highlights.map((h, i) => {
+        const left = h.from * pxPerSec;
+        const width = Math.max(2, (h.to - h.from) * pxPerSec);
+        return (
+          <div
+            key={`highlight-${i}`}
+            data-chat-highlight
+            title={h.label}
+            className="pointer-events-none absolute top-0 h-full border-x-2 border-dashed border-amber-500 bg-amber-500/30"
+            style={{ left, width }}
+          >
+            <span className="absolute left-1 top-1 text-[10px] leading-none text-amber-900">{h.label}</span>
+          </div>
+        );
+      })}
       {Object.entries(marks.pieces).map(([clipId, mark]) => {
         const layout = layouts.find((l) => l.clip.id === clipId);
         if (!layout) return null;
