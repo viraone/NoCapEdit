@@ -11,6 +11,10 @@ import { hookVerdict } from "@/lib/coach/hookVerdict";
 import { grabFrames } from "@/lib/coach/grabFrames";
 import { activeMoment } from "@/components/timeline/useActiveMoment";
 import type { VideoProject } from "@/lib/models/project";
+import { usePromise } from "@/lib/coach/promiseStore";
+import { promiseLine } from "@/lib/coach/promiseMatch";
+import { cutsPromise } from "@/lib/coach/promise";
+import { pickOpening, type OpeningRow } from "@/lib/coach/pickOpening";
 
 export function OpeningVersions() {
   const project = useEditor((s) => s.project);
@@ -24,6 +28,8 @@ export function OpeningVersions() {
 
   const [previews, setPreviews] = useState<Record<string, string[]>>({});
   const [error, setError] = useState<string | null>(null);
+
+  const promise = usePromise((s) => s.byProject[project?.id ?? ""]?.promise);
 
   const fresh = project ? coachPrint(project) === print : false;
 
@@ -137,6 +143,9 @@ export function OpeningVersions() {
     };
 
     const imgs = previews[id] || [];
+    const rowCutsPromise = idea && idea.kind === "cut"
+      ? (promise ? cutsPromise(idea.to, promiseLine(project.cues, promise)) : false)
+      : false;
 
     return (
       <div key={id} data-opening-row={id} className="flex gap-2 border-t border-sys-gray4 pt-2 mt-2 first:border-t-0 first:pt-0 first:mt-0">
@@ -160,8 +169,19 @@ export function OpeningVersions() {
             <span data-opening-verdict={v.level} className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${levelClass}`}>
               {v.level === "strong" ? "Strong" : v.level === "okay" ? "Okay" : "Weak"}
             </span>
+            {pick?.id === id && (
+              <span data-opening-pick className="rounded px-1.5 py-0.5 text-[10px] font-medium bg-green-500/20 text-green-400">
+                Recommended
+              </span>
+            )}
           </div>
           <p className="text-[11px] text-label-3">{why}</p>
+          {pick?.id === id && (
+            <p data-opening-pick-why className="text-[11px] text-green-400">{pick.why}</p>
+          )}
+          {rowCutsPromise && (
+            <p data-opening-cuts-promise className="text-[11px] text-amber-400">This cuts the line your reel is about.</p>
+          )}
           <p className="text-[10px] text-label-3 mt-1">
             First words {firstWord} · on screen {firstText} · laugh {firstLaugh}
           </p>
@@ -183,6 +203,26 @@ export function OpeningVersions() {
       </div>
     );
   };
+
+  const rows: OpeningRow[] = [];
+  {
+    const m = measureHook(coachInput(project, peaks, fresh ? laughs : null));
+    const v = hookVerdict(m);
+    rows.push({ id: "now", level: v.level, good: v.good.length, bad: v.bad.length, cutsPromise: false });
+  }
+  for (const idea of ideas) {
+    const copy = structuredClone(project);
+    if (idea.kind === "cut") cutRange(copy, idea.from, idea.to);
+    else if (idea.kind === "teaser") teaserToFront(copy, idea.from, idea.to);
+    const laughStarts = laughsAfter(idea, fresh ? laughs : null);
+    const m = measureHook(coachInput(copy, peaks, laughStarts));
+    const v = hookVerdict(m);
+    const cp = idea.kind === "cut"
+      ? (promise ? cutsPromise(idea.to, promiseLine(project.cues, promise)) : false)
+      : false;
+    rows.push({ id: idea.id, level: v.level, good: v.good.length, bad: v.bad.length, cutsPromise: cp });
+  }
+  const pick = pickOpening(rows);
 
   return (
     <div className="mt-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2" data-opening-versions>

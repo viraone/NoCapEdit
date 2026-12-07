@@ -9,6 +9,8 @@ import { planChanges, videoPrint } from "@/lib/chat/planChanges";
 import type { PlannedChange } from "@/lib/chat/changeTypes";
 import { usePromise } from "@/lib/coach/promiseStore";
 import { openingKey, promiseFacts } from "@/lib/coach/promise";
+import { useResults } from "@/lib/coach/resultsStore";
+import { openingPatternFacts } from "@/lib/coach/openingPattern";
 
 export interface Proposal {
   changes: PlannedChange[];
@@ -69,7 +71,14 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
     }));
 
     const saved = usePromise.getState().byProject[project.id];
-    const facts = reelFacts(project) + promiseFacts(saved?.promise, !!saved?.openingKey && saved.openingKey === openingKey(project));
+    let facts = reelFacts(project) + promiseFacts(saved?.promise, !!saved?.openingKey && saved.openingKey === openingKey(project));
+    try {
+      if (!useResults.getState().loaded) await useResults.getState().load();
+      const pattern = openingPatternFacts(useResults.getState().posts);
+      if (pattern) facts += "\n" + pattern;
+    } catch {
+      // ignore
+    }
     const turns: ChatTurn[] = thread.slice(-12).map((m) => {
       let t = m.text;
       if (m.role === "ai" && m.proposal && m.proposal.changes.length > 0) {

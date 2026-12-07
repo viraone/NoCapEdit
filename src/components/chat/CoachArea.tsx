@@ -9,6 +9,7 @@ import { PostPackage } from "./PostPackage";
 import { ReadyCheck } from "./ReadyCheck";
 import { ResultsEntry } from "./ResultsEntry";
 import { WhatWorks } from "./WhatWorks";
+import { MatchReel } from "./MatchReel";
 import { TrendingUp, Send, ChartColumn } from "lucide-react";
 
 type Tab = "hook" | "video" | "openings" | "cover" | "post" | "ready" | "results" | "works";
@@ -136,7 +137,12 @@ export function CoachArea() {
       <div hidden={activeTab !== "hook"}>
         <HookReport />
       </div>
-      {activeTab === "video" && <VideoReport />}
+      {activeTab === "video" && (
+        <>
+          <VideoReport />
+          <MatchReel />
+        </>
+      )}
       {activeTab === "openings" && <OpeningVersions />}
       {activeTab === "cover" && <CoverPicker />}
       {activeTab === "post" && <PostPackage />}

@@ -1,6 +1,7 @@
 // Pure helper comparing the user's own posts to surface what works.
 
 import { PostResult, postRates } from "@/lib/coach/postResults";
+import { isQuestionHook } from "@/lib/coach/questionHook";
 
 export type Measure = "sends" | "watched";
 
@@ -11,7 +12,7 @@ export interface Group {
 }
 
 export interface Finding {
-  id: "length" | "time" | "day";
+  id: "length" | "time" | "day" | "question";
   title: string;
   groups: Group[]; // best first
   verdict: string;
@@ -155,6 +156,17 @@ export function whatWorks(posts: PostResult[]): Works {
     m.post.postedAt === "" ? null : dayGroup(m.post.postedAt),
   );
   if (dayFinding) findings.push(dayFinding);
+
+  const questionFinding = buildFinding(
+    "question",
+    "How you opened",
+    measured,
+    (m) => {
+      if (m.post.hook.trim() === "") return null;
+      return isQuestionHook(m.post.hook) ? "Question" : "Other";
+    },
+  );
+  if (questionFinding) findings.push(questionFinding);
 
   const bestHooks = [...measured]
     .filter((m) => m.post.hook.trim() !== "")

@@ -13,6 +13,8 @@ import { findLaughs } from "@/lib/recap/findLaughs";
 import { coachInput, videoLength } from "@/lib/coach/projectInput";
 import { usePromise } from "@/lib/coach/promiseStore";
 import { openingKey, promiseFacts } from "@/lib/coach/promise";
+import { useResults } from "@/lib/coach/resultsStore";
+import { openingPatternFacts } from "@/lib/coach/openingPattern";
 
 interface CoachState {
   projectId: string;
@@ -130,7 +132,14 @@ export const useCoach = create<CoachState>((set, get) => ({
 
       set({ status: "asking" });
       const saved = usePromise.getState().byProject[project.id];
-      const facts = reelFacts(project) + promiseFacts(saved?.promise, !!saved?.openingKey && saved.openingKey === openingKey(project));
+      let facts = reelFacts(project) + promiseFacts(saved?.promise, !!saved?.openingKey && saved.openingKey === openingKey(project));
+      try {
+        if (!useResults.getState().loaded) await useResults.getState().load();
+        const pattern = openingPatternFacts(useResults.getState().posts);
+        if (pattern) facts += "\n" + pattern;
+      } catch {
+        // ignore
+      }
       const answer = await askCoach({
         facts,
         measures: measureLines(measures).map((m) => `${m.label}: ${m.value}`).join("\n"),
