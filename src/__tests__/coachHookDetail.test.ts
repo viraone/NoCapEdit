@@ -20,6 +20,7 @@ function makeMeasures(overrides: Partial<HookMeasures> = {}): HookMeasures {
     openingLoudness: 100,
     openingSpeech: "",
     firstOverlayAt: null,
+    firstLoudAt: null,
     ...overrides,
   };
 }

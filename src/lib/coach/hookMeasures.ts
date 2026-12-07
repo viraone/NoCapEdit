@@ -38,6 +38,7 @@ export type HookMeasures = {
   openingLoudness: number | null;
   openingSpeech: string;
   firstOverlayAt: number | null;
+  firstLoudAt: number | null;
 };
 export function measureHook(input: HookInput): HookMeasures {
   let stillSeconds = 0;
@@ -100,6 +101,16 @@ export function measureHook(input: HookInput): HookMeasures {
       }
     }
   }
+  let firstLoudAt: number | null = null;
+  if (input.loudness && input.loudness.length > 0) {
+    const mean = input.loudness.reduce((a, b) => a + b, 0) / input.loudness.length;
+    if (mean > 0) {
+      const idx = input.loudness.findIndex(v => v >= 0.5 * mean);
+      if (idx >= 0) {
+        firstLoudAt = idx * input.step;
+      }
+    }
+  }
   return {
     stillSeconds,
     cutsInFirst3,
@@ -115,5 +126,6 @@ export function measureHook(input: HookInput): HookMeasures {
     openingLoudness,
     openingSpeech,
     firstOverlayAt,
+    firstLoudAt,
   };
 }

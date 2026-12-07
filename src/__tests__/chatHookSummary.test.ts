@@ -18,6 +18,7 @@ const base: HookMeasures = {
   openingLoudness: null,
   openingSpeech: "",
   firstOverlayAt: null,
+  firstLoudAt: null,
 };
 
 describe("hookSummary", () => {

@@ -100,7 +100,18 @@ export function HookReport() {
           )}
 
           {stale && (
-            <p data-hook-stale className="text-[11px] text-coach-mute">The video changed since this report.</p>
+            <div data-hook-stale className="flex items-center gap-3 rounded-[10px] border border-coach-line px-3 py-2">
+              <span className="text-[13px] text-coach-warn">The video changed since this report, so the numbers above may be out of date.</span>
+              <button
+                type="button"
+                data-hook-stale-again
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => useCoach.getState().run()}
+                className="rounded bg-sys-blue px-2 py-1 text-[13px] font-medium text-white hover:bg-sys-blue/90"
+              >
+                Measure again
+              </button>
+            </div>
           )}
 
           {(status === "done" || status === "error") && !(lines.length > 0 && verdict) && (

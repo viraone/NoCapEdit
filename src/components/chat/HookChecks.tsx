@@ -5,6 +5,7 @@ import type { HookMeasures } from "@/lib/coach/hookMeasures";
 import { hookCheckDetails, type CheckStatus } from "@/lib/coach/hookDetail";
 import { CHECK_EVIDENCE, KIND_LABEL } from "@/lib/coach/hookEvidence";
 import { TONE_CLASS } from "@/components/chat/HookHero";
+import { HookFixAction } from "@/components/chat/HookFixAction";
 
 const STATUS_WORD: Record<CheckStatus, string> = {
   good: "Pass",
@@ -67,6 +68,11 @@ export function HookChecks({ measures }: { measures: HookMeasures }) {
               {detail.note && (
                 <div className="mt-1 text-[13px] text-coach-mute">
                   {detail.note}
+                </div>
+              )}
+              {detail.status === "bad" && (
+                <div className="mt-2">
+                  <HookFixAction id={detail.id} measures={measures} />
                 </div>
               )}
 
