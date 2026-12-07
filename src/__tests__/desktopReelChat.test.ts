@@ -78,6 +78,7 @@ describe("chatMessages", () => {
     expect(msgs[0].content).toContain("presses Apply");
     expect(msgs[0].content).toContain("add_title");
     expect(msgs[0].content).toContain("cut_start");
+    expect(msgs[0].content).toContain("0:29.4 is 29.4 seconds");
     expect(msgs[0].content).toContain("make_captions");
     expect(msgs[0].content).toContain("never invent a quote or joke");
   });
