@@ -12,7 +12,12 @@ export type PlannedChange =
   | { type: "make_captions"; summary: string }
   | { type: "cut_words"; summary: string; ranges: Range[] }
   | { type: "cut_fillers"; summary: string; ranges: Range[] }
-  | { type: "tighten_pauses"; summary: string; ranges: Range[] };
+  | { type: "tighten_pauses"; summary: string; ranges: Range[] }
+  | { type: "keep_laughs"; summary: string; ranges: Range[] }
+  | { type: "fit_length"; summary: string; ranges: Range[] }
+  | { type: "open_with_laugh"; summary: string; from: number; to: number }
+  | { type: "zoom_laugh"; summary: string; from: number; to: number }
+  | { type: "caption_size"; summary: string; scale: number };
 
 export interface Plan {
   changes: PlannedChange[];

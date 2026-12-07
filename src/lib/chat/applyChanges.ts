@@ -4,9 +4,11 @@ import { removeClip, moveClip } from "@/lib/models/clipOps";
 import { layoutClips } from "@/lib/models/timeline";
 import { rippleTimeline } from "@/lib/models/ripple";
 import { findWords } from "@/lib/chat/findWords";
-import { cutRange } from "@/lib/coach/edits";
+import { cutRange, teaserToFront } from "@/lib/coach/edits";
 import { putBanner } from "@/lib/coach/banner";
 import { mergeRanges, type Range } from "@/lib/chat/transcriptCuts";
+import { zoomRange } from "@/lib/chat/zoomRange";
+import { timeAfterCuts, type Span } from "@/lib/chat/reelRanges";
 
 export function overlaysInside(project: VideoProject, clipId: string): TextOverlay[] {
   const layouts = layoutClips(project.clips);
@@ -117,21 +119,56 @@ export function applyChanges(draft: VideoProject, changes: PlannedChange[]): voi
     }
   }
 
+  for (const c of byType("caption_size")) {
+    if (c.type !== "caption_size") continue;
+    draft.subtitleStyle = { ...draft.subtitleStyle, sizeScale: c.scale };
+  }
+
+  for (const c of byType("zoom_laugh")) {
+    if (c.type !== "zoom_laugh") continue;
+    zoomRange(draft, c.from, c.to);
+  }
+
   const allRanges: Range[] = [];
   for (const c of changes) {
-    if (c.type === "cut_words" || c.type === "cut_fillers" || c.type === "tighten_pauses") {
+    if (c.type === "cut_words" || c.type === "cut_fillers" || c.type === "tighten_pauses" || c.type === "keep_laughs" || c.type === "fit_length") {
       allRanges.push(...c.ranges);
     } else if (c.type === "cut_start") {
       allRanges.push({ from: 0, to: c.seconds });
     }
   }
 
+  let mergedCuts: Span[] = [];
   if (allRanges.length > 0) {
     const merged = mergeRanges(allRanges);
+    mergedCuts = merged;
     const sorted = [...merged].sort((a, b) => b.from - a.from);
     for (const r of sorted) {
       cutRange(draft, r.from, r.to);
     }
+  }
+
+  for (const c of byType("open_with_laugh")) {
+    if (c.type !== "open_with_laugh") continue;
+    
+    let adjFrom = c.from;
+    let adjTo = c.to;
+
+    // Adjust from/to if they are strictly inside a merged cut
+    for (const cut of mergedCuts) {
+      if (adjFrom > cut.from && adjFrom < cut.to) {
+        adjFrom = cut.to;
+      }
+      if (adjTo > cut.from && adjTo < cut.to) {
+        adjTo = cut.from;
+      }
+    }
+
+    const newFrom = timeAfterCuts(adjFrom, mergedCuts);
+    const newTo = timeAfterCuts(adjTo, mergedCuts);
+    if (newFrom === null || newTo === null) continue;
+    if (newTo - newFrom < 1) continue;
+    teaserToFront(draft, newFrom, newTo);
   }
 
   const addTitleChanges = byType("add_title");

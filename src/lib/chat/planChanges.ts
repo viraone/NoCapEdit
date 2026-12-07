@@ -8,6 +8,10 @@ import { layoutClips } from "@/lib/models/timeline";
 import { findPhraseRanges, fillerRanges, pauseRanges, mergeRanges, totalLength, type Range } from "@/lib/chat/transcriptCuts";
 import { cutsPromise } from "@/lib/coach/promise";
 import { promiseLine } from "@/lib/coach/promiseMatch";
+import { planExtra } from "@/lib/chat/planExtra";
+import { guardPromise } from "@/lib/chat/promiseGuard";
+import { settleTeaser } from "@/lib/chat/settleTeaser";
+import type { LaughSpan } from "@/lib/chat/reelRanges";
 
 const MAX_ENTRIES = 20;
 const MIN_CUT_LEN = 0.1999;
@@ -40,13 +44,22 @@ function fmtTime(s: number): string {
   return `${min}:${sec.toFixed(1)}`;
 }
 
-export function planChanges(project: VideoProject, raw: unknown[], opts: { promise?: string } = {}): Plan {
+export function planChanges(project: VideoProject, raw: unknown[], opts: { promise?: string; laughs?: LaughSpan[] | null } = {}): Plan {
   const changes: PlannedChange[] = [];
   const refused: string[] = [];
   const removedIds = new Set<string>();
   const trimmedIds = new Set<string>();
   const simulatedCueTexts = new Map<string, string>();
   const entries = raw.slice(0, MAX_ENTRIES);
+
+  const layouts = layoutClips(project.clips);
+  const total = layouts.length ? Math.max(...layouts.map((l) => l.end)) : 0;
+  const hasOpenWithLaugh = entries.some((e) => e && typeof e === "object" && (e as Record<string, unknown>).type === "open_with_laugh");
+  const reserve = hasOpenWithLaugh ? 4.7 : 0;
+  const must = opts.promise?.trim() ? promiseLine(project.cues, opts.promise) : null;
+  
+  let acceptedKeepLaughs = false;
+  let acceptedFitLength = false;
 
   for (const entry of entries) {
     if (!entry || typeof entry !== "object") {
@@ -55,6 +68,37 @@ export function planChanges(project: VideoProject, raw: unknown[], opts: { promi
     }
     const e = entry as Record<string, unknown>;
     const type = e.type;
+
+    if (type === "keep_laughs" || type === "fit_length" || type === "open_with_laugh" || type === "zoom_laugh" || type === "caption_size") {
+      if (type === "keep_laughs" && acceptedFitLength) {
+        refused.push("I can keep the biggest laughs or cut to a length, not both at once.");
+        continue;
+      }
+      if (type === "fit_length" && acceptedKeepLaughs) {
+        refused.push("I can keep the biggest laughs or cut to a length, not both at once.");
+        continue;
+      }
+
+      const ctx = {
+        total,
+        laughs: opts.laughs ?? null,
+        cues: project.cues,
+        must,
+        sizeScale: project.subtitleStyle.sizeScale,
+        reserve,
+      };
+      const res = planExtra(e, ctx);
+      if (res) {
+        if ("change" in res) {
+          changes.push(res.change);
+          if (type === "keep_laughs") acceptedKeepLaughs = true;
+          if (type === "fit_length") acceptedFitLength = true;
+        } else if ("refused" in res) {
+          refused.push(res.refused);
+        }
+      }
+      continue;
+    }
 
     if (type === "remove_piece") {
       const piece = e.piece;
@@ -443,9 +487,10 @@ export function planChanges(project: VideoProject, raw: unknown[], opts: { promi
     changes.push(...kept);
   }
 
-  const hasCuts = changes.some((c) => c.type === "cut_words" || c.type === "cut_fillers" || c.type === "tighten_pauses");
+  const timeCutTypes = new Set(["cut_words", "cut_fillers", "tighten_pauses", "keep_laughs", "fit_length", "open_with_laugh", "zoom_laugh"]);
+  const hasTimeCuts = changes.some((c) => timeCutTypes.has(c.type));
   const hasPieceChanges = changes.some((c) => c.type === "remove_piece" || c.type === "move_piece" || c.type === "trim_piece");
-  if (hasCuts && hasPieceChanges) {
+  if (hasTimeCuts && hasPieceChanges) {
     const kept = changes.filter((c) => c.type !== "remove_piece" && c.type !== "move_piece" && c.type !== "trim_piece");
     if (kept.length < changes.length) {
       refused.push("Piece changes wait: they would move the words that are being cut. Ask again after the cuts.");
@@ -455,8 +500,8 @@ export function planChanges(project: VideoProject, raw: unknown[], opts: { promi
   }
 
   const cutTypes = new Set(["cut_words", "cut_fillers", "tighten_pauses", "cut_start"]);
-  const hasTimeCuts = changes.some((c) => cutTypes.has(c.type));
-  if (hasTimeCuts) {
+  const hasTimeCutsForLength = changes.some((c) => cutTypes.has(c.type));
+  if (hasTimeCutsForLength) {
     const allRanges: Range[] = [];
     for (const c of changes) {
       if (c.type === "cut_words" || c.type === "cut_fillers" || c.type === "tighten_pauses") {
@@ -479,7 +524,9 @@ export function planChanges(project: VideoProject, raw: unknown[], opts: { promi
     }
   }
 
-  return { changes, refused };
+  const guarded = guardPromise(changes, layouts.map((l) => ({ id: l.clip.id, start: l.start, end: l.end })), must);
+  const settled = settleTeaser(guarded.changes, opts.laughs ?? []);
+  return { changes: settled.changes, refused: [...refused, ...guarded.refused, ...settled.refused] };
 }
 
 export function videoPrint(project: VideoProject): string {

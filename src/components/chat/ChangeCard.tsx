@@ -115,7 +115,13 @@ export function ChangeCard({ projectId, message }: { projectId: string; message:
                 }
                 useReelChat.getState().markApplied(projectId, message.id, videoPrint(newProject));
                 
-                const hasCutStart = proposal.changes.some((c) => c.type === "cut_start");
+                const hasCutStart = proposal.changes.some(
+                  (c) =>
+                    c.type === "cut_start" ||
+                    c.type === "fit_length" ||
+                    c.type === "keep_laughs" ||
+                    c.type === "open_with_laugh"
+                );
                 if (hasCutStart) {
                   usePromise.getState().lockOpening(newProject.id, openingKey(newProject));
                 }

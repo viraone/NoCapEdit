@@ -11,6 +11,7 @@ import { usePromise } from "@/lib/coach/promiseStore";
 import { openingKey, promiseFacts } from "@/lib/coach/promise";
 import { useResults } from "@/lib/coach/resultsStore";
 import { openingPatternFacts } from "@/lib/coach/openingPattern";
+import { laughsFor, laughFacts } from "@/lib/chat/chatLaughs";
 
 export interface Proposal {
   changes: PlannedChange[];
@@ -79,6 +80,8 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
     } catch {
       // ignore
     }
+    const laughs = await laughsFor(project, trimmed);
+    facts += laughFacts(laughs);
     const turns: ChatTurn[] = thread.slice(-12).map((m) => {
       let t = m.text;
       if (m.role === "ai" && m.proposal && m.proposal.changes.length > 0) {
@@ -95,7 +98,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
       const { text: replyText, raw, broken } = splitReply(answer.reply);
       let proposal: Proposal | undefined;
       if (raw.length > 0) {
-        const plan = planChanges(project, raw, { promise: saved?.promise });
+        const plan = planChanges(project, raw, { promise: saved?.promise, laughs });
         proposal = { ...plan, basis: videoPrint(project) };
       } else if (broken) {
         proposal = { changes: [], refused: ["Its suggested change could not be read. Ask again."], basis: videoPrint(project) };
