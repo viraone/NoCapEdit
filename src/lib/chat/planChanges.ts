@@ -4,6 +4,7 @@ import { isCleanTitle } from "@/lib/recap/clipTitles";
 import type { Plan, PlannedChange } from "@/lib/chat/changeTypes";
 import { overlaysInside } from "@/lib/chat/applyChanges";
 import { findWords } from "@/lib/chat/findWords";
+import { layoutClips } from "@/lib/models/timeline";
 
 const MAX_ENTRIES = 20;
 
@@ -244,9 +245,69 @@ export function planChanges(project: VideoProject, raw: unknown[]): Plan {
         from,
         to: trimmedTo,
       });
+    } else if (type === "add_title") {
+      const words = e.words;
+      if (typeof words !== "string") {
+        refused.push("Words must be a string.");
+        continue;
+      }
+      const trimmed = words.trim();
+      if (trimmed.length === 0 || trimmed.length > 60) {
+        refused.push("Words are empty or too long.");
+        continue;
+      }
+      if (!isCleanTitle(trimmed)) {
+        refused.push("Words are not clean.");
+        continue;
+      }
+      changes.push({
+        type: "add_title",
+        words: trimmed,
+        summary: `Put the words "${trimmed}" on screen for the first 5 seconds`,
+      });
+    } else if (type === "cut_start") {
+      const seconds = e.seconds;
+      if (typeof seconds !== "number" || !Number.isFinite(seconds)) {
+        refused.push("Cut length must be between 0.2 and 5 seconds.");
+        continue;
+      }
+      const rounded = Math.round(seconds * 10) / 10;
+      if (rounded < 0.2 || rounded > 5) {
+        refused.push("Cut length must be between 0.2 and 5 seconds.");
+        continue;
+      }
+      const layouts = layoutClips(project.clips);
+      const total = layouts.length ? Math.max(...layouts.map((l) => l.end)) : 0;
+      if (rounded > total - 1) {
+        refused.push("That would cut almost the whole video.");
+        continue;
+      }
+      changes.push({
+        type: "cut_start",
+        seconds: rounded,
+        summary: `Cut the first ${rounded} second${rounded === 1 ? "" : "s"}. Everything after it moves earlier; music does not move with the cut`,
+      });
+    } else if (type === "make_captions") {
+      if (project.cues.length > 0) {
+        refused.push("This video already has captions.");
+        continue;
+      }
+      changes.push({
+        type: "make_captions",
+        summary: "Make captions from what is said in the video (takes a minute or two)",
+      });
     } else {
       refused.push("It suggested something that is not possible here yet.");
     }
+  }
+
+  if (changes.some((c) => c.type === "make_captions")) {
+    const kept = changes.filter((c) => c.type === "make_captions");
+    if (kept.length < changes.length) {
+      refused.push("Other changes wait until the captions are ready. Ask again then.");
+    }
+    changes.length = 0;
+    changes.push(...kept);
   }
 
   return { changes, refused };

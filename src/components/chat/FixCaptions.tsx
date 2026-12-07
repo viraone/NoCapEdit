@@ -1,13 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { DEFAULT_WHISPER_MODEL } from "@/lib/speech/transcriber";
-import { CAPTION_RULES } from "@/lib/speech/captionBuilder";
-import { getPreset } from "@/lib/captions/presets";
-import { generateCaptions, applyGeneratedCaptions, hasSpeechTrack } from "@/lib/speech/generateCaptions";
+import { hasSpeechTrack } from "@/lib/speech/generateCaptions";
 import { useEditor } from "@/store/editorStore";
 import { activeMoment } from "@/components/timeline/useActiveMoment";
 import { FixConfirm } from "@/components/chat/FixConfirm";
+import { makeCaptionsNow } from "@/lib/coach/makeCaptions";
 
 export function FixCaptions() {
   const [progress, setProgress] = useState<string | null>(null);
@@ -24,33 +22,16 @@ export function FixCaptions() {
 
     const controller = new AbortController();
     abortRef.current = controller;
-    const cuesAtStart = project.cues;
-    const clipsAtStart = project.clips;
-    const language = project.captions.sourceLanguage && project.captions.sourceLanguage !== "auto" ? project.captions.sourceLanguage : "en";
-    const rules = { ...CAPTION_RULES, maxWords: getPreset(project.subtitleStyle.presetId).wordsPerCue ?? CAPTION_RULES.maxWords };
 
     try {
-      const g = await generateCaptions({
-        clips: clipsAtStart,
-        model: DEFAULT_WHISPER_MODEL,
-        language,
-        device: "auto",
-        diarize: false,
-        maxSpeakers: 3,
-        rules,
+      return await makeCaptionsNow({
         signal: controller.signal,
-        onProgress: (p) => {
+        onProgress: (text) => {
           if (!cancelledRef.current) {
-            setProgress(p.message);
+            setProgress(text);
           }
         },
       });
-      if (!g) return "No speech was found.";
-      useEditor.getState().update((p) => void applyGeneratedCaptions(p, cuesAtStart, g, language, false, clipsAtStart));
-      return null;
-    } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") return "Cancelled. Nothing was changed.";
-      return e instanceof Error ? e.message : String(e);
     } finally {
       abortRef.current = null;
       setProgress(null);

@@ -5,59 +5,132 @@ import { videoPrint } from "@/lib/chat/planChanges";
 import { applyChanges } from "@/lib/chat/applyChanges";
 import { activeMoment } from "@/components/timeline/useActiveMoment";
 import { layoutClips } from "@/lib/models/timeline";
-import { useState } from "react";
+import { makeCaptionsNow } from "@/lib/coach/makeCaptions";
+import { useRef, useState } from "react";
 
 export function ChangeCard({ projectId, message }: { projectId: string; message: ChatMessage }) {
   const project = useEditor((s) => s.project);
   const [error, setError] = useState<string | null>(null);
+  const [captionsRunning, setCaptionsRunning] = useState(false);
+  const [captionsProgress, setCaptionsProgress] = useState("");
+  const [captionsCancelling, setCaptionsCancelling] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
 
   const proposal = message.proposal;
   if (!proposal || !project || project.id !== projectId) return null;
 
   const hasChanges = proposal.changes.length > 0;
   const now = videoPrint(project);
+  const isMakeCaptions =
+    proposal.changes.length === 1 && proposal.changes[0].type === "make_captions";
 
   let status: React.ReactNode = null;
   if (hasChanges) {
-    if (now === proposal.basis) {
-      status = (
-        <button
-          type="button"
-          data-chat-apply
-          onClick={() => {
-            if (activeMoment() !== null) {
-              setError("Close the open moment first.");
-              return;
-            }
-            const s = useEditor.getState();
-            if (!s.project || s.project.id !== projectId) return;
-            if (videoPrint(s.project) !== proposal.basis) return;
+    if (isMakeCaptions && proposal.after) {
+      status = <span className="text-[12px] text-label-2">Captions are ready.</span>;
+    } else if (now === proposal.basis) {
+      if (isMakeCaptions) {
+        status = (
+          <button
+            type="button"
+            data-chat-make-captions
+            onClick={async () => {
+              if (abortRef.current) return;
+              if (activeMoment() !== null) {
+                setError("Close the open moment first.");
+                return;
+              }
+              const s = useEditor.getState();
+              if (!s.project || s.project.id !== projectId) return;
+              if (videoPrint(s.project) !== proposal.basis) return;
 
-            s.update((draft) => {
-              applyChanges(draft, proposal.changes);
-            });
-            s.select(null);
+              const controller = new AbortController();
+              abortRef.current = controller;
+              setCaptionsRunning(true);
+              setCaptionsProgress("");
+              setCaptionsCancelling(false);
+              setError(null);
 
-            const newProject = useEditor.getState().project;
-            if (newProject) {
-              const layouts = layoutClips(newProject.clips);
-              const newDuration = layouts.reduce((max, l) => Math.max(max, l.end), 0);
-              const currentTime = s.currentTime;
-              s.seek(Math.min(currentTime, newDuration));
-              useReelChat.getState().markApplied(projectId, message.id, videoPrint(newProject));
-            }
-          }}
-          className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90"
-        >
-          Apply
-        </button>
-      );
+              const result = await makeCaptionsNow({
+                signal: controller.signal,
+                onProgress: (text) => setCaptionsProgress(text),
+              });
+              abortRef.current = null;
+
+              if (typeof result === "string") {
+                setError(result);
+                setCaptionsRunning(false);
+                setCaptionsCancelling(false);
+                return;
+              }
+
+              const newProject = useEditor.getState().project;
+              if (newProject) {
+                useReelChat.getState().markApplied(projectId, message.id, videoPrint(newProject));
+                useReelChat.getState().send(projectId, "The captions are ready. Please go ahead with what I asked before.", newProject);
+              }
+              setCaptionsRunning(false);
+              setCaptionsCancelling(false);
+            }}
+            className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90"
+          >
+            Make captions
+          </button>
+        );
+      } else {
+        status = (
+          <button
+            type="button"
+            data-chat-apply
+            onClick={() => {
+              if (activeMoment() !== null) {
+                setError("Close the open moment first.");
+                return;
+              }
+              const s = useEditor.getState();
+              if (!s.project || s.project.id !== projectId) return;
+              if (videoPrint(s.project) !== proposal.basis) return;
+
+              const hadCutOrTitle = proposal.changes.some(
+                (c) => c.type === "cut_start" || c.type === "add_title"
+              );
+
+              s.update((draft) => {
+                applyChanges(draft, proposal.changes);
+              });
+              s.select(null);
+
+              const newProject = useEditor.getState().project;
+              if (newProject) {
+                if (hadCutOrTitle) {
+                  s.seek(0);
+                } else {
+                  const layouts = layoutClips(newProject.clips);
+                  const newDuration = layouts.reduce((max, l) => Math.max(max, l.end), 0);
+                  const currentTime = s.currentTime;
+                  s.seek(Math.min(currentTime, newDuration));
+                }
+                useReelChat.getState().markApplied(projectId, message.id, videoPrint(newProject));
+              }
+            }}
+            className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90"
+          >
+            Apply
+          </button>
+        );
+      }
     } else if (proposal.after && now === proposal.after) {
-      status = <span className="text-[12px] text-label-2">Applied. Press Undo to take it back.</span>;
+      if (isMakeCaptions) {
+        status = <span className="text-[12px] text-label-2">Captions are ready.</span>;
+      } else {
+        status = <span className="text-[12px] text-label-2">Applied. Press Undo to take it back.</span>;
+      }
     } else {
       status = <span className="text-[12px] text-label-3">The video has changed since this was suggested. Ask again.</span>;
     }
   }
+
+  if (captionsRunning && isMakeCaptions) status = null;
 
   return (
     <div className="mt-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2" data-chat-changes>
@@ -82,6 +155,25 @@ export function ChangeCard({ projectId, message }: { projectId: string; message:
         {status}
         {error && <span className="text-[11px] text-sys-red">{error}</span>}
       </div>
+      {captionsRunning && (
+        <div className="mt-1 flex items-center gap-2">
+          <span data-chat-captions-progress className="text-[11px] text-label-2">{captionsProgress}</span>
+          <button
+            type="button"
+            data-chat-captions-cancel
+            onClick={() => {
+              abortRef.current?.abort();
+              setCaptionsCancelling(true);
+            }}
+            className="rounded bg-sys-gray4 px-2 py-1 text-[11px] font-medium text-label-1 hover:bg-sys-gray4/80"
+          >
+            Cancel
+          </button>
+          {captionsCancelling && (
+            <span className="text-[11px] text-label-3">Cancelling… this stops at the next safe point.</span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

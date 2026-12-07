@@ -76,6 +76,10 @@ describe("chatMessages", () => {
     expect(msgs[0].content).toContain("remove_piece");
     expect(msgs[0].content).toContain("fix_caption");
     expect(msgs[0].content).toContain("presses Apply");
+    expect(msgs[0].content).toContain("add_title");
+    expect(msgs[0].content).toContain("cut_start");
+    expect(msgs[0].content).toContain("make_captions");
+    expect(msgs[0].content).toContain("never invent a quote or joke");
   });
 
   it("includes the schedule rules", () => {

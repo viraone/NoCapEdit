@@ -323,6 +323,92 @@ describe("planChanges", () => {
     expect(plan.changes).toHaveLength(2);
     expect(plan.refused).toHaveLength(0);
   });
+
+  it("accepts add_title", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "add_title", words: "My Title" }]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("add_title");
+    expect(plan.changes[0].summary).toBe('Put the words "My Title" on screen for the first 5 seconds');
+    expect(plan.refused).toHaveLength(0);
+  });
+
+  it("refuses add_title with empty words", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "add_title", words: "   " }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toBe("Words are empty or too long.");
+  });
+
+  it("refuses add_title with 61 chars", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "add_title", words: "a".repeat(61) }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toBe("Words are empty or too long.");
+  });
+
+  it("accepts cut_start 1.2", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "cut_start", seconds: 1.2 }]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("cut_start");
+    expect(plan.changes[0].summary).toContain("1.2");
+    expect(plan.refused).toHaveLength(0);
+  });
+
+  it("refuses cut_start 0.1", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "cut_start", seconds: 0.1 }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toBe("Cut length must be between 0.2 and 5 seconds.");
+  });
+
+  it("refuses cut_start 6", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "cut_start", seconds: 6 }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toBe("Cut length must be between 0.2 and 5 seconds.");
+  });
+
+  it("refuses cut_start longer than total minus 1", () => {
+    const p = makeProject({ clips: [makeClip("short", 0, 1.5)] });
+    const plan = planChanges(p, [{ type: "cut_start", seconds: 1 }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toBe("That would cut almost the whole video.");
+  });
+
+  it("accepts make_captions when no cues", () => {
+    const p = makeProject({ cues: [] });
+    const plan = planChanges(p, [{ type: "make_captions" }]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("make_captions");
+    expect(plan.refused).toHaveLength(0);
+  });
+
+  it("refuses make_captions when cues exist", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "make_captions" }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toBe("This video already has captions.");
+  });
+
+  it("make_captions with set_text keeps only make_captions and refuses the rest", () => {
+    const p = makeProject({ cues: [] });
+    const plan = planChanges(p, [
+      { type: "set_text", text: "T1", words: "New Title" },
+      { type: "make_captions" },
+    ]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("make_captions");
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toBe("Other changes wait until the captions are ready. Ask again then.");
+  });
 });
 
 describe("videoPrint", () => {

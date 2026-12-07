@@ -72,6 +72,8 @@ export function reelFacts(project: VideoProject): string {
       lines = oneLinePerCue;
     }
     blocks.push(`What is said (captions):\n${lines.join("\n")}`);
+  } else {
+    blocks.push("What is said (captions): none yet. This video has no captions, so the words said in it are unknown.");
   }
 
   // Music

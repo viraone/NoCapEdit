@@ -4,6 +4,8 @@ import { removeClip, moveClip } from "@/lib/models/clipOps";
 import { layoutClips } from "@/lib/models/timeline";
 import { rippleTimeline } from "@/lib/models/ripple";
 import { findWords } from "@/lib/chat/findWords";
+import { cutRange } from "@/lib/coach/edits";
+import { putBanner } from "@/lib/coach/banner";
 
 export function overlaysInside(project: VideoProject, clipId: string): TextOverlay[] {
   const layouts = layoutClips(project.clips);
@@ -111,6 +113,24 @@ export function applyChanges(draft: VideoProject, changes: PlannedChange[]): voi
     if (c.type !== "music_volume") continue;
     if (draft.music) {
       draft.music.volume = c.percent / 100;
+    }
+  }
+
+  const cutStartChanges = byType("cut_start");
+  if (cutStartChanges.length > 0) {
+    const c = cutStartChanges[0];
+    if (c.type === "cut_start") {
+      cutRange(draft, 0, c.seconds);
+    }
+  }
+
+  const addTitleChanges = byType("add_title");
+  if (addTitleChanges.length > 0) {
+    const c = addTitleChanges[0];
+    if (c.type === "add_title") {
+      const layouts = layoutClips(draft.clips);
+      const duration = layouts.reduce((max, l) => Math.max(max, l.end), 0);
+      putBanner(draft, c.words, false, duration, "chest");
     }
   }
 }

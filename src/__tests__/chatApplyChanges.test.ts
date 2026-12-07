@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import { applyChanges, overlaysInside } from "@/lib/chat/applyChanges";
 import { createProject, createClip, createTextOverlay } from "@/lib/models/project";
 import type { VideoProject, Clip, CaptionCue, MusicTrack, TextOverlay } from "@/lib/models/project";
+import { layoutClips } from "@/lib/models/timeline";
+import { BANNER_ID } from "@/lib/coach/banner";
 
 function makeClip(name: string, inPoint: number, outPoint: number, speed = 1): Clip {
   const c = createClip({
@@ -260,5 +262,46 @@ describe("applyChanges", () => {
     // Overlay 0-30, clip 8-13: overlap = 5, duration = 30, 5 > 15? No
     expect(overlaysInside(p, clip1Id).find(ov => ov.id === o.id)).toBeUndefined();
     expect(overlaysInside(p, clip2Id).find(ov => ov.id === o.id)).toBeUndefined();
+  });
+
+  it("applies add_title", () => {
+    const p = makeProject();
+    applyChanges(p, [{ type: "add_title", summary: "", words: "New Title" }]);
+    const banner = p.overlays.find(o => o.id.startsWith(BANNER_ID)) as TextOverlay;
+    expect(banner).toBeDefined();
+    expect(banner.text).toBe("New Title");
+    expect(banner.start).toBe(0);
+    expect(banner.background).toBe("#ffffff");
+    expect(banner.variant).toBe("title");
+    expect(banner.y).toBe(0.32);
+  });
+
+  it("applies cut_start", () => {
+    const p = makeProject();
+    // Clips: moment-1 (0-8), moment-2 (8-13), moment-3 (13-19), moment-4 (19-23)
+    // Total length 23. Cut 1s from start.
+    applyChanges(p, [{ type: "cut_start", summary: "", seconds: 1 }]);
+    const layouts = layoutClips(p.clips);
+    const totalLength = layouts.length ? layouts[layouts.length - 1].end : 0;
+    expect(totalLength).toBeCloseTo(22);
+  });
+
+  it("applies cut_start then add_title together", () => {
+    const p = makeProject();
+    applyChanges(p, [
+      { type: "cut_start", summary: "", seconds: 1 },
+      { type: "add_title", summary: "", words: "New Title" }
+    ]);
+    const banner = p.overlays.find(o => o.id.startsWith(BANNER_ID)) as TextOverlay;
+    expect(banner).toBeDefined();
+    expect(banner.text).toBe("New Title");
+    expect(banner.start).toBe(0);
+  });
+
+  it("make_captions alone leaves project unchanged", () => {
+    const p = makeProject();
+    const before = structuredClone(p);
+    applyChanges(p, [{ type: "make_captions", summary: "" }]);
+    expect(p).toEqual(before);
   });
 });
