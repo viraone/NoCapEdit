@@ -470,14 +470,22 @@ async function look(/** @type {string} */ serial) {
       // The old file goes first: Android's reader gives up on a screen that keeps moving ("could not get
       // idle state"), and the last screen it did read must not be taken for this one.
       const xml = await adb(["shell", "rm -f /sdcard/nocap-ui.xml; uiautomator dump /sdcard/nocap-ui.xml >/dev/null 2>&1; cat /sdcard/nocap-ui.xml"], { serial, timeout: 20_000 });
-      if (xml.includes("<hierarchy")) return parseUi(xml);
+      if (xml.includes("<hierarchy")) {
+        screenUnread = false;
+        return parseUi(xml);
+      }
     } catch {
       // try again
     }
     await wait(700);
   }
+  screenUnread = true;
   return [];
 }
+
+/** True when the last look() got nothing from Android at all (the screen kept moving, or adb failed). */
+let screenUnread = false;
+const UNREAD = "The app could not read the phone's screen (it keeps moving), so it cannot tell what Instagram is showing.";
 
 // Instagram's speech bubbles and feed never stop moving, and Android will not read a moving screen.
 // For the steps that need those screens (Highlight, cover, Home) the emulator's animations are turned
@@ -951,10 +959,11 @@ async function runStory(sender, uri, raw, mine) {
   };
   const need = async (/** @type {{ id?: string, text?: string, desc?: string }} */ want, /** @type {string} */ what, ms = 20_000) => {
     const found = await waitFor(serial, want, ms);
-    if (!found) throw new Error(`Instagram did not show ${what}. Finish in the phone panel.`);
+    // An unread screen is not Instagram's doing: say so (2026-12-07, a Story stopped with the Story screen up).
+    if (!found) throw new Error(`${screenUnread ? UNREAD : `Instagram did not show ${what}.`} Finish in the phone panel.`);
     return found;
   };
-  const editor = () => need({ id: "your_story_share_shortcut_button" }, "the Story screen");
+  const editor =() => need({ id: "your_story_share_shortcut_button" }, "the Story screen");
 
   try {
     const height = screenSize(await sh(serial, ["wm", "size"], 6000))?.height ?? 2424;
@@ -967,15 +976,42 @@ async function runStory(sender, uri, raw, mine) {
 
     if (o.mute) {
       await step("Muting the video's sound", async () => {
-        const { nodes } = await editor();
-        const off = findUi(nodes, { desc: "Mute volume" });
-        if (off) {
+        // Since Instagram 455 (2026-12-04) the button sits behind "Show more tools", and tapping it closes that
+        // menu again. So the menu is opened to find it, opened once more to see that it now says "Unmute",
+        // and closed, which leaves the screen as the next steps know it.
+        const volume = async () => {
+          let nodes = (await editor()).nodes;
+          const more = findUi(nodes, { desc: "Mute volume" }) || findUi(nodes, { desc: "Unmute volume" }) ? null : findUi(nodes, { desc: "Show more tools" });
+          if (more) {
+            await tap(serial, more);
+            await wait(700);
+            nodes = await look(serial);
+          }
+          return { nodes, opened: !!more };
+        };
+        const closeTools = async (/** @type {Awaited<ReturnType<typeof look>>} */ nodes) => {
+          const fewer = findUi(nodes, { desc: "Show fewer tools" });
+          if (fewer) await tap(serial, fewer);
+          if (fewer) await wait(500);
+        };
+        const first = await volume();
+        const off = findUi(first.nodes, { desc: "Mute volume" });
+        if (off && first.opened) {
+          await tap(serial, off);
+          await wait(700);
+          const after = await volume();
+          muted = !!findUi(after.nodes, { desc: "Unmute volume" });
+          await closeTools(after.nodes);
+        } else if (off) {
           await tap(serial, off);
           await wait(700);
           const now = await look(serial);
           muted = now.length === 0 || !findUi(now, { desc: "Mute volume" });
-        } else if (findUi(nodes, { desc: "Unmute volume" })) muted = true;
-        else problems.push("The mute button was not found; the sound was left as it is.");
+        } else {
+          if (findUi(first.nodes, { desc: "Unmute volume" })) muted = true;
+          else problems.push("The mute button was not found; the sound was left as it is.");
+          await closeTools(first.nodes);
+        }
       });
     }
 
@@ -1807,7 +1843,10 @@ export async function postScheduledStory(job, hooks) {
   for (;;) {
     try {
       // keep: the Story / Post windows' Stop must not stop this run (only stopScheduledStory does).
-      return await gate.run(post, { keep: true });
+      // Since Instagram 455 (2026-12-04) the Story screen never stops moving and Android cannot read it, so a
+      // Story (rehearsals too) runs with the emulator's animations off from start to end. Flyer posts are as before.
+      const still = async (/** @type {{ cancelled: boolean }} */ mine) => withStillScreen(await requireDevice(), () => post(mine));
+      return await gate.run(job.kind === "post" ? post : still, { keep: true });
     } catch (err) {
       if (!(err instanceof Busy)) throw err;
       if (scheduledStop) return fail(STOPPED_BEFORE_SHARE);
@@ -2186,8 +2225,9 @@ export function registerPhone() {
   );
   handle("phone:instagramHome", () => gate.run(async () => withStillScreen(await requireDevice(), () => instagramHome())));
   handle("phone:reel", (event, uri, options) => gate.run((job) => runReel(event.sender, String(uri), options && typeof options === "object" ? options : {}, job)));
-  handle("phone:story", (event, uri, options) => gate.run((job) => runStory(event.sender, String(uri), options && typeof options === "object" ? options : {}, job)));
-  handle("phone:shareStory", (_event, audience) => gate.run((job) => shareStory(audience, job)));
+  // Still screen: the Story screen keeps moving since Instagram 455, and Android will not read a moving screen.
+  handle("phone:story", (event, uri, options) => gate.run(async (job) => withStillScreen(await requireDevice(), () => runStory(event.sender, String(uri), options && typeof options === "object" ? options : {}, job))));
+  handle("phone:shareStory", (_event, audience) => gate.run(async (job) => withStillScreen(await requireDevice(), () => shareStory(audience, job))));
   handle("phone:highlight", (event, name, maxAgeMinutes) => gate.run(async (job) => withStillScreen(await requireDevice(), () => addToHighlight(event.sender, name, maxAgeMinutes, job))));
   handle("phone:highlightCover", (event, name, jpeg) => gate.run(async (job) => withStillScreen(await requireDevice(), () => setHighlightCover(event.sender, name, jpeg, job))));
   handle("phone:cancel", () => gate.cancel());
