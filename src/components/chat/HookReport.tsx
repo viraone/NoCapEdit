@@ -12,7 +12,9 @@ import { HookChecks } from "@/components/chat/HookChecks";
 import { HookOpening } from "@/components/chat/HookOpening";
 import HookFixes from "@/components/chat/HookFixes";
 import { PromiseCard } from "@/components/chat/PromiseCard";
-import { aiName } from "@/lib/chat/chatBridge";
+import { HookWaiting, HookUnfinished } from "@/components/chat/HookWaiting";
+import { hookPhase, pendingChecks } from "@/lib/coach/hookWaiting";
+import { coachAvailable, aiName } from "@/lib/chat/chatBridge";
 import { isTikTok } from "@/lib/coach/audience";
 
 export function HookReport() {
@@ -27,6 +29,7 @@ export function HookReport() {
   const aiNote = useCoach((s) => s.aiNote);
   const error = useCoach((s) => s.error);
   const print = useCoach((s) => s.print);
+  const startedAt = useCoach((s) => s.startedAt);
 
   const [open, setOpen] = useState(true);
 
@@ -43,6 +46,9 @@ export function HookReport() {
   const lines = measures ? measureLines(measures) : [];
   const stale = status === "done" && coachPrint(project) !== print;
   const tiktok = isTikTok(project);
+  const phase = hookPhase({ status, hasVerdict: !!verdict, hasAi: !!ai, canAsk: coachAvailable() });
+  const pending = measures ? pendingChecks(measures) : [];
+  const unfinishedTitle = aiNote ? aiNote.replace(/\.$/, "") : "The check did not finish";
 
   return (
     <div className="mt-2 rounded-xl border border-coach-line bg-coach-bg p-2" data-hook-report>
@@ -53,12 +59,26 @@ export function HookReport() {
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center justify-between"
       >
-        <span className="text-[12px] font-semibold text-white">Hook report</span>
-        {verdict && (
+        <span className="text-[13px] font-semibold text-white">Hook report</span>
+        {phase === "checking" ? (
+          <span
+            data-hook-checking
+            className="rounded-full bg-coach-blue/20 px-3 py-1 text-[13px] font-medium text-[#8fb8ff]"
+          >
+            Checking…
+          </span>
+        ) : phase === "unfinished" && verdict ? (
+          <span
+            data-hook-verdict={verdict.level}
+            className="rounded-full bg-coach-warn/20 px-3 py-1 text-[13px] font-medium text-coach-warn"
+          >
+            Not finished
+          </span>
+        ) : verdict ? (
           <span
             data-hook-verdict={verdict.level}
             className={
-              "rounded-full px-2 py-0.5 text-[10px] font-medium " +
+              "rounded-full px-3 py-1 text-[13px] font-medium " +
               (verdict.level === "weak"
                 ? "bg-sys-red/20 text-sys-red"
                 : verdict.level === "okay"
@@ -68,25 +88,46 @@ export function HookReport() {
           >
             {verdict.level === "weak" ? "Weak" : verdict.level === "okay" ? "Okay" : "Strong"}
           </span>
-        )}
+        ) : null}
       </button>
 
       {open && (
         <div className="mt-2 space-y-2.5">
-          {status === "measuring" && (
-            <p className="text-[12px] text-coach-mute">Measuring the opening...</p>
-          )}
-          {status === "asking" && (
-            <p className="text-[12px] text-coach-mute">{aiName()} is looking at the opening...</p>
+          {phase === "checking" && (
+            <>
+              <HookWaiting
+                stage={status === "asking" ? "asking" : "measuring"}
+                ai={aiName()}
+                startedAt={startedAt}
+                verdict={verdict}
+                pending={pending}
+              />
+              {stills.length > 0 && measures && <HookSeconds stills={stills} measures={measures} />}
+            </>
           )}
           {status === "error" && (
             <p className="text-[12px] text-sys-red">{error}</p>
           )}
           {status === "error" && <ProblemLogButton />}
 
-          {lines.length > 0 && verdict && (
+          {phase === "unfinished" && measures && verdict && (
             <>
-              <HookHero verdict={verdict} onAgain={() => useCoach.getState().run()} />
+              <HookUnfinished
+                title={unfinishedTitle}
+                verdict={verdict}
+                pending={pending}
+                onAgain={() => useCoach.getState().run()}
+              />
+              {stills.length > 0 && <HookSeconds stills={stills} measures={measures} />}
+              <HookNumbers lines={lines} measures={measures} toFix={verdict.bad.length} />
+              <HookChecks measures={measures} />
+              {!tiktok && <HookOpening measures={measures} />}
+            </>
+          )}
+
+          {phase === "final" && lines.length > 0 && verdict && (
+            <>
+              <HookHero verdict={verdict} onAgain={() => useCoach.getState().run()} by={ai ? (aiBy ?? "") : ""} />
               {stills.length > 0 && <HookSeconds stills={stills} measures={measures!} />}
               <HookNumbers lines={lines} measures={measures!} toFix={verdict.bad.length} />
               <HookChecks measures={measures!} />
@@ -102,7 +143,7 @@ export function HookReport() {
 
           <BannerIdeas />
 
-          {aiNote && (
+          {aiNote && phase !== "unfinished" && (
             <p data-hook-note className="text-[11px] text-coach-mute">{aiNote}</p>
           )}
 

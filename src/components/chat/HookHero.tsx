@@ -23,9 +23,11 @@ export const TONE_CLASS: Record<string, string> = {
 export function HookHero({
   verdict,
   onAgain,
+  by,
 }: {
   verdict: HookVerdict;
   onAgain: () => void;
+  by?: string;
 }) {
   const { passed, total, title, headline, rest, good } = hookSummary(verdict);
   const style = LEVEL_STYLES[verdict.level];
@@ -83,17 +85,17 @@ export function HookHero({
       </svg>
 
       <div className="flex-1">
-        <div className="text-[11px]" style={{ color: style.accent }}>
-          {title} · {passed} of {total} checks pass
+        <div className="text-[14px]" style={{ color: style.accent }}>
+          {by ? `${title} · ${passed} of ${total} checks pass · checked by ${by}` : `${title} · ${passed} of ${total} checks pass`}
         </div>
-        <div className="text-[16px] text-white">{headline}</div>
+        <div className="text-[18px] text-white">{headline}</div>
         {rest.map((line, i) => (
-          <div key={`rest-${i}`} className="text-[12px] text-coach-mute">
+          <div key={`rest-${i}`} className="text-[13px] text-coach-mute">
             {line}
           </div>
         ))}
         {good.map((line, i) => (
-          <div key={`good-${i}`} className="text-[12px] text-coach-good">
+          <div key={`good-${i}`} className="text-[13px] text-coach-good">
             {line}
           </div>
         ))}

@@ -36,6 +36,7 @@ interface CoachState {
   laughs: number[] | null;
   laughSpans: { start: number; end: number; score: number }[] | null;
   laughter: { assetId: string; start: number; end: number }[] | null;
+  startedAt: number;
   run(): Promise<void>;
 }
 
@@ -56,6 +57,7 @@ export const useCoach = create<CoachState>((set, get) => ({
   laughs: null,
   laughSpans: null,
   laughter: null,
+  startedAt: 0,
 
   async run(): Promise<void> {
     const editor = useEditor.getState();
@@ -83,6 +85,7 @@ export const useCoach = create<CoachState>((set, get) => ({
       laughs: null,
       laughSpans: null,
       laughter: null,
+      startedAt: Date.now(),
     });
 
     const checkAlive = (): boolean => {
