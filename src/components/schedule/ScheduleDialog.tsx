@@ -23,6 +23,8 @@ import { Thumb, clean } from "./ScheduleParts";
 import { bestTime, resultsLine } from "@/lib/schedule/results";
 import type { Flyer } from "@/lib/schedule/flyer";
 import { FlyerWarning } from "./FlyerWarning";
+import { FoldedAdd } from "./FoldedAdd";
+import { hasWaiting } from "@/lib/schedule/addButtons";
 
 type Screen = "list" | "form" | "review" | "post";
 
@@ -630,28 +632,30 @@ export function ScheduleDialog({ state, onRefresh }: { state: ScheduleState | nu
 
         <div className="flex items-center gap-2">
           {screen === "list" ? (
-            canUseProject ? (
-              <div className="flex w-full flex-col gap-2">
-                <button type="button" className={goButtonClass} data-schedule-project disabled={!!busy} onClick={() => void takeProject()}>
-                  <Film size={15} /> {busy === "project" ? (making > 0 && making < 100 ? `Making the video ${making}%` : "Preparing the video…") : "Use this project"}
-                </button>
-                <button type="button" onClick={() => void pick()} disabled={!!busy} data-schedule-new className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 py-2.5 text-sm font-semibold text-white/90 hover:bg-white/5 disabled:opacity-50">
-                  <PlusCircle size={15} /> {busy === "pick" ? "Choosing…" : "Pick a file"}
-                </button>
-                <button type="button" data-post-new disabled={!!busy} onClick={() => { setError(null); setScreen("post"); }} className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 py-2.5 text-sm font-semibold text-white/90 hover:bg-white/5 disabled:opacity-50">
-                  <CalendarClock size={15} /> New post
-                </button>
-              </div>
-            ) : (
-              <div className="flex w-full flex-col gap-2">
-                <button type="button" onClick={() => void pick()} disabled={!!busy} data-schedule-new className={goButtonClass}>
-                  <PlusCircle size={15} /> {busy === "pick" ? "Choosing…" : "New Story"}
-                </button>
-                <button type="button" data-post-new disabled={!!busy} onClick={() => { setError(null); setScreen("post"); }} className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 py-2.5 text-sm font-semibold text-white/90 hover:bg-white/5 disabled:opacity-50">
-                  <CalendarClock size={15} /> New post
-                </button>
-              </div>
-            )
+            <FoldedAdd fold={busy !== "project" && busy !== "pick" && hasWaiting(state?.items ?? [])}>
+              {canUseProject ? (
+                <div className="flex w-full flex-col gap-2">
+                  <button type="button" className={goButtonClass} data-schedule-project disabled={!!busy} onClick={() => void takeProject()}>
+                    <Film size={15} /> {busy === "project" ? (making > 0 && making < 100 ? `Making the video ${making}%` : "Preparing the video…") : "Use this project"}
+                  </button>
+                  <button type="button" onClick={() => void pick()} disabled={!!busy} data-schedule-new className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 py-2.5 text-sm font-semibold text-white/90 hover:bg-white/5 disabled:opacity-50">
+                    <PlusCircle size={15} /> {busy === "pick" ? "Choosing…" : "Pick a file"}
+                  </button>
+                  <button type="button" data-post-new disabled={!!busy} onClick={() => { setError(null); setScreen("post"); }} className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 py-2.5 text-sm font-semibold text-white/90 hover:bg-white/5 disabled:opacity-50">
+                    <CalendarClock size={15} /> New post
+                  </button>
+                </div>
+              ) : (
+                <div className="flex w-full flex-col gap-2">
+                  <button type="button" onClick={() => void pick()} disabled={!!busy} data-schedule-new className={goButtonClass}>
+                    <PlusCircle size={15} /> {busy === "pick" ? "Choosing…" : "New Story"}
+                  </button>
+                  <button type="button" data-post-new disabled={!!busy} onClick={() => { setError(null); setScreen("post"); }} className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 py-2.5 text-sm font-semibold text-white/90 hover:bg-white/5 disabled:opacity-50">
+                    <CalendarClock size={15} /> New post
+                  </button>
+                </div>
+              )}
+            </FoldedAdd>
           ) : (
             <>
               <Button variant="ghost" size="md" className="rounded-full px-5" onClick={screen === "review" ? backToForm : backToList} disabled={!!busy}>
