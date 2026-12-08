@@ -3,6 +3,7 @@
  * expects) and waveform peaks for the timeline. Ordinary files go through the
  * Web Audio API; very large ones are read in pieces (WebCodecs).
  */
+import { recordProblem } from "@/lib/errors/problemLog";
 import { MonoResampler } from "@/lib/mobile/audio";
 
 export interface DecodedAudio {
@@ -80,7 +81,10 @@ async function decodeInPieces(blob: Blob, sampleRate: number, onProgress?: (frac
  * `onProgress` (0 to 1) is only reported for files read in pieces.
  */
 export async function decodeAudio(blob: Blob, sampleRate = SPEECH_SAMPLE_RATE, onProgress?: (fraction: number) => void): Promise<DecodedAudio | null> {
-  if (blob.size > PIECEWISE_DECODE_BYTES) return decodeInPieces(blob, sampleRate, onProgress).catch(() => null);
+  if (blob.size > PIECEWISE_DECODE_BYTES) return decodeInPieces(blob, sampleRate, onProgress).catch((e) => {
+    recordProblem("Reading a large file's sound failed", String(e), { fileMB: Math.round(blob.size / 1e6), fileType: blob.type });
+    return null;
+  });
 
   // decodeAudioData takes ownership of the bytes, so a retry reads the file
   // again rather than keeping a second copy of it in memory the whole time

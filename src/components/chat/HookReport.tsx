@@ -1,4 +1,5 @@
 "use client";
+import ProblemLogButton from "@/components/errors/ProblemLogButton";
 import { useEffect, useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import { useCoach } from "@/lib/coach/coachStore";
@@ -79,6 +80,7 @@ export function HookReport() {
           {status === "error" && (
             <p className="text-[12px] text-sys-red">{error}</p>
           )}
+          {status === "error" && <ProblemLogButton />}
 
           {lines.length > 0 && verdict && (
             <>

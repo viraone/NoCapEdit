@@ -1,4 +1,5 @@
 "use client";
+import ProblemLogButton from "@/components/errors/ProblemLogButton";
 import { useEffect, useRef, useState } from "react";
 import { Bot, ArrowLeft, Quote, Hash, Zap, Flag, ArrowUp, LayoutGrid } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
@@ -194,6 +195,7 @@ export function ReelChatPanel() {
           {error}
         </p>
       )}
+      {error && <ProblemLogButton className="px-3 pb-1" />}
 
       <div className="m-2 rounded-xl border border-coach-line bg-coach-card p-2.5">
         <div className="mb-2 flex flex-wrap items-center gap-1.5" data-reel-chat-write>

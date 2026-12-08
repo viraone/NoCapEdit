@@ -1,4 +1,5 @@
 "use client";
+import ProblemLogButton from "@/components/errors/ProblemLogButton";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -196,6 +197,7 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
         The key is kept in this browser and sent only to {name}. It is not saved in projects or exports. When you use them, Reels sends the transcript and the Highlight reel sends the words of your moments to {name}. The documentary maker sends the transcript text when you create a documentary, and its chat sends your questions with that text to {name}. {name} bills you for what the AI uses, so use a key with a spending limit. On a shared computer, press Remove when you finish.
       </p>
       <p role="status" data-ai-status className="text-xs text-label-2">{status}</p>
+      <ProblemLogButton />
       <div className="flex items-center justify-between gap-3">
         {anySaved ? (
           <Button type="button" size="md" onClick={onRemove} data-ai-remove>Remove key</Button>

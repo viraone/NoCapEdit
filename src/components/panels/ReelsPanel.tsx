@@ -7,6 +7,7 @@
  * cuts the reels, one press for both. The Subtitles tool still lets the user
  * pick the model, language or speakers before pressing it.
  */
+import ProblemLogButton from "@/components/errors/ProblemLogButton";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { cx } from "@/lib/utils/cx";
@@ -590,6 +591,7 @@ export function ReelsPanel() {
               )}
               {jobBlock}
               {error && <p className="whitespace-pre-wrap text-[11px] text-sys-red">{error}</p>}
+              {(error || captionError) && <ProblemLogButton />}
               {note && <p className="text-[11px] text-sys-green">{note}</p>}
             </CalmGroup>
           )}
@@ -789,6 +791,7 @@ export function ReelsPanel() {
             )}
             {captionError && <p className="whitespace-pre-wrap text-[11px] text-sys-red">{captionError}</p>}
             {error && <p className="whitespace-pre-wrap text-[11px] text-sys-red">{error}</p>}
+            {(error || captionError) && <ProblemLogButton />}
             {note && <p className="text-[11px] text-sys-green">{note}</p>}
           </>
         }
