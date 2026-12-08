@@ -346,6 +346,8 @@ export interface ReelInfo {
   sourceAssetId?: string;
   /** True from when the reel project is created until its video is in it. */
   unfilled?: boolean;
+  /** How the picture was framed when the reel was cut; absent on older reels or when the person could not be followed. */
+  framing?: "waist" | "full" | "wide";
 }
 
 /** The post written for the video: what to paste when it is shared. */

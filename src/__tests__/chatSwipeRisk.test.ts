@@ -90,4 +90,61 @@ describe("swipeRisks", () => {
     expect(risks.length).toBe(1);
     expect(risks[0].why).toContain("still picture");
   });
+
+  it("A: nearLaugh suppresses dead air", () => {
+    const input: RiskInput = {
+      duration: 50,
+      pieces: [],
+      cues: [],
+      loudness: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 1, 1, 1],
+      step: 1,
+      laughs: null,
+      laughter: [{ start: 39, end: 40 }],
+    };
+    const risks = swipeRisks(input);
+    expect(risks.length).toBe(0);
+  });
+
+  it("A: nearLaugh suppresses dead air starting 1s after laugh", () => {
+    const input: RiskInput = {
+      duration: 50,
+      pieces: [],
+      cues: [],
+      loudness: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 1, 1],
+      step: 1,
+      laughs: null,
+      laughter: [{ start: 39, end: 40 }],
+    };
+    const risks = swipeRisks(input);
+    expect(risks.length).toBe(0);
+  });
+
+  it("A: nearLaugh does not suppress dead air starting 3s after laugh", () => {
+    const input: RiskInput = {
+      duration: 50,
+      pieces: [],
+      cues: [],
+      loudness: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1],
+      step: 1,
+      laughs: null,
+      laughter: [{ start: 39, end: 40 }],
+    };
+    const risks = swipeRisks(input);
+    expect(risks.length).toBe(1);
+    expect(risks[0].why).toContain("Dead air");
+  });
+
+  it("C: nearLaugh suppresses nobody talking", () => {
+    const input: RiskInput = {
+      duration: 10,
+      pieces: [],
+      cues: [{ start: 0, end: 2 }, { start: 8, end: 10 }],
+      loudness: null,
+      step: 1,
+      laughs: null,
+      laughter: [{ start: 1, end: 2 }],
+    };
+    const risks = swipeRisks(input);
+    expect(risks.length).toBe(0);
+  });
 });

@@ -10,6 +10,8 @@ import { recutReel } from "@/lib/edit/reelMaker";
 import { whileBusy } from "@/lib/utils/busy";
 import { coachPrint } from "@/lib/coach/banner";
 import { useCoach } from "@/lib/coach/coachStore";
+import { recutHelps } from "@/lib/coach/recutHelps";
+import { zoomRange } from "@/lib/chat/zoomRange";
 
 export function FixFace() {
   const setOpen = useReelChat((s) => s.setOpen);
@@ -63,6 +65,20 @@ export function FixFace() {
     }
   };
 
+  const onYesZoom = async (): Promise<string | null> => {
+    const s = useEditor.getState();
+    const project = s.project;
+    if (!project) return "Open a project first.";
+    if (activeMoment() !== null) return "Close the open moment first.";
+    if (coachPrint(project) !== useCoach.getState().print) return "The video changed since this report. Press Measure again first.";
+
+    let ok = false;
+    useEditor.getState().update((draft) => {
+      ok = zoomRange(draft, 0, 3);
+    });
+    return ok ? null : "There was nothing to zoom in on.";
+  };
+
   if (!isReel) {
     return (
       <div className="mt-2">
@@ -92,6 +108,25 @@ export function FixFace() {
           <div className="mt-2 text-[13px] text-coach-bad">{guideError}</div>
         )}
       </div>
+    );
+  }
+
+  if (!recutHelps(project)) {
+    const first = project!.clips[0];
+    if (first?.reframe && first.reframe.zoom !== undefined && first.zoom > first.reframe.zoom * 1.1) {
+      return (
+        <div className="mt-2 text-[14px] text-white">The opening is zoomed in closer than Waist-up (Undo under the video takes it back). Zooming more would soften the picture, so if the face still looks small, try a different opening on the Openings tab.</div>
+      );
+    }
+    return (
+      <FixConfirm
+        buttonLabel="Zoom in on the opening"
+        summary="This reel is already framed Waist-up, so re-cutting it would change nothing. This zooms in a bit more for the first 3 seconds instead. Your captions and edits stay."
+        progress={null}
+        onCancel={() => {}}
+        doneText="Done. The first 3 seconds are closer. Press Measure again to see the new report. Undo under the video takes it back."
+        onYes={onYesZoom}
+      />
     );
   }
 

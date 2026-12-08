@@ -10,7 +10,7 @@ import { askCoach, coachAvailable, type CoachReply } from "@/lib/chat/chatBridge
 import { ensurePeaks } from "@/lib/media/peaksBackfill";
 import { getPeaks } from "@/lib/storage/db";
 import { findLaughs } from "@/lib/recap/findLaughs";
-import { coachInput, videoLength } from "@/lib/coach/projectInput";
+import { coachInput } from "@/lib/coach/projectInput";
 import { usePromise } from "@/lib/coach/promiseStore";
 import { openingKey, promiseFacts } from "@/lib/coach/promise";
 import { useResults } from "@/lib/coach/resultsStore";
@@ -30,6 +30,7 @@ interface CoachState {
   peaks: Record<string, PeakData>;
   laughs: number[] | null;
   laughSpans: { start: number; end: number; score: number }[] | null;
+  laughter: { assetId: string; start: number; end: number }[] | null;
   run(): Promise<void>;
 }
 
@@ -49,6 +50,7 @@ export const useCoach = create<CoachState>((set, get) => ({
   peaks: {},
   laughs: null,
   laughSpans: null,
+  laughter: null,
 
   async run(): Promise<void> {
     const editor = useEditor.getState();
@@ -75,6 +77,7 @@ export const useCoach = create<CoachState>((set, get) => ({
       peaks: {},
       laughs: null,
       laughSpans: null,
+      laughter: null,
     });
 
     const checkAlive = (): boolean => {
@@ -99,19 +102,22 @@ export const useCoach = create<CoachState>((set, get) => ({
       }
       if (!checkAlive()) return;
 
-      const duration = videoLength(project);
-
       let laughs: number[] | null = null;
       let laughSpans: { start: number; end: number; score: number }[] | null = null;
-      if (duration <= 600) {
-        try {
-          const found = await findLaughs({ clips: project.clips });
-          laughs = found.map((l) => l.start);
-          laughSpans = found.map((l) => ({ start: l.start, end: l.end, score: l.score }));
-        } catch {
-          laughs = null;
-          laughSpans = null;
-        }
+      let laughter: { assetId: string; start: number; end: number }[] | null = null;
+      try {
+        const found = await findLaughs({
+          clips: project.clips,
+          onAll: (all) => {
+            laughter = all;
+          },
+        });
+        laughs = found.map((l) => l.start);
+        laughSpans = found.map((l) => ({ start: l.start, end: l.end, score: l.score }));
+      } catch {
+        laughs = null;
+        laughSpans = null;
+        laughter = null;
       }
       if (!checkAlive()) return;
 
@@ -119,7 +125,7 @@ export const useCoach = create<CoachState>((set, get) => ({
       let measures = measureHook(input);
       let verdict = hookVerdict(measures);
       if (!checkAlive()) return;
-      set({ measures, verdict, peaks, laughs, laughSpans });
+      set({ measures, verdict, peaks, laughs, laughSpans, laughter });
 
       const stills = await grabFrames(project, assetUrls, [0, 0.5, 1, 2, 3, 4, 5, 6, 8]);
       if (!checkAlive()) return;

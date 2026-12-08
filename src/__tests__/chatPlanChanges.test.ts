@@ -591,6 +591,56 @@ describe("planChanges", () => {
     expect(plan.refused).toHaveLength(0);
   });
 
+  it("tighten_pauses leaves pauses near laughter and reports it", () => {
+    const p = makeProject({
+      cues: [
+        { id: "c1", start: 1.0, end: 2.0, text: "Hello" },
+        { id: "c2", start: 6.0, end: 7.0, text: "guys" },
+        { id: "c3", start: 10.0, end: 11.0, text: "Another" },
+      ],
+    });
+    const laughter = [{ start: 3.0, end: 4.0 }];
+    const plan = planChanges(p, [{ type: "tighten_pauses" }], { laughter });
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("tighten_pauses");
+    const ranges = (plan.changes[0] as { ranges: { from: number; to: number }[] }).ranges;
+    expect(ranges).toHaveLength(1);
+    expect(plan.changes[0].summary).toContain("left 1 where people are laughing");
+    expect(plan.refused).toHaveLength(0);
+  });
+
+  it("tighten_pauses refuses when all pauses are near laughter", () => {
+    const p = makeProject({
+      cues: [
+        { id: "c1", start: 1.0, end: 2.0, text: "Hello" },
+        { id: "c2", start: 6.0, end: 7.0, text: "guys" },
+        { id: "c3", start: 10.0, end: 11.0, text: "Another" },
+      ],
+    });
+    const laughter = [{ start: 3.0, end: 8.0 }];
+    const plan = planChanges(p, [{ type: "tighten_pauses" }], { laughter });
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toBe("Every long pause there has people laughing, so I left them.");
+  });
+
+  it("tighten_pauses cuts all pauses when no laughter", () => {
+    const p = makeProject({
+      cues: [
+        { id: "c1", start: 1.0, end: 2.0, text: "Hello" },
+        { id: "c2", start: 6.0, end: 7.0, text: "guys" },
+        { id: "c3", start: 10.0, end: 11.0, text: "Another" },
+      ],
+    });
+    const plan = planChanges(p, [{ type: "tighten_pauses" }], { laughter: null });
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("tighten_pauses");
+    const ranges = (plan.changes[0] as { ranges: { from: number; to: number }[] }).ranges;
+    expect(ranges).toHaveLength(2);
+    expect(plan.changes[0].summary).not.toContain("laughing");
+    expect(plan.refused).toHaveLength(0);
+  });
+
   it("refuses cut_words that overlaps the promise line", () => {
     const p = makeProject({
       clips: [makeClip("long", 0, 45)],

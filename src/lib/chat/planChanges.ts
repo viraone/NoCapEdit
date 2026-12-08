@@ -11,6 +11,7 @@ import { promiseLine } from "@/lib/coach/promiseMatch";
 import { planExtra } from "@/lib/chat/planExtra";
 import { guardPromise } from "@/lib/chat/promiseGuard";
 import { settleTeaser } from "@/lib/chat/settleTeaser";
+import { nearLaugh } from "@/lib/coach/nearLaugh";
 import type { LaughSpan } from "@/lib/chat/reelRanges";
 
 const MAX_ENTRIES = 20;
@@ -44,7 +45,7 @@ function fmtTime(s: number): string {
   return `${min}:${sec.toFixed(1)}`;
 }
 
-function planOnce(project: VideoProject, raw: unknown[], opts: { promise?: string; laughs?: LaughSpan[] | null } = {}): Plan {
+function planOnce(project: VideoProject, raw: unknown[], opts: { promise?: string; laughs?: LaughSpan[] | null; laughter?: { start: number; end: number }[] | null } = {}): Plan {
   const changes: PlannedChange[] = [];
   const refused: string[] = [];
   const removedIds = new Set<string>();
@@ -465,17 +466,35 @@ function planOnce(project: VideoProject, raw: unknown[], opts: { promise?: strin
         refused.push("I found no long pauses.");
         continue;
       }
-      const ranges = filterShortRanges(rawRanges);
+      const keptRanges: Range[] = [];
+      let droppedCount = 0;
+      for (const range of rawRanges) {
+        if (nearLaugh(range.from, range.to, opts.laughter)) {
+          droppedCount++;
+        } else {
+          keptRanges.push(range);
+        }
+      }
+      if (keptRanges.length === 0) {
+        refused.push("Every long pause there has people laughing, so I left them.");
+        continue;
+      }
+      const ranges = filterShortRanges(keptRanges);
       if (ranges.length === 0) {
         refused.push("Those cuts are too short to make (under 0.2 seconds each).");
         continue;
       }
       const n = ranges.length;
       const total = totalLength(ranges);
+      let summary = `Shorten ${n} long pause${n === 1 ? "" : "s"} (saves ${total.toFixed(1)} s`;
+      if (droppedCount > 0) {
+        summary += `, left ${droppedCount} where people are laughing`;
+      }
+      summary += ")";
       changes.push({
         type: "tighten_pauses",
         ranges,
-        summary: `Shorten ${n} long pause${n === 1 ? "" : "s"} (saves ${total.toFixed(1)} s)`,
+        summary,
       });
     } else {
       refused.push("It suggested something that is not possible here yet.");
@@ -533,7 +552,7 @@ function planOnce(project: VideoProject, raw: unknown[], opts: { promise?: strin
   return { changes: settled.changes, refused: [...refused, ...guarded.refused, ...settled.refused] };
 }
 
-export function planChanges(project: VideoProject, raw: unknown[], opts: { promise?: string; laughs?: LaughSpan[] | null } = {}): Plan {
+export function planChanges(project: VideoProject, raw: unknown[], opts: { promise?: string; laughs?: LaughSpan[] | null; laughter?: { start: number; end: number }[] | null } = {}): Plan {
   const first = planOnce(project, raw, opts);
 
   const hasFitLength = raw.some((e) => e && typeof e === "object" && (e as Record<string, unknown>).type === "fit_length");

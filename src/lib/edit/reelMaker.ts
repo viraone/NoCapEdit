@@ -372,7 +372,7 @@ async function fillReel(source: VideoProject, reel: VideoProject, o: Pick<MakeRe
 
   reel.clips = pieces;
   reel.cues = cuesForRange(source.cues, shown.start, shown.end);
-  reel.reel = { ...info, ...reelOrigin(layout), end: shown.end, media: covered };
+  reel.reel = { ...info, ...reelOrigin(layout), end: shown.end, media: covered, framing: finished.reframe ? (o.framing ?? "waist") : undefined };
   if (reel.reel) delete reel.reel.unfilled;
   await timed(o.timer, "finish", async () => {
     await saveProject(reel);

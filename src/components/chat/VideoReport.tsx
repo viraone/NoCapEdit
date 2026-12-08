@@ -19,6 +19,7 @@ export function VideoReport() {
   const print = useCoach((s) => s.print);
   const peaks = useCoach((s) => s.peaks);
   const laughs = useCoach((s) => s.laughs);
+  const laughter = useCoach((s) => s.laughter);
 
   const [cutError, setCutError] = useState<string | null>(null);
 
@@ -36,10 +37,10 @@ export function VideoReport() {
   const data = useMemo(() => {
     if (!project) return null;
     const numbers = projectNumbers(project, peaks);
-    const risks = projectRisks(project, peaks, coachPrint(project) === print ? laughs : null);
+    const risks = projectRisks(project, peaks, coachPrint(project) === print ? laughs : null, laughter);
     const lines = numberLines(numbers);
     return { numbers, risks, lines };
-  }, [project, peaks, laughs, print]);
+  }, [project, peaks, laughs, laughter, print]);
 
   if (!project || projectId !== project.id || status === "idle" || status === "measuring") {
     return (

@@ -17,13 +17,14 @@ export function useSwipeRisks(project: VideoProject | null): SwipeRisk[] {
   const coachStorePrint = useCoach((s) => s.print);
   const peaks = useCoach((s) => s.peaks);
   const laughs = useCoach((s) => s.laughs);
+  const laughter = useCoach((s) => s.laughter);
 
   return useMemo(() => {
     if (!project || coachProjectId !== project.id || coachStatus === "idle" || coachStatus === "measuring") {
       return [];
     }
     const laughStarts = coachPrint(project) === coachStorePrint ? laughs : null;
-    return projectRisks(project, peaks, laughStarts);
-  }, [project, coachProjectId, coachStatus, coachStorePrint, peaks, laughs]);
+    return projectRisks(project, peaks, laughStarts, laughter);
+  }, [project, coachProjectId, coachStatus, coachStorePrint, peaks, laughs, laughter]);
 }
 

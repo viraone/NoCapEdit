@@ -6,6 +6,7 @@ import type { VideoProject } from "@/lib/models/project";
 import { videoNumbers, type VideoNumbers } from "@/lib/coach/wholeNumbers";
 import { swipeRisks, type Risk } from "@/lib/coach/swipeRisk";
 import { getFormat } from "@/lib/models/formats";
+import { laughterOnTimeline } from "@/lib/coach/nearLaugh";
 
 export function videoLength(project: VideoProject): number {
   const layouts = layoutClips(project.clips);
@@ -61,7 +62,7 @@ export function projectNumbers(project: VideoProject, peaks: Record<string, Peak
   });
 }
 
-export function projectRisks(project: VideoProject, peaks: Record<string, PeakData>, laughStarts: number[] | null): Risk[] {
+export function projectRisks(project: VideoProject, peaks: Record<string, PeakData>, laughStarts: number[] | null, laughter: { assetId: string; start: number; end: number }[] | null = null): Risk[] {
   const duration = videoLength(project);
   const pieces = timelinePieces(project).map((p) => ({ start: p.start, end: p.end, still: p.still }));
   const cues = project.cues.map((c) => ({ start: c.start, end: c.end }));
@@ -74,5 +75,6 @@ export function projectRisks(project: VideoProject, peaks: Record<string, PeakDa
     loudness,
     step: 0.5,
     laughs: laughStarts,
+    laughter: laughterOnTimeline(project, laughter),
   });
 }

@@ -21,6 +21,7 @@ export interface FindLaughsOptions {
   clips: Clip[];
   signal?: AbortSignal;
   onProgress?: (message: string, progress: number | null) => void;
+  onAll?: (all: { assetId: string; start: number; end: number }[]) => void;
 }
 
 const CHUNK = 15600 * 60;
@@ -39,6 +40,7 @@ async function findLaughsInner(options: FindLaughsOptions): Promise<Laugh[]> {
 
   const layouts = layoutClips(clips);
   const allMoments: { start: number; end: number; score: number; clipId: string; id: string }[] = [];
+  const fileMoments: { assetId: string; start: number; end: number }[] = [];
   let classifier: { classify: (samples: Float32Array, sampleRate: number) => { timestampMs?: number; classifications: { categories: { categoryName: string; score: number }[] }[] }[]; close: () => void } | null = null;
   let classifierLoaded = false;
 
@@ -117,9 +119,15 @@ async function findLaughsInner(options: FindLaughsOptions): Promise<Laugh[]> {
           clipId: clip.id,
           id: `${clip.id}:${m.start.toFixed(2)}`,
         });
+        fileMoments.push({
+          assetId: clip.assetId,
+          start: m.start,
+          end: Math.min(m.end, clip.outPoint),
+        });
       }
     }
 
+    options.onAll?.(fileMoments);
     const best = pickBiggest(allMoments, 30, 20);
     return best.sort((a, b) => b.score - a.score).map((m) => {
       const moment = m as typeof m & { id: string; clipId: string };

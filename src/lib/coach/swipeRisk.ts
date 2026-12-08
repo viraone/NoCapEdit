@@ -1,9 +1,12 @@
+import { nearLaugh } from "./nearLaugh";
+
 export type RiskInput = {
   duration: number;
   pieces: { start: number; end: number; still: boolean }[];
   cues: { start: number; end: number }[];
   loudness: number[] | null; step: number;
   laughs: number[] | null;
+  laughter?: { start: number; end: number }[] | null;
 };
 
 export type Risk = { start: number; end: number; why: string; cutFrom: number; cutTo: number };
@@ -63,7 +66,7 @@ export function swipeRisks(i: RiskInput): Risk[] {
                 break;
               }
             }
-            if (!cueOverlap) {
+            if (!cueOverlap && !nearLaugh(start, end, i.laughter)) {
               const cutFrom = start + 0.25;
               const cutTo = end - 0.25;
               if (cutTo - cutFrom >= 0.5) {
@@ -94,7 +97,7 @@ export function swipeRisks(i: RiskInput): Risk[] {
             break;
           }
         }
-        if (!cueOverlap) {
+        if (!cueOverlap && !nearLaugh(start, end, i.laughter)) {
           const cutFrom = start + 0.25;
           const cutTo = end - 0.25;
           if (cutTo - cutFrom >= 0.5) {
@@ -168,7 +171,7 @@ export function swipeRisks(i: RiskInput): Risk[] {
             }
           }
         }
-        if (!laughInGap) {
+        if (!laughInGap && !nearLaugh(g.start, g.end, i.laughter)) {
           const cutFrom = g.start + 0.5;
           const cutTo = g.end - 0.5;
           if (cutTo - cutFrom >= 0.5) {
