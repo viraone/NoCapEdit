@@ -4,7 +4,7 @@
  * the desktop app copies the source into ffmpeg's folder once, not once per piece.
  */
 import { withDeadline } from "@/lib/ffmpeg/deadline";
-import { ffmpegEngine } from "@/lib/ffmpegEngine";
+import { FFmpegHungError, ffmpegEngine } from "@/lib/ffmpegEngine";
 
 export interface Piece {
   /** Seconds in the source file. */
@@ -52,20 +52,34 @@ export function pieceArgs(input: string, pieces: Piece[], output: string): strin
 
 /** Re-encodes the pieces of `blob` into one MP4, in the order given. Cancelling stops ffmpeg at once. */
 export async function cutPieces(blob: Blob, pieces: Piece[], o: CutPiecesOptions = {}): Promise<Blob> {
-  const [out] = await run(blob, pieces, 1, (input, outputs) => pieceArgs(input, pieces, outputs[0]), o);
+  const [out] = await runWithRetry(blob, pieces, 1, (input, outputs) => pieceArgs(input, pieces, outputs[0]), o);
   return out;
 }
 
-/** Re-encodes each piece of `blob` into its own MP4, in the order given, still in one run. */
+/** Re-encodes each piece of `blob` into its own MP4, in the order given. */
 export async function cutEach(blob: Blob, pieces: Piece[], o: CutPiecesOptions = {}): Promise<Blob[]> {
-  return run(blob, pieces, pieces.length, (input, outputs) => separateArgs(input, pieces, outputs), o);
+  return runWithRetry(blob, pieces, pieces.length, (input, outputs) => separateArgs(input, pieces, outputs), o);
+}
+
+async function runWithRetry(blob: Blob, pieces: Piece[], files: number, args: (input: string, outputs: string[]) => string[], o: CutPiecesOptions): Promise<Blob[]> {
+  try {
+    return await run(blob, pieces, files, args, o);
+  } catch (e) {
+    if (e instanceof FFmpegHungError && e.multithreaded && !o.signal?.aborted) {
+      ffmpegEngine.preferSingleThread = true;
+      ffmpegEngine.cancel();
+      o.onStatus?.("The fast video engine stopped; starting again");
+      return run(blob, pieces, files, args, o);
+    }
+    throw e;
+  }
 }
 
 async function run(blob: Blob, pieces: Piece[], files: number, args: (input: string, outputs: string[]) => string[], o: CutPiecesOptions): Promise<Blob[]> {
   const { signal, onProgress } = o;
   const cancelled = () => new DOMException("Cancelled", "AbortError");
   if (!pieces.length) throw new Error("There is nothing to cut.");
-  await ffmpegEngine.load(o.onStatus);
+  const info = await ffmpegEngine.load(o.onStatus);
   if (signal?.aborted) throw cancelled();
   o.onStatus?.("Opening the video");
   const mounted = await withDeadline(ffmpegEngine.mountInputs([{ name: "recap_src.bin", blob }]), MOUNT_SECONDS * 1000, () => ffmpegEngine.stalled("opening the video"));
@@ -78,6 +92,30 @@ async function run(blob: Blob, pieces: Piece[], files: number, args: (input: str
   try {
     if (signal?.aborted) throw cancelled();
     o.onStatus?.("Cutting the moments");
+    // The threaded engine's thread caps are added only before the last output, so
+    // one command with several x264 outputs lets every other encoder start as many
+    // threads as it likes and the fixed pool of 32 runs out: the command deadlocks.
+    // One command per piece keeps every encoder inside the budget.
+    if (files > 1 && info.multithreaded && !info.native) {
+      const blobs: Blob[] = [];
+      let done = 0;
+      for (let i = 0; i < pieces.length; i++) {
+        if (signal?.aborted) throw cancelled();
+        const piece = pieces[i];
+        const out = outputs[i];
+        const code = await ffmpegEngine.exec(
+          separateArgs(mounted.inputPath("recap_src.bin"), [piece], [out]),
+          onProgress && ((t) => onProgress(Math.min(1, (done + Math.min(piece.seconds, t)) / Math.max(0.001, total)))),
+        );
+        if (signal?.aborted) throw cancelled();
+        if (code !== 0) throw new Error(`Could not cut the trailer.\n${ffmpegEngine.recentLogs()}`);
+        const data = (await withDeadline(ffmpegEngine.instance.readFile(out), READ_SECONDS * 1000, () => ffmpegEngine.stalled("reading the finished cut"))) as Uint8Array;
+        blobs.push(new Blob([new Uint8Array(data)], { type: "video/mp4" }));
+        await ffmpegEngine.instance.deleteFile(out).catch(() => undefined);
+        done += piece.seconds;
+      }
+      return blobs;
+    }
     const code = await ffmpegEngine.exec(
       args(mounted.inputPath("recap_src.bin"), outputs),
       // With several outputs ffmpeg reports the time of one of them: measure against the longest.
