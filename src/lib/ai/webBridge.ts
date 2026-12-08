@@ -5,6 +5,7 @@ import { companyById } from "@/lib/ai/keyProviders";
 import type { CompanyId, AiMessage } from "@/lib/ai/keyProviders";
 import type { Fetcher } from "@/lib/ai/keyCalls";
 import { validChatAsk, chatMessages, chatReply } from "../../../desktop/lib/reelChat.mjs";
+import { isTikTokFacts } from "../../../desktop/lib/tiktokCoach.mjs";
 import { validHookAsk, hookMessages, parseHookReply } from "../../../desktop/lib/hookCoach.mjs";
 import { validCoverAsk, coverMessages, parseCoverReply } from "../../../desktop/lib/coverPick.mjs";
 import { validPackageAsk, packageMessages, parsePackageReply } from "../../../desktop/lib/postPackage.mjs";
@@ -88,7 +89,7 @@ export function webBridge(deps: { askPictures: (company: CompanyId) => Promise<b
         throw new Error(e instanceof Error ? e.message : String(e));
       }
       const stripped = stripSchedule(text);
-      const reply = chatReply(stripped.text);
+      const reply = chatReply(stripped.text, isTikTokFacts(ask.facts));
       if (!reply) {
         throw new Error(stripped.removed ? "Scheduling needs the NoCap Edit desktop app." : `${company?.name ?? "This company"} sent an empty answer.`);
       }

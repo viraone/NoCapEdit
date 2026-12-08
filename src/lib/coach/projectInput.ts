@@ -7,6 +7,8 @@ import { videoNumbers, type VideoNumbers } from "@/lib/coach/wholeNumbers";
 import { swipeRisks, type Risk } from "@/lib/coach/swipeRisk";
 import { getFormat } from "@/lib/models/formats";
 import { laughterOnTimeline } from "@/lib/coach/nearLaugh";
+import { isTikTok } from "@/lib/coach/audience";
+import { textOutsideBox } from "@/lib/coach/safeBox";
 
 export function videoLength(project: VideoProject): number {
   const layouts = layoutClips(project.clips);
@@ -49,7 +51,7 @@ export function projectNumbers(project: VideoProject, peaks: Record<string, Peak
     .map((o) => ({ text: o.text, x: o.x, y: o.y, fontSize: o.fontSize }));
   const loudness = timelineLoudness(project, peaks, 0.5);
 
-  return videoNumbers({
+  const result = videoNumbers({
     duration,
     vertical,
     pieces,
@@ -60,6 +62,12 @@ export function projectNumbers(project: VideoProject, peaks: Record<string, Peak
     loudness,
     step: 0.5,
   });
+
+  if (isTikTok(project)) {
+    return { ...result, hidden: textOutsideBox(project) };
+  }
+
+  return result;
 }
 
 export function projectRisks(project: VideoProject, peaks: Record<string, PeakData>, laughStarts: number[] | null, laughter: { assetId: string; start: number; end: number }[] | null = null): Risk[] {

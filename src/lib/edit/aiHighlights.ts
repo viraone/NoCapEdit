@@ -201,6 +201,8 @@ export interface AiRequestOptions {
   minSeconds: number;
   /** Longest acceptable clip, seconds. */
   maxSeconds: number;
+  /** When "tiktok", the instructions are tailored for product videos for cat owners. */
+  platform?: "tiktok";
 }
 
 /** "[12] 45.2-49.8 sentence text", one line per sentence. */
@@ -209,9 +211,13 @@ export function transcriptLines(sentences: Sentence[]): string {
 }
 
 export function buildAiPrompt(sentences: Sentence[], opts: AiRequestOptions): { system: string; user: string } {
+  const goodClipSentence = opts.platform === "tiktok"
+    ? "These are product videos for cat owners on TikTok, not comedy. A good clip opens on a cat or on the problem, shows one thing, makes sense without the rest of the video, and ends on the result or a question. Never choose a moment for being a joke. Never choose title cards, logo screens or an advert's slogan. " +
+      "Titles and hooks it writes must make no health claims and never say \"100%\" or \"best\". "
+    : "A good clip opens with a hook, makes sense without the rest of the video, and ends on a payoff or punchline. ";
   const system =
     "You are a short-form video editor. You read a numbered, timestamped transcript of a long video and pick the moments that make the best standalone reels for TikTok, Instagram Reels and YouTube Shorts. " +
-    "A good clip opens with a hook, makes sense without the rest of the video, and ends on a payoff or punchline. " +
+    goodClipSentence +
     "Never pick intros, outros, sponsor reads, requests to like or subscribe, housekeeping, or filler. " +
     "Clips must not overlap. Refer to transcript lines by their numbers; the times after each number are start-end seconds. Return the clips best first.";
   const user =

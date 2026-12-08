@@ -3,10 +3,13 @@
 import type { CheckId } from "@/lib/coach/hookDetail";
 import type { HookMeasures } from "@/lib/coach/hookMeasures";
 import { fixKindFor, quietStartCut } from "@/lib/coach/fixPlans";
+import { openingPicture } from "@/lib/coach/tiktokChecks";
 import { FixTitle } from "@/components/chat/FixTitle";
 import { FixQuiet } from "@/components/chat/FixQuiet";
 import { FixCaptions } from "@/components/chat/FixCaptions";
 import { FixFace } from "@/components/chat/FixFace";
+import { FixOpening } from "@/components/chat/FixOpening";
+import { FixSafeBox } from "@/components/chat/FixSafeBox";
 
 export function HookFixAction({
   id,
@@ -32,5 +35,39 @@ export function HookFixAction({
       return <FixCaptions />;
     case "face":
       return <FixFace />;
+    case "opening": {
+      if (measures.tiktokFacts) {
+        const at = openingPicture(measures.tiktokFacts).realAt;
+        if (typeof at === "number" && at > 0) {
+          return <FixOpening at={at} />;
+        }
+      }
+      return (
+        <div className="text-[13px] text-coach-mute">
+          Trim the black screen or logo off the front with the Trim tool.
+        </div>
+      );
+    }
+    case "safebox":
+      return <FixSafeBox />;
+    case "note": {
+      let text = "";
+      if (id === "spoken") {
+        text = "Say your hook out loud in the first 3 seconds.";
+      } else if (id === "length") {
+        text = "Use TikTok Reels to cut a 7 to 30 second clip.";
+      } else if (id === "music") {
+        text = "Remove the music track. Add TikTok library music in the app when you post.";
+      } else if (id === "claims") {
+        text = "Change or delete that text. No health claims, \"100%\" or \"best\".";
+      } else if (id === "framing") {
+        text = "Slide the picture with the Reframe tool so nothing is cut off, move captions off words in the picture, or cut that part. Avoid black bars.";
+      }
+      return (
+        <div className="text-[13px] text-coach-mute">
+          {text}
+        </div>
+      );
+    }
   }
 }

@@ -1,5 +1,6 @@
 import { createTextOverlay, type VideoProject, type TextOverlay } from "@/lib/models/project";
 import { isCleanTitle } from "@/lib/recap/clipTitles";
+import { isTikTok } from "@/lib/coach/audience";
 
 export const BANNER_ID = "coach-banner";
 
@@ -67,7 +68,7 @@ export function putBanner(
   overlay.color = "#111111";
   overlay.fontFamily = "inter";
   overlay.fontSize = 0.038;
-  overlay.maxWidth = 0.82;
+  overlay.maxWidth = isTikTok(draft) ? 0.65 : 0.82;
   overlay.bold = true;
   overlay.y = spot === "chest" ? 0.32 : 0.19;
   draft.overlays.push(overlay);

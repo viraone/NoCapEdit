@@ -32,6 +32,7 @@ import { ProgressBar } from "@/components/ui/ProgressBar";
 import { ExportCheck, usePreflight } from "./ExportCheck";
 import { ExportMore } from "./ExportMore";
 import { ExportFolderRow } from "./ExportFolderRow";
+import { TikTokReminders } from "@/components/chat/TikTokReminders";
 
 const PRESET_CHOICES: { id: X264Preset; label: string }[] = [
   { id: "ultrafast", label: "Fastest" },
@@ -385,9 +386,12 @@ export function ExportPanel() {
           </p>
         </div>
         {!running ? (
-          <button type="button" className={calmPrimary} onClick={run} disabled={!project.clips.length || moreBusy}>
-            <Download size={16} /> Export MP4
-          </button>
+          <>
+            <TikTokReminders />
+            <button type="button" className={calmPrimary} onClick={run} disabled={!project.clips.length || moreBusy}>
+              <Download size={16} /> Export MP4
+            </button>
+          </>
         ) : (
           <div className="space-y-2">
             <ProgressBar value={progress.stage === "loading" || progress.stage === "preparing" ? null : progress.progress} />

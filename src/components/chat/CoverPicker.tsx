@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import { useCover } from "@/lib/coach/coverStore";
 import { coachPrint } from "@/lib/coach/banner";
+import { isTikTok } from "@/lib/coach/audience";
 import {
   COVER_FONTS,
   COVER_FONT_KEYS,
@@ -77,6 +78,7 @@ export function CoverPicker() {
   const showIdle = view === "idle";
   const showStills = (view === "asking" || view === "done") && stills.length > 0;
   const showDone = view === "done";
+  const isTikTokProject = isTikTok(project);
 
   const currentKey = `${pick}|${title}|${spot}|${style}|${font}|${pos ? pos.x + "," + pos.y : ""}|${size}|${stills.length}`;
   const showSaved = savedName !== null && savedKey === currentKey;
@@ -230,7 +232,7 @@ export function CoverPicker() {
     <div className="mt-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2" data-cover>
       {showIdle && (
         <div className="space-y-2">
-          <p className="text-[12px] text-label-1">Pick the cover picture for this Reel.</p>
+          <p className="text-[12px] text-label-1">Pick the cover picture for this {isTikTokProject ? "TikTok" : "Reel"}.</p>
           <button
             type="button"
             data-cover-run
@@ -728,8 +730,8 @@ export function CoverPicker() {
           {showSaved && (
             <p data-cover-saved className="text-[11px] text-green-400">
               {downloaded
-                ? `${savedName} was sent to be saved. In Instagram choose it as the Reel's cover.`
-                : `Saved ${savedName}. In Instagram choose it as the Reel's cover.`}
+                ? `${savedName} was sent to be saved. In ${isTikTokProject ? "TikTok" : "Instagram"} choose it as the ${isTikTokProject ? "cover" : "Reel's cover"}.`
+                : `Saved ${savedName}. In ${isTikTokProject ? "TikTok" : "Instagram"} choose it as the ${isTikTokProject ? "cover" : "Reel's cover"}.`}
             </p>
           )}
 

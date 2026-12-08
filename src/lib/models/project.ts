@@ -348,6 +348,8 @@ export interface ReelInfo {
   unfilled?: boolean;
   /** How the picture was framed when the reel was cut; absent on older reels or when the person could not be followed. */
   framing?: "waist" | "full" | "wide";
+  /** Set on reels made from the TikTok Reels panel; absent means an ordinary (Instagram) reel. */
+  platform?: "tiktok";
 }
 
 /** The post written for the video: what to paste when it is shared. */

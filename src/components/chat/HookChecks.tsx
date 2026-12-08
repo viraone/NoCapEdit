@@ -6,6 +6,8 @@ import { hookCheckDetails, type CheckStatus } from "@/lib/coach/hookDetail";
 import { CHECK_EVIDENCE, KIND_LABEL } from "@/lib/coach/hookEvidence";
 import { TONE_CLASS } from "@/components/chat/HookHero";
 import { HookFixAction } from "@/components/chat/HookFixAction";
+import { useEditor } from "@/store/editorStore";
+import { isTikTok } from "@/lib/coach/audience";
 
 const STATUS_WORD: Record<CheckStatus, string> = {
   good: "Pass",
@@ -31,6 +33,8 @@ const DOT_CLASS: Record<CheckStatus, string> = {
 export function HookChecks({ measures }: { measures: HookMeasures }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const details = hookCheckDetails(measures);
+  const project = useEditor((s) => s.project);
+  const tiktok = isTikTok(project);
 
   return (
     <div className="rounded-xl border border-coach-line bg-coach-card p-3">
@@ -76,30 +80,34 @@ export function HookChecks({ measures }: { measures: HookMeasures }) {
                 </div>
               )}
 
-              <button
-                type="button"
-                data-hook-why={detail.id}
-                aria-expanded={isOpen}
-                onClick={() => setOpenId(isOpen ? null : detail.id)}
-                className="mt-1.5 text-[13px] text-[#8fb8ff]"
-              >
-                {isOpen ? "Hide" : "Why?"}
-              </button>
+              {!tiktok && (
+                <>
+                  <button
+                    type="button"
+                    data-hook-why={detail.id}
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenId(isOpen ? null : detail.id)}
+                    className="mt-1.5 text-[13px] text-[#8fb8ff]"
+                  >
+                    {isOpen ? "Hide" : "Why?"}
+                  </button>
 
-              {isOpen && (
-                <div className="mt-2 space-y-1.5">
-                  {evidence.map((point, i) => (
-                    <div key={i} className="text-[13px]">
-                      <span className="mr-1.5 inline-block rounded bg-[#1c2c4d] px-1.5 py-0.5 text-[12px] text-[#8fb8ff]">
-                        {KIND_LABEL[point.kind]}
-                      </span>
-                      <span className="text-white">{point.text}</span>
-                      <div className="mt-0.5 text-[12px] text-coach-mute">
-                        Source: {point.source}
-                      </div>
+                  {isOpen && (
+                    <div className="mt-2 space-y-1.5">
+                      {evidence.map((point, i) => (
+                        <div key={i} className="text-[13px]">
+                          <span className="mr-1.5 inline-block rounded bg-[#1c2c4d] px-1.5 py-0.5 text-[12px] text-[#8fb8ff]">
+                            {KIND_LABEL[point.kind]}
+                          </span>
+                          <span className="text-white">{point.text}</span>
+                          <div className="mt-0.5 text-[12px] text-coach-mute">
+                            Source: {point.source}
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
+                  )}
+                </>
               )}
             </div>
           );

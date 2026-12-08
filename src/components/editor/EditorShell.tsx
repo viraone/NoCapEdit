@@ -30,6 +30,7 @@ import { MusicPanel } from "@/components/panels/MusicPanel";
 import { ExportPanel } from "@/components/panels/ExportPanel";
 import { RecapPanel } from "@/components/panels/RecapPanel";
 import { ReelsPanel } from "@/components/panels/ReelsPanel";
+import { TikTokReelsPanel } from "@/components/panels/TikTokReelsPanel";
 import { PostPanel } from "@/components/panels/PostPanel";
 import { ReframePanel } from "@/components/panels/ReframePanel";
 import { CanvasBar } from "@/components/canvas/CanvasBar";
@@ -345,6 +346,7 @@ export function EditorShell() {
                     {tool === "picture" && <PicturePanel />}
                     {tool === "music" && <MusicPanel />}
                     {tool === "reels" && <ReelsPanel />}
+                    {tool === "tiktok" && <TikTokReelsPanel />}
                     {tool === "recap" && <RecapPanel />}
                     {tool === "post" && <PostPanel />}
                     {tool === "reframe" && <ReframePanel />}

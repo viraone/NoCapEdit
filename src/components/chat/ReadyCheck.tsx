@@ -9,6 +9,8 @@ import { coachPrint } from "@/lib/coach/banner";
 import { getFormat } from "@/lib/models/formats";
 import { bakedMusicName } from "@/lib/phone/bakedMusic";
 import { readyCheck, readySummary } from "@/lib/coach/readyCheck";
+import { isTikTok } from "@/lib/coach/audience";
+import { TikTokReminders } from "./TikTokReminders";
 
 export function ReadyCheck() {
   const project = useEditor((s) => s.project);
@@ -31,7 +33,8 @@ export function ReadyCheck() {
   const data = useMemo(() => {
     if (!project) return null;
 
-    const numbers = projectNumbers(project, peaks);
+    const tiktok = isTikTok(project);
+    const numbers = projectNumbers(tiktok ? { ...project, formatId: "tiktok", safeZone: "tiktok" } : project, peaks);
     const duration = videoLength(project);
     const fmt = getFormat(project.formatId);
     const music = bakedMusicName(project, true);
@@ -53,6 +56,7 @@ export function ReadyCheck() {
       captionPercent: numbers.captionPercent,
       hidden: numbers.hidden,
       watermarks,
+      tiktok,
     });
 
     return { items, watermarks };
@@ -80,6 +84,7 @@ export function ReadyCheck() {
 
   return (
     <div data-ready-check className="mt-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2">
+      <TikTokReminders defaultOpen />
       <p data-ready-summary className="text-[12px] font-semibold text-white">
         {summary}
       </p>

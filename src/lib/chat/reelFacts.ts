@@ -1,5 +1,6 @@
 import type { VideoProject } from "@/lib/models/project";
 import { layoutClips, projectDuration } from "@/lib/models/timeline";
+import { isTikTok, TIKTOK_FACTS_LINE } from "@/lib/coach/audience";
 
 export function fmtTime(t: number): string {
   const m = Math.floor(t / 60);
@@ -85,5 +86,12 @@ export function reelFacts(project: VideoProject): string {
   }
 
   const result = blocks.join("\n\n");
-  return result.length > 18000 ? result.slice(0, 18000) : result;
+  if (isTikTok(project)) {
+    const prefix = `${TIKTOK_FACTS_LINE}\n`;
+    const maxBody = 18000 - prefix.length;
+    const body = result.length > maxBody ? result.slice(0, maxBody) : result;
+    return `${prefix}${body}`;
+  }
+  const body = result.length > 18000 ? result.slice(0, 18000) : result;
+  return body;
 }

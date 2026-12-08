@@ -27,7 +27,7 @@ export function EditorPage() {
     const coach = params.get("coach");
     loadProject(id).then((ok) => {
       // A reel opened straight into Export (or another panel) from its source project.
-      if (ok && tool && ["clips", "trim", "subtitles", "transcript", "style", "text", "picture", "music", "reels", "recap", "post", "reframe", "export", "instagram"].includes(tool)) useEditor.getState().setTool(tool as never);
+      if (ok && tool && ["clips", "trim", "subtitles", "transcript", "style", "text", "picture", "music", "reels", "tiktok", "recap", "post", "reframe", "export", "instagram"].includes(tool)) useEditor.getState().setTool(tool as never);
       if (ok && coach === "1" && phoneBridge()) {
         useEditor.getState().setTool("clips");
         useReelChat.getState().setOpen(true);

@@ -9,6 +9,7 @@ import { numberLines } from "@/lib/coach/wholeNumbers";
 import { fmtTime } from "@/lib/chat/reelFacts";
 import { activeMoment } from "@/components/timeline/useActiveMoment";
 import { cutRange } from "@/lib/coach/edits";
+import { isTikTok } from "@/lib/coach/audience";
 import { engine } from "@/lib/playback/engine";
 import { useRef, useEffect } from "react";
 
@@ -211,7 +212,9 @@ export function VideoReport() {
       )}
 
       <p className="mt-3 text-[10px] text-label-3">
-        These are guesses from sound, captions and still pictures, not Instagram data. Cut is one step: Undo is under the video.
+        {isTikTok(project)
+          ? "These are guesses from sound, captions and still pictures, not TikTok data. Cut is one step: Undo is under the video."
+          : "These are guesses from sound, captions and still pictures, not Instagram data. Cut is one step: Undo is under the video."}
       </p>
     </div>
   );

@@ -1,3 +1,5 @@
+import type { TikTokFacts } from "@/lib/coach/tiktokChecks";
+
 export type Face = "close" | "small" | "none";
 
 export function splitMarksByStrip<T extends { at: number }>(marks: T[], stripEnd: number): { onStrip: T[]; later: T[] } {
@@ -39,6 +41,8 @@ export type HookMeasures = {
   openingSpeech: string;
   firstOverlayAt: number | null;
   firstLoudAt: number | null;
+  tiktok?: boolean;
+  tiktokFacts?: TikTokFacts;
 };
 export function measureHook(input: HookInput): HookMeasures {
   let stillSeconds = 0;

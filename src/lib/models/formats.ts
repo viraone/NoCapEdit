@@ -65,6 +65,6 @@ export interface SafeZoneMask {
 
 export const SAFE_ZONES: Record<Exclude<SafeZoneKind, "none">, SafeZoneMask> = {
   reels: { top: 0.148, bottom: 0.22, left: 0.0, right: 0.12, label: "Instagram Reels" },
-  tiktok: { top: 0.07, bottom: 0.25, left: 0.05, right: 0.14, label: "TikTok" },
+  tiktok: { top: 230 / 1920, bottom: 538 / 1920, left: 184 / 1080, right: 184 / 1080, label: "TikTok" },
   shorts: { top: 0.06, bottom: 0.2, left: 0.0, right: 0.14, label: "YouTube Shorts" },
 };

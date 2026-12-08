@@ -11,6 +11,7 @@ import { CoachArea } from "@/components/chat/CoachArea";
 import { AiKeyButton } from "@/components/chat/AiKeyButton";
 import { onWebsite, aiName } from "@/lib/chat/chatBridge";
 import { phoneBridge } from "@/lib/phone/phoneBridge";
+import { isTikTok } from "@/lib/coach/audience";
 
 const SUGGESTIONS = ["Is the opening strong?", "What should I cut?", "How can I make it better?", "How strong is my hook?"];
 const WRITE_BUTTONS = [
@@ -19,10 +20,17 @@ const WRITE_BUTTONS = [
   { label: "Opening line", message: "Write an opening line to show at the start of this video." },
   { label: "End card words", message: "Write the words for the end card of this video." },
 ];
+const TIKTOK_WRITE_BUTTONS = [
+  { label: "Caption", message: "Write a TikTok caption for this video." },
+  { label: "Hashtags", message: "Write hashtags for this video." },
+  { label: "Opening line", message: "Write an opening line to show at the start of this video." },
+  { label: "End card words", message: "Write the words for the end card of this video." },
+];
 const NO_MESSAGES: ChatMessage[] = [];
 
 export function ReelChatPanel() {
   const project = useEditor((s) => s.project);
+  const tiktok = isTikTok(project);
   const setOpen = useReelChat((s) => s.setOpen);
   const thread = useReelChat((s) => (project ? s.threads[project.id] ?? NO_MESSAGES : NO_MESSAGES));
   const busy = useReelChat((s) => (project ? !!s.busy[project.id] : false));
@@ -84,7 +92,7 @@ export function ReelChatPanel() {
           <Bot size={19} />
         </div>
         <div className="min-w-0 flex-1">
-          <h4 className="text-[15px] text-white">AI coach</h4>
+          <h4 className="text-[15px] text-white">{tiktok ? "TikTok coach" : "AI coach"}</h4>
           <p className="truncate text-[11px] text-coach-mute">{project.name}</p>
         </div>
         <AiKeyButton />
@@ -139,7 +147,7 @@ export function ReelChatPanel() {
                   {s}
                 </button>
               ))}
-              {scheduleBridge() && (
+              {scheduleBridge() && !tiktok && (
                 <button
                   type="button"
                   onClick={() => void doSend("Schedule it for tomorrow at 10 AM")}
@@ -163,7 +171,7 @@ export function ReelChatPanel() {
                 {m.text}
               </p>
               <ChangeCard projectId={project.id} message={m} />
-              <ScheduleCard projectId={project.id} message={m} />
+              {!tiktok && <ScheduleCard projectId={project.id} message={m} />}
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -200,7 +208,7 @@ export function ReelChatPanel() {
       <div className="m-2 rounded-xl border border-coach-line bg-coach-card p-2.5">
         <div className="mb-2 flex flex-wrap items-center gap-1.5" data-reel-chat-write>
           <span className="text-[12px] text-label-3">Write</span>
-          {WRITE_BUTTONS.map((b) => (
+          {(tiktok ? TIKTOK_WRITE_BUTTONS : WRITE_BUTTONS).map((b) => (
             <button
               key={b.label}
               type="button"

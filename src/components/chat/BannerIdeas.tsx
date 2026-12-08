@@ -6,6 +6,7 @@ import { bannerProblem, putBanner, currentBanner, type BannerSpot } from "@/lib/
 import { layoutClips } from "@/lib/models/timeline";
 import { grabFrames } from "@/lib/coach/grabFrames";
 import { activeMoment } from "@/components/timeline/useActiveMoment";
+import { isTikTok } from "@/lib/coach/audience";
 
 export function BannerIdeas() {
   const ai = useCoach((s) => s.ai);
@@ -20,6 +21,7 @@ export function BannerIdeas() {
 
   const ideas = (ai?.banners ?? []).filter((b) => bannerProblem(b.text) === null);
   const ideaTexts = ideas.map((b) => b.text).join("|");
+  const tiktok = isTikTok(project);
 
   useEffect(() => {
     let cancelled = false;
@@ -113,7 +115,7 @@ export function BannerIdeas() {
                 (spot === "chest" ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
               }
             >
-              Below face
+              {tiktok ? "Upper middle" : "Below face"}
             </button>
             <button
               type="button"
@@ -178,7 +180,7 @@ export function BannerIdeas() {
       {error && <p className="mt-1 text-[11px] text-sys-red">{error}</p>}
       {current && (
         <p className="mt-1 text-[11px] text-coach-mute">
-          Added clear of Instagram&apos;s buttons. If it covers a face, try the other position. Undo is at the top of the window.
+          Added clear of {tiktok ? "TikTok" : "Instagram"}&apos;s buttons. If it covers a face, try the other position. Undo is at the top of the window.
         </p>
       )}
     </div>

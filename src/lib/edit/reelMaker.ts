@@ -26,6 +26,9 @@ import { quickCut, type CutMethod } from "@/lib/edit/quickCut";
 import type { RunTimer, ReelTimer, ReelPart } from "@/lib/edit/runTimes";
 import { planPunchIns, tightZoom, splitForPunchIns } from "@/lib/edit/punchIns";
 import { findLaughs } from "@/lib/recap/findLaughs";
+import { reelFormatId, reelsFor, type ReelPlatform } from "@/lib/edit/reelPlatform";
+import { isTikTok } from "@/lib/coach/audience";
+import { moveTextIntoBox } from "@/lib/coach/safeBox";
 
 function timed<T>(timer: ReelTimer | undefined, name: ReelPart, work: () => Promise<T>): Promise<T> {
   return timer ? timer.part(name, work) : work();
@@ -172,6 +175,7 @@ export interface MakeReelsOptions {
   timer?: RunTimer;
   punchIns?: boolean;
   framing?: ReelFraming;
+  platform?: ReelPlatform;
 }
 
 export interface MakeReelsResult {
@@ -374,6 +378,7 @@ async function fillReel(source: VideoProject, reel: VideoProject, o: Pick<MakeRe
   reel.cues = cuesForRange(source.cues, shown.start, shown.end);
   reel.reel = { ...info, ...reelOrigin(layout), end: shown.end, media: covered, framing: finished.reframe ? (o.framing ?? "waist") : undefined };
   if (reel.reel) delete reel.reel.unfilled;
+  if (isTikTok(reel)) moveTextIntoBox(reel);
   await timed(o.timer, "finish", async () => {
     await saveProject(reel);
     await updateProjectThumbnail(reel.id, blob, inPoint + Math.min(1, (outPoint - inPoint) / 2));
@@ -387,13 +392,13 @@ async function makeReel(source: VideoProject, h: Highlight, index: number, o: Ma
   const total = layouts[layouts.length - 1].end;
   const { start, end } = padRange(h.start, h.end, total);
   const title = h.title ?? h.text.slice(0, 40);
-  const reel = createProject({ name: reelName(source.name, index, title), formatId: source.formatId });
-  reel.safeZone = source.safeZone;
+  const reel = createProject({ name: reelName(source.name, index, title), formatId: reelFormatId(source.formatId, o.platform) });
+  reel.safeZone = o.platform === "tiktok" && source.safeZone !== "none" ? "tiktok" : source.safeZone;
   reel.subtitleStyle = structuredClone(source.subtitleStyle);
   reel.captions = reelCaptionSettings(source);
   reel.sourceProjectId = source.id;
   const at = locateFrame(layouts, start + 0.01);
-  reel.reel = { index, title, score: h.score, hook: h.hook, start, end, unfilled: true, ...(at ? reelOrigin(at.primary) : {}) };
+  reel.reel = { index, title, score: h.score, hook: h.hook, start, end, unfilled: true, ...(at ? reelOrigin(at.primary) : {}), ...(o.platform === "tiktok" ? { platform: "tiktok" as const } : {}) };
   await saveProject(reel);
   // Every step reports with this reel's place in the run, so the panel can say "Cutting reel 4 of 12".
   const onProgress: ReelProgressFn = (p) => o.onProgress?.({ ...p, reel: { n: run.n, of: run.of, title } });
@@ -439,6 +444,7 @@ export async function makeReels(o: MakeReelsOptions): Promise<MakeReelsResult> {
     maxSeconds: Math.round(o.targetSeconds * 1.2),
     signal: o.signal,
     onProgress: (m) => o.onProgress?.({ stage: m, progress: null }),
+    ...(o.platform === "tiktok" ? { platform: "tiktok" as const } : {}),
   }));
   const listed = await listReels(project.id);
   const existing: VideoProject[] = [];
@@ -450,7 +456,7 @@ export async function makeReels(o: MakeReelsOptions): Promise<MakeReelsResult> {
     }
   }
   let index = existing.reduce((m, r) => Math.max(m, r.reel?.index ?? 0), 0);
-  const nonEmptyExisting = existing.filter((r) => !isEmptyReel(r));
+  const nonEmptyExisting = reelsFor(existing.filter((r) => !isEmptyReel(r)), o.platform);
   const made: VideoProject[] = [];
   let skipped = 0;
   let unfollowed = 0;

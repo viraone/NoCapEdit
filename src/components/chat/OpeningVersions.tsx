@@ -10,6 +10,7 @@ import { measureHook } from "@/lib/coach/hookMeasures";
 import { hookVerdict } from "@/lib/coach/hookVerdict";
 import { grabFrames } from "@/lib/coach/grabFrames";
 import { activeMoment } from "@/components/timeline/useActiveMoment";
+import { isTikTok } from "@/lib/coach/audience";
 import type { VideoProject } from "@/lib/models/project";
 import { usePromise } from "@/lib/coach/promiseStore";
 import { promiseLine } from "@/lib/coach/promiseMatch";
@@ -36,12 +37,14 @@ export function OpeningVersions() {
   const ideas = useMemo(() => {
     if (!project || !fresh) return [];
     const input = coachInput(project, peaks, null);
+    const tiktok = isTikTok(project);
     return openingIdeas({
       duration: input.duration,
       cues: input.cues,
-      laughs: fresh ? laughSpans : null,
+      laughs: fresh && !tiktok ? laughSpans : null,
       loudness: input.loudness,
       step: 0.5,
+      noLaughs: tiktok,
     });
   }, [project, peaks, fresh, laughSpans]);
 
@@ -183,7 +186,9 @@ export function OpeningVersions() {
             <p data-opening-cuts-promise className="text-[11px] text-amber-400">This cuts the line your reel is about.</p>
           )}
           <p className="text-[10px] text-label-3 mt-1">
-            First words {firstWord} · on screen {firstText} · laugh {firstLaugh}
+            {isTikTok(project)
+              ? `First words ${firstWord} · on screen ${firstText}`
+              : `First words ${firstWord} · on screen ${firstText} · laugh ${firstLaugh}`}
           </p>
           <p className="text-[10px] text-label-3">{lengthStr}</p>
           {isIdea && idea && (
@@ -251,7 +256,7 @@ export function OpeningVersions() {
       {error && <p className="mt-1 text-[11px] text-sys-red">{error}</p>}
       
       <p className="mt-2 text-[10px] text-label-3">
-        Faces are not compared here. Use one, play it, and press Undo under the video if you do not like it.
+        {isTikTok(project) ? "Use one, play it, and press Undo under the video if you do not like it." : "Faces are not compared here. Use one, play it, and press Undo under the video if you do not like it."}
       </p>
     </div>
   );

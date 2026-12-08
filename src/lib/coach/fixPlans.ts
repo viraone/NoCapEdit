@@ -3,7 +3,7 @@ import type { CheckId } from "@/lib/coach/hookDetail";
 import { firstSentence } from "@/lib/coach/hookOpening";
 import { HOOK_TARGETS } from "@/lib/coach/hookVerdict";
 
-export type FixKind = "title" | "captions" | "quiet" | "face";
+export type FixKind = "title" | "captions" | "quiet" | "face" | "opening" | "safebox" | "note";
 
 export function fixKindFor(id: CheckId): FixKind {
   switch (id) {
@@ -15,6 +15,16 @@ export function fixKindFor(id: CheckId): FixKind {
       return "title";
     case "sound":
       return "quiet";
+    case "opening":
+      return "opening";
+    case "safebox":
+      return "safebox";
+    case "spoken":
+    case "length":
+    case "music":
+    case "claims":
+    case "framing":
+      return "note";
   }
 }
 

@@ -19,12 +19,14 @@ import { ReelSubtitlesBar } from "./reels/ReelSubtitlesBar";
 import { ReelRunTimes } from "./reels/ReelRunTimes";
 import { StepStrip } from "./reels/StepStrip";
 import { STALL_NOTICE_SECONDS, STRETCH_STEP } from "./reels/constants";
+import { rememberTikTok } from "@/lib/coach/audience";
 import { useEditor } from "@/store/editorStore";
 import { useReelChat } from "@/lib/chat/chatStore";
 import { phoneBridge } from "@/lib/phone/phoneBridge";
 import { useProject, useReelSlack } from "./shared";
 import { recaptionFromSource } from "@/lib/edit/reelStretch";
 import { DEFAULT_REEL_SETTINGS, isEmptyReel, listReels, loadReelSettings, makeReels, recutReel, saveReelSettings, type ReelProgress, type ReelSettings } from "@/lib/edit/reelMaker";
+import { reelsFor, reelsHref, reelsTool, type ReelPlatform } from "@/lib/edit/reelPlatform";
 import { activeModel, listOllamaModels, loadAiSettings, localAiEnabled, saveAiSettings, type AiSettings } from "@/lib/edit/aiHighlights";
 import { loadStudioModel, studioAiPatch, type StudioModel } from "@/lib/edit/studioModel";
 import { AiModelFields } from "./AiModelFields";
@@ -51,13 +53,14 @@ import { Select } from "@/components/ui/Select";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { CalmPanel, CalmGroup, CalmRow, calmPrimary } from "@/components/ui/Calm";
 
-export function ReelsPanel() {
+export function ReelsPanel({ platform }: { platform?: ReelPlatform } = {}) {
   const project = useProject();
   const times = useRunTimes();
   const router = useRouter();
   const format = getFormat(project.formatId);
   /** Inside a reel the panel lists its siblings from the source video instead of cutting more. */
   const isReel = !!(project.sourceProjectId && project.reel);
+  const tiktok = platform === "tiktok";
   const listOwner = isReel ? project.sourceProjectId! : project.id;
   const [sourceName, setSourceName] = useState<string | null>(null);
   const [aiAvailable, setAiAvailable] = useState(localAiEnabled);
@@ -90,7 +93,7 @@ export function ReelsPanel() {
   const [captionError, setCaptionError] = useState<string | null>(null);
   const captionAbortRef = useRef<AbortController | null>(null);
   const [punchIns, setPunchIns] = useState(false);
-  const [framing, setFraming] = useState<ReelFraming>("waist");
+  const [framing, setFraming] = useState<ReelFraming>(tiktok ? "wide" : "waist");
   const [preview, setPreview] = useState<VideoProject | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Inside a one-clip reel: how much of the source video its clip can still be dragged out to show.
@@ -123,7 +126,7 @@ export function ReelsPanel() {
     }
   };
   const refreshReels = async () => {
-    const list = await listReels(listOwner);
+    const list = reelsFor(await listReels(listOwner), platform);
     setReels(list);
     if (isReel) setSourceName((await getProject(listOwner))?.name ?? null);
     const entries: Record<string, string> = {};
@@ -144,6 +147,10 @@ export function ReelsPanel() {
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id]);
+  useEffect(() => {
+    if (isReel) return;
+    rememberTikTok(project.id, tiktok);
+  }, [project.id, isReel, tiktok]);
   useEffect(() => {
     let alive = true;
     void loadStudioModel().then((s) => {
@@ -247,8 +254,9 @@ export function ReelsPanel() {
         settings: usedAi,
         signal: controller.signal,
         timer,
-        punchIns,
+        punchIns: tiktok ? false : punchIns,
         framing,
+        platform,
         onProgress: (p) => setJob((j) => (j ? { ...p, started: j.started, at: nowMs() } : j)),
       });
       await refreshReels();
@@ -366,11 +374,11 @@ export function ReelsPanel() {
     try {
       const source = isReel ? await getProject(listOwner) : useEditor.getState().project!;
       if (!source) throw new Error("The source video is no longer on this device.");
-      await recutReel({ source, reel: r, signal: controller.signal, punchIns, framing, onProgress: (p) => setJob((j) => (j ? { ...p, started: j.started, at: nowMs() } : j)) });
+      await recutReel({ source, reel: r, signal: controller.signal, punchIns: tiktok ? false : punchIns, framing, onProgress: (p) => setJob((j) => (j ? { ...p, started: j.started, at: nowMs() } : j)) });
       await refreshReels();
       if (r.id === project.id) {
         await useEditor.getState().loadProject(r.id);
-        useEditor.getState().setTool("reels");
+        useEditor.getState().setTool(reelsTool(platform));
       }
       setNote(`Reel ${r.reel?.index} is cut again.`);
     } catch (e) {
@@ -442,7 +450,7 @@ export function ReelsPanel() {
         // The reel being edited reads its length and start from the live project, so a trim or stretch shows at once.
         const shown = current ? project : r;
         // Land on the Reels tool so the list of siblings and the way back stay in view.
-        const open = () => !current && go(`/editor?id=${r.id}&tool=reels`);
+        const open = () => !current && go(reelsHref(r.id, platform));
         return (
           <ReelCard
             key={r.id}
@@ -524,7 +532,7 @@ export function ReelsPanel() {
         await deleteProject(r.id);
         await refreshReels();
       }}
-      onSource={() => go(`/editor?id=${listOwner}&tool=reels`)}
+      onSource={() => go(reelsHref(listOwner, platform))}
       onSettings={() => setSettingsOpen(true)}
       onClose={() => useEditor.getState().setPanelOpen(false)}
     />
@@ -546,13 +554,13 @@ export function ReelsPanel() {
     ) : null;
 
   if (isReel) {
-    const backHref = `/editor?id=${project.sourceProjectId}&tool=reels`;
+    const backHref = reelsHref(project.sourceProjectId!, platform);
     return (
       <>
         {tiles}
         {showTilesButton}
         <PanelHeader
-          title="Reels"
+          title={platform === "tiktok" ? "TikTok Reels" : "Reels"}
           body={
             <>
               <p className="rf-read" data-reel-intro>
@@ -658,7 +666,7 @@ export function ReelsPanel() {
         {tiles}
         {showTilesButton}
         <PanelHeader
-          title="Reels"
+          title={platform === "tiktok" ? "TikTok Reels" : "Reels"}
           body={
             <p className="rf-read" data-reels-choose>
               A model <b>reads your transcript</b> and picks the best moments. <b>Choose how it runs.</b>
@@ -748,11 +756,11 @@ export function ReelsPanel() {
       {tiles}
       {showTilesButton}
       <PanelHeader
-        title="Reels"
+        title={platform === "tiktok" ? "TikTok Reels" : "Reels"}
         body={
           <>
             <p className="rf-read" data-reels-steps>
-              <b>Reads</b> your transcript <span className="whitespace-nowrap">with <span className="rf-mono">{activeModel(usedAi)}</span></span>, <b>picks</b> the best moments and <b>cuts</b> each into its own {format.ratio} reel, captions included and the picture following the face.
+              <b>Reads</b> your transcript <span className="whitespace-nowrap">with <span className="rf-mono">{activeModel(usedAi)}</span></span>, <b>picks</b> the best moments and <b>cuts</b> each into its own {format.ratio} reel{tiktok ? ", captions included." : ", captions included and the picture following the face."}
             </p>
             <p className="rf-read-note mt-2.5">Every reel opens and exports on its own. Reframe is done for you; no need to visit it.</p>
           </>
@@ -819,25 +827,43 @@ export function ReelsPanel() {
           </div>
           <Field label="Framing">
             <Select value={framing} onChange={(e) => setFraming(e.target.value as ReelFraming)} disabled={!!job} aria-label="Framing" data-framing>
-              <option value="waist">Waist-up (best for Reels)</option>
-              <option value="full">Full body (physical bits)</option>
-              <option value="wide">Wide (no zoom)</option>
+              {tiktok ? (
+                <>
+                  <option value="waist">Waist-up (a person talking)</option>
+                  <option value="full">Full body</option>
+                  <option value="wide">Wide (best for demos)</option>
+                </>
+              ) : (
+                <>
+                  <option value="waist">Waist-up (best for Reels)</option>
+                  <option value="full">Full body (physical bits)</option>
+                  <option value="wide">Wide (no zoom)</option>
+                </>
+              )}
             </Select>
           </Field>
           <p className="rf-read-note">
-            {framing === "waist"
-              ? "The comic fills about two thirds of the frame, eyes in the top third. A 1080p video can only be zoomed so far before it goes soft; 4K keeps it sharp."
-              : framing === "full"
-                ? "Keeps the whole body in frame, for bits where the comic moves."
-                : "No extra zoom: the camera only follows the comic."}
+            {tiktok
+              ? framing === "waist"
+                ? "Follows the person's face and upper body."
+                : framing === "full"
+                  ? "Follows the whole person."
+                  : "Keeps the most of the picture, so the product and your hands stay in view."
+              : framing === "waist"
+                ? "The comic fills about two thirds of the frame, eyes in the top third. A 1080p video can only be zoomed so far before it goes soft; 4K keeps it sharp."
+                : framing === "full"
+                  ? "Keeps the whole body in frame, for bits where the comic moves."
+                  : "No extra zoom: the camera only follows the comic."}
           </p>
-          <label className="flex items-start gap-2 text-xs">
-            <input type="checkbox" checked={punchIns} onChange={(e) => setPunchIns(e.target.checked)} disabled={!!job} data-punch-ins />
-            <span>
-              <b>Punch in on punchlines</b>
-              <span className="rf-read-note block">Cuts in closer on the laughs. Reels made this way can&apos;t use More video or Captions again from the source.</span>
-            </span>
-          </label>
+          {!tiktok && (
+            <label className="flex items-start gap-2 text-xs">
+              <input type="checkbox" checked={punchIns} onChange={(e) => setPunchIns(e.target.checked)} disabled={!!job} data-punch-ins />
+              <span>
+                <b>Punch in on punchlines</b>
+                <span className="rf-read-note block">Cuts in closer on the laughs. Reels made this way can&apos;t use More video or Captions again from the source.</span>
+              </span>
+            </label>
+          )}
           {!hasCues && !captionJob && project.clips.length > 0 && (
             <p className="rf-read-note flex items-start gap-2" data-reels-no-captions>
               <Captions size={14} className="mt-[2px] shrink-0" />

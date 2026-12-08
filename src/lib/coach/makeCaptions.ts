@@ -4,6 +4,8 @@ import { getPreset } from "@/lib/captions/presets";
 import { generateCaptions, applyGeneratedCaptions } from "@/lib/speech/generateCaptions";
 import { useEditor } from "@/store/editorStore";
 import { whileBusy } from "@/lib/utils/busy";
+import { isTikTok } from "@/lib/coach/audience";
+import { moveTextIntoBox } from "@/lib/coach/safeBox";
 
 export async function makeCaptionsNow(opts: {
   signal: AbortSignal;
@@ -42,7 +44,12 @@ export async function makeCaptionsNow(opts: {
       if (!g) throw new Error("No speech was found.");
       const now = useEditor.getState().project;
       if (!now || now.id !== project.id) throw new Error("The video was closed before the captions finished. Nothing was changed.");
-      useEditor.getState().update((p) => void applyGeneratedCaptions(p, cuesAtStart, g, language, false, clipsAtStart));
+      useEditor.getState().update((p) => {
+        applyGeneratedCaptions(p, cuesAtStart, g, language, false, clipsAtStart);
+        if (isTikTok(p)) {
+          moveTextIntoBox(p);
+        }
+      });
     });
     return null;
   } catch (e) {

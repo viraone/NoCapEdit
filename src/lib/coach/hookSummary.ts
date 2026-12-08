@@ -86,7 +86,7 @@ export function openingTrack(
       tone: lineTone("First spoken word", m),
     });
   }
-  if (m.facesChecked && m.firstFaceAt !== null) {
+  if (!m.tiktok && m.facesChecked && m.firstFaceAt !== null) {
     candidates.push({
       id: "face",
       text: `Face ${m.firstFaceAt.toFixed(1)}`,
@@ -94,7 +94,7 @@ export function openingTrack(
       tone: lineTone("First close face", m),
     });
   }
-  if (m.laughsChecked && m.firstLaughAt !== null) {
+  if (!m.tiktok && m.laughsChecked && m.firstLaughAt !== null) {
     candidates.push({
       id: "laugh",
       text: `Laugh ${m.firstLaughAt.toFixed(1)}`,

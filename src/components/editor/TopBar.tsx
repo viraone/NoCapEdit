@@ -14,6 +14,7 @@ import { Toggle } from "@/components/ui/Toggle";
 import { VersionsModal } from "./VersionsModal";
 import { RevoiceModal } from "./RevoiceModal";
 import { cx } from "@/lib/utils/cx";
+import { reelsHref } from "@/lib/edit/reelPlatform";
 
 /** Keeps a link from leaving the editor while a Make reels run is going. */
 function stayForReelRun(e: { preventDefault(): void }) {
@@ -154,7 +155,7 @@ export function TopBar() {
           </span>
         )}
         {project.sourceProjectId && (
-          <Link href={`/editor?id=${project.sourceProjectId}&tool=reels`} onClick={stayForReelRun} className="flex h-[36px] shrink-0 items-center gap-1.5 rounded-[10px] bg-sys-pink/15 px-[12px] text-[13px] font-semibold text-sys-pink hover:bg-sys-pink/25" title="Back to the source video and the list of all its reels" data-back-to-source>
+          <Link href={reelsHref(project.sourceProjectId, project.reel?.platform)} onClick={stayForReelRun} className="flex h-[36px] shrink-0 items-center gap-1.5 rounded-[10px] bg-sys-pink/15 px-[12px] text-[13px] font-semibold text-sys-pink hover:bg-sys-pink/25" title="Back to the source video and the list of all its reels" data-back-to-source>
             <ArrowLeft size={15} /> All reels
           </Link>
         )}

@@ -5,6 +5,7 @@ import { useEditor } from "@/store/editorStore";
 import { usePromise } from "@/lib/coach/promiseStore";
 import { useCoach } from "@/lib/coach/coachStore";
 import { promiseLine } from "@/lib/coach/promiseMatch";
+import { isTikTok } from "@/lib/coach/audience";
 
 function formatTime(seconds: number): string {
   const mins = Math.floor(seconds / 60);
@@ -14,6 +15,7 @@ function formatTime(seconds: number): string {
 
 function PromiseCardInner({ projectId }: { projectId: string }) {
   const project = useEditor((s) => s.project);
+  const tiktok = isTikTok(project);
   const savedPromise = usePromise((s) => s.byProject[projectId]?.promise);
   const setPromise = usePromise((s) => s.setPromise);
   
@@ -66,7 +68,7 @@ function PromiseCardInner({ projectId }: { projectId: string }) {
           <input
             type="text"
             aria-label="What this reel is about"
-            placeholder="e.g. just got my US citizenship"
+            placeholder={tiktok ? "e.g. how a filter change works" : "e.g. just got my US citizenship"}
             maxLength={80}
             value={displayValue}
             onChange={handleChange}

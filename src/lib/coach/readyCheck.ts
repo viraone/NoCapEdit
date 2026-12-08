@@ -6,6 +6,7 @@ export interface ReadyInput {
   captionPercent: number | null;
   hidden: string[];
   watermarks: string | null;
+  tiktok?: boolean;
 }
 
 export interface ReadyItem {
@@ -24,7 +25,9 @@ export function readyCheck(input: ReadyInput): ReadyItem[] {
       id: "music",
       label: "Baked-in music",
       level: "warn",
-      text: `"${input.music}" is part of the video. If it is a well-known song, Instagram may mute it.`,
+      text: input.tiktok
+        ? `"${input.music}" is part of the video. Leave it out and add music inside TikTok from its Commercial Music Library.`
+        : `"${input.music}" is part of the video. If it is a well-known song, Instagram may mute it.`,
     });
   } else {
     items.push({
@@ -60,34 +63,59 @@ export function readyCheck(input: ReadyInput): ReadyItem[] {
   }
 
   // length
-  if (input.duration < 3) {
-    items.push({
-      id: "length",
-      label: "Length",
-      level: "warn",
-      text: "Under 3 seconds is very short for a Reel.",
-    });
-  } else if (input.duration > 180) {
-    items.push({
-      id: "length",
-      label: "Length",
-      level: "warn",
-      text: "Over 3 minutes: Instagram does not recommend Reels that long to people who do not follow you.",
-    });
-  } else if (input.duration > 90) {
-    items.push({
-      id: "length",
-      label: "Length",
-      level: "look",
-      text: "Over 90 seconds: check that every part earns its place.",
-    });
+  if (input.tiktok) {
+    if (input.duration < 7) {
+      items.push({
+        id: "length",
+        label: "Length",
+        level: "look",
+        text: "Under 7 seconds is short. Cat clips work best at 7 to 15 seconds.",
+      });
+    } else if (input.duration <= 30) {
+      items.push({
+        id: "length",
+        label: "Length",
+        level: "ok",
+        text: `${Math.round(input.duration)} seconds.`,
+      });
+    } else {
+      items.push({
+        id: "length",
+        label: "Length",
+        level: "warn",
+        text: "Over 30 seconds. Aim for 7 to 15 for a cat clip, 15 to 30 for a demo.",
+      });
+    }
   } else {
-    items.push({
-      id: "length",
-      label: "Length",
-      level: "ok",
-      text: `${Math.round(input.duration)} seconds.`,
-    });
+    if (input.duration < 3) {
+      items.push({
+        id: "length",
+        label: "Length",
+        level: "warn",
+        text: "Under 3 seconds is very short for a Reel.",
+      });
+    } else if (input.duration > 180) {
+      items.push({
+        id: "length",
+        label: "Length",
+        level: "warn",
+        text: "Over 3 minutes: Instagram does not recommend Reels that long to people who do not follow you.",
+      });
+    } else if (input.duration > 90) {
+      items.push({
+        id: "length",
+        label: "Length",
+        level: "look",
+        text: "Over 90 seconds: check that every part earns its place.",
+      });
+    } else {
+      items.push({
+        id: "length",
+        label: "Length",
+        level: "ok",
+        text: `${Math.round(input.duration)} seconds.`,
+      });
+    }
   }
 
   // shape
@@ -130,15 +158,17 @@ export function readyCheck(input: ReadyInput): ReadyItem[] {
   if (input.hidden.length === 0) {
     items.push({
       id: "hidden",
-      label: "Text under Instagram's buttons",
+      label: input.tiktok ? "Text under TikTok's buttons" : "Text under Instagram's buttons",
       level: "ok",
-      text: "No text sits under Instagram's buttons.",
+      text: input.tiktok
+        ? "No text sits under TikTok's buttons."
+        : "No text sits under Instagram's buttons.",
     });
   } else {
     const extra = input.hidden.length > 1 ? ` (and ${input.hidden.length - 1} more)` : "";
     items.push({
       id: "hidden",
-      label: "Text under Instagram's buttons",
+      label: input.tiktok ? "Text under TikTok's buttons" : "Text under Instagram's buttons",
       level: "warn",
       text: `${input.hidden[0]}${extra}`,
     });

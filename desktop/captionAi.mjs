@@ -25,6 +25,7 @@ import { coverFromReply, coverRequest, validCoverFrames } from "./lib/coverAi.mj
 import { styleFromReply, styleRequest, validStyleAsk } from "./lib/styleAi.mjs";
 import { titleMessages, titlesFromReply, validTitleAsk } from "./lib/clipTitles.mjs";
 import { chatMessages, chatReply, spareRequest, validChatAsk } from "./lib/reelChat.mjs";
+import { isTikTokFacts } from "./lib/tiktokCoach.mjs";
 import { hookFromReply, hookMessages, validHookAsk } from "./lib/hookAi.mjs";
 import { validHookAsk as validCoachAsk, hookMessages as coachMessages, parseHookReply } from "./lib/hookCoach.mjs";
 import { validCoverAsk, coverMessages, parseCoverReply } from "./lib/coverPick.mjs";
@@ -323,7 +324,7 @@ async function packagePost(ask) {
 async function reelChat(ask) {
   try {
     const content = await studioChat({ messages: chatMessages(ask), temperature: 0.7, max_tokens: 1200 }, 90_000);
-    const reply = chatReply(content);
+    const reply = chatReply(content, isTikTokFacts(ask.facts));
     if (reply) return { reply, by: "Mac Studio" };
     console.error("[chat] the Mac Studio's answer could not be used");
   } catch (e) {
@@ -334,7 +335,7 @@ async function reelChat(ask) {
   const reply = await askDeepseek(spare, spareRequest(chatMessages(ask))).catch((e) => {
     throw new Error(`The Mac Studio did not answer. ${e.message}`);
   });
-  const text = chatReply(/** @type {any} */ (reply)?.candidates?.[0]?.content?.parts?.[0]?.text);
+  const text = chatReply(/** @type {any} */ (reply)?.candidates?.[0]?.content?.parts?.[0]?.text, isTikTokFacts(ask.facts));
   if (!text) throw new Error("DeepSeek's answer could not be used.");
   return { reply: text, by: "DeepSeek" };
 }

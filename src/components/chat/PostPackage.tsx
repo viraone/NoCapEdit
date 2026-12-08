@@ -5,6 +5,7 @@ import { usePackage } from "@/lib/coach/packageStore";
 import { coachPrint } from "@/lib/coach/banner";
 import { cleanHandle, tagLine, postText } from "@/lib/coach/tagging";
 import { aiName, onWebsite } from "@/lib/chat/chatBridge";
+import { isTikTok } from "@/lib/coach/audience";
 
 export function PostPackage() {
   const project = useEditor((s) => s.project);
@@ -37,7 +38,8 @@ export function PostPackage() {
     return <div className="mt-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2" data-package />;
   }
 
-  const tags = tagLine(rows);
+  const tiktok = isTikTok(project);
+  const tags = tiktok ? "" : tagLine(rows);
   const finalText = postText(caption, tags, hashtags);
   const isStale = written && project && coachPrint(project) !== print && print !== "";
   const showCopied = copiedKey !== null && copiedKey === finalText + "|" + comment;
@@ -155,54 +157,56 @@ export function PostPackage() {
             </div>
           )}
 
-          <div className="space-y-1">
-            <p className="text-[12px] font-medium text-label-1">Tag the comics</p>
-            <p className="text-[10px] text-label-3">Tick a box only when you have checked it is their account.</p>
+          {!tiktok && (
             <div className="space-y-1">
-              {rows.map((row, index) => (
-                <div key={index} data-tag-row={index} className="flex items-center gap-2">
-                  <span className="w-24 truncate text-[12px] text-label-1">{row.name}</span>
-                  <input
-                    data-tag-handle
-                    aria-label={`Instagram account of ${row.name}`}
-                    placeholder="@account"
-                    value={row.handle}
-                    onChange={(e) => usePackage.getState().setHandle(index, e.target.value)}
-                    className="flex-1 rounded border border-sys-gray4 bg-sys-gray4 px-2 py-1 text-[12px] text-white focus:border-sys-blue focus:outline-none"
-                  />
-                  <input
-                    data-tag-ok
-                    type="checkbox"
-                    aria-label={`This is ${row.name}'s account`}
-                    checked={row.confirmed}
-                    disabled={cleanHandle(row.handle) === null}
-                    onChange={(e) => usePackage.getState().setConfirmed(index, e.target.checked)}
-                    className="h-4 w-4"
-                  />
-                </div>
-              ))}
+              <p className="text-[12px] font-medium text-label-1">Tag the comics</p>
+              <p className="text-[10px] text-label-3">Tick a box only when you have checked it is their account.</p>
+              <div className="space-y-1">
+                {rows.map((row, index) => (
+                  <div key={index} data-tag-row={index} className="flex items-center gap-2">
+                    <span className="w-24 truncate text-[12px] text-label-1">{row.name}</span>
+                    <input
+                      data-tag-handle
+                      aria-label={`Instagram account of ${row.name}`}
+                      placeholder="@account"
+                      value={row.handle}
+                      onChange={(e) => usePackage.getState().setHandle(index, e.target.value)}
+                      className="flex-1 rounded border border-sys-gray4 bg-sys-gray4 px-2 py-1 text-[12px] text-white focus:border-sys-blue focus:outline-none"
+                    />
+                    <input
+                      data-tag-ok
+                      type="checkbox"
+                      aria-label={`This is ${row.name}'s account`}
+                      checked={row.confirmed}
+                      disabled={cleanHandle(row.handle) === null}
+                      onChange={(e) => usePackage.getState().setConfirmed(index, e.target.checked)}
+                      className="h-4 w-4"
+                    />
+                  </div>
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  data-tag-name
+                  aria-label="Comic's name"
+                  placeholder="Add a comic"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  onKeyDown={handleNameKeyDown}
+                  className="flex-1 rounded border border-sys-gray4 bg-sys-gray4 px-2 py-1 text-[12px] text-white focus:border-sys-blue focus:outline-none"
+                />
+                <button
+                  type="button"
+                  data-tag-add
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={handleAddComic}
+                  className="rounded bg-sys-gray4 px-2 py-1 text-[12px] font-medium text-label-1 hover:bg-sys-gray4/80"
+                >
+                  Add
+                </button>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <input
-                data-tag-name
-                aria-label="Comic's name"
-                placeholder="Add a comic"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                onKeyDown={handleNameKeyDown}
-                className="flex-1 rounded border border-sys-gray4 bg-sys-gray4 px-2 py-1 text-[12px] text-white focus:border-sys-blue focus:outline-none"
-              />
-              <button
-                type="button"
-                data-tag-add
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={handleAddComic}
-                className="rounded bg-sys-gray4 px-2 py-1 text-[12px] font-medium text-label-1 hover:bg-sys-gray4/80"
-              >
-                Add
-              </button>
-            </div>
-          </div>
+          )}
 
           <div className="space-y-1">
             <p className="text-[12px] font-medium text-label-1">Ready to copy</p>

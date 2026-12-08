@@ -10,7 +10,7 @@ import { nextRetryDelay } from "@/lib/saveRetry";
 import { clampDockHeight, readStoredDockHeight, storeDockHeight } from "@/components/timeline/dockLayout";
 import type { AssetOffline } from "@/lib/storage/assetHandle";
 
-export type ToolId = "clips" | "trim" | "subtitles" | "transcript" | "style" | "text" | "picture" | "music" | "reels" | "recap" | "post" | "reframe" | "export" | "instagram";
+export type ToolId = "clips" | "trim" | "subtitles" | "transcript" | "style" | "text" | "picture" | "music" | "reels" | "tiktok" | "recap" | "post" | "reframe" | "export" | "instagram";
 
 export interface Selection {
   kind: "clip" | "cue" | "overlay" | "voiceover" | "music";

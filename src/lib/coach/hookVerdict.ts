@@ -1,4 +1,5 @@
 import type { HookMeasures } from "@/lib/coach/hookMeasures";
+import { hookCheckDetails } from "@/lib/coach/hookDetail";
 
 export type HookVerdict = { level: "weak" | "okay" | "strong"; good: string[]; bad: string[] };
 
@@ -21,77 +22,123 @@ export function hookVerdict(m: HookMeasures): HookVerdict {
   const good: string[] = [];
   const bad: string[] = [];
 
-  // face (only when m.facesChecked)
-  if (m.facesChecked) {
-    if (m.firstFaceAt !== null && m.firstFaceAt <= HOOK_TARGETS.faceGoodBy) {
-      good.push(`A face fills the screen at ${fmtTime(m.firstFaceAt)}`);
-    } else if (m.firstFaceAt !== null && m.firstFaceAt > HOOK_TARGETS.faceBadAfter) {
-      bad.push(`The first close face comes at ${fmtTime(m.firstFaceAt)}`);
-    } else if (m.firstFaceAt === null) {
-      bad.push("No close face in the pictures checked");
+  if (m.tiktok) {
+    if (m.tiktokFacts) {
+      for (const d of hookCheckDetails(m)) {
+        if (d.status === "good") {
+          good.push(d.measured);
+        } else if (d.status === "bad") {
+          bad.push(d.measured);
+        }
+      }
+    } else {
+      for (const d of hookCheckDetails(m)) {
+        if (d.status === "good" || d.status === "middle") {
+          good.push(d.measured);
+        } else if (d.status === "bad") {
+          bad.push(d.measured);
+        }
+      }
+
+      // still
+      if (m.stillSeconds > 1.5) {
+        bad.push(`It opens on a still picture for ${fmtTime(m.stillSeconds)}`);
+      }
     }
-  }
+  } else {
+    // face (only when m.facesChecked)
+    if (m.facesChecked) {
+      if (m.firstFaceAt !== null && m.firstFaceAt <= HOOK_TARGETS.faceGoodBy) {
+        good.push(`A face fills the screen at ${fmtTime(m.firstFaceAt)}`);
+      } else if (m.firstFaceAt !== null && m.firstFaceAt > HOOK_TARGETS.faceBadAfter) {
+        bad.push(`The first close face comes at ${fmtTime(m.firstFaceAt)}`);
+      } else if (m.firstFaceAt === null) {
+        bad.push("No close face in the pictures checked");
+      }
+    }
 
-  // speech
-  if (!m.hasCaptions) {
-    bad.push("No captions: many people watch with the sound off");
-  } else if (m.firstWordAt !== null && m.firstWordAt <= HOOK_TARGETS.captionsGoodBy) {
-    good.push(`Someone is talking by ${fmtTime(m.firstWordAt)}`);
-  } else if (m.firstWordAt !== null && m.firstWordAt > HOOK_TARGETS.captionsBadAfter) {
-    bad.push(`The first spoken words come at ${fmtTime(m.firstWordAt)}`);
-  }
+    // speech
+    if (!m.hasCaptions) {
+      bad.push("No captions: many people watch with the sound off");
+    } else if (m.firstWordAt !== null && m.firstWordAt <= HOOK_TARGETS.captionsGoodBy) {
+      good.push(`Someone is talking by ${fmtTime(m.firstWordAt)}`);
+    } else if (m.firstWordAt !== null && m.firstWordAt > HOOK_TARGETS.captionsBadAfter) {
+      bad.push(`The first spoken words come at ${fmtTime(m.firstWordAt)}`);
+    }
 
-  // words on screen
-  if (m.firstTextAt !== null && m.firstTextAt <= HOOK_TARGETS.wordsGoodBy) {
-    good.push("Words are on screen from the start");
-  } else if (m.firstTextAt === null || m.firstTextAt > HOOK_TARGETS.wordsBadAfter) {
-    bad.push("Nothing to read in the first 3 s");
-  }
+    // words on screen
+    if (m.firstTextAt !== null && m.firstTextAt <= HOOK_TARGETS.wordsGoodBy) {
+      good.push("Words are on screen from the start");
+    } else if (m.firstTextAt === null || m.firstTextAt > HOOK_TARGETS.wordsBadAfter) {
+      bad.push("Nothing to read in the first 3 s");
+    }
 
-  // still
-  if (m.stillSeconds > 1.5) {
-    bad.push(`It opens on a still picture for ${fmtTime(m.stillSeconds)}`);
-  }
+    // still
+    if (m.stillSeconds > 1.5) {
+      bad.push(`It opens on a still picture for ${fmtTime(m.stillSeconds)}`);
+    }
 
-  // laugh
-  if (m.laughsChecked && m.firstLaughAt !== null && m.firstLaughAt <= 6) {
-    good.push(`A laugh lands at ${fmtTime(m.firstLaughAt)}`);
-  }
+    // laugh
+    if (m.laughsChecked && m.firstLaughAt !== null && m.firstLaughAt <= 6) {
+      good.push(`A laugh lands at ${fmtTime(m.firstLaughAt)}`);
+    }
 
-  // loudness
-  if (m.openingLoudness !== null) {
-    if (m.openingLoudness < HOOK_TARGETS.soundBad) {
-      bad.push(`The first 3 s are much quieter than the rest (${m.openingLoudness}% of average)`);
-    } else if (m.openingLoudness >= HOOK_TARGETS.soundGood) {
-      good.push("The sound is strong from the start");
+    // loudness
+    if (m.openingLoudness !== null) {
+      if (m.openingLoudness < HOOK_TARGETS.soundBad) {
+        bad.push(`The first 3 s are much quieter than the rest (${m.openingLoudness}% of average)`);
+      } else if (m.openingLoudness >= HOOK_TARGETS.soundGood) {
+        good.push("The sound is strong from the start");
+      }
     }
   }
 
   let level: HookVerdict["level"];
-  if (bad.length >= 2) {
-    level = "weak";
-  } else if (bad.length === 0 && good.length >= 2) {
-    level = "strong";
+  if (m.tiktok && m.tiktokFacts) {
+    const details = hookCheckDetails(m);
+    const openingBad = details.some(d => d.id === "opening" && d.status === "bad");
+    const claimsBad = details.some(d => d.id === "claims" && d.status === "bad");
+    if (openingBad || claimsBad) {
+      level = "weak";
+    } else if (bad.length >= 2) {
+      level = "weak";
+    } else if (bad.length === 0 && good.length >= 2) {
+      level = "strong";
+    } else {
+      level = "okay";
+    }
   } else {
-    level = "okay";
+    if (bad.length >= 2) {
+      level = "weak";
+    } else if (bad.length === 0 && good.length >= 2) {
+      level = "strong";
+    } else {
+      level = "okay";
+    }
   }
 
   return { level, good, bad };
 }
 
 export function measureLines(m: HookMeasures): { label: string; value: string }[] {
+  if (m.tiktok && m.tiktokFacts) {
+    return hookCheckDetails(m).map((d) => ({ label: d.title, value: d.measured }));
+  }
+
   const lines: { label: string; value: string }[] = [];
 
   // First close face
-  let faceValue: string;
-  if (!m.facesChecked) {
-    faceValue = "not checked";
-  } else if (m.firstFaceAt === null) {
-    faceValue = "none seen";
-  } else {
-    faceValue = fmtTime(m.firstFaceAt);
+  if (!m.tiktok) {
+    let faceValue: string;
+    if (!m.facesChecked) {
+      faceValue = "not checked";
+    } else if (m.firstFaceAt === null) {
+      faceValue = "none seen";
+    } else {
+      faceValue = fmtTime(m.firstFaceAt);
+    }
+    lines.push({ label: "First close face", value: faceValue });
   }
-  lines.push({ label: "First close face", value: faceValue });
 
   // First spoken word
   let wordValue: string;
@@ -114,15 +161,17 @@ export function measureLines(m: HookMeasures): { label: string; value: string }[
   lines.push({ label: "First words on screen", value: textValue });
 
   // First laugh
-  let laughValue: string;
-  if (!m.laughsChecked) {
-    laughValue = "not checked";
-  } else if (m.firstLaughAt === null) {
-    laughValue = "none found";
-  } else {
-    laughValue = fmtTime(m.firstLaughAt);
+  if (!m.tiktok) {
+    let laughValue: string;
+    if (!m.laughsChecked) {
+      laughValue = "not checked";
+    } else if (m.firstLaughAt === null) {
+      laughValue = "none found";
+    } else {
+      laughValue = fmtTime(m.firstLaughAt);
+    }
+    lines.push({ label: "First laugh", value: laughValue });
   }
-  lines.push({ label: "First laugh", value: laughValue });
 
   // Opening sound
   let soundValue: string;

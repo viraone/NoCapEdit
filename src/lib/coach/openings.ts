@@ -3,6 +3,7 @@ export type OpeningInput = {
   cues: { start: number; end: number; text: string }[];
   laughs: { start: number; end: number; score: number }[] | null;
   loudness: number[] | null; step: number;
+  noLaughs?: boolean;
 };
 export type Opening = { id: "words" | "laugh" | "loud"; name: string; why: string; kind: "cut" | "teaser"; from: number; to: number };
 
@@ -45,7 +46,7 @@ export function openingIdeas(i: OpeningInput): Opening[] {
 
   // laugh
   let laughIdea: Opening | null = null;
-  if (i.laughs && i.laughs.length > 0) {
+  if (!i.noLaughs && i.laughs && i.laughs.length > 0) {
     let best: { start: number; end: number; score: number } | null = null;
     let bestVal = -Infinity;
     for (const l of i.laughs) {

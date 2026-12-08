@@ -13,6 +13,7 @@ import { HookOpening } from "@/components/chat/HookOpening";
 import HookFixes from "@/components/chat/HookFixes";
 import { PromiseCard } from "@/components/chat/PromiseCard";
 import { aiName } from "@/lib/chat/chatBridge";
+import { isTikTok } from "@/lib/coach/audience";
 
 export function HookReport() {
   const project = useEditor((s) => s.project);
@@ -41,6 +42,7 @@ export function HookReport() {
 
   const lines = measures ? measureLines(measures) : [];
   const stale = status === "done" && coachPrint(project) !== print;
+  const tiktok = isTikTok(project);
 
   return (
     <div className="mt-2 rounded-xl border border-coach-line bg-coach-bg p-2" data-hook-report>
@@ -88,7 +90,7 @@ export function HookReport() {
               {stills.length > 0 && <HookSeconds stills={stills} measures={measures!} />}
               <HookNumbers lines={lines} measures={measures!} toFix={verdict.bad.length} />
               <HookChecks measures={measures!} />
-              <HookOpening measures={measures!} />
+              {!tiktok && <HookOpening measures={measures!} />}
             </>
           )}
 
@@ -132,7 +134,7 @@ export function HookReport() {
           )}
 
           <p className="text-[10px] text-coach-mute">
-            Numbers are rules of thumb, not official Instagram targets, and no score can predict views.
+            Numbers are rules of thumb, not official {tiktok ? "TikTok" : "Instagram"} targets, and no score can predict views.
           </p>
         </div>
       )}

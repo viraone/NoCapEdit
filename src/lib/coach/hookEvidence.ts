@@ -58,6 +58,14 @@ export const CHECK_EVIDENCE: Record<CheckId, EvidencePoint[]> = {
       text: "A loud, clear start usually means the performer is already talking or the room is reacting. Our target is an opening at least as loud as the video's average. This is our own rule of thumb: none of the research we read measured it. A deliberate quiet start can still work.",
     },
   ],
+  // TikTok checks come from the user's own brief; no outside research to cite.
+  opening: [],
+  framing: [],
+  spoken: [],
+  length: [],
+  music: [],
+  claims: [],
+  safebox: [],
 };
 
 export const OPENING_EVIDENCE: {

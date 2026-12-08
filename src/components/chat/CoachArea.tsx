@@ -11,6 +11,7 @@ import { ResultsEntry } from "./ResultsEntry";
 import { WhatWorks } from "./WhatWorks";
 import { MatchReel } from "./MatchReel";
 import { TrendingUp, Send, ChartColumn } from "lucide-react";
+import { isTikTok } from "@/lib/coach/audience";
 
 type Tab = "hook" | "video" | "openings" | "cover" | "post" | "ready" | "results" | "works";
 type StageId = "improve" | "publish" | "learn";
@@ -56,6 +57,7 @@ const STAGES: Stage[] = [
 
 export function CoachArea() {
   const project = useEditor((s) => s.project);
+  const tiktok = isTikTok(project);
   const [activeStage, setActiveStage] = useState<StageId>("improve");
   const [lastTabPerStage, setLastTabPerStage] = useState<Record<StageId, Tab>>({
     improve: "hook",
@@ -63,7 +65,9 @@ export function CoachArea() {
     learn: "results",
   });
 
-  const activeTab = lastTabPerStage[activeStage];
+  const stages = tiktok ? STAGES.filter((s) => s.id !== "learn") : STAGES;
+  const effectiveStage: StageId = tiktok && activeStage === "learn" ? "improve" : activeStage;
+  const activeTab = lastTabPerStage[effectiveStage];
 
   const handleStageClick = (stageId: StageId) => {
     setActiveStage(stageId);
@@ -78,15 +82,15 @@ export function CoachArea() {
 
   if (!project || project.clips.length === 0) return null;
 
-  const currentStage = STAGES.find((s) => s.id === activeStage)!;
+  const currentStage = stages.find((s) => s.id === effectiveStage)!;
 
   return (
     <div className="space-y-2">
       {/* Stage Segmented Control */}
       <div className="grid grid-cols-3 gap-1 rounded-xl bg-coach-card p-1">
-        {STAGES.map((stage) => {
+        {stages.map((stage) => {
           const Icon = stage.icon;
-          const isActive = activeStage === stage.id;
+          const isActive = effectiveStage === stage.id;
           return (
             <button
               key={stage.id}
