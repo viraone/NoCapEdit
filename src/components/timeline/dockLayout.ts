@@ -7,7 +7,7 @@ export const CUE_H = 34;
 export const DOCK_CHROME_H = 44 + 30;
 
 /** The video, audio and music lanes (all the same height) are the lanes that grow. */
-export const VIDEO_MIN_H = 48;
+export const VIDEO_MIN_H = 32;
 export const VIDEO_DEFAULT_H = 60;
 /** Thumbnail sprites are 72 px tall; past ~2× they turn to mush. */
 export const VIDEO_MAX_H = 160;

@@ -50,6 +50,10 @@ describe("timeline dock height", () => {
     expect(videoLaneHeight(DOCK_DEFAULT_H)).toBe(VIDEO_DEFAULT_H);
   });
 
+  it("has a minimum dock height of 228", () => {
+    expect(DOCK_MIN_H).toBe(228);
+  });
+
   it("clamps to the lane limits and rounds to whole pixels", () => {
     expect(clampDockHeight(0)).toBe(DOCK_MIN_H);
     expect(clampDockHeight(10_000)).toBe(DOCK_MAX_H);
@@ -57,6 +61,17 @@ describe("timeline dock height", () => {
     expect(clampDockHeight(NaN)).toBe(DOCK_DEFAULT_H);
     expect(videoLaneHeight(DOCK_MIN_H)).toBe(VIDEO_MIN_H);
     expect(videoLaneHeight(DOCK_MAX_H)).toBe(VIDEO_MAX_H);
+  });
+
+  it("clamps to the minimum dock height", () => {
+    expect(clampDockHeight(0, 855)).toBe(228);
+    expect(clampDockHeight(228, 855)).toBe(228);
+    expect(videoLaneHeight(DOCK_MIN_H)).toBe(32);
+  });
+
+  it("allows the handle to move both ways on a short window", () => {
+    expect(clampDockHeight(1000, 640)).toBe(260);
+    expect(clampDockHeight(0, 640)).toBe(228);
   });
 
   it("leaves the preview its minimum height on short windows", () => {
