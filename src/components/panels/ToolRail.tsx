@@ -16,7 +16,7 @@ const TOOLS: { id: ToolId; label: string; hint: string; icon: React.ComponentTyp
   { id: "music", label: "Music", hint: "Music, sound effects and voice-over", icon: Music, color: "#64d2ff" },
   { id: "reels", label: "Reels", hint: "Cut the best moments into short reels", icon: Clapperboard, color: "#ff375f" },
   { id: "tiktok", label: "TikTok Reels", hint: "Nothing here yet", icon: Smartphone, color: "#25f4ee" },
-  // Only the button so far: its panel is a placeholder until what it does is decided.
+  // Desktop app only (DESKTOP_ONLY below).
   { id: "recap", label: "Recap Highlight Reel", hint: "Find the biggest laughs", icon: Sparkles, color: "#5e5ce6" },
   { id: "export", label: "Export", hint: "Render the finished video", icon: Share, color: "#30d158" },
   // Desktop app only (DESKTOP_ONLY below): it needs the Android emulator.
@@ -26,7 +26,7 @@ const TOOLS: { id: ToolId; label: string; hint: string; icon: React.ComponentTyp
 ];
 
 /** Tools that only exist in the desktop app; the website's rail leaves them out. */
-const DESKTOP_ONLY: ToolId[] = ["instagram"];
+const DESKTOP_ONLY: ToolId[] = ["instagram", "recap"];
 const noSubscription = () => () => undefined;
 const inDesktopApp = () => typeof window !== "undefined" && !!window.nocapDesktop?.phone;
 
