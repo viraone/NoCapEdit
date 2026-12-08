@@ -7,6 +7,7 @@ import { ensureCrossOriginIsolation } from "@/lib/coi";
 import { useReelChat } from "@/lib/chat/chatStore";
 import { phoneBridge } from "@/lib/phone/phoneBridge";
 import { EditorShell } from "./EditorShell";
+import { OtherTabDialog } from "./OtherTabDialog";
 
 export function EditorPage() {
   const params = useSearchParams();
@@ -53,5 +54,10 @@ export function EditorPage() {
   if (!project || loading) {
     return <div className="flex h-screen items-center justify-center text-sm text-label-3">Opening project…</div>;
   }
-  return <EditorShell />;
+  return (
+    <>
+      <EditorShell />
+      <OtherTabDialog />
+    </>
+  );
 }

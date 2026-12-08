@@ -4,6 +4,7 @@ import { normalizeProject, type VideoProject } from "@/lib/models/project";
 import { rippleTimeline } from "@/lib/models/ripple";
 import { reelOnSource } from "@/lib/models/timeline";
 import { getProject, listProjectAssets, saveProject } from "@/lib/storage/db";
+import { adoptProject, changedElsewhere, isMarkKey } from "@/lib/storage/tabMarks";
 import { engine } from "@/lib/playback/engine";
 import { sameProject } from "@/lib/utils/same";
 import { nextRetryDelay } from "@/lib/saveRetry";
@@ -33,6 +34,8 @@ export interface EditorState {
   saveState: "saved" | "saving" | "dirty" | "error";
   /** The unload safety copy could not be written (storage full); cleared by the next successful save. */
   journalFailed: boolean;
+  /** Another tab changed this project; this tab has stopped saving until the user chooses. */
+  otherTab: boolean;
   tool: ToolId;
   /** The left tool panel is shown; the X in its corner hides it, picking a tool shows it again. */
   panelOpen: boolean;
@@ -191,6 +194,10 @@ async function runSave(project: VideoProject, set: SaveStateSetter, generation =
     clearTimeout(retryTimer);
     retryTimer = null;
   }
+  if (changedElsewhere(project.id)) {
+    set({ otherTab: true, saveState: "dirty" });
+    return;
+  }
   set({ saveState: "saving" });
   try {
     await saveProject(project);
@@ -247,6 +254,7 @@ export const useEditor = create<EditorState>()(
     txSnapshot: null,
     saveState: "saved",
     journalFailed: false,
+    otherTab: false,
     tool: "clips",
     panelOpen: true,
     currentTime: 0,
@@ -268,6 +276,7 @@ export const useEditor = create<EditorState>()(
 
     async loadProject(id) {
       get().unload();
+      adoptProject(id);
       set({ loading: true, error: null });
       try {
         let project = await getProject(id);
@@ -309,7 +318,7 @@ export const useEditor = create<EditorState>()(
         clearTimeout(noticeTimer);
         noticeTimer = null;
       }
-      set({ project: null, sourceProject: null, assetUrls: {}, offlineAssets: {}, past: [], future: [], txSnapshot: null, selection: null, currentTime: 0, isPlaying: false, editRequest: null, stretchRequest: null, reelRun: false, importStatus: null, importError: null, pendingAssetIds: [], notice: null, saveState: "saved", journalFailed: false });
+      set({ project: null, sourceProject: null, assetUrls: {}, offlineAssets: {}, past: [], future: [], txSnapshot: null, selection: null, currentTime: 0, isPlaying: false, editRequest: null, stretchRequest: null, reelRun: false, importStatus: null, importError: null, pendingAssetIds: [], notice: null, saveState: "saved", journalFailed: false, otherTab: false });
     },
 
     update(fn, opts = {}) {
@@ -487,7 +496,7 @@ export async function flushSave() {
 export function attachUnloadFlush(): () => void {
   const hide = () => {
     const { project, saveState } = useEditor.getState();
-    if (project && (saveTimer || retryTimer || saveState !== "saved") && !writeJournal(project)) {
+    if (project && (saveTimer || retryTimer || saveState !== "saved") && !changedElsewhere(project.id) && !writeJournal(project)) {
       // Quota or blocked storage: IndexedDB is now the only copy of this edit,
       // so say so instead of failing silently.
       useEditor.setState({ journalFailed: true });
@@ -497,11 +506,25 @@ export function attachUnloadFlush(): () => void {
   const onHide = () => hide();
   const onVisibility = () => {
     if (document.visibilityState === "hidden") hide();
+    else look();
   };
+  const look = () => {
+    const project = useEditor.getState().project;
+    if (project && changedElsewhere(project.id)) useEditor.setState({ otherTab: true });
+  };
+  const onStorage = (event: StorageEvent) => {
+    const project = useEditor.getState().project;
+    if (project && isMarkKey(event.key, project.id)) look();
+  };
+  const onFocus = () => look();
   window.addEventListener("pagehide", onHide);
   document.addEventListener("visibilitychange", onVisibility);
+  window.addEventListener("storage", onStorage);
+  window.addEventListener("focus", onFocus);
   return () => {
     window.removeEventListener("pagehide", onHide);
     document.removeEventListener("visibilitychange", onVisibility);
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener("focus", onFocus);
   };
 }

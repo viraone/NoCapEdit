@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { Button } from "./Button";
 import { cycleTarget, focusables } from "@/lib/a11y/focusTrap";
 
-export function Modal({ open, onClose, title, children, width = "max-w-lg" }: { open: boolean; onClose: () => void; title: string; children: ReactNode; width?: string }) {
+export function Modal({ open, onClose, title, children, width = "max-w-lg", required = false }: { open: boolean; onClose: () => void; title: string; children: ReactNode; width?: string; /** A choice must be made: no close button, and Escape or a click outside do nothing. */ required?: boolean }) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -15,6 +15,10 @@ export function Modal({ open, onClose, title, children, width = "max-w-lg" }: { 
   const onCloseRef = useRef(onClose);
   useEffect(() => {
     onCloseRef.current = onClose;
+  });
+  const requiredRef = useRef(required);
+  useEffect(() => {
+    requiredRef.current = required;
   });
 
   useEffect(() => {
@@ -27,7 +31,7 @@ export function Modal({ open, onClose, title, children, width = "max-w-lg" }: { 
       if (e.key === "Escape") {
         // Consumed here, before it can reach anything behind the dialog.
         e.stopPropagation();
-        onCloseRef.current();
+        if (!requiredRef.current) onCloseRef.current();
         return;
       }
       if (e.key !== "Tab") return;
@@ -48,15 +52,17 @@ export function Modal({ open, onClose, title, children, width = "max-w-lg" }: { 
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && !required && onClose()}>
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={`card w-full ${width} max-h-[90vh] overflow-y-auto`}>
         <div className="flex items-center justify-between border-b border-sys-gray5 px-5 py-3">
           <h2 id={titleId} className="text-[13px] font-semibold">
             {title}
           </h2>
-          <Button variant="ghost" size="iconSm" onClick={onClose} aria-label="Close">
-            <X size={16} />
-          </Button>
+          {!required && (
+            <Button variant="ghost" size="iconSm" onClick={onClose} aria-label="Close">
+              <X size={16} />
+            </Button>
+          )}
         </div>
         <div ref={bodyRef} className="px-5 py-4">
           {children}

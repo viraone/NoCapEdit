@@ -6,6 +6,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import { normalizeProject, remapAssetIds, type VideoProject } from "@/lib/models/project";
 import { readHandle, type HandleLike, type AssetOffline } from "./assetHandle";
+import { markWritten } from "./tabMarks";
 
 export interface AssetRecord {
   id: string;
@@ -118,6 +119,7 @@ export async function saveProject(project: VideoProject): Promise<void> {
   // With the connection already open, the put is issued before this function
   // yields, so it is queued even when the page is being torn down.
   const db = openDb ?? (await getDb());
+  markWritten(project.id);
   await db.put("projects", project);
 }
 
@@ -140,6 +142,7 @@ export async function deleteProject(id: string): Promise<void> {
     ]),
   ]);
   await tx.done;
+  markWritten(id);
 }
 
 /** Copies a project together with its assets under a new id. */
