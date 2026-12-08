@@ -123,4 +123,46 @@ describe("multiclip soundReport", () => {
       { start: 9, end: 10 }
     ]);
   });
+
+  it("buildSoundReport handles partial clips and excludes them from words/laughs selection", () => {
+    const durationLong = 100;
+    const durationShort = 30;
+    const numSamplesLong = durationLong * SOUND_RATE;
+    const numSamplesShort = durationShort * SOUND_RATE;
+    
+    const rngLong = seededNoise(10);
+    const samplesLong = new Float32Array(numSamplesLong);
+    for (let i = 0; i < numSamplesLong; i++) {
+      samplesLong[i] = rngLong() * 0.2;
+    }
+    const clipLong: ClipSound = { id: "long", duration: durationLong, samples: samplesLong, peak: 0.5 };
+
+    const rngShort = seededNoise(20);
+    const samplesShort = new Float32Array(numSamplesShort);
+    for (let i = 0; i < numSamplesShort; i++) {
+      samplesShort[i] = rngShort() * 0.001; // Very clean/quiet
+    }
+    const clipShort: ClipSound = { id: "short", duration: durationShort, samples: samplesShort, peak: 0.1 };
+
+    const lineUpPartial: LineUp = {
+      referenceId: "long",
+      offsets: { long: 0, short: 0 },
+      unmatched: []
+    };
+    
+    const clipsPartial = [clipLong, clipShort];
+    const groupsPartial = [["long"], ["short"]];
+    const laughsPartial: Laugh[] = [];
+
+    const report = buildSoundReport(clipsPartial, lineUpPartial, groupsPartial, laughsPartial);
+
+    expect(report.end - report.start).toBe(100);
+    expect(report.partial).toEqual([{ id: "short", from: 0, to: 30 }]);
+    
+    const wordsGroup = report.recordings[report.words].clipIds;
+    expect(wordsGroup).not.toEqual(["short"]);
+    
+    const laughsGroup = report.recordings[report.laughs].clipIds;
+    expect(laughsGroup).not.toEqual(["short"]);
+  });
 });

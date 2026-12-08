@@ -2,10 +2,13 @@ import { create } from "zustand";
 import { whileBusy } from "../utils/busy";
 import { readSound, readThumb } from "./readSound";
 import { lineUp } from "./lineUp";
-import { groupRecordings, mergeLaughs, buildSoundReport } from "./soundReport";
+import { groupRecordings, mergeLaughs, buildSoundReport, commonSpan } from "./soundReport";
 import { findLaughsInSamples } from "./laughs";
+import { createPoseFinder, readPicture, type PictureResult, type PoseFinder } from "./readPicture";
 import { MIN_CLIPS, MAX_CLIPS } from "./types";
 import type { ClipSound, LineUp, SoundReport, Laugh } from "./types";
+import { askTheCoach, type CoachAnswer } from "./coachSend";
+import type { PlanInput } from "./plan";
 
 export interface PickedClip {
   id: string;
@@ -20,13 +23,17 @@ export interface PickedClip {
 interface MultiClipState {
   clips: PickedClip[];
   phase: "adding" | "working" | "done" | "error";
-  step: 0 | 1 | 2;
+  step: 0 | 1 | 2 | 3;
   progress: number;
   error: string | null;
   notice: string | null;
   lineUp: LineUp | null;
   report: SoundReport | null;
+  pictures: PictureResult[];
   reportOpen: boolean;
+  coach: CoachAnswer | null;
+  coachBusy: boolean;
+  coachError: string | null;
   addFiles: (files: File[]) => void;
   remove: (id: string) => void;
   reset: () => void;
@@ -34,6 +41,7 @@ interface MultiClipState {
   closeReport: () => void;
   stop: () => void;
   check: () => Promise<void>;
+  askCoach: (input: PlanInput) => Promise<void>;
 }
 
 const VIDEO_EXT = /\.(mp4|mov|m4v|webm|mkv)$/i;
@@ -52,7 +60,11 @@ export const useMultiClip = create<MultiClipState>((set, get) => ({
   notice: null,
   lineUp: null,
   report: null,
+  pictures: [],
   reportOpen: false,
+  coach: null,
+  coachBusy: false,
+  coachError: null,
 
   addFiles: (files) => {
     const state = get();
@@ -87,8 +99,12 @@ export const useMultiClip = create<MultiClipState>((set, get) => ({
       phase: "adding",
       lineUp: null,
       report: null,
+      pictures: [],
       error: null,
       reportOpen: false,
+      coach: null,
+      coachBusy: false,
+      coachError: null,
       notice: dropped ? "5 clips is the most." : s.notice,
     }));
     for (const clip of added) {
@@ -116,8 +132,12 @@ export const useMultiClip = create<MultiClipState>((set, get) => ({
       phase: "adding",
       lineUp: null,
       report: null,
+      pictures: [],
       error: null,
       reportOpen: false,
+      coach: null,
+      coachBusy: false,
+      coachError: null,
     }));
   },
 
@@ -134,7 +154,11 @@ export const useMultiClip = create<MultiClipState>((set, get) => ({
       notice: null,
       lineUp: null,
       report: null,
+      pictures: [],
       reportOpen: false,
+      coach: null,
+      coachBusy: false,
+      coachError: null,
     });
   },
 
@@ -156,7 +180,7 @@ export const useMultiClip = create<MultiClipState>((set, get) => ({
     currentAbort = abort;
     const signal = abort.signal;
     const alive = () => token === jobToken && !signal.aborted;
-    set({ phase: "working", step: 0, progress: 0, error: null, notice: null, lineUp: null, report: null, reportOpen: false });
+    set({ phase: "working", step: 0, progress: 0, error: null, notice: null, lineUp: null, report: null, pictures: [], reportOpen: false, coach: null, coachBusy: false, coachError: null });
     try {
       await whileBusy(async () => {
         const sounds: ClipSound[] = [];
@@ -186,11 +210,15 @@ export const useMultiClip = create<MultiClipState>((set, get) => ({
         try {
           const lists: Laugh[][] = [];
           for (const group of groups) {
-            const first = sounds.find((s) => s.id === group[0]);
-            if (!first) continue;
-            const found = await findLaughsInSamples(first.samples, undefined, signal);
+            let longest = sounds.find((s) => s.id === group[0]);
+            for (const id of group) {
+              const s = sounds.find((x) => x.id === id);
+              if (s && (!longest || s.duration > longest.duration)) longest = s;
+            }
+            if (!longest) continue;
+            const found = await findLaughsInSamples(longest.samples, undefined, signal);
             if (!alive()) return;
-            const off = lineup.offsets[first.id] ?? 0;
+            const off = lineup.offsets[longest.id] ?? 0;
             lists.push(found.map((l) => ({ start: l.start + off, end: l.end + off })));
           }
           laughs = mergeLaughs(lists);
@@ -200,14 +228,89 @@ export const useMultiClip = create<MultiClipState>((set, get) => ({
           set({ notice: "The laugh finder could not run, so there is no laugh map." });
         }
         if (!alive()) return;
+
+        set({ step: 3, progress: 0 });
+        let pictures: PictureResult[] = [];
+        let pictureNotice: string | null = null;
+        const matchedClips = state.clips.filter((c) => !lineup.unmatched.includes(c.id));
+        if (matchedClips.length > 0) {
+          let finder: PoseFinder | null = null;
+          try {
+            const timeout = new Promise<never>((_, reject) =>
+              setTimeout(() => reject(new Error("timeout")), 45000)
+            );
+            const finderPromise = createPoseFinder();
+            finder = await Promise.race([finderPromise, timeout]);
+            if (!alive()) {
+              finder.close();
+              return;
+            }
+            const span = commonSpan(sounds, lineup);
+            const count = matchedClips.length;
+            for (let i = 0; i < count; i++) {
+              if (!alive()) return;
+              const clip = matchedClips[i];
+              const off = lineup.offsets[clip.id] ?? 0;
+              const clipStart = off;
+              const clipEnd = off + (sounds.find((s) => s.id === clip.id)?.duration ?? 0); // not clip.duration: the list may not have it yet
+              const overlapStart = Math.max(span.start, clipStart);
+              const overlapEnd = Math.min(span.end, clipEnd);
+              if (overlapEnd <= overlapStart) {
+                set({ progress: (i + 1) / count });
+                continue;
+              }
+              const times: number[] = [];
+              for (let k = 0; k < 12; k++) {
+                const refTime = overlapStart + ((k + 0.5) * (overlapEnd - overlapStart)) / 12;
+                const clipTime = refTime - off;
+                times.push(clipTime);
+              }
+              const result = await readPicture(clip.id, clip.file, times, finder, signal);
+              if (!alive()) return;
+              pictures.push(result);
+              set({ progress: (i + 1) / count });
+            }
+          } catch {
+            if (signal.aborted || !alive()) return;
+            pictures = [];
+            pictureNotice = "The picture check did not work, so this report is about sound only.";
+          } finally {
+            if (finder) finder.close();
+          }
+        }
+        if (!alive()) return;
+        if (pictureNotice) {
+          set((s) => ({ notice: s.notice ? `${s.notice} ${pictureNotice}` : pictureNotice }));
+        }
         const report = buildSoundReport(sounds, lineup, groups, laughs);
-        set({ report, phase: "done", reportOpen: true, progress: 1 });
+        if (report.partial && report.partial.length > 0) {
+          const partialIds = new Set(report.partial.map((p) => p.id));
+          pictures = pictures.map((p) =>
+            partialIds.has(p.picture.id)
+              ? { ...p, picture: { ...p.picture, part: true } }
+              : p
+          );
+        }
+        set({ report, pictures, phase: "done", reportOpen: true, progress: 1 });
       });
     } catch (e) {
       if (!alive()) return;
       set({ phase: "error", error: (e as Error).message });
     } finally {
       if (token === jobToken) currentAbort = null;
+    }
+  },
+
+  askCoach: async (input) => {
+    if (get().coachBusy) return;
+    set({ coachBusy: true, coachError: null });
+    try {
+      const answer = await whileBusy(() => askTheCoach(input));
+      if (get().report !== input.report) return;
+      set({ coach: answer, coachBusy: false });
+    } catch (e) {
+      if (get().report !== input.report) return;
+      set({ coachError: (e as Error).message, coachBusy: false });
     }
   },
 }));

@@ -40,9 +40,19 @@ function median(arr: number[]): number {
 }
 
 export function commonSpan(clips: ClipSound[], lineUp: LineUp): { start: number; end: number } {
+  const matched = clips.filter(c => lineUp.offsets[c.id] !== undefined);
+  if (matched.length === 0) return { start: 0, end: 0 };
+
+  let maxDur = 0;
+  for (const c of matched) {
+    if (c.duration > maxDur) maxDur = c.duration;
+  }
+  const threshold = 0.8 * maxDur;
+  const fullClips = matched.filter(c => c.duration >= threshold);
+
   let start = -Infinity;
   let end = Infinity;
-  for (const clip of clips) {
+  for (const clip of fullClips) {
     const offset = lineUp.offsets[clip.id];
     if (offset === undefined) continue;
     if (offset > start) start = offset;
@@ -124,29 +134,56 @@ export function buildSoundReport(clips: ClipSound[], lineUp: LineUp, groups: str
   for (const c of clips) clipMap.set(c.id, c);
 
   const span = commonSpan(clips, lineUp);
+  const matchedClips = clips.filter(c => lineUp.offsets[c.id] !== undefined);
+  let maxDur = 0;
+  for (const c of matchedClips) {
+    if (c.duration > maxDur) maxDur = c.duration;
+  }
+  const threshold = 0.8 * maxDur;
+  const fullClipIds = new Set<string>();
+  for (const c of matchedClips) {
+    if (c.duration >= threshold) {
+      fullClipIds.add(c.id);
+    }
+  }
+
   const recordings: Recording[] = [];
   const groupLevels: number[][] = [];
   const groupOffsets: number[] = [];
   const groupPeaks: number[] = [];
+  const groupHasFull: boolean[] = [];
 
   for (const group of groups) {
     if (group.length === 0) continue;
-    const firstId = group[0];
-    const clip = clipMap.get(firstId);
-    if (!clip) continue;
-    const offset = lineUp.offsets[firstId];
-    if (offset === undefined) continue;
-
-    const levels = getBlockLevel(clip, offset, span.start, span.end);
-    groupLevels.push(levels);
-    groupOffsets.push(offset);
     
+    let longestClip: ClipSound | null = null;
+    let longestOffset = 0;
     let maxPeak = 0;
+    let hasFull = false;
+
     for (const id of group) {
       const c = clipMap.get(id);
-      if (c && c.peak > maxPeak) maxPeak = c.peak;
+      if (!c) continue;
+      const offset = lineUp.offsets[id];
+      if (offset === undefined) continue;
+      
+      if (c.peak > maxPeak) maxPeak = c.peak;
+      if (!longestClip || c.duration > longestClip.duration) {
+        longestClip = c;
+        longestOffset = offset;
+      }
+      if (fullClipIds.has(id)) {
+        hasFull = true;
+      }
     }
+
+    if (!longestClip) continue;
+
+    const levels = getBlockLevel(longestClip, longestOffset, span.start, span.end);
+    groupLevels.push(levels);
+    groupOffsets.push(longestOffset);
     groupPeaks.push(maxPeak);
+    groupHasFull.push(hasFull);
   }
 
   const numBlocks = groupLevels.length > 0 ? groupLevels[0].length : 0;
@@ -161,13 +198,36 @@ export function buildSoundReport(clips: ClipSound[], lineUp: LineUp, groups: str
 
   for (let i = 0; i < groups.length; i++) {
     const levels = groupLevels[i];
-    const voiceDb = percentile(levels, 0.75);
-    const quietDb = percentile(levels, 0.05);
+    const offset = groupOffsets[i];
+    let longestClip: ClipSound | null = null;
+    for (const id of groups[i]) {
+      const c = clipMap.get(id);
+      if (c && (!longestClip || c.duration > longestClip.duration)) {
+        longestClip = c;
+      }
+    }
+    
+    const clipStart = offset;
+    const clipEnd = offset + (longestClip ? longestClip.duration : 0);
+    
+    const validLevels: number[] = [];
+    for (let j = 0; j < levels.length; j++) {
+      const blockTime = span.start + j * BLOCK_DUR;
+      if (blockTime >= clipStart && blockTime < clipEnd) {
+        validLevels.push(levels[j]);
+      }
+    }
+
+    const voiceDb = percentile(validLevels, 0.75);
+    const quietDb = percentile(validLevels, 0.05);
     const cleanDb = voiceDb - quietDb;
     
     const laughLevels: number[] = [];
     for (let j = 0; j < levels.length; j++) {
-      if (blockLaughFlags[j]) laughLevels.push(levels[j]);
+      const blockTime = span.start + j * BLOCK_DUR;
+      if (blockLaughFlags[j] && blockTime >= clipStart && blockTime < clipEnd) {
+        laughLevels.push(levels[j]);
+      }
     }
     const laughDb = laughLevels.length > 0 ? median(laughLevels) - voiceDb : 0;
     
@@ -185,7 +245,7 @@ export function buildSoundReport(clips: ClipSound[], lineUp: LineUp, groups: str
   let words = 0;
   let maxClean = -Infinity;
   for (let i = 0; i < recordings.length; i++) {
-    if (recordings[i].cleanDb > maxClean) {
+    if (groupHasFull[i] && recordings[i].cleanDb > maxClean) {
       maxClean = recordings[i].cleanDb;
       words = i;
     }
@@ -194,7 +254,7 @@ export function buildSoundReport(clips: ClipSound[], lineUp: LineUp, groups: str
   let laughsIdx = 0;
   let maxLaughDb = -Infinity;
   for (let i = 0; i < recordings.length; i++) {
-    if (recordings[i].laughDb > maxLaughDb) {
+    if (groupHasFull[i] && recordings[i].laughDb > maxLaughDb) {
       maxLaughDb = recordings[i].laughDb;
     }
   }
@@ -202,7 +262,7 @@ export function buildSoundReport(clips: ClipSound[], lineUp: LineUp, groups: str
   let bestLaughIdx = -1;
   let bestLaughClean = -Infinity;
   for (let i = 0; i < recordings.length; i++) {
-    if (recordings[i].laughDb >= maxLaughDb - 3) {
+    if (groupHasFull[i] && recordings[i].laughDb >= maxLaughDb - 3) {
       if (recordings[i].cleanDb > bestLaughClean) {
         bestLaughClean = recordings[i].cleanDb;
         bestLaughIdx = i;
@@ -234,6 +294,17 @@ export function buildSoundReport(clips: ClipSound[], lineUp: LineUp, groups: str
       continue;
     }
     const levels = groupLevels[i];
+    const offset = groupOffsets[i];
+    let longestClip: ClipSound | null = null;
+    for (const id of groups[i]) {
+      const c = clipMap.get(id);
+      if (c && (!longestClip || c.duration > longestClip.duration)) {
+        longestClip = c;
+      }
+    }
+    const clipStart = offset;
+    const clipEnd = offset + (longestClip ? longestClip.duration : 0);
+    
     const voiceDb = recordings[i].voiceDb;
     const stripStart = Math.max(longest.start - 4, span.start);
     const stripEnd = Math.min(longest.end + 6, span.end);
@@ -250,18 +321,15 @@ export function buildSoundReport(clips: ClipSound[], lineUp: LineUp, groups: str
         let count = 0;
         for (let b = bStart; b < bEnd; b++) {
           if (b >= 0 && b < levels.length) {
-            sum += levels[b];
-            count++;
+            const blockTime = span.start + b * BLOCK_DUR;
+            if (blockTime >= clipStart && blockTime < clipEnd) {
+              sum += levels[b];
+              count++;
+            }
           }
         }
         if (count === 0) {
-          const midTime = (sStart + sEnd) / 2;
-          const nearestBlock = Math.round((midTime - span.start) / BLOCK_DUR);
-          if (nearestBlock >= 0 && nearestBlock < levels.length) {
-            strip.push(levels[nearestBlock] - voiceDb);
-          } else {
-            strip.push(0);
-          }
+          strip.push(0);
         } else {
           strip.push(sum / count - voiceDb);
         }
@@ -277,18 +345,66 @@ export function buildSoundReport(clips: ClipSound[], lineUp: LineUp, groups: str
     const voiceWords = recordings[words].voiceDb;
     const voiceLaughs = recordings[laughsIdx].voiceDb;
     
+    const offsetWords = groupOffsets[words];
+    let longestClipWords: ClipSound | null = null;
+    for (const id of groups[words]) {
+      const c = clipMap.get(id);
+      if (c && (!longestClipWords || c.duration > longestClipWords.duration)) {
+        longestClipWords = c;
+      }
+    }
+    const clipStartWords = offsetWords;
+    const clipEndWords = offsetWords + (longestClipWords ? longestClipWords.duration : 0);
+
+    const offsetLaughs = groupOffsets[laughsIdx];
+    let longestClipLaughs: ClipSound | null = null;
+    for (const id of groups[laughsIdx]) {
+      const c = clipMap.get(id);
+      if (c && (!longestClipLaughs || c.duration > longestClipLaughs.duration)) {
+        longestClipLaughs = c;
+      }
+    }
+    const clipStartLaughs = offsetLaughs;
+    const clipEndLaughs = offsetLaughs + (longestClipLaughs ? longestClipLaughs.duration : 0);
+    
     const startBlock = Math.floor((longest.start - span.start) / BLOCK_DUR);
     const endBlock = Math.ceil((longest.end - span.start) / BLOCK_DUR);
     
     const diffs: number[] = [];
     for (let i = startBlock; i < endBlock; i++) {
       if (i >= 0 && i < levelsWords.length && i < levelsLaughs.length) {
-        const d = (levelsLaughs[i] - voiceLaughs) - (levelsWords[i] - voiceWords);
-        diffs.push(d);
+        const blockTime = span.start + i * BLOCK_DUR;
+        const existsInWords = blockTime >= clipStartWords && blockTime < clipEndWords;
+        const existsInLaughs = blockTime >= clipStartLaughs && blockTime < clipEndLaughs;
+        
+        if (existsInWords && existsInLaughs) {
+          const d = (levelsLaughs[i] - voiceLaughs) - (levelsWords[i] - voiceWords);
+          diffs.push(d);
+        }
       }
     }
     if (diffs.length > 0) {
       quieterDb = Math.max(0, median(diffs));
+    }
+  }
+
+  const partial: { id: string; from: number; to: number }[] = [];
+  const spanLen = span.end - span.start;
+  for (const c of matchedClips) {
+    const offset = lineUp.offsets[c.id];
+    if (offset === undefined) continue;
+    const clipStart = offset;
+    const clipEnd = offset + c.duration;
+    
+    const missStart = Math.max(0, clipStart - span.start);
+    const missEnd = Math.max(0, span.end - clipEnd);
+    
+    if (missStart > 10 || missEnd > 10) {
+      const from = Math.max(0, Math.min(spanLen, clipStart - span.start));
+      const to = Math.max(0, Math.min(spanLen, clipEnd - span.start));
+      if (to > from) {
+        partial.push({ id: c.id, from, to });
+      }
     }
   }
 
@@ -336,6 +452,7 @@ export function buildSoundReport(clips: ClipSound[], lineUp: LineUp, groups: str
     moments,
     longest,
     best,
-    quietest
+    quietest,
+    partial: partial.length > 0 ? partial : undefined
   };
 }

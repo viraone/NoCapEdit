@@ -41,4 +41,5 @@ export interface SoundReport {
   longest: Laugh | null;
   best: { start: number; seconds: number } | null;
   quietest: { start: number; seconds: number } | null;
+  partial?: { id: string; from: number; to: number }[];
 }

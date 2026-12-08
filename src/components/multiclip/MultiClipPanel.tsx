@@ -13,7 +13,7 @@ import { ProgressBar } from "@/components/ui/ProgressBar";
 import { cx } from "@/lib/utils/cx";
 import { MultiClipReport } from "./MultiClipReport";
 
-const STEPS = ["Reading the sound", "Lining them up", "Finding the laughs"];
+const STEPS = ["Reading the sound", "Lining them up", "Finding the laughs", "Looking at the picture"];
 
 export function MultiClipPanel() {
   const hasKey = useSyncExternalStore(
@@ -55,7 +55,7 @@ export function MultiClipPanel() {
         title="Multiple Clips"
         body={
           <>
-            <p className="rf-read-note">Filmed your set from more than one place? Add 3 to 5 clips and the coach tells you which sound to use.</p>
+            <p className="rf-read-note">Filmed your set from more than one place? Add 3 to 5 clips and the coach tells you which sound and which angles to use.</p>
           </>
         }
       />

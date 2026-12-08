@@ -9,17 +9,25 @@ import type { Recording, SoundReport, LineUp } from "@/lib/multiclip/types";
 import type { PickedClip } from "@/lib/multiclip/store";
 import { RecordingRow } from "./RecordingRow";
 import { LaughCard } from "./LaughCard";
+import { PictureCard } from "./PictureCard";
+import { CoachCard } from "./CoachCard";
+import { PlanCard, AdviceCards } from "./PlanCards";
+import { planRows, fixList, nextShowTips } from "@/lib/multiclip/plan";
+
+import type { PictureResult } from "@/lib/multiclip/readPicture";
 
 function ReportBody({
   report,
   lineUp,
   clips,
+  pictures,
   notice,
   closeReport,
 }: {
   report: SoundReport;
   lineUp: LineUp;
   clips: PickedClip[];
+  pictures: PictureResult[];
   notice: string | null;
   closeReport: () => void;
 }) {
@@ -30,6 +38,9 @@ function ReportBody({
   const clipById = new Map(clips.map((c) => [c.id, c]));
   const recName = (r: Recording) =>
     r.clipIds.map((id) => clipName(clipById.get(id)?.name ?? "")).join(", ");
+
+  const names = Object.fromEntries(clips.map((c) => [c.id, clipName(c.name)]));
+  const input = { report, pictures, names };
 
   const n = Object.keys(lineUp.offsets).length;
   const k = report.recordings.length;
@@ -74,7 +85,7 @@ function ReportBody({
   }, [closeReport]);
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4">
       <div className="flex max-h-full w-full max-w-3xl flex-col overflow-y-auto rounded-2xl bg-zinc-950 p-6 text-zinc-100">
         <button
           aria-label="Close report"
@@ -84,34 +95,26 @@ function ReportBody({
           ✕
         </button>
         <p className="text-xs uppercase tracking-widest text-zinc-500">AI COACH</p>
-        <h2 className="mt-1 text-2xl font-bold">Your sound report</h2>
+        <h2 className="mt-1 text-2xl font-bold">Your clip report</h2>
         <p className="mt-1 text-sm text-zinc-400">
           {n} clips · one set · {clock(report.end - report.start)} · lined up by sound
         </p>
         {lineUp.unmatched.length > 0 && (
           <p className="mt-2 text-sm text-amber-400">Not the same show, so left out: {unmatchedNames}</p>
         )}
+        {report.partial && report.partial.length > 0 && (
+          <p className="mt-2 text-sm text-amber-400">
+            Covers only part of your set: {report.partial.map((p) => `${names[p.id]} (${clock(p.from)} to ${clock(p.to)})`).join(", ")}.
+          </p>
+        )}
         {notice && <p className="mt-2 text-sm text-amber-400">{notice}</p>}
 
-        <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-          <h3 className="text-sm font-semibold">The plan</h3>
-          {report.words === report.laughs ? (
-            <div className="mt-2 flex justify-between text-sm">
-              <span>Words and laughs</span>
-              <span className="text-zinc-400">{wordsName} — one recording does both</span>
-            </div>
-          ) : (
-            <>
-              <div className="mt-2 flex justify-between text-sm">
-                <span>Words</span>
-                <span className="text-zinc-400">{wordsName} — cleanest voice</span>
-              </div>
-              <div className="mt-1 flex justify-between text-sm">
-                <span>Laughs</span>
-                <span className="text-zinc-400">{laughsName} — fullest crowd</span>
-              </div>
-            </>
-          )}
+        <div className="mt-4">
+          <CoachCard input={input} />
+        </div>
+
+        <div className="mt-4">
+          <PlanCard rows={planRows(input)} />
         </div>
 
         <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
@@ -147,11 +150,22 @@ function ReportBody({
         </div>
 
         <div className="mt-4">
+          <PictureCard
+            results={pictures}
+            names={names}
+          />
+        </div>
+
+        <div className="mt-4">
           <LaughCard report={report} />
         </div>
 
+        <div className="mt-4">
+          <AdviceCards fixes={fixList(input)} tips={nextShowTips(input)} />
+        </div>
+
         <p className="mt-4 text-xs text-zinc-500">
-          Your videos and sound stayed on this computer. Advice on your camera angles and the coach&apos;s write-up are coming next.
+          Your videos and sound stayed on this computer.
         </p>
       </div>
     </div>
@@ -159,13 +173,14 @@ function ReportBody({
 }
 
 export function MultiClipReport() {
-  const { report, lineUp, clips, reportOpen, closeReport, notice } = useMultiClip();
+  const { report, lineUp, clips, pictures, reportOpen, closeReport, notice } = useMultiClip();
   if (!reportOpen || !report || !lineUp) return null;
   return createPortal(
     <ReportBody
       report={report}
       lineUp={lineUp}
       clips={clips}
+      pictures={pictures}
       notice={notice}
       closeReport={closeReport}
     />,
