@@ -44,7 +44,7 @@ function fmtTime(s: number): string {
   return `${min}:${sec.toFixed(1)}`;
 }
 
-export function planChanges(project: VideoProject, raw: unknown[], opts: { promise?: string; laughs?: LaughSpan[] | null } = {}): Plan {
+function planOnce(project: VideoProject, raw: unknown[], opts: { promise?: string; laughs?: LaughSpan[] | null } = {}): Plan {
   const changes: PlannedChange[] = [];
   const refused: string[] = [];
   const removedIds = new Set<string>();
@@ -414,6 +414,10 @@ export function planChanges(project: VideoProject, raw: unknown[], opts: { promi
         refused.push("Those cuts are too short to make (under 0.2 seconds each).");
         continue;
       }
+      if (must && Math.min(match.to, must.end) - Math.max(match.from, must.start) > 0.05) {
+        refused.push(`That would cut the line your reel is about (said at ${fmtTime(must.start)}). Change the promise card first if you want that.`);
+        continue;
+      }
       const len = filtered[0].to - filtered[0].from;
       const fromStr = fmtTime(filtered[0].from);
       changes.push({
@@ -527,6 +531,25 @@ export function planChanges(project: VideoProject, raw: unknown[], opts: { promi
   const guarded = guardPromise(changes, layouts.map((l) => ({ id: l.clip.id, start: l.start, end: l.end })), must);
   const settled = settleTeaser(guarded.changes, opts.laughs ?? []);
   return { changes: settled.changes, refused: [...refused, ...guarded.refused, ...settled.refused] };
+}
+
+export function planChanges(project: VideoProject, raw: unknown[], opts: { promise?: string; laughs?: LaughSpan[] | null } = {}): Plan {
+  const first = planOnce(project, raw, opts);
+
+  const hasFitLength = raw.some((e) => e && typeof e === "object" && (e as Record<string, unknown>).type === "fit_length");
+  const hasOpenWithLaugh = raw.some((e) => e && typeof e === "object" && (e as Record<string, unknown>).type === "open_with_laugh");
+  const firstHasOpenWithLaugh = first.changes.some((c) => c.type === "open_with_laugh");
+
+  if (hasFitLength && hasOpenWithLaugh && !firstHasOpenWithLaugh) {
+    const rawWithoutLaugh = raw.filter((e) => !(e && typeof e === "object" && (e as Record<string, unknown>).type === "open_with_laugh"));
+    const second = planOnce(project, rawWithoutLaugh, opts);
+    const secondRefusedSet = new Set(second.refused);
+    const extraRefused = first.refused.filter((r) => !secondRefusedSet.has(r));
+    const filteredExtraRefused = extraRefused.filter((r) => r !== "Your promise line alone is longer than that.");
+    return { changes: second.changes, refused: [...second.refused, ...filteredExtraRefused] };
+  }
+
+  return first;
 }
 
 export function videoPrint(project: VideoProject): string {

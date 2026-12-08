@@ -5,6 +5,7 @@ import type { VideoProject } from "@/lib/models/project";
 import { reelFacts } from "@/lib/chat/reelFacts";
 import { splitReply } from "@/lib/chat/splitReply";
 import { splitSchedule } from "@/lib/chat/splitSchedule";
+import { historyTurns } from "@/lib/chat/chatHistory";
 import { planChanges, videoPrint } from "@/lib/chat/planChanges";
 import type { PlannedChange } from "@/lib/chat/changeTypes";
 import { usePromise } from "@/lib/coach/promiseStore";
@@ -25,6 +26,7 @@ export interface ChatMessage extends ChatTurn {
   by?: string;
   proposal?: Proposal;
   schedule?: { raw: Record<string, unknown> };
+  raw?: unknown[];
 }
 
 interface ReelChatState {
@@ -83,16 +85,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
     }
     const laughs = await laughsFor(project, trimmed);
     facts += laughFacts(laughs);
-    const turns: ChatTurn[] = thread.slice(-12).map((m) => {
-      let t = m.text;
-      if (m.role === "ai" && m.proposal && m.proposal.changes.length > 0) {
-        t += `\n(Suggested changes: ${m.proposal.changes.map((c) => c.summary).join("; ")})`;
-      }
-      if (m.role === "ai" && m.schedule) {
-        t += `\n(Prepared the Schedule form: ${JSON.stringify(m.schedule.raw)}. Nothing is scheduled yet.)`;
-      }
-      return { role: m.role, text: t.slice(0, 8000) };
-    });
+    const turns: ChatTurn[] = historyTurns(thread);
 
     try {
       const answer = await askChat({ facts, turns });
@@ -119,6 +112,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
         by: answer.by,
         proposal,
         schedule: schedRaw ? { raw: schedRaw } : undefined,
+        raw: raw.length > 0 ? raw : undefined,
       };
       set((s) => ({
         threads: { ...s.threads, [projectId]: [...(s.threads[projectId] ?? []), aiMsg] },

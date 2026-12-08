@@ -1,3 +1,5 @@
+import { widenLine, CaptionCue } from "@/lib/coach/widenLine";
+
 const STOP_WORDS = new Set([
   'the', 'and', 'you', 'your', 'for', 'with', 'that', 'this', 'just', 'what',
   'can', 'got', 'now', 'are', 'was', 'his', 'her', 'its', 'our', 'get', 'how',
@@ -20,12 +22,6 @@ export function isStartTrimFix(text: string): boolean {
   );
 }
 
-interface Cue {
-  start: number;
-  end: number;
-  text: string;
-}
-
 function tokenize(text: string): string[] {
   return text
     .toLowerCase()
@@ -43,7 +39,7 @@ function significantWords(text: string): Set<string> {
 }
 
 export function promiseLine(
-  cues: Cue[],
+  cues: CaptionCue[],
   promise: string
 ): { start: number; end: number; text: string } | null {
   const promiseWords = significantWords(promise);
@@ -88,5 +84,5 @@ export function promiseLine(
   }
 
   if (!best) return null;
-  return { start: best.start, end: best.end, text: best.text };
+  return widenLine(sorted, { start: best.start, end: best.end, text: best.text }, promise);
 }

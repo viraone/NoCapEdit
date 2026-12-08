@@ -43,6 +43,11 @@ export function guardPromise(
         if (layout.start - 0.05 <= line.start && line.start < layout.end) {
           drop = true;
         }
+        // Drop if overlap > 0.3s
+        const overlap = Math.min(layout.end, line.end) - Math.max(layout.start, line.start);
+        if (overlap > 0.3) {
+          drop = true;
+        }
       }
     } else if (change.type === "trim_piece") {
       const layout = layouts.find((l) => l.id === change.clipId);

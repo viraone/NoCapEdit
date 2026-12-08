@@ -590,6 +590,42 @@ describe("planChanges", () => {
     expect(plan.changes[0].type).toBe("cut_start");
     expect(plan.refused).toHaveLength(0);
   });
+
+  it("refuses cut_words that overlaps the promise line", () => {
+    const p = makeProject({
+      clips: [makeClip("long", 0, 45)],
+      cues: [
+        { id: "c1", start: 10, end: 11, text: "but I am a" },
+        { id: "c2", start: 11, end: 12.25, text: "mom to a 14 year" },
+        { id: "c3", start: 12.25, end: 13, text: "old Asian boy" },
+      ],
+    });
+    const opts = { promise: "I am a mom to a 14 year old Asian boy" };
+    
+    // "but I am a" overlaps the line (starts at 10, line starts at 10.5 or similar depending on promiseLine logic, but definitely overlaps > 0.05)
+    const plan1 = planChanges(p, [{ type: "cut_words", words: "but I am a" }], opts);
+    expect(plan1.changes).toHaveLength(0);
+    expect(plan1.refused).toHaveLength(1);
+    expect(plan1.refused[0]).toContain("the line your reel is about");
+
+    // "I am a mom" overlaps the line
+    const plan2 = planChanges(p, [{ type: "cut_words", words: "I am a mom" }], opts);
+    expect(plan2.changes).toHaveLength(0);
+    expect(plan2.refused).toHaveLength(1);
+    expect(plan2.refused[0]).toContain("the line your reel is about");
+
+    // "but" is before the line, so it should be offered
+    const plan3 = planChanges(p, [{ type: "cut_words", words: "but" }], opts);
+    expect(plan3.changes).toHaveLength(1);
+    expect(plan3.changes[0].type).toBe("cut_words");
+    expect(plan3.refused).toHaveLength(0);
+
+    // Without a promise, "but I am a" is offered
+    const plan4 = planChanges(p, [{ type: "cut_words", words: "but I am a" }], {});
+    expect(plan4.changes).toHaveLength(1);
+    expect(plan4.changes[0].type).toBe("cut_words");
+    expect(plan4.refused).toHaveLength(0);
+  });
 });
 
 describe("videoPrint", () => {

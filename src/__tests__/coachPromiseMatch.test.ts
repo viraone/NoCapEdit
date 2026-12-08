@@ -61,4 +61,16 @@ describe('promiseLine', () => {
     expect(result!.start).toBe(0);
     expect(result!.end).toBe(4);
   });
+
+  it('D) widens line to include full promise words', () => {
+    const cues = [
+      { start: 10, end: 11, text: 'but I am a' },
+      { start: 11, end: 12.25, text: 'mom to a 14 year' },
+      { start: 12.25, end: 13, text: 'old Asian boy' },
+    ];
+    const result = promiseLine(cues, 'I am a mom to a 14 year old Asian boy');
+    expect(result).not.toBeNull();
+    expect(result!.start).toBe(10.25);
+    expect(result!.end).toBe(13);
+  });
 });

@@ -48,4 +48,17 @@ describe("guardPromise", () => {
     expect(result.changes).not.toBe(changes);
     expect(result.refused).toHaveLength(0);
   });
+
+  it("drops a piece that overlaps the end of the line by more than 0.3s", () => {
+    const line = { start: 5, end: 11 };
+    // Clip2 is 10-20. Overlap is 10-11 (1s > 0.3s).
+    const changes: PlannedChange[] = [
+      { type: "remove_piece", summary: "remove 2", clipId: "clip2" },
+    ];
+
+    const result = guardPromise(changes, layouts, line);
+
+    expect(result.changes).toHaveLength(0);
+    expect(result.refused).toHaveLength(1);
+  });
 });
