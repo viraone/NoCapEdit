@@ -45,4 +45,36 @@ describe("canFixFromChat", () => {
   it("accepts empty string", () => {
     expect(canFixFromChat("")).toBe(true);
   });
+
+  it("refuses increase volume", () => {
+    expect(canFixFromChat("Increase the volume of the opening")).toBe(false);
+  });
+
+  it("accepts add text to opening frame", () => {
+    expect(
+      canFixFromChat("Add the text 'Have you ever?' to the opening frame"),
+    ).toBe(true);
+  });
+
+  it("refuses fill the frame", () => {
+    expect(canFixFromChat("Fill the frame with the face")).toBe(false);
+  });
+
+  it("refuses frame the comic closer", () => {
+    expect(canFixFromChat("Frame the comic closer")).toBe(false);
+  });
+
+  it("refuses turn up the voice", () => {
+    expect(canFixFromChat("Turn up the voice")).toBe(false);
+  });
+
+  it("accepts add banner on first frame", () => {
+    expect(canFixFromChat("Add a banner on the first frame")).toBe(true);
+  });
+
+  it('accepts add text with double quotes', () => {
+    expect(
+      canFixFromChat('Add the text "Zoom out of your comfort zone" at the start'),
+    ).toBe(true);
+  });
 });

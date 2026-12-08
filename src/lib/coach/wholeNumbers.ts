@@ -21,6 +21,7 @@ export type VideoNumbers = {
   captionPercent: number | null;
   wordsPerMinute: number | null;
   hidden: string[];
+  soundMeasured: boolean;
 };
 
 function round(n: number, decimals: number): number {
@@ -176,6 +177,8 @@ export function videoNumbers(i: NumbersInput): VideoNumbers {
     }
   }
 
+  const soundMeasured = i.loudness !== null && i.loudness.length > 0;
+
   return {
     length,
     pieceCount,
@@ -185,6 +188,7 @@ export function videoNumbers(i: NumbersInput): VideoNumbers {
     captionPercent,
     wordsPerMinute,
     hidden,
+    soundMeasured,
   };
 }
 
@@ -196,7 +200,9 @@ export function numberLines(n: VideoNumbers): { label: string; value: string }[]
   lines.push({ label: "Average piece", value: `${n.averagePiece.toFixed(1)} s` });
   lines.push({ label: "Longest piece", value: `${n.longestPiece.toFixed(1)} s` });
 
-  if (n.quiet.length === 0) {
+  if (!n.soundMeasured) {
+    lines.push({ label: "Quiet stretches", value: "not measured" });
+  } else if (n.quiet.length === 0) {
     lines.push({ label: "Quiet stretches", value: "none" });
   } else {
     const totalQuiet = n.quiet.reduce((acc, s) => acc + (s.end - s.start), 0);

@@ -13,6 +13,9 @@ import { openingKey, promiseFacts } from "@/lib/coach/promise";
 import { useResults } from "@/lib/coach/resultsStore";
 import { openingPatternFacts } from "@/lib/coach/openingPattern";
 import { laughsFor, laughFacts, laughterFor } from "@/lib/chat/chatLaughs";
+import { hookFacts } from "@/lib/coach/hookFacts";
+import { useCoach } from "@/lib/coach/coachStore";
+import { coachPrint } from "@/lib/coach/banner";
 
 export interface Proposal {
   changes: PlannedChange[];
@@ -85,6 +88,18 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
     }
     const laughs = await laughsFor(project, trimmed);
     facts += laughFacts(laughs);
+    
+    const coach = useCoach.getState();
+    let hookReport: { verdict: import("@/lib/coach/hookVerdict").HookVerdict; measures: import("@/lib/coach/hookMeasures").HookMeasures } | "stale" | null = null;
+    if (coach.projectId === project.id && coach.verdict && coach.measures) {
+      if (coach.print === coachPrint(project)) {
+        hookReport = { verdict: coach.verdict, measures: coach.measures };
+      } else {
+        hookReport = "stale";
+      }
+    }
+    facts += hookFacts(hookReport);
+
     const turns: ChatTurn[] = historyTurns(thread);
 
     try {

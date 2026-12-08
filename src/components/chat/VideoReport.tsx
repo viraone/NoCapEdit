@@ -156,8 +156,15 @@ export function VideoReport() {
       )}
 
       <p className="mt-3 text-[12px] font-semibold text-white">Where people may swipe</p>
+      {!numbers.soundMeasured && (
+        <p className="mt-1 text-[11px] text-label-3">
+          The sound of this video could not be measured, so quiet spots were not checked.
+        </p>
+      )}
       {risks.length === 0 ? (
-        <p className="mt-1 text-[11px] text-label-3">Nothing stands out.</p>
+        <p className="mt-1 text-[11px] text-label-3">
+          {numbers.soundMeasured ? "Nothing stands out." : "Nothing stands out in the pictures and captions."}
+        </p>
       ) : (
         <div className="mt-1 space-y-2">
           {risks.map((risk, i) => {

@@ -28,6 +28,7 @@ describe("videoNumbers", () => {
     expect(result.captionPercent).toBeNull();
     expect(result.wordsPerMinute).toBeNull();
     expect(result.hidden).toEqual([]);
+    expect(result.soundMeasured).toBe(false);
   });
 
   it("calculates piece stats correctly", () => {
@@ -250,6 +251,7 @@ describe("numberLines", () => {
       captionPercent: 40,
       wordsPerMinute: 150,
       hidden: ["a", "b"],
+      soundMeasured: true,
     };
     const lines = numberLines(numbers);
     expect(lines).toEqual([
@@ -274,6 +276,7 @@ describe("numberLines", () => {
       captionPercent: null,
       wordsPerMinute: null,
       hidden: [],
+      soundMeasured: true,
     };
     const lines = numberLines(numbers);
     expect(lines).toEqual([
@@ -286,5 +289,39 @@ describe("numberLines", () => {
       { label: "Speaking pace", value: "no captions" },
       { label: "Hidden text", value: "none" },
     ]);
+  });
+
+  it("shows 'not measured' for quiet stretches when sound is not measured", () => {
+    const numbers = {
+      length: 10.0,
+      pieceCount: 0,
+      averagePiece: 0,
+      longestPiece: 0,
+      quiet: [],
+      captionPercent: null,
+      wordsPerMinute: null,
+      hidden: [],
+      soundMeasured: false,
+    };
+    const lines = numberLines(numbers);
+    const quietLine = lines.find((l) => l.label === "Quiet stretches");
+    expect(quietLine?.value).toBe("not measured");
+  });
+
+  it("shows 'none' for quiet stretches when sound is measured but no quiet found", () => {
+    const numbers = {
+      length: 10.0,
+      pieceCount: 0,
+      averagePiece: 0,
+      longestPiece: 0,
+      quiet: [],
+      captionPercent: null,
+      wordsPerMinute: null,
+      hidden: [],
+      soundMeasured: true,
+    };
+    const lines = numberLines(numbers);
+    const quietLine = lines.find((l) => l.label === "Quiet stretches");
+    expect(quietLine?.value).toBe("none");
   });
 });

@@ -8,7 +8,7 @@ import { layoutClips } from "@/lib/models/timeline";
 import { makeCaptionsNow } from "@/lib/coach/makeCaptions";
 import { PreviewButton } from "@/components/chat/PreviewButton";
 import { usePromise } from "@/lib/coach/promiseStore";
-import { openingKey } from "@/lib/coach/promise";
+import { openingKey, openingChosen } from "@/lib/coach/promise";
 import { useRef, useState } from "react";
 
 export function ChangeCard({ projectId, message }: { projectId: string; message: ChatMessage }) {
@@ -95,6 +95,8 @@ export function ChangeCard({ projectId, message }: { projectId: string; message:
                 if (!s.project || s.project.id !== projectId) return;
                 if (videoPrint(s.project) !== proposal.basis) return;
 
+                const before = s.project;
+
                 const hadCutOrTitle = proposal.changes.some(
                   (c) => c.type === "cut_start" || c.type === "add_title"
                 );
@@ -116,14 +118,7 @@ export function ChangeCard({ projectId, message }: { projectId: string; message:
                   }
                   useReelChat.getState().markApplied(projectId, message.id, videoPrint(newProject));
                   
-                  const hasCutStart = proposal.changes.some(
-                    (c) =>
-                      c.type === "cut_start" ||
-                      c.type === "fit_length" ||
-                      c.type === "keep_laughs" ||
-                      c.type === "open_with_laugh"
-                  );
-                  if (hasCutStart) {
+                  if (openingChosen(before, newProject, proposal.changes)) {
                     usePromise.getState().lockOpening(newProject.id, openingKey(newProject));
                   }
                 }

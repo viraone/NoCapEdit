@@ -7,6 +7,13 @@ export function openingKey(project: VideoProject): string {
   return `${first.assetId}:${first.inPoint.toFixed(2)}`;
 }
 
+export function openingChosen(before: VideoProject, after: VideoProject, changes: { type: string }[]): boolean {
+  const relevantTypes = ["cut_start", "fit_length", "keep_laughs", "open_with_laugh"];
+  const hasRelevantChange = changes.some((c) => relevantTypes.includes(c.type));
+  if (!hasRelevantChange) return false;
+  return openingKey(before) !== openingKey(after);
+}
+
 /** True when the playhead is past the line's start by more than 0.3s. */
 export function cutsPromise(seconds: number, line: { start: number } | null): boolean {
   return line !== null && seconds > line.start + 0.3;
