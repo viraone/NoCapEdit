@@ -43,6 +43,7 @@ import { useReelChat } from "@/lib/chat/chatStore";
 import { ReelChatButton } from "@/components/chat/ReelChatButton";
 import { ReelChatPanel } from "@/components/chat/ReelChatPanel";
 import { useReelTiles } from "@/lib/reels/tilesStore";
+import { MultiClipPanel } from "@/components/multiclip/MultiClipPanel";
 
 /** True while a modal dialog (Recorder, New project, Delete project?) is open. */
 function modalOpen(): boolean {
@@ -352,6 +353,7 @@ export function EditorShell() {
                     {tool === "reframe" && <ReframePanel />}
                     {tool === "export" && <ExportPanel />}
                     {tool === "instagram" && <InstagramPanel />}
+                    {tool === "multiclip" && <MultiClipPanel />}
                   </aside>
                 )}
               </div>

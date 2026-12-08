@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Film, Scissors, Captions, Palette, Type, Image as ImageIcon, Music, Share, Clapperboard, TextSelect, Sparkles, Send, Smartphone } from "lucide-react";
+import { Film, Scissors, Captions, Palette, Type, Image as ImageIcon, Music, Share, Clapperboard, TextSelect, Sparkles, Send, Smartphone, Layers } from "lucide-react";
 import { useEditor, type ToolId } from "@/store/editorStore";
 import { cx } from "@/lib/utils/cx";
 
 /** Apple system colours per tool, like the Halycol rail. */
 const TOOLS: { id: ToolId; label: string; hint: string; icon: React.ComponentType<{ size?: number }>; color: string }[] = [
+  { id: "multiclip", label: "Multiple Clips", hint: "Compare 3 to 5 recordings of your set", icon: Layers, color: "#ff2d55" },
   { id: "clips", label: "Clips", hint: "Import, order and split your videos", icon: Film, color: "#0a84ff" },
   { id: "trim", label: "Trim", hint: "Cut, speed, zoom and sound for a clip", icon: Scissors, color: "#ff453a" },
   { id: "subtitles", label: "Subtitles", hint: "Generate, translate and edit captions", icon: Captions, color: "#ffd60a" },
@@ -27,6 +28,8 @@ const TOOLS: { id: ToolId; label: string; hint: string; icon: React.ComponentTyp
 
 /** Tools that only exist in the desktop app; the website's rail leaves them out. */
 const DESKTOP_ONLY: ToolId[] = ["instagram", "recap"];
+/** Tools that only exist on the website; the desktop app's rail leaves them out. */
+const WEBSITE_ONLY: ToolId[] = ["multiclip"];
 const noSubscription = () => () => undefined;
 const inDesktopApp = () => typeof window !== "undefined" && !!window.nocapDesktop?.phone;
 
@@ -105,7 +108,7 @@ export function ToolRail() {
     return () => ro.disconnect();
   }, []);
   const desktop = useSyncExternalStore(noSubscription, inDesktopApp, () => false);
-  const tools = desktop ? TOOLS : TOOLS.filter((t) => !DESKTOP_ONLY.includes(t.id));
+  const tools = desktop ? TOOLS.filter((t) => !WEBSITE_ONLY.includes(t.id)) : TOOLS.filter((t) => !DESKTOP_ONLY.includes(t.id));
   const lay = railLayout(height, tools.length);
   return (
     <nav
