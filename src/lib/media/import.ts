@@ -3,7 +3,8 @@ import { createClip, type AudioStatus, type Clip } from "@/lib/models/project";
 import { putAsset, putPeaks, putThumbs, putProjectThumb } from "@/lib/storage/db";
 import type { HandleLike } from "@/lib/storage/assetHandle";
 import { uid } from "@/lib/utils/id";
-import { decodeAudio, peaksFromSamples } from "@/lib/ffmpeg/waveform";
+import { readSoundAnotherWay } from "@/lib/ffmpeg/soundFallback";
+import { decodeAudio, peaksFromSamples, SPEECH_SAMPLE_RATE } from "@/lib/ffmpeg/waveform";
 import { audioStatusFor, findAudioTrack } from "./audioStatus";
 import { probeAudio, probeImage, probeVideo } from "./probe";
 import { captureFrame, generateFilmstrip } from "./thumbnails";
@@ -52,7 +53,8 @@ export async function importVideo(
       audioStatus = audioStatusFor({ skipped: true });
       return;
     }
-    const decoded = await decodeAudio(file).catch(() => null);
+    // The backup reader answers null at once for a file with no sound track.
+    const decoded = (await decodeAudio(file).catch(() => null)) ?? (await readSoundAnotherWay(file, SPEECH_SAMPLE_RATE));
     if (!decoded) {
       // decodeAudio returns nothing both for a silent file and for one it cannot read;
       // the container's track list says which, so a broken track is not called silence.
