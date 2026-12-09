@@ -30,6 +30,7 @@ const NO_MESSAGES: ChatMessage[] = [];
 
 export function ReelChatPanel() {
   const project = useEditor((s) => s.project);
+  const noVideo = !project || project.clips.length === 0;
   const tiktok = isTikTok(project);
   const setOpen = useReelChat((s) => s.setOpen);
   const thread = useReelChat((s) => (project ? s.threads[project.id] ?? NO_MESSAGES : NO_MESSAGES));
@@ -133,32 +134,39 @@ export function ReelChatPanel() {
       <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3 text-[13px]" aria-live="polite">
         <CoachArea />
         {thread.length === 0 && (
-          <div className="space-y-2">
-            <p className="text-label-3">Ask about this video.</p>
-            <div className="flex flex-wrap gap-1.5">
-              {SUGGESTIONS.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => void doSend(s)}
-                  disabled={busy}
-                  className="rounded-full border border-coach-edge bg-coach-raise px-3 py-1 text-[12px] text-white hover:bg-coach-edge disabled:opacity-50"
-                >
-                  {s}
-                </button>
-              ))}
-              {scheduleBridge() && !tiktok && (
-                <button
-                  type="button"
-                  onClick={() => void doSend("Schedule it for tomorrow at 10 AM")}
-                  disabled={busy}
-                  className="rounded-full border border-coach-edge bg-coach-raise px-3 py-1 text-[12px] text-white hover:bg-coach-edge disabled:opacity-50"
-                >
-                  Schedule it for tomorrow at 10 AM
-                </button>
-              )}
+          noVideo ? (
+            <div className="space-y-1">
+              <p className="text-white">Add a video first.</p>
+              <p className="text-label-3">Press Import clips, then ask the coach about it.</p>
             </div>
-          </div>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-label-3">Ask about this video.</p>
+              <div className="flex flex-wrap gap-1.5">
+                {SUGGESTIONS.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => void doSend(s)}
+                    disabled={busy}
+                    className="rounded-full border border-coach-edge bg-coach-raise px-3 py-1 text-[12px] text-white hover:bg-coach-edge disabled:opacity-50"
+                  >
+                    {s}
+                  </button>
+                ))}
+                {scheduleBridge() && !tiktok && (
+                  <button
+                    type="button"
+                    onClick={() => void doSend("Schedule it for tomorrow at 10 AM")}
+                    disabled={busy}
+                    className="rounded-full border border-coach-edge bg-coach-raise px-3 py-1 text-[12px] text-white hover:bg-coach-edge disabled:opacity-50"
+                  >
+                    Schedule it for tomorrow at 10 AM
+                  </button>
+                )}
+              </div>
+            </div>
+          )
         )}
         {thread.map((m) =>
           m.role === "you" ? (
@@ -206,24 +214,26 @@ export function ReelChatPanel() {
       {error && <ProblemLogButton className="px-3 pb-1" />}
 
       <div className="m-2 rounded-xl border border-coach-line bg-coach-card p-2.5">
-        <div className="mb-2 flex flex-wrap items-center gap-1.5" data-reel-chat-write>
-          <span className="text-[12px] text-label-3">Write</span>
-          {(tiktok ? TIKTOK_WRITE_BUTTONS : WRITE_BUTTONS).map((b) => (
-            <button
-              key={b.label}
-              type="button"
-              onClick={() => void doSend(b.message)}
-              disabled={busy}
-              className="flex items-center gap-1.5 rounded-full border border-coach-edge bg-coach-raise px-3 py-1 text-[12px] text-white disabled:opacity-50"
-            >
-              {b.label === "Caption" && <Quote size={14} />}
-              {b.label === "Hashtags" && <Hash size={14} />}
-              {b.label === "Opening line" && <Zap size={14} />}
-              {b.label === "End card words" && <Flag size={14} />}
-              {b.label}
-            </button>
-          ))}
-        </div>
+        {!noVideo && (
+          <div className="mb-2 flex flex-wrap items-center gap-1.5" data-reel-chat-write>
+            <span className="text-[12px] text-label-3">Write</span>
+            {(tiktok ? TIKTOK_WRITE_BUTTONS : WRITE_BUTTONS).map((b) => (
+              <button
+                key={b.label}
+                type="button"
+                onClick={() => void doSend(b.message)}
+                disabled={busy}
+                className="flex items-center gap-1.5 rounded-full border border-coach-edge bg-coach-raise px-3 py-1 text-[12px] text-white disabled:opacity-50"
+              >
+                {b.label === "Caption" && <Quote size={14} />}
+                {b.label === "Hashtags" && <Hash size={14} />}
+                {b.label === "Opening line" && <Zap size={14} />}
+                {b.label === "End card words" && <Flag size={14} />}
+                {b.label}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="flex items-end rounded-3xl border border-coach-edge bg-coach-bg pl-4 pr-1.5 py-1.5 focus-within:border-coach-blue">
           <textarea
             ref={textareaRef}
