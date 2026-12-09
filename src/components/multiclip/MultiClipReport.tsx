@@ -11,6 +11,7 @@ import { RecordingRow } from "./RecordingRow";
 import { LaughCard } from "./LaughCard";
 import { PictureCard } from "./PictureCard";
 import { CoachCard } from "./CoachCard";
+import { TapeCard } from "./TapeCard";
 import { PlanCard, AdviceCards } from "./PlanCards";
 import { planRows, fixList, nextShowTips } from "@/lib/multiclip/plan";
 
@@ -116,6 +117,12 @@ function ReportBody({
         <div className="mt-4">
           <PlanCard rows={planRows(input)} />
         </div>
+
+        {lineUp && (
+          <div className="mt-4">
+            <TapeCard report={report} lineUp={lineUp} pictures={pictures} clips={clips} names={names} />
+          </div>
+        )}
 
         <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
           <h3 className="text-sm font-semibold">Sound</h3>
