@@ -11,6 +11,7 @@ import { whileBusy } from "@/lib/utils/busy";
 import { coachPrint } from "@/lib/coach/banner";
 import { useCoach } from "@/lib/coach/coachStore";
 import { recutHelps } from "@/lib/coach/recutHelps";
+import { zoomOpening } from "@/lib/coach/faceZoom";
 import { zoomRange } from "@/lib/chat/zoomRange";
 
 export function FixFace() {
@@ -79,12 +80,34 @@ export function FixFace() {
     return ok ? null : "There was nothing to zoom in on.";
   };
 
+  const onYesOpening = async (): Promise<string | null> => {
+    const s = useEditor.getState();
+    const project = s.project;
+    if (!project) return "Open a project first.";
+    if (activeMoment() !== null) return "Close the open moment first.";
+    if (coachPrint(project) !== useCoach.getState().print) return "The video changed since this report. Press Measure again first.";
+
+    let ok = false;
+    useEditor.getState().update((draft) => {
+      ok = zoomOpening(draft);
+    });
+    return ok ? null : "The opening is too short to zoom.";
+  };
+
   if (!isReel) {
     return (
       <div className="mt-2">
         <div className="text-[14px] text-white">
-          This is the whole show, not a single reel, so there is nothing to re-cut here. The Reels panel makes the reels with Waist-up framing by default, which fits the comic&apos;s face better. Press Make reels there, or open one of your reels and come back to this report.
+          The face is small in your opening. Zooming in on the first 3 seconds makes it bigger. This is one Undo step.
         </div>
+        <FixConfirm
+          buttonLabel="Zoom in on the opening"
+          summary="Zoom in on the first 3 seconds so the face is bigger."
+          progress={null}
+          onCancel={() => {}}
+          doneText="Done. The first 3 seconds are zoomed in. Press Undo to take it back, then press Measure again to check the new result."
+          onYes={onYesOpening}
+        />
         <div className="mt-2 flex gap-2">
           <button
             type="button"
@@ -99,9 +122,9 @@ export function FixFace() {
               useEditor.getState().setTool("reels");
               useEditor.getState().setPanelOpen(true);
             }}
-            className="rounded bg-sys-blue px-3 py-1.5 text-[14px] font-medium text-white hover:bg-sys-blue/90"
+            className="rounded bg-coach-raise px-3 py-1.5 text-[14px] font-medium text-white hover:bg-coach-raise/90"
           >
-            Take me to Reels
+            Or make reels with waist-up framing
           </button>
         </div>
         {guideError !== null && (

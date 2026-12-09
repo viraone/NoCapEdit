@@ -2,7 +2,7 @@ import type { VideoProject } from "@/lib/models/project";
 import { layoutClips } from "@/lib/models/timeline";
 import { splitClipAt } from "@/lib/models/clipOps";
 
-export function zoomRange(draft: VideoProject, from: number, to: number): boolean {
+export function zoomRange(draft: VideoProject, from: number, to: number, factor = 1.25): boolean {
   const layouts = layoutClips(draft.clips);
   if (!layouts.length) return false;
   
@@ -36,7 +36,7 @@ export function zoomRange(draft: VideoProject, from: number, to: number): boolea
     if (l.start >= start - 0.06 && l.end <= end + 0.06) {
       const clip = work.clips.find(c => c.id === l.clip.id);
       if (clip) {
-        clip.zoom = Math.min(3, clip.zoom * 1.25);
+        clip.zoom = Math.min(3, clip.zoom * factor);
         changed = true;
       }
     }
