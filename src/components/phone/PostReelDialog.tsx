@@ -14,6 +14,10 @@ import { PostPictureCard, type ChosenPicture } from "./PostPictureCard";
 import { CHANGED, type Still } from "@/lib/phone/projectStill";
 import { SongSuggestions } from "@/components/schedule/SongSuggestions";
 import { TagSuggestions } from "./TagSuggestions";
+import { usePublishProgress } from "@/lib/coach/publishProgress";
+import { sendCaption } from "@/lib/coach/sendCaption";
+import { usePackage } from "@/lib/coach/packageStore";
+import { useEditor } from "@/store/editorStore";
 
 /** Seconds the final Instagram screen is shown before Share is tapped, with a button to cancel. */
 const SHARE_COUNTDOWN = 6;
@@ -65,6 +69,17 @@ export function PostReelDialog({ open, onClose, prepare, onShowPhone, projectSti
     return () => {
       gone = true;
     };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    if (usePublishProgress.getState().reelWanted) setMode("reel");
+    const project = useEditor.getState().project;
+    const pkg = usePackage.getState();
+    if (project && pkg.written && pkg.projectId === project.id) {
+      const text = sendCaption({ caption: pkg.caption, hashtags: pkg.hashtags });
+      if (text) setCaption((c) => (c.trim() ? c : text));
+    }
   }, [open]);
 
   // The countdown before Share: the final screen is on the phone panel; Cancel leaves it there.

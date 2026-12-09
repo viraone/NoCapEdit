@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Download, Square, CheckCircle2, FileText, Cpu, FolderOpen, HardDrive, Sparkles } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
 import { useProject } from "./shared";
@@ -33,6 +33,7 @@ import { ExportCheck, usePreflight } from "./ExportCheck";
 import { ExportMore } from "./ExportMore";
 import { ExportFolderRow } from "./ExportFolderRow";
 import { TikTokReminders } from "@/components/chat/TikTokReminders";
+import { usePublishProgress } from "@/lib/coach/publishProgress";
 
 const PRESET_CHOICES: { id: X264Preset; label: string }[] = [
   { id: "ultrafast", label: "Fastest" },
@@ -204,6 +205,7 @@ export function ExportPanel() {
           // No half-written file stays behind.
           if (folderSink) await folderSink.abort();
           setError(friendlyExportError(e));
+          usePublishProgress.setState({ reelWanted: false });
         } finally {
           releaseLock();
           abortRef.current = null;
@@ -215,6 +217,11 @@ export function ExportPanel() {
       runGuard.current = false;
     }
   };
+
+  useEffect(() => {
+    if (usePublishProgress.getState().takeExportRequest()) void run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const running = !!progress;
   const set = (patch: Partial<ExportOptions>) => setOpts((o) => ({ ...o, ...patch }));

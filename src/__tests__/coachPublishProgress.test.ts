@@ -15,8 +15,12 @@ describe("nextPublishStep", () => {
     expect(nextPublishStep("words")).toBe("check");
   });
 
-  it("gives null after check", () => {
-    expect(nextPublishStep("check")).toBeNull();
+  it("gives send after check", () => {
+    expect(nextPublishStep("check")).toBe("send");
+  });
+
+  it("gives null after send", () => {
+    expect(nextPublishStep("send")).toBeNull();
   });
 });
 
@@ -29,36 +33,40 @@ describe("nextLabel", () => {
     expect(nextLabel("words")).toBe("Next: Ready check");
   });
 
-  it("is null after check", () => {
-    expect(nextLabel("check")).toBeNull();
+  it("says Next: Send after check", () => {
+    expect(nextLabel("check")).toBe("Next: Send");
+  });
+
+  it("is null after send", () => {
+    expect(nextLabel("send")).toBeNull();
   });
 });
 
 describe("publishStates", () => {
-  it("numbers steps 1..3", () => {
-    const states = publishStates({ cover: false, words: false, check: false }, "cover");
-    expect(states.map((s) => s.number)).toEqual([1, 2, 3]);
+  it("numbers steps 1..4", () => {
+    const states = publishStates({ cover: false, words: false, check: false, send: false }, "cover");
+    expect(states.map((s) => s.number)).toEqual([1, 2, 3, 4]);
   });
 
   it("copies done flags", () => {
-    const states = publishStates({ cover: true, words: false, check: true }, "words");
-    expect(states.map((s) => s.done)).toEqual([true, false, true]);
+    const states = publishStates({ cover: true, words: false, check: true, send: false }, "words");
+    expect(states.map((s) => s.done)).toEqual([true, false, true, false]);
   });
 
   it("has exactly one active", () => {
-    const states = publishStates({ cover: false, words: false, check: false }, "words");
+    const states = publishStates({ cover: false, words: false, check: false, send: false }, "words");
     expect(states.filter((s) => s.active).length).toBe(1);
   });
 
   it("active follows the argument", () => {
-    const states = publishStates({ cover: false, words: false, check: false }, "check");
+    const states = publishStates({ cover: false, words: false, check: false, send: false }, "check");
     expect(states.find((s) => s.active)?.key).toBe("check");
   });
 });
 
 describe("usePublishProgress", () => {
   beforeEach(() => {
-    usePublishProgress.setState({ coverSaved: {} });
+    usePublishProgress.setState({ coverSaved: {}, exportRequested: false, reelWanted: false });
   });
 
   it("starts empty", () => {
@@ -76,5 +84,30 @@ describe("usePublishProgress", () => {
     usePublishProgress.getState().markCoverSaved("a");
     usePublishProgress.getState().clearCover("a");
     expect(usePublishProgress.getState().coverSaved["a"]).toBeUndefined();
+  });
+
+  it("requestSend sets both flags", () => {
+    usePublishProgress.getState().requestSend();
+    expect(usePublishProgress.getState().exportRequested).toBe(true);
+    expect(usePublishProgress.getState().reelWanted).toBe(true);
+  });
+
+  it("takeExportRequest returns true once then false and leaves reelWanted true", () => {
+    usePublishProgress.getState().requestSend();
+    expect(usePublishProgress.getState().takeExportRequest()).toBe(true);
+    expect(usePublishProgress.getState().takeExportRequest()).toBe(false);
+    expect(usePublishProgress.getState().reelWanted).toBe(true);
+  });
+
+  it("takeReelWanted returns true once then false and leaves exportRequested as it was", () => {
+    usePublishProgress.getState().requestSend();
+    expect(usePublishProgress.getState().takeReelWanted()).toBe(true);
+    expect(usePublishProgress.getState().takeReelWanted()).toBe(false);
+    expect(usePublishProgress.getState().exportRequested).toBe(true);
+  });
+
+  it("both take functions return false when nothing was requested", () => {
+    expect(usePublishProgress.getState().takeExportRequest()).toBe(false);
+    expect(usePublishProgress.getState().takeReelWanted()).toBe(false);
   });
 });

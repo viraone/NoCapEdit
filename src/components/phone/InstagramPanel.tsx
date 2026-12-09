@@ -22,7 +22,9 @@ import { takeStill } from "@/lib/phone/projectStill";
 import { scheduleBridge } from "@/lib/schedule/scheduleBridge";
 import { useScheduleWindow } from "@/lib/schedule/scheduleStore";
 import { friendlyExportError } from "@/lib/export/friendlyError";
+import { usePublishProgress } from "@/lib/coach/publishProgress";
 import { EmulatorStart } from "./EmulatorStart";
+import { AutoReel } from "./AutoReel";
 import { PostReelDialog } from "./PostReelDialog";
 import { StoryDialog } from "./StoryDialog";
 import { PostCard, FooterLinks, VideoRow } from "./InstagramCards";
@@ -200,6 +202,7 @@ function Body({ done }: { done: FinishedExport | null }) {
 
   return (
     <>
+      <AutoReel wanted={usePublishProgress.getState().reelWanted && current !== null} onGo={() => void act("reel")} />
       <div className="rf-skin">
       <PanelHeader title="Instagram" />
       <CalmPanel bar={
@@ -305,7 +308,7 @@ function Body({ done }: { done: FinishedExport | null }) {
       {posting && (
         <PostReelDialog
           open={reelOpen}
-          onClose={() => setReelOpen(false)}
+          onClose={() => { usePublishProgress.setState({ reelWanted: false }); setReelOpen(false); }}
           prepare={async (onLabel) => {
             if (posting.fromProject && !exportFits(usePhone.getState().lastExport ?? null, useEditor.getState().project)) throw new Error("The project changed since this window opened. Close it and press the button again.");
             setPhoneOpen(true);

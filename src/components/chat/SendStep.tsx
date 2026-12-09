@@ -1,0 +1,135 @@
+"use client";
+
+import { Check } from "lucide-react";
+import { useEditor } from "@/store/editorStore";
+import { usePublishProgress, type PublishStepKey } from "@/lib/coach/publishProgress";
+import { usePackage } from "@/lib/coach/packageStore";
+import { useReadyItems } from "@/components/chat/useReadyItems";
+import { phoneBridge } from "@/lib/phone/phoneBridge";
+import { useScheduleWindow } from "@/lib/schedule/scheduleStore";
+
+export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
+  const project = useEditor((s) => s.project);
+  const coverSaved = usePublishProgress((s) => s.coverSaved);
+  const written = usePackage((s) => s.written);
+  const packageProjectId = usePackage((s) => s.projectId);
+  const hashtags = usePackage((s) => s.hashtags);
+  const readyItems = useReadyItems();
+
+  if (!project) return null;
+
+  const desktop = phoneBridge() !== null;
+  const coverOk = coverSaved[project.id] === true;
+  const wordsOk = written && packageProjectId === project.id;
+  const tagCount = wordsOk ? hashtags.split(/\s+/).filter((t) => t.startsWith("#")).length : 0;
+  const problems = (readyItems ?? []).filter((i) => i.level !== "ok");
+  const okCount = (readyItems ?? []).filter((i) => i.level === "ok").length;
+
+  return (
+    <div data-send-step className="rounded-xl border border-coach-line p-3 space-y-2">
+      <div className="text-[13px] font-medium text-white">
+        {desktop ? "Ready to post as a Reel" : "Ready to export"}
+      </div>
+
+      <div className="space-y-1.5">
+        <div data-send-row="cover" className="flex justify-between items-center gap-2 text-[12px] border-b border-coach-line pb-1.5">
+          {coverOk ? (
+            <span className="flex items-center gap-1.5 text-sys-green">
+              <Check size={14} />
+              Cover saved
+            </span>
+          ) : (
+            <span className="text-coach-warn">No cover saved yet</span>
+          )}
+          <button
+            type="button"
+            className="text-[12px] text-[#8fb8ff]"
+            onClick={() => onGo("cover")}
+          >
+            {coverOk ? "Change" : "Make cover"}
+          </button>
+        </div>
+
+        <div data-send-row="words" className="flex justify-between items-center gap-2 text-[12px] border-b border-coach-line pb-1.5">
+          {wordsOk ? (
+            <span className="flex items-center gap-1.5 text-sys-green">
+              <Check size={14} />
+              Caption and {tagCount} hashtag{tagCount === 1 ? "" : "s"} written
+            </span>
+          ) : (
+            <span className="text-coach-warn">No caption written yet</span>
+          )}
+          <button
+            type="button"
+            className="text-[12px] text-[#8fb8ff]"
+            onClick={() => onGo("words")}
+          >
+            {wordsOk ? "Edit" : "Write it"}
+          </button>
+        </div>
+
+        {readyItems !== null && problems.length === 0 ? (
+          <div data-send-row="ready" className="flex justify-between items-center gap-2 text-[12px] border-b border-coach-line pb-1.5">
+            <span className="flex items-center gap-1.5 text-sys-green">
+              <Check size={14} />
+              {okCount} checks passed
+            </span>
+          </div>
+        ) : (
+          problems.map((item, i) => (
+            <div key={i} data-send-row="ready" className="flex justify-between items-center gap-2 text-[12px] border-b border-coach-line pb-1.5">
+              <span className={item.level === "look" ? "text-coach-warn" : "text-sys-red"}>
+                {item.text}
+              </span>
+              <button
+                type="button"
+                className="text-[12px] text-[#8fb8ff]"
+                onClick={() => onGo("check")}
+              >
+                Look
+              </button>
+            </div>
+          ))
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-2 justify-end pt-1">
+        {desktop && (
+          <button
+            type="button"
+            data-send-schedule
+            className="rounded-lg bg-white/10 px-3 py-1.5 text-[13px] text-white"
+            onClick={() => useScheduleWindow.getState().show()}
+          >
+            Schedule
+          </button>
+        )}
+        <button
+          type="button"
+          data-send-settings
+          className="rounded-lg bg-white/10 px-3 py-1.5 text-[13px] text-white"
+          onClick={() => useEditor.getState().setTool("export")}
+        >
+          Export settings
+        </button>
+        <button
+          type="button"
+          data-send-go
+          className="rounded-lg bg-white px-3 py-1.5 text-[13px] font-medium text-black"
+          onClick={() => {
+            usePublishProgress.getState().requestSend();
+            useEditor.getState().setTool("export");
+          }}
+        >
+          {desktop ? "Export and open Instagram" : "Export video"}
+        </button>
+      </div>
+
+      <p data-send-note className="text-[11px] text-coach-mute">
+        {desktop
+          ? "When the export finishes, the Reel window opens with your caption filled in. Nothing is shared until you confirm."
+          : "Your MP4 downloads when the export finishes. Post it from your phone."}
+      </p>
+    </div>
+  );
+}

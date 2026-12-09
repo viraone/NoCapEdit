@@ -7,6 +7,7 @@ import { OpeningVersions } from "@/components/chat/OpeningVersions";
 import { CoverPicker } from "./CoverPicker";
 import { PostPackage } from "./PostPackage";
 import { ReadyCheck } from "./ReadyCheck";
+import { SendStep } from "./SendStep";
 import { ResultsEntry } from "./ResultsEntry";
 import { WhatWorks } from "./WhatWorks";
 import { MatchReel } from "./MatchReel";
@@ -25,7 +26,7 @@ import { ReportCard } from "./ReportCard";
 import type { GradeKey } from "@/lib/coach/reportCard";
 import { isTikTok } from "@/lib/coach/audience";
 
-type Tab = "hook" | "video" | "openings" | "cover" | "post" | "ready" | "results" | "works";
+type Tab = "hook" | "video" | "openings" | "cover" | "post" | "ready" | "send" | "results" | "works";
 type StageId = "improve" | "publish" | "learn";
 
 interface Stage {
@@ -54,6 +55,7 @@ const STAGES: Stage[] = [
       { id: "cover", label: "Cover" },
       { id: "post", label: "Post words" },
       { id: "ready", label: "Ready check" },
+      { id: "send", label: "Send" },
     ],
   },
   {
@@ -118,15 +120,18 @@ export function CoachArea() {
         ? "cover"
         : activeTab === "post"
           ? "words"
-          : "check"
+          : activeTab === "ready"
+            ? "check"
+            : "send"
       : null;
 
   const states = activePublishStep
-    ? publishStates({ cover: coverFlag, words: wordsFlag, check: checkFlag }, activePublishStep)
+    ? publishStates({ cover: coverFlag, words: wordsFlag, check: checkFlag, send: false }, activePublishStep)
     : [];
 
   const handlePickStep = (key: PublishStepKey) => {
-    const tabId: Tab = key === "cover" ? "cover" : key === "words" ? "post" : "ready";
+    const tabId: Tab =
+      key === "cover" ? "cover" : key === "words" ? "post" : key === "check" ? "ready" : "send";
     setLastTabPerStage((prev) => ({ ...prev, publish: tabId }));
   };
 
@@ -241,13 +246,14 @@ export function CoachArea() {
       {activeTab === "cover" && <CoverPicker />}
       {activeTab === "post" && <PostPackage />}
       {activeTab === "ready" && <ReadyCheck />}
+      {activeTab === "send" && <SendStep onGo={handlePickStep} />}
       {activeTab === "results" && <ResultsEntry />}
       {activeTab === "works" && <WhatWorks />}
 
-      {effectiveStage === "publish" && activePublishStep && (
+      {effectiveStage === "publish" && activePublishStep && nextLabel(activePublishStep) && (
         <div className="mt-2">
           <NextStepButton
-            label={nextLabel(activePublishStep) ?? "Next: Export video"}
+            label={nextLabel(activePublishStep)!}
             onClick={handleNextStep}
           />
         </div>
