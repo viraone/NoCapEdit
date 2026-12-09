@@ -1,6 +1,6 @@
 "use client";
 import ProblemLogButton from "@/components/errors/ProblemLogButton";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { listModels, testKey } from "@/lib/ai/keyCalls";
@@ -34,7 +34,10 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
   const [pictures, setPictures] = useState(saved && saved.company === company ? saved.pictures : false);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState<null | { kind: "works" } | { kind: "unchecked" } | { kind: "failed"; why: string }>(null);
   const reqRef = useRef(0);
+
+  useEffect(() => () => { reqRef.current += 1; }, []);
 
   const companyInfo = companyById(company);
   const name = companyInfo?.name ?? company;
@@ -48,6 +51,7 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
   function bump() {
     reqRef.current += 1;
     setBusy(false);
+    setOutcome(null);
   }
 
   function changeCompany(next: CompanyId) {
@@ -88,10 +92,12 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
   }
 
   async function onLoadModels() {
+    setOutcome(null);
     await loadModels();
   }
 
   async function onTest() {
+    setOutcome(null);
     if (clean === null) return;
     let useModel = model.trim();
     if (useModel === "") {
@@ -116,16 +122,40 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
     setStatus("Key removed from this browser.");
   }
 
-  function onSave() {
-    if (clean === null || modelTrimmed === "" || busy) return;
+  function store(): boolean {
+    if (clean === null) return false;
     const ok = saveSharedKey({ company, key: clean, model: modelTrimmed, pictures });
     if (!ok) {
       setStatus("Could not save. Check the key and the model name (a private window may block saving).");
-      return;
+      return false;
     }
     forgetNo();
-    onClose();
     onSaved?.();
+    return true;
+  }
+
+  async function onSubmit() {
+    if (outcome === null) {
+      if (clean === null || modelTrimmed === "" || busy) return;
+      const id = reqRef.current;
+      setBusy(true);
+      const res = await testKey({ company, key: clean, model: modelTrimmed });
+      if (reqRef.current !== id) return;
+      setBusy(false);
+      if (res.ok) {
+        if (store()) {
+          setOutcome({ kind: "works" });
+        }
+      } else {
+        setOutcome({ kind: "failed", why: res.why });
+      }
+    } else if (outcome.kind === "failed") {
+      if (store()) {
+        setOutcome({ kind: "unchecked" });
+      }
+    } else {
+      onClose();
+    }
   }
 
   const disabledReq = busy || clean === null;
@@ -135,7 +165,7 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
       className="space-y-3 p-5"
       onSubmit={(e) => {
         e.preventDefault();
-        onSave();
+        void onSubmit();
       }}
       data-ai-key-dialog
     >
@@ -174,7 +204,7 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
       </div>
       <div className="space-y-1">
         <label htmlFor="ai-model" className={LABEL_CLASS}>Model</label>
-        <input id="ai-model" value={model} onChange={(e) => setModel(e.target.value)} list="ai-model-list" className={INPUT_CLASS} data-ai-model />
+        <input id="ai-model" value={model} onChange={(e) => { bump(); setModel(e.target.value); }} list="ai-model-list" className={INPUT_CLASS} data-ai-model />
         <datalist id="ai-model-list">
           {models.map((m) => (
             <option key={m} value={m} />
@@ -187,7 +217,7 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
       </div>
       {companyInfo?.pictures ? (
         <label className="flex items-start gap-2 text-[13px] text-label-2">
-          <input type="checkbox" checked={pictures} onChange={(e) => setPictures(e.target.checked)} className="mt-0.5" data-ai-pictures />
+          <input type="checkbox" checked={pictures} onChange={(e) => { bump(); setPictures(e.target.checked); }} className="mt-0.5" data-ai-pictures />
           <span>Let the coach send pictures to {name} without asking again (stills from your video, and Insights screenshots you pick)</span>
         </label>
       ) : (
@@ -198,13 +228,34 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
       </p>
       <p role="status" data-ai-status className="text-xs text-label-2">{status}</p>
       <ProblemLogButton />
+      {outcome !== null && (
+        <div
+          role={outcome.kind === "failed" ? "alert" : "status"}
+          className={`rounded-lg px-3 py-2 text-xs ${
+            outcome.kind === "works"
+              ? "bg-green-900/40 text-green-300"
+              : "bg-amber-900/40 text-amber-300"
+          }`}
+        >
+          {outcome.kind === "works" && `Your ${name} key works and is saved in this browser.`}
+          {outcome.kind === "unchecked" && "Saved without checking. It may not work yet."}
+          {outcome.kind === "failed" && (
+            <>
+              <span className="block">{outcome.why}</span>
+              <span className="block">Nothing was saved yet.</span>
+            </>
+          )}
+        </div>
+      )}
       <div className="flex items-center justify-between gap-3">
         {anySaved ? (
           <Button type="button" size="md" onClick={onRemove} data-ai-remove>Remove key</Button>
         ) : (
           <span />
         )}
-        <Button type="submit" variant="primary" size="md" disabled={disabledReq || modelTrimmed === ""} data-ai-save>Save</Button>
+        <Button type="submit" variant="primary" size="md" disabled={disabledReq || modelTrimmed === ""} data-ai-save>
+          {busy ? "Checking…" : outcome === null ? "Save" : outcome.kind === "failed" ? "Save anyway" : "Done"}
+        </Button>
       </div>
     </form>
   );
