@@ -13,6 +13,7 @@ import { usePromise } from "@/lib/coach/promiseStore";
 import { openingKey, cutsPromise, fixTargetTime } from "@/lib/coach/promise";
 import { isStartTrimFix, promiseLine } from "@/lib/coach/promiseMatch";
 import { oneTitleFix, chosenTitleOnScreen } from "@/lib/coach/oneTitleFix";
+import { ReplyBox } from "@/components/chat/ReplyBox";
 
 interface HookFixesProps {
   ai: CoachReply;
@@ -21,7 +22,10 @@ interface HookFixesProps {
 
 export default function HookFixes({ ai, source }: HookFixesProps) {
   const [showFull, setShowFull] = useState(false);
+  const [replyFor, setReplyFor] = useState<string | null>(null);
   const askAbout = useReelChat((s) => s.askAbout);
+  const setOpen = useReelChat((s) => s.setOpen);
+  const send = useReelChat((s) => s.send);
   const project = useEditor((s) => s.project);
   const threads = useReelChat((s) => s.threads);
   const thread = project ? threads[project.id] ?? [] : [];
@@ -82,35 +86,65 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
         shown.map((fix, i) => {
           const doneApplied = fixIsDone(thread, fix, now);
           const alreadyOnScreen = project && !doneApplied && fixAlreadyOnScreen(project, fix);
+          const isOpen = replyFor === fix;
+          
+          const handleReplySend = (text: string): boolean => {
+            if (!project) return false;
+            if (useReelChat.getState().busy[project.id]) return false;
+            setOpen(true);
+            void send(project.id, text, project);
+            setReplyFor(null);
+            return true;
+          };
+
           return (
-            <div key={i} className="mt-2 flex items-center gap-2.5 rounded-[10px] bg-coach-raise px-2.5 py-2">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1c2c4d] text-[#8fb8ff] text-[11px]">
-                {i + 1}
-              </span>
-              <span className={`flex-1 text-[12px] text-white${(doneApplied || alreadyOnScreen) ? " opacity-60" : ""}`}>{fix}</span>
-              {doneApplied ? (
-                <span className="flex items-center gap-1 text-[12px] text-sys-green whitespace-nowrap">
-                  <Check size={12} />
-                  Done. Applied.
+            <div key={i} className="mt-2">
+              <div className="flex items-center gap-2.5 rounded-[10px] bg-coach-raise px-2.5 py-2">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1c2c4d] text-[#8fb8ff] text-[11px]">
+                  {i + 1}
                 </span>
-              ) : alreadyOnScreen ? (
-                <span className="flex items-center gap-1 text-[12px] text-sys-green whitespace-nowrap">
-                  <Check size={12} />
-                  Done. Already on your video.
-                </span>
-              ) : canFixFromChat(fix) ? (
+                <span className={`flex-1 text-[12px] text-white${(doneApplied || alreadyOnScreen) ? " opacity-60" : ""}`}>{fix}</span>
                 <button
-                  data-hook-fix
                   type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => askAbout(`Fix this in my video's opening: ${fix}`)}
-                  className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-bg px-2.5 py-1.5 text-[12px] text-white whitespace-nowrap"
+                  aria-label="Reply to this suggestion"
+                  onClick={() => setReplyFor(isOpen ? null : fix)}
+                  className={`flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-bg px-2.5 py-1.5 text-[12px] whitespace-nowrap ${isOpen ? "text-white" : "text-coach-mute"}`}
                 >
-                  <Sparkles size={12} />
-                  Fix with AI
+                  Reply
                 </button>
-              ) : (
-                <span className="text-[12px] text-coach-mute whitespace-nowrap">Do this by hand</span>
+                {doneApplied ? (
+                  <span className="flex items-center gap-1 text-[12px] text-sys-green whitespace-nowrap">
+                    <Check size={12} />
+                    Done. Applied.
+                  </span>
+                ) : alreadyOnScreen ? (
+                  <span className="flex items-center gap-1 text-[12px] text-sys-green whitespace-nowrap">
+                    <Check size={12} />
+                    Done. Already on your video.
+                  </span>
+                ) : canFixFromChat(fix) ? (
+                  <button
+                    data-hook-fix
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => askAbout(`Fix this in my video's opening: ${fix}`)}
+                    className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-bg px-2.5 py-1.5 text-[12px] text-white whitespace-nowrap"
+                  >
+                    <Sparkles size={12} />
+                    Fix with AI
+                  </button>
+                ) : (
+                  <span className="text-[12px] text-coach-mute whitespace-nowrap">Do this by hand</span>
+                )}
+              </div>
+              {isOpen && (
+                <div className="w-full">
+                  <ReplyBox
+                    fix={fix}
+                    onSend={handleReplySend}
+                    onCancel={() => setReplyFor(null)}
+                  />
+                </div>
               )}
             </div>
           );
