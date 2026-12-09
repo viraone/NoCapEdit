@@ -13,6 +13,8 @@ const server = spawn(process.execPath, [join(here, "serve.mjs"), join(here, ".."
 await new Promise((r) => setTimeout(r, 800));
 const browser = await chromium.launch({ headless: true, args: ["--use-angle=swiftshader"] });
 const page = await browser.newPage({ viewport: { width: 1760, height: 990 }, deviceScaleFactor: 1 });
+// The website will not start a project without a saved AI key; a made-up one passes that check and is never sent anywhere.
+await page.addInitScript(() => localStorage.setItem("nocap.aiKey.v1", JSON.stringify({ company: "gemini", key: "qa-made-up-key-0000000000", model: "gemini-test", pictures: false })));
 try {
   await page.goto(`http://localhost:${port}/`);
   await page.waitForSelector("text=NoCap Edit");

@@ -54,6 +54,8 @@ async function makeContext(opts = {}) {
   const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1500, height: 950 } });
   await context.addInitScript((single) => {
     localStorage.setItem("reelflow.debug", "1");
+    // The website will not start a project without a saved AI key; a made-up one passes that check and is never sent anywhere.
+    localStorage.setItem("nocap.aiKey.v1", JSON.stringify({ company: "gemini", key: "qa-made-up-key-0000000000", model: "gemini-test", pictures: false }));
     if (single) localStorage.setItem("reelflow.singleThread", "1");
     else localStorage.removeItem("reelflow.singleThread");
   }, !!opts.singleThread);
