@@ -12,6 +12,7 @@ import { AiKeyButton } from "@/components/chat/AiKeyButton";
 import { onWebsite, aiName } from "@/lib/chat/chatBridge";
 import { phoneBridge } from "@/lib/phone/phoneBridge";
 import { isTikTok } from "@/lib/coach/audience";
+import { withoutReplies, endsWithReply } from "@/lib/coach/replyThread";
 
 const SUGGESTIONS = ["Is the opening strong?", "What should I cut?", "How can I make it better?", "How strong is my hook?"];
 const WRITE_BUTTONS = [
@@ -44,10 +45,14 @@ export function ReelChatPanel() {
   const listRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+  const visible = withoutReplies(thread);
+  const replying = endsWithReply(thread);
+
   useEffect(() => {
-    if (thread.length === 0) return;
+    if (visible.length === 0) return;
+    if (replying) return;
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
-  }, [thread.length, busy]);
+  }, [visible.length, busy, replying]);
 
   useEffect(() => {
     let lastN = useReelChat.getState().prefill?.n ?? 0;
@@ -133,7 +138,7 @@ export function ReelChatPanel() {
 
       <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3 text-[13px]" aria-live="polite">
         <CoachArea />
-        {thread.length === 0 && (
+        {visible.length === 0 && (
           noVideo ? (
             <div className="space-y-1">
               <p className="text-white">Add a video first.</p>
@@ -168,7 +173,7 @@ export function ReelChatPanel() {
             </div>
           )
         )}
-        {thread.map((m) =>
+        {visible.map((m) =>
           m.role === "you" ? (
             <p key={m.id} className="ml-6 whitespace-pre-wrap rounded-xl rounded-br-sm bg-sys-blue px-3 py-2 text-right text-white [overflow-wrap:anywhere] select-text">
               {m.text}

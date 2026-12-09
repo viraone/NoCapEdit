@@ -157,7 +157,14 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
                   <span className="text-[12px] text-coach-mute whitespace-nowrap">Do this by hand</span>
                 )}
               </div>
-              <ReplyThread items={replies} busy={project ? Boolean(busyMap[project.id]) : false} />
+              {project && (
+                <ReplyThread
+                  items={replies}
+                  busy={Boolean(busyMap[project.id])}
+                  projectId={project.id}
+                  messages={thread}
+                />
+              )}
               {isOpen && (
                 <div className="w-full">
                   <ReplyBox
