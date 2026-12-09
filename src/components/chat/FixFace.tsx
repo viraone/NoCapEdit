@@ -11,8 +11,9 @@ import { whileBusy } from "@/lib/utils/busy";
 import { coachPrint } from "@/lib/coach/banner";
 import { useCoach } from "@/lib/coach/coachStore";
 import { recutHelps } from "@/lib/coach/recutHelps";
-import { zoomOpening } from "@/lib/coach/faceZoom";
 import { zoomRange } from "@/lib/chat/zoomRange";
+import { FACE_OPENING_SECONDS, detectOpeningFace, applyFaceOpening } from "@/lib/coach/faceOpening";
+import { getFormat } from "@/lib/models/formats";
 
 export function FixFace() {
   const setOpen = useReelChat((s) => s.setOpen);
@@ -81,31 +82,67 @@ export function FixFace() {
   };
 
   const onYesOpening = async (): Promise<string | null> => {
+    cancelledRef.current = false;
     const s = useEditor.getState();
     const project = s.project;
     if (!project) return "Open a project first.";
     if (activeMoment() !== null) return "Close the open moment first.";
     if (coachPrint(project) !== useCoach.getState().print) return "The video changed since this report. Press Measure again first.";
 
+    const format = getFormat(project.formatId);
+    const frame = { width: format.width, height: format.height };
+    const urls = s.assetUrls;
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setProgress("Finding the face…");
+
+    let r: Awaited<ReturnType<typeof detectOpeningFace>> | null = null;
+    try {
+      r = await detectOpeningFace({ project, urls, frame, signal: controller.signal, onProgress: (m) => setProgress(m) });
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return "Cancelled. Nothing was changed.";
+      if (cancelledRef.current) return "Cancelled. Nothing was changed.";
+      if (e instanceof Error && e.message.startsWith("Nobody was found")) return "I couldn't find the face in your first 3 seconds, so I changed nothing.";
+      return "The face finder didn't work: " + (e instanceof Error ? e.message : String(e)) + " Nothing was changed.";
+    } finally {
+      abortRef.current = null;
+      setProgress(null);
+    }
+
+    if (!r) return "The face finder didn't work. Nothing was changed.";
+
+    if (coachPrint(useEditor.getState().project!) !== coachPrint(project)) {
+      return "The video changed while I was looking. Nothing was changed. Try again.";
+    }
+
     let ok = false;
     useEditor.getState().update((draft) => {
-      ok = zoomOpening(draft);
+      ok = applyFaceOpening(draft, FACE_OPENING_SECONDS, r!);
     });
-    return ok ? null : "The opening is too short to zoom.";
+    if (!ok) return "The opening is too short to change.";
+
+    void useCoach.getState().run().catch(() => {});
+
+    return null;
   };
 
   if (!isReel) {
     return (
       <div className="mt-2">
         <div className="text-[14px] text-white">
-          The face is small in your opening. Zooming in on the first 3 seconds makes it bigger. This is one Undo step.
+          The face is small in your opening. This finds the face and zooms in on it for the first 3 seconds, following it if it moves. One Undo step.
         </div>
         <FixConfirm
-          buttonLabel="Zoom in on the opening"
-          summary="Zoom in on the first 3 seconds so the face is bigger."
-          progress={null}
-          onCancel={() => {}}
-          doneText="Done. The first 3 seconds are zoomed in. Press Undo to take it back, then press Measure again to check the new result."
+          buttonLabel="Zoom in on the face"
+          summary="Find the face in the first 3 seconds and zoom in on it."
+          progress={progress}
+          onCancel={() => {
+            cancelledRef.current = true;
+            abortRef.current?.abort();
+            setProgress("Cancelling… this stops at the next safe point.");
+          }}
+          doneText="Done. The first 3 seconds now zoom in on the face. Checking again… Undo under the video takes it back."
           onYes={onYesOpening}
         />
         <div className="mt-2 flex gap-2">
