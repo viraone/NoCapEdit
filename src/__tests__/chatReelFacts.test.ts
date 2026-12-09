@@ -54,4 +54,42 @@ describe("reelFacts", () => {
     expect(out).toContain("hello there");
     expect(out).not.toContain("no captions");
   });
+
+  it("says no text on screen when there are no text overlays", () => {
+    const p = makeProject({ overlays: [] });
+    const out = reelFacts(p);
+    expect(out).toContain("Words on screen: none.");
+    expect(out).toContain("add_title");
+    expect(out).not.toMatch(/^- T1/m);
+  });
+
+  it("lists T1 when there is one text overlay", () => {
+    const p = makeProject({
+      overlays: [
+        {
+          id: "t1",
+          kind: "text",
+          variant: "title",
+          text: "Hello",
+          start: 0,
+          end: 5,
+          x: 0.5,
+          y: 0.22,
+          fontSize: 0.05,
+          fontFamily: "montserrat",
+          color: "#ffffff",
+          background: null,
+          bold: true,
+          italic: false,
+          align: "center",
+          opacity: 1,
+          rotation: 0,
+          maxWidth: 0.85,
+        },
+      ],
+    });
+    const out = reelFacts(p);
+    expect(out).toContain("- T1");
+    expect(out).not.toContain("Words on screen: none");
+  });
 });

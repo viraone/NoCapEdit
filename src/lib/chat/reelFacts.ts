@@ -41,6 +41,8 @@ export function reelFacts(project: VideoProject): string {
       (o, i) => `- T${i + 1} ${fmtTime(o.start)} to ${fmtTime(o.end)}: "${o.text.replace(/\n/g, " ")}"`,
     );
     blocks.push(`Words on screen:\n${lines.join("\n")}`);
+  } else {
+    blocks.push("Words on screen: none. There is no text on the video yet, so no T1 exists: set_text cannot be used; use add_title to put words on screen.");
   }
 
   // Captions

@@ -349,6 +349,63 @@ describe("planChanges", () => {
     expect(plan.refused[0]).toBe("Words are empty or too long.");
   });
 
+  it("set_text with no text overlays behaves like add_title", () => {
+    const p = makeProject({ overlays: [] });
+    const plan = planChanges(p, [{ type: "set_text", text: "T1", words: "PC Literature Gone Wrong" }]);
+    expect(plan.refused).toHaveLength(0);
+    expect(plan.changes).toHaveLength(1);
+    const expected = planChanges(p, [{ type: "add_title", words: "PC Literature Gone Wrong" }]);
+    expect(plan.changes[0].type).toBe(expected.changes[0].type);
+    expect(plan.changes[0].summary).toBe(expected.changes[0].summary);
+  });
+
+  it("set_text with no text overlays and 70 chars is refused like add_title", () => {
+    const p = makeProject({ overlays: [] });
+    const words = "a".repeat(70);
+    const plan = planChanges(p, [{ type: "set_text", text: "T1", words }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+    const expected = planChanges(p, [{ type: "add_title", words }]);
+    expect(plan.refused).toEqual(expected.refused);
+  });
+
+  it("set_text with a text overlay present is refused as unknown reference", () => {
+    const p = makeProject({
+      overlays: [
+        {
+          id: "t1",
+          kind: "text",
+          variant: "title",
+          text: "Hello",
+          start: 0,
+          end: 5,
+          x: 0.5,
+          y: 0.22,
+          fontSize: 0.05,
+          fontFamily: "montserrat",
+          color: "#ffffff",
+          background: null,
+          bold: true,
+          italic: false,
+          align: "center",
+          opacity: 1,
+          rotation: 0,
+          maxWidth: 0.85,
+        },
+      ],
+    });
+    const plan = planChanges(p, [{ type: "set_text", text: "T5", words: "Hi" }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toEqual(["Unknown text reference."]);
+  });
+
+  it("set_text with no text overlays and non-string words is refused", () => {
+    const p = makeProject({ overlays: [] });
+    const plan = planChanges(p, [{ type: "set_text", text: "T1", words: 5 }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+  });
+
   it("accepts cut_start 1.2", () => {
     const p = makeProject();
     const plan = planChanges(p, [{ type: "cut_start", seconds: 1.2 }]);

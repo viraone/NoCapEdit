@@ -68,7 +68,11 @@ function planOnce(project: VideoProject, raw: unknown[], opts: { promise?: strin
       continue;
     }
     const e = entry as Record<string, unknown>;
-    const type = e.type;
+    let type = e.type;
+
+    if (type === "set_text" && screenTexts(project).length === 0 && typeof e.words === "string") {
+      type = "add_title";
+    }
 
     if (type === "keep_laughs" || type === "fit_length" || type === "open_with_laugh" || type === "zoom_laugh" || type === "caption_size") {
       if (type === "keep_laughs" && acceptedFitLength) {
