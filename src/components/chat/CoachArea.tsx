@@ -1,5 +1,5 @@
 "use client";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useEditor } from "@/store/editorStore";
 import { HookReport } from "@/components/chat/HookReport";
 import { VideoReport } from "@/components/chat/VideoReport";
@@ -12,7 +12,6 @@ import { WhatWorks } from "./WhatWorks";
 import { MatchReel } from "./MatchReel";
 import { PublishBar, NextStepButton } from "./PublishBar";
 import { TrendingUp, Send, ChartColumn } from "lucide-react";
-import { isTikTok } from "@/lib/coach/audience";
 import {
   publishStates,
   nextPublishStep,
@@ -21,13 +20,10 @@ import {
   type PublishStepKey,
 } from "@/lib/coach/publishProgress";
 import { usePackage } from "@/lib/coach/packageStore";
-import { useCoach } from "@/lib/coach/coachStore";
-import { useCover } from "@/lib/coach/coverStore";
-import { projectNumbers, videoLength } from "@/lib/coach/projectInput";
-import { coachPrint } from "@/lib/coach/banner";
-import { getFormat } from "@/lib/models/formats";
-import { bakedMusicName } from "@/lib/phone/bakedMusic";
-import { readyCheck } from "@/lib/coach/readyCheck";
+import { useReadyItems } from "./useReadyItems";
+import { ReportCard } from "./ReportCard";
+import type { GradeKey } from "@/lib/coach/reportCard";
+import { isTikTok } from "@/lib/coach/audience";
 
 type Tab = "hook" | "video" | "openings" | "cover" | "post" | "ready" | "results" | "works";
 type StageId = "improve" | "publish" | "learn";
@@ -99,48 +95,14 @@ export function CoachArea() {
   const coverSaved = usePublishProgress((s) => s.coverSaved);
   const packageWritten = usePackage((s) => s.written);
   const packageProjectId = usePackage((s) => s.projectId);
-  const coachProjectId = useCoach((s) => s.projectId);
-  const coachPeaks = useCoach((s) => s.peaks);
-  const coverProjectId = useCover((s) => s.projectId);
-  const coverStatus = useCover((s) => s.status);
-  const coverPrint = useCover((s) => s.print);
-  const coverWatermarks = useCover((s) => s.watermarks);
 
   const openProjectId = project?.id ?? null;
   useEffect(() => {
     if (openProjectId) usePackage.getState().open(openProjectId);
   }, [openProjectId]);
 
-  const checkDone = useMemo(() => {
-    if (!project) return false;
-    const tiktok = isTikTok(project);
-    const numbers = projectNumbers(tiktok ? { ...project, formatId: "tiktok", safeZone: "tiktok" } : project, coachProjectId === project.id ? coachPeaks : {});
-    const duration = videoLength(project);
-    const fmt = getFormat(project.formatId);
-    const music = bakedMusicName(project, true);
-
-    let watermarks: string | null = null;
-    if (
-      coverProjectId === project.id &&
-      coverStatus === "done" &&
-      coverPrint === coachPrint(project)
-    ) {
-      watermarks = coverWatermarks;
-    }
-
-    const items = readyCheck({
-      duration,
-      width: fmt.width,
-      height: fmt.height,
-      music,
-      captionPercent: numbers.captionPercent,
-      hidden: numbers.hidden,
-      watermarks,
-      tiktok,
-    });
-
-    return !items.some((i) => i.level === "warn");
-  }, [project, coachProjectId, coachPeaks, coverProjectId, coverStatus, coverPrint, coverWatermarks]);
+  const readyItems = useReadyItems();
+  const checkDone = readyItems !== null && !readyItems.some((i) => i.level === "warn");
 
   if (!project || project.clips.length === 0) return null;
 
@@ -185,6 +147,19 @@ export function CoachArea() {
   const handleNextToPublish = () => {
     setActiveStage("publish");
     setLastTabPerStage((prev) => ({ ...prev, publish: "cover" }));
+  };
+
+  const handleOpenGrade = (key: GradeKey) => {
+    if (key === "hook" || key === "payoff") {
+      setActiveStage("improve");
+      setLastTabPerStage((prev) => ({ ...prev, improve: "hook" }));
+    } else if (key === "flow") {
+      setActiveStage("improve");
+      setLastTabPerStage((prev) => ({ ...prev, improve: "video" }));
+    } else if (key === "fit") {
+      setActiveStage("publish");
+      setLastTabPerStage((prev) => ({ ...prev, publish: "ready" }));
+    }
   };
 
   return (
@@ -246,6 +221,10 @@ export function CoachArea() {
           onPick={handlePickStep}
           onBackToImprove={handleBackToImprove}
         />
+      )}
+
+      {effectiveStage === "improve" && (
+        <ReportCard onOpen={handleOpenGrade} />
       )}
 
       {/* Content */}
