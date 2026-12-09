@@ -28,6 +28,7 @@ import { chatMessages, chatReply, spareRequest, validChatAsk } from "./lib/reelC
 import { isTikTokFacts } from "./lib/tiktokCoach.mjs";
 import { hookFromReply, hookMessages, validHookAsk } from "./lib/hookAi.mjs";
 import { validHookAsk as validCoachAsk, hookMessages as coachMessages, parseHookReply } from "./lib/hookCoach.mjs";
+import { fixCheckMessages, parseFixCheck, applyFixCheck } from "./lib/fixCheck.mjs";
 import { validCoverAsk, coverMessages, parseCoverReply } from "./lib/coverPick.mjs";
 import { validShotAsk, shotMessages, parseShotReply } from "./lib/insightsShot.mjs";
 import { validPackageAsk, packageMessages, parsePackageReply } from "./lib/postPackage.mjs";
@@ -244,12 +245,32 @@ async function studioThenSpare(messages, { temperature, maxTokens, parse, tag })
  * @returns {Promise<{ ok: true, reply: unknown, by: "Mac Studio" | "DeepSeek" } | { ok: false, why: string }>}
  */
 async function coachHook(ask) {
-  return studioThenSpare(coachMessages(ask), {
+  const result = await studioThenSpare(coachMessages(ask), {
     temperature: 0.3,
     maxTokens: 1400,
     parse: (content) => parseHookReply(content),
     tag: "coach",
   });
+  if (!result.ok) return result;
+  const reply = result.reply;
+  if (reply && Array.isArray(reply.fixes) && reply.fixes.length > 0 && typeof ask.facts === "string" && ask.facts.trim()) {
+    try {
+      const checkResult = await studioThenSpare(fixCheckMessages(ask.facts, reply.fixes), {
+        temperature: 0,
+        maxTokens: 400,
+        parse: (content) => parseFixCheck(content, reply.fixes.length),
+        tag: "fixcheck",
+      });
+      if (checkResult.ok) {
+        const { kept, dropped } = applyFixCheck(reply.fixes, checkResult.reply);
+        return { ...result, reply: { ...reply, fixes: kept, dropped } };
+      }
+    } catch {
+      // Fail open
+    }
+    return { ...result, reply: { ...reply, dropped: [] } };
+  }
+  return result;
 }
 
 /**

@@ -11,7 +11,7 @@ export interface ChatTurn {
 export type ChatAnswer = { reply: string; by: string };
 
 export type CoachFace = "close" | "small" | "none";
-export type CoachReply = { faces: { time: number; face: CoachFace }[]; sees: string; why: string; fixes: string[]; banners: { text: string; why: string }[] };
+export type CoachReply = { faces: { time: number; face: CoachFace }[]; sees: string; why: string; fixes: string[]; banners: { text: string; why: string }[]; dropped?: { fix: string; why: string }[] };
 export type CoachAsk = { facts: string; measures: string; frames: { time: number; jpeg: string }[] };
 export type CoachAnswer = { ok: true; by: string; reply: CoachReply } | { ok: false; why: string };
 
