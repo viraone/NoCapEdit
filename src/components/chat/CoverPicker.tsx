@@ -21,6 +21,7 @@ import { grabFrames } from "@/lib/coach/grabFrames";
 import { saveExportFile } from "@/lib/utils/exportFolder";
 import { aiName } from "@/lib/chat/chatBridge";
 import { fontFamily } from "@/lib/captions/fonts";
+import { usePublishProgress } from "@/lib/coach/publishProgress";
 
 const TEXT_STYLE_KEYS = COVER_STYLE_KEYS.filter(
   (s) => COVER_STYLES[s].box === null && !COVER_STYLES[s].hollow && !COVER_STYLES[s].glow && !COVER_STYLES[s].gradient && !COVER_STYLES[s].dropFx && !COVER_STYLES[s].extrude,
@@ -152,6 +153,7 @@ export function CoverPicker() {
         setDownloaded(true);
       }
       setSavedKey(currentKey);
+      if (openProjectId) usePublishProgress.getState().markCoverSaved(openProjectId);
     } catch {
       setSaveError("The cover could not be saved.");
       setSavedKey(currentKey);
