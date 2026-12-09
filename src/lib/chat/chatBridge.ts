@@ -79,13 +79,16 @@ export function plainError(message: string): string {
   return message;
 }
 
-export async function askChat(ask: { facts: string; turns: ChatTurn[] }): Promise<ChatAnswer> {
+export async function askChat(ask: { facts: string; turns: ChatTurn[] }, extra?: { spare?: boolean; hint?: string }): Promise<ChatAnswer> {
   if (!chatAvailable()) {
     throw new Error("The AI chat only works in the desktop app.");
   }
   const bridge = getBridge()!;
+  const payload: { facts: string; turns: ChatTurn[]; spare?: boolean; hint?: string } = { ...ask };
+  if (extra?.spare !== undefined) payload.spare = extra.spare;
+  if (extra?.hint !== undefined) payload.hint = extra.hint;
   try {
-    return await bridge.chat!(ask);
+    return await bridge.chat!(payload);
   } catch (e) {
     throw new Error(plainError(e instanceof Error ? e.message : String(e)));
   }

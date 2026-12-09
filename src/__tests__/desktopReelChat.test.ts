@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatMessages, chatReply, spareRequest, validChatAsk } from "../../desktop/lib/reelChat.mjs";
+import { chatMessages, chatReply, spareRequest, validChatAsk, withHint } from "../../desktop/lib/reelChat.mjs";
 
 describe("validChatAsk", () => {
   it("accepts a good ask", () => {
@@ -54,6 +54,78 @@ describe("validChatAsk", () => {
         ],
       }),
     ).toBe(false);
+  });
+
+  it("accepts spare true with a hint", () => {
+    expect(validChatAsk({ facts: "facts", turns: [{ role: "you", text: "hi" }], spare: true, hint: "retry" })).toBe(true);
+  });
+
+  it("accepts a 600-character hint", () => {
+    expect(validChatAsk({ facts: "facts", turns: [{ role: "you", text: "hi" }], hint: "x".repeat(600) })).toBe(true);
+  });
+
+  it("rejects a 601-character hint", () => {
+    expect(validChatAsk({ facts: "facts", turns: [{ role: "you", text: "hi" }], hint: "x".repeat(601) })).toBe(false);
+  });
+
+  it("rejects a non-string hint", () => {
+    expect(validChatAsk({ facts: "facts", turns: [{ role: "you", text: "hi" }], hint: 5 })).toBe(false);
+  });
+
+  it("rejects a non-boolean spare", () => {
+    expect(validChatAsk({ facts: "facts", turns: [{ role: "you", text: "hi" }], spare: "yes" })).toBe(false);
+  });
+});
+
+describe("withHint", () => {
+  it("appends to the last user message in string form", () => {
+    const msgs = [
+      { role: "system", content: "sys" },
+      { role: "user", content: "first" },
+      { role: "assistant", content: "hello" },
+      { role: "user", content: "second" },
+    ];
+    const out = withHint(msgs, "retry");
+    expect(out[0].content).toBe("sys");
+    expect(out[1].content).toBe("first");
+    expect(out[2].content).toBe("hello");
+    expect(out[3].content).toBe("second\n\nretry");
+  });
+
+  it("appends to the last text part in array form", () => {
+    const msgs = [
+      { role: "system", content: "sys" },
+      { role: "user", content: [{ type: "text", text: "a" }, { type: "image", text: "b" }, { type: "text", text: "c" }] },
+    ];
+    const out = withHint(msgs, "retry");
+    const parts = out[1].content as { type: string; text?: string }[];
+    expect(parts[0].text).toBe("a");
+    expect(parts[1].text).toBe("b");
+    expect(parts[2].text).toBe("c\n\nretry");
+  });
+
+  it("adds a text part when the array has none", () => {
+    const msgs = [
+      { role: "system", content: "sys" },
+      { role: "user", content: [{ type: "image", text: "b" }] },
+    ];
+    const out = withHint(msgs, "retry");
+    const parts = out[1].content as { type: string; text?: string }[];
+    expect(parts).toHaveLength(2);
+    expect(parts[1]).toEqual({ type: "text", text: "\n\nretry" });
+  });
+
+  it("returns the same array for an empty hint", () => {
+    const msgs = [{ role: "user", content: "hi" }];
+    expect(withHint(msgs, "")).toBe(msgs);
+    expect(withHint(msgs, "   ")).toBe(msgs);
+    expect(withHint(msgs, undefined)).toBe(msgs);
+  });
+
+  it("does not mutate the original", () => {
+    const msgs = [{ role: "user", content: "hi" }];
+    withHint(msgs, "retry");
+    expect(msgs[0].content).toBe("hi");
   });
 });
 
@@ -125,6 +197,13 @@ describe("chatMessages", () => {
     expect(msgs).toHaveLength(12);
     expect(msgs[1].role).toBe("user");
     expect(msgs[1].content).toBe("t2");
+  });
+
+  it("ends the last user message with the hint", () => {
+    const msgs = chatMessages({ facts: "facts", turns: [{ role: "you", text: "hi" }], hint: "retry" });
+    const last = msgs[msgs.length - 1];
+    expect(last.role).toBe("user");
+    expect(last.content).toBe("hi\n\nretry");
   });
 });
 

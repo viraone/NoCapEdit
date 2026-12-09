@@ -4,7 +4,7 @@ import { isTikTokFacts, TIKTOK_ROLE, TIKTOK_RULES } from "./tiktokCoach.mjs";
 
 /**
  * @typedef {{ role: "you" | "ai", text: string }} ChatTurn
- * @typedef {{ facts: string, turns: ChatTurn[] }} ChatAsk
+ * @typedef {{ facts: string, turns: ChatTurn[], spare?: boolean, hint?: string }} ChatAsk
  */
 
 const SYSTEM_CONTENT =
@@ -52,7 +52,7 @@ const TIKTOK_SYSTEM_CONTENT =
  */
 export function validChatAsk(ask) {
   if (!ask || typeof ask !== "object") return false;
-  const a = /** @type {{ facts?: unknown, turns?: unknown }} */ (ask);
+  const a = /** @type {{ facts?: unknown, turns?: unknown, spare?: unknown, hint?: unknown }} */ (ask);
   if (typeof a.facts !== "string") return false;
   const factsLen = a.facts.trim().length;
   if (factsLen < 1 || factsLen > 20000) return false;
@@ -68,7 +68,53 @@ export function validChatAsk(ask) {
   }
   const last = a.turns[a.turns.length - 1];
   if (!last || /** @type {{ role?: unknown }} */ (last).role !== "you") return false;
+  if (a.hint !== undefined) {
+    if (typeof a.hint !== "string") return false;
+    if (a.hint.trim().length > 600) return false;
+  }
+  if (a.spare !== undefined && typeof a.spare !== "boolean") return false;
   return true;
+}
+
+/**
+ * Appends `hint` to the last user message's text, when `hint` is a non-empty string after trim.
+ * Returns the same array unchanged when the hint is empty or undefined.
+ * @param {{ role: string, content: string | { type: string, text?: string }[] }[]} messages
+ * @param {string | undefined} hint
+ * @returns {{ role: string, content: string | { type: string, text?: string }[] }[]}
+ */
+export function withHint(messages, hint) {
+  if (typeof hint !== "string" || !hint.trim()) return messages;
+  const suffix = "\n\n" + hint;
+  const out = messages.slice();
+  let idx = -1;
+  for (let i = out.length - 1; i >= 0; i--) {
+    if (out[i].role === "user") {
+      idx = i;
+      break;
+    }
+  }
+  if (idx === -1) return messages;
+  const msg = out[idx];
+  if (typeof msg.content === "string") {
+    out[idx] = { ...msg, content: msg.content + suffix };
+  } else if (Array.isArray(msg.content)) {
+    const parts = msg.content.slice();
+    let lastText = -1;
+    for (let i = parts.length - 1; i >= 0; i--) {
+      if (parts[i].type === "text") {
+        lastText = i;
+        break;
+      }
+    }
+    if (lastText !== -1) {
+      parts[lastText] = { ...parts[lastText], text: (parts[lastText].text ?? "") + suffix };
+    } else {
+      parts.push({ type: "text", text: suffix });
+    }
+    out[idx] = { ...msg, content: parts };
+  }
+  return out;
 }
 
 /**
@@ -95,7 +141,7 @@ export function chatMessages(ask, now = new Date()) {
     content: turn.text,
   }));
   if (kept.length && kept[0].role === "assistant") kept.shift();
-  return [system, ...kept];
+  return withHint([system, ...kept], ask.hint);
 }
 
 /**

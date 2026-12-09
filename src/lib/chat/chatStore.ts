@@ -7,6 +7,7 @@ import { splitReply } from "@/lib/chat/splitReply";
 import { splitSchedule } from "@/lib/chat/splitSchedule";
 import { historyTurns } from "@/lib/chat/chatHistory";
 import { planChanges, videoPrint } from "@/lib/chat/planChanges";
+import { needsRetry, retryHint, retryHelped } from "@/lib/chat/retryRefused";
 import type { PlannedChange } from "@/lib/chat/changeTypes";
 import { usePromise } from "@/lib/coach/promiseStore";
 import { openingKey, promiseFacts } from "@/lib/coach/promise";
@@ -118,28 +119,58 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
       const answer = await askChat({ facts, turns });
       const { text: replyText, raw, broken } = splitReply(answer.reply);
       let proposal: Proposal | undefined;
+      let plan: { changes: PlannedChange[]; refused: string[] } | undefined;
       if (raw.length > 0) {
-        const plan = planChanges(project, raw, { promise: saved?.promise, laughs, laughter: laughterFor(project) });
+        plan = planChanges(project, raw, { promise: saved?.promise, laughs, laughter: laughterFor(project) });
         proposal = { ...plan, basis: videoPrint(project) };
       } else if (broken) {
         proposal = { changes: [], refused: ["Its suggested change could not be read. Ask again."], basis: videoPrint(project) };
       }
-      const { text: schedText, raw: schedRaw, broken: schedBroken } = splitSchedule(replyText);
-      let finalText = schedText;
-      if (schedBroken) {
-        finalText += (finalText ? " " : "") + "(The scheduling details could not be read. Ask again.)";
+
+      let finalAnswer = answer;
+      let finalRaw = raw;
+      let finalProposal = proposal;
+      let finalText = replyText;
+
+      if (plan && needsRetry(plan, answer.by)) {
+        try {
+          const second = await askChat({ facts, turns }, { spare: true, hint: retryHint(plan.refused) });
+          const { text: secondText, raw: secondRaw, broken: secondBroken } = splitReply(second.reply);
+          let secondProposal: Proposal | undefined;
+          let secondPlan: { changes: PlannedChange[]; refused: string[] } | undefined;
+          if (secondRaw.length > 0) {
+            secondPlan = planChanges(project, secondRaw, { promise: saved?.promise, laughs, laughter: laughterFor(project) });
+            secondProposal = { ...secondPlan, basis: videoPrint(project) };
+          } else if (secondBroken) {
+            secondProposal = { changes: [], refused: ["Its suggested change could not be read. Ask again."], basis: videoPrint(project) };
+          }
+          if (secondPlan && retryHelped(secondPlan)) {
+            finalAnswer = second;
+            finalRaw = secondRaw;
+            finalProposal = secondProposal;
+            finalText = secondText;
+          }
+        } catch {
+          // retry failed: keep the first answer
+        }
       }
-      if (!finalText) {
-        finalText = schedRaw ? "Here is what I prepared for the Schedule form." : "Here is what I suggest:";
+
+      const { text: schedText, raw: schedRaw, broken: schedBroken } = splitSchedule(finalText);
+      let displayText = schedText;
+      if (schedBroken) {
+        displayText += (displayText ? " " : "") + "(The scheduling details could not be read. Ask again.)";
+      }
+      if (!displayText) {
+        displayText = schedRaw ? "Here is what I prepared for the Schedule form." : "Here is what I suggest:";
       }
       const aiMsg: ChatMessage = {
         id: nextId++,
         role: "ai",
-        text: finalText,
-        by: answer.by,
-        proposal,
+        text: displayText,
+        by: finalAnswer.by,
+        proposal: finalProposal,
         schedule: schedRaw ? { raw: schedRaw } : undefined,
-        raw: raw.length > 0 ? raw : undefined,
+        raw: finalRaw.length > 0 ? finalRaw : undefined,
       };
       set((s) => ({
         threads: { ...s.threads, [projectId]: [...(s.threads[projectId] ?? []), aiMsg] },

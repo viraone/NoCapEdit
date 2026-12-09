@@ -339,17 +339,19 @@ async function packagePost(ask) {
 
 /**
  * A free-form chat about the short highlight video: the Mac Studio first, DeepSeek when it does not answer.
- * @param {{ facts: string, turns: { role: "you" | "ai", text: string }[] }} ask
+ * @param {{ facts: string, turns: { role: "you" | "ai", text: string }[], spare?: boolean, hint?: string }} ask
  * @returns {Promise<{ reply: string, by: "Mac Studio" | "DeepSeek" }>}
  */
 async function reelChat(ask) {
-  try {
-    const content = await studioChat({ messages: chatMessages(ask), temperature: 0.7, max_tokens: 1200 }, 90_000);
-    const reply = chatReply(content, isTikTokFacts(ask.facts));
-    if (reply) return { reply, by: "Mac Studio" };
-    console.error("[chat] the Mac Studio's answer could not be used");
-  } catch (e) {
-    console.error("[chat]", e instanceof Error ? e.message : e);
+  if (ask.spare !== true) {
+    try {
+      const content = await studioChat({ messages: chatMessages(ask), temperature: 0.7, max_tokens: 1200 }, 90_000);
+      const reply = chatReply(content, isTikTokFacts(ask.facts));
+      if (reply) return { reply, by: "Mac Studio" };
+      console.error("[chat] the Mac Studio's answer could not be used");
+    } catch (e) {
+      console.error("[chat]", e instanceof Error ? e.message : e);
+    }
   }
   const spare = await loadSpare();
   if (!spare) throw new Error("The Mac Studio did not answer, and DeepSeek is not set up on this Mac.");
@@ -423,7 +425,7 @@ export function registerCaptionAi() {
   });
   handle("caption:chat", (ask) => {
     if (!validChatAsk(ask)) throw new Error("That message could not be sent.");
-    return reelChat(/** @type {{ facts: string, turns: { role: "you" | "ai", text: string }[] }} */ (ask));
+    return reelChat(/** @type {{ facts: string, turns: { role: "you" | "ai", text: string }[], spare?: boolean, hint?: string }} */ (ask));
   });
   handle("caption:coach", (ask) => {
     if (!validCoachAsk(ask)) throw new Error("That could not be sent.");
