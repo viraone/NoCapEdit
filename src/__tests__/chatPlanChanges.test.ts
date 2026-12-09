@@ -358,6 +358,24 @@ describe("planChanges", () => {
     expect(plan.refused).toHaveLength(0);
   });
 
+  it("cut_start summary without music track", () => {
+    const p = makeProject({ music: null });
+    const plan = planChanges(p, [{ type: "cut_start", seconds: 1.2 }]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("cut_start");
+    expect(plan.changes[0].summary).toBe("Cut the first 1.2 seconds. Everything after it moves earlier");
+    expect(plan.refused).toHaveLength(0);
+  });
+
+  it("cut_start summary with music track", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "cut_start", seconds: 1.2 }]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("cut_start");
+    expect(plan.changes[0].summary).toBe("Cut the first 1.2 seconds. Everything after it moves earlier; music does not move with the cut");
+    expect(plan.refused).toHaveLength(0);
+  });
+
   it("refuses cut_start 0.1", () => {
     const p = makeProject();
     const plan = planChanges(p, [{ type: "cut_start", seconds: 0.1 }]);

@@ -349,10 +349,12 @@ function planOnce(project: VideoProject, raw: unknown[], opts: { promise?: strin
           continue;
         }
       }
+      const baseSummary = `Cut the first ${rounded} second${rounded === 1 ? "" : "s"}. Everything after it moves earlier`;
+      const summary = project.music ? `${baseSummary}; music does not move with the cut` : baseSummary;
       changes.push({
         type: "cut_start",
         seconds: rounded,
-        summary: `Cut the first ${rounded} second${rounded === 1 ? "" : "s"}. Everything after it moves earlier; music does not move with the cut`,
+        summary,
       });
     } else if (type === "make_captions") {
       if (project.cues.length > 0) {
