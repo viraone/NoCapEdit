@@ -1,11 +1,13 @@
 import { create } from "zustand"
 import type { CompanyId } from "@/lib/ai/keyProviders"
+import { loadKey } from "@/lib/ai/userKey"
 
 interface KeyUiState {
   windowOpen: boolean
   asking: CompanyId | null
   openChatAfterSave: boolean
-  openWindow(opts?: { openChat?: boolean }): void
+  startAfterKey: (() => void) | null
+  openWindow(opts?: { openChat?: boolean; then?: () => void }): void
   closeWindow(): void
   askPictures(company: CompanyId): Promise<boolean>
   answerPictures(yes: boolean): void
@@ -32,13 +34,16 @@ export const useKeyUi = create<KeyUiState>((set) => ({
   windowOpen: false,
   asking: null,
   openChatAfterSave: false,
+  startAfterKey: null,
 
-  openWindow(opts?: { openChat?: boolean }): void {
-    set({ windowOpen: true, openChatAfterSave: opts?.openChat === true })
+  openWindow(opts?: { openChat?: boolean; then?: () => void }): void {
+    set({ windowOpen: true, openChatAfterSave: opts?.openChat === true, startAfterKey: opts?.then ?? null })
   },
 
   closeWindow(): void {
-    set({ windowOpen: false })
+    const prev = useKeyUi.getState().startAfterKey
+    set({ windowOpen: false, startAfterKey: null })
+    if (prev !== null && loadKey() !== null) prev()
   },
 
   askPictures(company: CompanyId): Promise<boolean> {

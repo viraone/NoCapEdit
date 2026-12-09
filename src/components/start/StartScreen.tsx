@@ -39,6 +39,7 @@ import { Field, Input } from "@/components/ui/Field";
 import { FileDrop } from "@/components/ui/FileDrop";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { cx } from "@/lib/utils/cx";
+import { requireKey } from "@/lib/ai/keyGate";
 
 function timeAgo(ts: number): string {
   const diff = Date.now() - ts;
@@ -197,7 +198,7 @@ export function StartScreen() {
     openProject(project.id);
   };
 
-  const quickImport = async (files: File[]) => {
+  const runQuickImport = async (files: File[]) => {
     setError(null);
     setNotice(null);
     const first = files[0];
@@ -230,6 +231,12 @@ export function StartScreen() {
       setBusy(null);
       refresh();
     }
+  };
+
+  const quickImport = (files: File[]) => {
+    requireKey(() => {
+      void runQuickImport(files);
+    });
   };
 
   const remove = async (p: VideoProject) => {
@@ -301,17 +308,17 @@ export function StartScreen() {
             <PackageOpen size={18} /> Import backup
           </Button>
           {canRecord && (
-            <Button variant="secondary" size="lg" onClick={() => setRecording(true)} disabled={!!busy}>
+            <Button variant="secondary" size="lg" onClick={() => requireKey(() => setRecording(true))} disabled={!!busy}>
               <Video size={18} /> Record
             </Button>
           )}
-          <Button variant="primary" size="lg" onClick={() => setNewOpen(true)}>
+          <Button variant="primary" size="lg" onClick={() => requireKey(() => setNewOpen(true))}>
             <Plus size={18} /> New project
           </Button>
         </div>
       </header>
 
-      <YouTubeBar onSubmit={youtube.start} onTranscript={setDocLink} onPasteText={() => setPasteOpen(true)} active={youtube.items.find((it) => it.stage !== "error") ?? null} onCancel={youtube.cancel} saveFolder={saveFolder} savedTo={youtube.savedTo} />
+      <YouTubeBar onSubmit={(...args) => requireKey(() => youtube.start(...args))} onTranscript={(link: string) => requireKey(() => setDocLink(link))} onPasteText={() => requireKey(() => setPasteOpen(true))} active={youtube.items.find((it) => it.stage !== "error") ?? null} onCancel={youtube.cancel} saveFolder={saveFolder} savedTo={youtube.savedTo} />
       <PasteTextDialog open={pasteOpen} onClose={() => setPasteOpen(false)} onUse={(title, text) => { setPasteOpen(false); setPasted({ title, text }); }} />
       <DocumentaryDialog link={docLink} pasted={pasted} onClose={() => { setDocLink(null); setPasted(null); }} onOpenProject={openProject} />
 

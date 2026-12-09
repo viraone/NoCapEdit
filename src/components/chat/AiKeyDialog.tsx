@@ -27,6 +27,7 @@ export function AiKeyDialog({ onSaved }: { onSaved?: () => void }) {
 function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => void }) {
   const saved = loadKey();
   const forgetNo = useKeyUi((s) => s.forgetNo);
+  const gated = useKeyUi((s) => s.startAfterKey !== null);
   const [company, setCompany] = useState<CompanyId>(saved?.company ?? "openai");
   const [typedKey, setTypedKey] = useState("");
   const [model, setModel] = useState(saved && saved.company === company ? saved.model : suggestedModel(company));
@@ -169,6 +170,9 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
       }}
       data-ai-key-dialog
     >
+      {gated && (
+        <p className="text-sm font-medium text-white">Add your own AI key to start. It stays in this browser.</p>
+      )}
       <p className="text-sm text-label-2">This one key is saved in this browser and used by Reels, the Highlight reel, the AI coach and the documentary maker.</p>
       <div className="space-y-1">
         <label htmlFor="ai-company" className={LABEL_CLASS}>Company</label>
