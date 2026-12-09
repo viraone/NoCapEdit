@@ -14,6 +14,8 @@ import { openingKey, cutsPromise, fixTargetTime } from "@/lib/coach/promise";
 import { isStartTrimFix, promiseLine } from "@/lib/coach/promiseMatch";
 import { oneTitleFix, chosenTitleOnScreen } from "@/lib/coach/oneTitleFix";
 import { ReplyBox } from "@/components/chat/ReplyBox";
+import { ReplyThread } from "@/components/chat/ReplyThread";
+import { replyThread } from "@/lib/coach/replyThread";
 
 interface HookFixesProps {
   ai: CoachReply;
@@ -28,6 +30,7 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
   const send = useReelChat((s) => s.send);
   const project = useEditor((s) => s.project);
   const threads = useReelChat((s) => s.threads);
+  const busyMap = useReelChat((s) => s.busy);
   const thread = project ? threads[project.id] ?? [] : [];
   const now = project ? videoPrint(project) : "";
   const byProject = usePromise((s) => s.byProject);
@@ -87,7 +90,8 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
           const doneApplied = fixIsDone(thread, fix, now);
           const alreadyOnScreen = project && !doneApplied && fixAlreadyOnScreen(project, fix);
           const isOpen = replyFor === fix;
-          
+          const replies = replyThread(thread.map((t) => ({ id: t.id, role: t.role, text: t.text })), fix);
+
           const handleReplySend = (text: string): boolean => {
             if (!project) return false;
             if (useReelChat.getState().busy[project.id]) return false;
@@ -110,7 +114,7 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
                   onClick={() => setReplyFor(isOpen ? null : fix)}
                   className={`flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-bg px-2.5 py-1.5 text-[12px] whitespace-nowrap ${isOpen ? "text-white" : "text-coach-mute"}`}
                 >
-                  Reply
+                  {replies.length > 0 ? `Reply (${replies.length})` : "Reply"}
                 </button>
                 {doneApplied ? (
                   <span className="flex items-center gap-1 text-[12px] text-sys-green whitespace-nowrap">
@@ -137,6 +141,7 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
                   <span className="text-[12px] text-coach-mute whitespace-nowrap">Do this by hand</span>
                 )}
               </div>
+              <ReplyThread items={replies} busy={project ? Boolean(busyMap[project.id]) : false} />
               {isOpen && (
                 <div className="w-full">
                   <ReplyBox
