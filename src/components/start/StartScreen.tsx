@@ -39,7 +39,7 @@ import { Field, Input } from "@/components/ui/Field";
 import { FileDrop } from "@/components/ui/FileDrop";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { cx } from "@/lib/utils/cx";
-import { requireKey } from "@/lib/ai/keyGate";
+import { requireKey, inDesktopApp } from "@/lib/ai/keyGate";
 
 function timeAgo(ts: number): string {
   const diff = Date.now() - ts;
@@ -190,12 +190,19 @@ export function StartScreen() {
 
   const openProject = (id: string) => router.push(`/editor?id=${id}`);
 
-  const createNew = async () => {
-    const project = createProject({ name: name.trim() || "Untitled reel", formatId });
+  const createWith = async (projectName: string, projectFormatId: string) => {
+    const project = createProject({ name: projectName.trim() || "Untitled reel", formatId: projectFormatId });
     await saveProject(project);
     await requestPersistentStorage();
     setNewOpen(false);
     openProject(project.id);
+  };
+
+  const createNew = () => createWith(name, formatId);
+
+  const createDefault = () => {
+    const preset = FRAME_FORMATS.find((f) => f.name === "YouTube 1080p") ?? FRAME_FORMATS[0];
+    return createWith("Untitled reel", preset.id);
   };
 
   const runQuickImport = async (files: File[]) => {
@@ -312,7 +319,7 @@ export function StartScreen() {
               <Video size={18} /> Record
             </Button>
           )}
-          <Button variant="primary" size="lg" onClick={() => requireKey(() => setNewOpen(true))}>
+          <Button variant="primary" size="lg" onClick={() => requireKey(() => { if (inDesktopApp()) setNewOpen(true); else void createDefault(); })}>
             <Plus size={18} /> New project
           </Button>
         </div>

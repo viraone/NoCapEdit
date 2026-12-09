@@ -5,8 +5,12 @@ export function needsKeyFirst(input: { desktop: boolean; hasKey: boolean }): boo
   return input.desktop === false && input.hasKey === false
 }
 
+export function inDesktopApp(): boolean {
+  return typeof window !== "undefined" && !!window.nocapDesktop?.phone
+}
+
 export function requireKey(action: () => void): void {
-  const desktop = typeof window !== "undefined" && !!window.nocapDesktop?.phone
+  const desktop = inDesktopApp()
   const hasKey = loadKey() !== null
   if (!needsKeyFirst({ desktop, hasKey })) {
     action()
