@@ -25,7 +25,6 @@ interface HookFixesProps {
 }
 
 export default function HookFixes({ ai, source }: HookFixesProps) {
-  const [showFull, setShowFull] = useState(false);
   const [replyFor, setReplyFor] = useState<string | null>(null);
   const askAbout = useReelChat((s) => s.askAbout);
   const setOpen = useReelChat((s) => s.setOpen);
@@ -212,21 +211,6 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
         </div>
       )}
 
-      <button
-        data-hook-full-toggle
-        type="button"
-        onClick={() => setShowFull((v) => !v)}
-        className="mt-2 text-[12px] text-[#8fb8ff]"
-      >
-        {showFull ? "Hide the full take" : "Read the coach's full take"}
-      </button>
-
-      {showFull && (
-        <>
-          <p className="mt-2 text-[12px] text-coach-mute">{ai.sees}</p>
-          <p className="mt-2 text-[12px] text-coach-mute">{ai.why}</p>
-        </>
-      )}
     </div>
   );
 }
