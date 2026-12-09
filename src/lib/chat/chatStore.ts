@@ -34,11 +34,14 @@ export interface ChatMessage extends ChatTurn {
 
 interface ReelChatState {
   open: boolean;
+  composerOpen: boolean;
   threads: Record<string, ChatMessage[]>;
   busy: Record<string, boolean>;
   error: Record<string, string>;
   prefill: { text: string; n: number } | null;
   setOpen: (open: boolean) => void;
+  setComposerOpen: (open: boolean) => void;
+  toggleComposer: () => void;
   askAbout: (text: string) => void;
   send: (projectId: string, text: string, project: VideoProject) => Promise<void>;
   markApplied: (projectId: string, messageId: number, after: string) => void;
@@ -50,6 +53,7 @@ let nextId = 1;
 
 export const useReelChat = create<ReelChatState>((set, get) => ({
   open: false,
+  composerOpen: false,
   threads: {},
   busy: {},
   error: {},
@@ -59,8 +63,16 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
     set({ open });
   },
 
+  setComposerOpen(open: boolean) {
+    set({ composerOpen: open });
+  },
+
+  toggleComposer() {
+    set((s) => ({ composerOpen: !s.composerOpen }));
+  },
+
   askAbout(text: string) {
-    set((s) => ({ prefill: { text, n: (s.prefill?.n ?? 0) + 1 } }));
+    set((s) => ({ prefill: { text, n: (s.prefill?.n ?? 0) + 1 }, composerOpen: true }));
   },
 
   async send(projectId: string, text: string, project: VideoProject): Promise<void> {

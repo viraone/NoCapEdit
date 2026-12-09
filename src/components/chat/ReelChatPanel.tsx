@@ -39,6 +39,7 @@ export function ReelChatPanel() {
   const error = useReelChat((s) => (project ? s.error[project.id] ?? "" : ""));
   const send = useReelChat((s) => s.send);
   const clear = useReelChat((s) => s.clear);
+  const composerOpen = useReelChat((s) => s.composerOpen);
 
   const [draft, setDraft] = useState("");
   const [copiedId, setCopiedId] = useState<number | null>(null);
@@ -56,12 +57,13 @@ export function ReelChatPanel() {
 
   useEffect(() => {
     let lastN = useReelChat.getState().prefill?.n ?? 0;
+    let raf = 0;
     const unsub = useReelChat.subscribe((state) => {
       const p = state.prefill;
       if (p && p.n !== lastN) {
         lastN = p.n;
         setDraft(p.text);
-        requestAnimationFrame(() => {
+        raf = requestAnimationFrame(() => {
           const el = textareaRef.current;
           if (!el) return;
           el.focus();
@@ -70,7 +72,10 @@ export function ReelChatPanel() {
         });
       }
     });
-    return unsub;
+    return () => {
+      unsub();
+      if (raf) cancelAnimationFrame(raf);
+    };
   }, []);
 
   if (!project) return null;
@@ -218,55 +223,57 @@ export function ReelChatPanel() {
       )}
       {error && <ProblemLogButton className="px-3 pb-1" />}
 
-      <div className="m-2 rounded-xl border border-coach-line bg-coach-card p-2.5">
-        {!noVideo && (
-          <div className="mb-2 flex flex-wrap items-center gap-1.5" data-reel-chat-write>
-            <span className="text-[12px] text-label-3">Write</span>
-            {(tiktok ? TIKTOK_WRITE_BUTTONS : WRITE_BUTTONS).map((b) => (
-              <button
-                key={b.label}
-                type="button"
-                onClick={() => void doSend(b.message)}
-                disabled={busy}
-                className="flex items-center gap-1.5 rounded-full border border-coach-edge bg-coach-raise px-3 py-1 text-[12px] text-white disabled:opacity-50"
-              >
-                {b.label === "Caption" && <Quote size={14} />}
-                {b.label === "Hashtags" && <Hash size={14} />}
-                {b.label === "Opening line" && <Zap size={14} />}
-                {b.label === "End card words" && <Flag size={14} />}
-                {b.label}
-              </button>
-            ))}
+      {composerOpen && (
+        <div className="m-2 rounded-xl border border-coach-line bg-coach-card p-2.5">
+          {!noVideo && (
+            <div className="mb-2 flex flex-wrap items-center gap-1.5" data-reel-chat-write>
+              <span className="text-[12px] text-label-3">Write</span>
+              {(tiktok ? TIKTOK_WRITE_BUTTONS : WRITE_BUTTONS).map((b) => (
+                <button
+                  key={b.label}
+                  type="button"
+                  onClick={() => void doSend(b.message)}
+                  disabled={busy}
+                  className="flex items-center gap-1.5 rounded-full border border-coach-edge bg-coach-raise px-3 py-1 text-[12px] text-white disabled:opacity-50"
+                >
+                  {b.label === "Caption" && <Quote size={14} />}
+                  {b.label === "Hashtags" && <Hash size={14} />}
+                  {b.label === "Opening line" && <Zap size={14} />}
+                  {b.label === "End card words" && <Flag size={14} />}
+                  {b.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="flex items-end rounded-3xl border border-coach-edge bg-coach-bg pl-4 pr-1.5 py-1.5 focus-within:border-coach-blue">
+            <textarea
+              ref={textareaRef}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  void doSend(draft);
+                }
+              }}
+              rows={2}
+              maxLength={4000}
+              placeholder="Ask about this video…"
+              aria-label="Message to the AI"
+              className="min-h-[2.5rem] flex-1 resize-none bg-transparent px-0 py-2 text-[13px] text-white placeholder:text-label-3 focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => void doSend(draft)}
+              disabled={!draft.trim() || busy}
+              aria-label="Send"
+              className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-coach-blue text-white disabled:opacity-50"
+            >
+              <ArrowUp size={16} />
+            </button>
           </div>
-        )}
-        <div className="flex items-end rounded-3xl border border-coach-edge bg-coach-bg pl-4 pr-1.5 py-1.5 focus-within:border-coach-blue">
-          <textarea
-            ref={textareaRef}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                void doSend(draft);
-              }
-            }}
-            rows={2}
-            maxLength={4000}
-            placeholder="Ask about this video…"
-            aria-label="Message to the AI"
-            className="min-h-[2.5rem] flex-1 resize-none bg-transparent px-0 py-2 text-[13px] text-white placeholder:text-label-3 focus:outline-none"
-          />
-          <button
-            type="button"
-            onClick={() => void doSend(draft)}
-            disabled={!draft.trim() || busy}
-            aria-label="Send"
-            className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-coach-blue text-white disabled:opacity-50"
-          >
-            <ArrowUp size={16} />
-          </button>
         </div>
-      </div>
+      )}
     </section>
   );
 }

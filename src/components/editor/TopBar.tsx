@@ -1,9 +1,9 @@
 "use client";
 import { PHONE_BUTTON_SLOT } from "@/components/phone/PhonePanel";
 import { CHAT_BUTTON_SLOT } from "@/components/chat/ReelChatButton";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ChevronDown, Undo2, Redo2, Upload, Share, Pencil, RefreshCw, Clapperboard, ArrowLeft, Check, Loader2, History, AlertTriangle, Mic } from "lucide-react";
+import { ChevronDown, Undo2, Redo2, Upload, Share, Pencil, RefreshCw, Clapperboard, ArrowLeft, Check, Loader2, History, AlertTriangle, Mic, MessageSquare } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
 import { useMomentActive } from "@/components/timeline/useActiveMoment";
 import { useImportClips } from "@/components/panels/useImportClips";
@@ -15,6 +15,8 @@ import { VersionsModal } from "./VersionsModal";
 import { RevoiceModal } from "./RevoiceModal";
 import { cx } from "@/lib/utils/cx";
 import { reelsHref } from "@/lib/edit/reelPlatform";
+import { useReelChat } from "@/lib/chat/chatStore";
+import { chatAvailable } from "@/lib/chat/chatBridge";
 
 /** Keeps a link from leaving the editor while a Make reels run is going. */
 function stayForReelRun(e: { preventDefault(): void }) {
@@ -42,6 +44,11 @@ export function TopBar() {
   const [keepCaptions, setKeepCaptions] = useState(false);
   const [replacing, setReplacing] = useState<string | null>(null);
   const [replaceError, setReplaceError] = useState<string | null>(null);
+  
+  const composerOpen = useReelChat((s) => s.composerOpen);
+  const toggleComposer = useReelChat((s) => s.toggleComposer);
+  const available = useSyncExternalStore(() => () => {}, chatAvailable, () => false);
+
   useEffect(() => {
     if (!menuOpen) return;
     const close = (e: PointerEvent) => {
@@ -92,6 +99,13 @@ export function TopBar() {
     if (n !== project.name) update((p) => void (p.name = n));
     setName(n);
     setEditing(false);
+  };
+
+  const handleComposerToggle = () => {
+    if (!composerOpen) {
+      useReelChat.getState().setOpen(true);
+    }
+    toggleComposer();
   };
 
   return (
@@ -245,6 +259,19 @@ export function TopBar() {
         </Button>
         {/* The phone button, in the desktop app (PhonePanel puts it here). */}
         <div id={PHONE_BUTTON_SLOT} className="contents" />
+        {available && (
+          <button
+            type="button"
+            onClick={handleComposerToggle}
+            aria-pressed={composerOpen}
+            aria-label={composerOpen ? "Hide the chat box" : "Show the chat box"}
+            title="Chat box"
+            data-composer-toggle
+            className={`card flex h-[38px] w-[38px] shrink-0 items-center justify-center text-label-2 hover:text-white ${composerOpen ? "ring-2 ring-sys-blue" : ""}`}
+          >
+            <MessageSquare size={18} />
+          </button>
+        )}
         {/* The AI chat button (ReelChatButton puts it here). */}
         <div id={CHAT_BUTTON_SLOT} className="contents" />
       </div>
