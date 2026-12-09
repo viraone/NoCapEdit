@@ -16,6 +16,7 @@ import { oneTitleFix, chosenTitleOnScreen } from "@/lib/coach/oneTitleFix";
 import { ReplyBox } from "@/components/chat/ReplyBox";
 import { ReplyThread } from "@/components/chat/ReplyThread";
 import { replyThread } from "@/lib/coach/replyThread";
+import { updatedFix } from "@/lib/coach/updatedFix";
 
 interface HookFixesProps {
   ai: CoachReply;
@@ -87,10 +88,22 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
         <p className="mt-2 text-[12px] text-coach-mute">Nothing to fix from the pictures.</p>
       ) : (
         shown.map((fix, i) => {
-          const doneApplied = fixIsDone(thread, fix, now);
-          const alreadyOnScreen = project && !doneApplied && fixAlreadyOnScreen(project, fix);
           const isOpen = replyFor === fix;
-          const replies = replyThread(thread.map((t) => ({ id: t.id, role: t.role, text: t.text })), fix);
+          const replies = replyThread(
+            thread.map((t) => ({
+              id: t.id,
+              role: t.role,
+              text: t.text,
+              proposal: t.proposal
+                ? { changes: t.proposal.changes.map((c) => ({ type: c.type, seconds: "seconds" in c ? c.seconds : undefined })) }
+                : undefined,
+            })),
+            fix,
+          );
+          const newText = updatedFix(fix, replies);
+          const shownText = newText ?? fix;
+          const doneApplied = fixIsDone(thread, fix, now) || (newText !== null && fixIsDone(thread, newText, now));
+          const alreadyOnScreen = project && !doneApplied && fixAlreadyOnScreen(project, shownText);
 
           const handleReplySend = (text: string): boolean => {
             if (!project) return false;
@@ -107,7 +120,10 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1c2c4d] text-[#8fb8ff] text-[11px]">
                   {i + 1}
                 </span>
-                <span className={`flex-1 text-[12px] text-white${(doneApplied || alreadyOnScreen) ? " opacity-60" : ""}`}>{fix}</span>
+                <span className={`flex-1 text-[12px] text-white${(doneApplied || alreadyOnScreen) ? " opacity-60" : ""}`}>{shownText}</span>
+                {newText !== null && (
+                  <span className="text-[11px] text-sys-green whitespace-nowrap" title={`Was: ${fix}`}>Updated</span>
+                )}
                 <button
                   type="button"
                   aria-label="Reply to this suggestion"
@@ -126,12 +142,12 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
                     <Check size={12} />
                     Done. Already on your video.
                   </span>
-                ) : canFixFromChat(fix) ? (
+                ) : canFixFromChat(shownText) ? (
                   <button
                     data-hook-fix
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => askAbout(`Fix this in my video's opening: ${fix}`)}
+                    onClick={() => askAbout(`Fix this in my video's opening: ${shownText}`)}
                     className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-bg px-2.5 py-1.5 text-[12px] text-white whitespace-nowrap"
                   >
                     <Sparkles size={12} />
