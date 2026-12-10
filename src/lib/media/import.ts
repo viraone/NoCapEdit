@@ -1,10 +1,12 @@
 /** Import flows: everything is stored in IndexedDB on the user's device. */
 import { createClip, type AudioStatus, type Clip } from "@/lib/models/project";
-import { putAsset, putPeaks, putThumbs, putProjectThumb } from "@/lib/storage/db";
+import { putAsset, putPeaks, putThumbs, putProjectThumb, storageEstimate, requestPersistentStorage } from "@/lib/storage/db";
 import type { HandleLike } from "@/lib/storage/assetHandle";
+import { saveCopyOrLink, type StorageRoom } from "@/lib/storage/saveCopy";
 import { uid } from "@/lib/utils/id";
 import { readSoundAnotherWay } from "@/lib/ffmpeg/soundFallback";
 import { decodeAudio, peaksFromSamples, SPEECH_SAMPLE_RATE } from "@/lib/ffmpeg/waveform";
+import { whileBusy } from "@/lib/utils/busy";
 import { audioStatusFor, findAudioTrack } from "./audioStatus";
 import { probeAudio, probeImage, probeVideo } from "./probe";
 import { captureFrame, generateFilmstrip } from "./thumbnails";
@@ -28,14 +30,38 @@ export async function importVideo(
   still = false,
   /** When set, the asset is stored as a pointer to the file on disk instead of a copy. */
   link?: HandleLike,
+  /** Called when a copy of the file starts (true) and when it ends or falls back to a link (false). */
+  onCopy?: (copying: boolean) => void,
 ): Promise<ImportedVideo> {
   onStatus?.(`Reading ${file.name}`);
   const info = await probeVideo(file);
-  await putAsset(
-    link
-      ? { id: assetId, projectId, name: file.name, type: file.type, size: file.size, blob: new Blob([]), handle: link, createdAt: Date.now() }
-      : { id: assetId, projectId, name: file.name, type: file.type, size: file.size, blob: file, createdAt: Date.now() },
-  );
+  if (link) {
+    await saveCopyOrLink({
+      size: file.size,
+      room: async (): Promise<StorageRoom | null> => {
+        const est = await storageEstimate();
+        if (!est) return null;
+        return { usage: est.usage, quota: est.quota };
+      },
+      copy: async () => {
+        onCopy?.(true);
+        await whileBusy(async () => {
+          try {
+            await requestPersistentStorage();
+          } catch {
+            /* ignore */
+          }
+          await putAsset({ id: assetId, projectId, name: file.name, type: file.type, size: file.size, blob: file, createdAt: Date.now() });
+        });
+      },
+      link: async () => {
+        onCopy?.(false);
+        await putAsset({ id: assetId, projectId, name: file.name, type: file.type, size: file.size, blob: new Blob([]), handle: link, createdAt: Date.now() });
+      },
+    });
+  } else {
+    await putAsset({ id: assetId, projectId, name: file.name, type: file.type, size: file.size, blob: file, createdAt: Date.now() });
+  }
 
   onStatus?.("Analysing audio and frames");
   let hasAudio = true;

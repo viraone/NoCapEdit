@@ -19,13 +19,14 @@ import { ProgressBar } from "@/components/ui/ProgressBar";
 import { CalmPanel, CalmGroup } from "@/components/ui/Calm";
 import { StockSection } from "./StockSection";
 import { OfflineNotice } from "./OfflineNotice";
+import { SavingCopyCard } from "./SavingCopyCard";
 
 export function ClipsPanel() {
   const project = useProject();
   const selection = useEditor((s) => s.selection);
   const offlineAssets = useEditor((s) => s.offlineAssets);
   const { update, select, seek, setTool, setNotice } = useEditor.getState();
-  const { onFiles, status, error } = useImportClips();
+  const { onFiles, status, error, saving } = useImportClips();
   const [cleanupNote, setCleanupNote] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const canRecord = useRecordingSupported();
@@ -77,31 +78,37 @@ export function ClipsPanel() {
       />
       <CalmPanel
         bar={
-          <FileDrop accept="video/*,image/*" multiple onFiles={onFiles} disabled={!!status} className="rf-calm-drop" linkable>
-            <Upload size={18} className="text-label-2" />
-            <span className="text-[13px] font-semibold">Add video or image files</span>
-          </FileDrop>
+          saving ? (
+            <SavingCopyCard name={saving.name} size={saving.size} stage={saving.stage} note={saving.note} />
+          ) : (
+            <FileDrop accept="video/*,image/*" multiple onFiles={onFiles} disabled={!!status} className="rf-calm-drop" linkable>
+              <Upload size={18} className="text-label-2" />
+              <span className="text-[13px] font-semibold">Add video or image files</span>
+            </FileDrop>
+          )
         }
       >
-      <CalmGroup>
-        <p className="rf-read-note">Files stay on this device. You can also drop them on the white button.</p>
-        {status && (
-          <div>
-            <ProgressBar value={null} />
-            <p className="rf-read-note mt-1">{status}</p>
-          </div>
-        )}
-        {error && <p className="rf-read-note rf-error whitespace-pre-wrap">{error}</p>}
-        {canRecord && (
-          <Button variant="secondary" size="sm" className="w-full" onClick={() => setRecording(true)} disabled={!!status}>
-            <Video size={13} /> Record screen or camera
-          </Button>
-        )}
-        <Recorder open={recording} onClose={() => setRecording(false)} onRecorded={(file) => {
-          setRecording(false);
-          onFiles([file]);
-        }} />
-      </CalmGroup>
+      {(!saving || error) && (
+        <CalmGroup>
+          {!saving && <p className="rf-read-note">Files stay on this device. You can also drop them on the white button.</p>}
+          {!saving && status && (
+            <div>
+              <ProgressBar value={null} />
+              <p className="rf-read-note mt-1">{status}</p>
+            </div>
+          )}
+          {error && <p className="rf-read-note rf-error whitespace-pre-wrap">{error}</p>}
+          {!saving && canRecord && (
+            <Button variant="secondary" size="sm" className="w-full" onClick={() => setRecording(true)} disabled={!!status}>
+              <Video size={13} /> Record screen or camera
+            </Button>
+          )}
+          <Recorder open={recording} onClose={() => setRecording(false)} onRecorded={(file) => {
+            setRecording(false);
+            onFiles([file]);
+          }} />
+        </CalmGroup>
+      )}
       <CalmGroup
         title="Sequence"
         right={

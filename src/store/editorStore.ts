@@ -68,6 +68,8 @@ export interface EditorState {
   importError: string | null;
   /** Assets already written to IndexedDB by an import whose clip has not joined the project yet. */
   pendingAssetIds: string[];
+  /** Copy progress card shown during an import; lives in the store so closing the panel does not lose it. */
+  importSaving: ImportSaving | null;
 
   loadProject(id: string): Promise<boolean>;
   unload(): void;
@@ -112,9 +114,12 @@ export interface EditorState {
   assetReconnected(assetId: string, file: Blob): void;
   setImportStatus(status: string | null): void;
   setImportError(error: string | null): void;
+  setImportSaving(value: ImportSaving | null): void;
   markAssetPending(assetId: string): void;
   unmarkAssetPending(assetId: string): void;
 }
+
+export type ImportSaving = { name: string; size: number; stage: "saving" | "reading" | "ready"; note: string | null };
 
 const MAX_HISTORY = 60;
 
@@ -273,6 +278,7 @@ export const useEditor = create<EditorState>()(
     importStatus: null,
     importError: null,
     pendingAssetIds: [],
+    importSaving: null,
 
     async loadProject(id) {
       get().unload();
@@ -318,7 +324,7 @@ export const useEditor = create<EditorState>()(
         clearTimeout(noticeTimer);
         noticeTimer = null;
       }
-      set({ project: null, sourceProject: null, assetUrls: {}, offlineAssets: {}, past: [], future: [], txSnapshot: null, selection: null, currentTime: 0, isPlaying: false, editRequest: null, stretchRequest: null, reelRun: false, importStatus: null, importError: null, pendingAssetIds: [], notice: null, saveState: "saved", journalFailed: false, otherTab: false });
+      set({ project: null, sourceProject: null, assetUrls: {}, offlineAssets: {}, past: [], future: [], txSnapshot: null, selection: null, currentTime: 0, isPlaying: false, editRequest: null, stretchRequest: null, reelRun: false, importStatus: null, importError: null, pendingAssetIds: [], importSaving: null, notice: null, saveState: "saved", journalFailed: false, otherTab: false });
     },
 
     update(fn, opts = {}) {
@@ -449,6 +455,7 @@ export const useEditor = create<EditorState>()(
     },
     setImportStatus: (importStatus) => set({ importStatus }),
     setImportError: (importError) => set({ importError }),
+    setImportSaving: (importSaving) => set({ importSaving }),
     markAssetPending: (assetId) => set((s) => ({ pendingAssetIds: [...s.pendingAssetIds, assetId] })),
     unmarkAssetPending: (assetId) => set((s) => ({ pendingAssetIds: s.pendingAssetIds.filter((id) => id !== assetId) })),
 

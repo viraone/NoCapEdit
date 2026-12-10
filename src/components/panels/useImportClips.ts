@@ -18,6 +18,7 @@ export function useImportClips() {
   const status = useEditor((s) => s.importStatus);
   // In the store, so a failure from the top bar shows in the Clips panel too.
   const error = useEditor((s) => s.importError);
+  const saving = useEditor((s) => s.importSaving);
   const stillLength = useStillLength();
 
   const onFiles = async (files: File[], handles?: (HandleLike | undefined)[]) => {
@@ -39,13 +40,34 @@ export function useImportClips() {
         const assetId = uid("asset");
         state.markAssetPending(assetId);
         try {
-          const status = (s: string) => current() && state.setImportStatus(`${s} (${i + 1}/${files.length})`);
+          let copied = false;
+          const status = (s: string) => {
+            if (!current()) return;
+            state.setImportStatus(`${s} (${i + 1}/${files.length})`);
+            const prev = useEditor.getState().importSaving;
+            if (prev) state.setImportSaving({ ...prev, stage: "reading", note: s });
+          };
+          const onCopy = (copying: boolean) => {
+            if (!current()) return;
+            if (copying) {
+              copied = true;
+              state.setImportSaving({ name: raw.name, size: raw.size, stage: "saving", note: null });
+            } else {
+              state.setImportSaving(null);
+            }
+          };
           // Images (flyers, posters) become STILL_SECONDS-long still clips.
           const file = await toClipFile(raw, status, frame);
           const handle = handles?.[i];
           const link = handle && !isImageFile(raw) && shouldLinkFile(raw.size, true) ? handle : undefined;
-          const { clip, blob } = await importVideo(file, project.id, status, assetId, isImageFile(raw), link);
+          const { clip, blob } = await importVideo(file, project.id, status, assetId, isImageFile(raw), link, onCopy);
           if (!current()) continue;
+          if (copied) {
+            const prev = useEditor.getState().importSaving;
+            if (prev) state.setImportSaving({ ...prev, stage: "ready", note: null });
+            await new Promise((r) => setTimeout(r, 900));
+            if (!current()) continue;
+          }
           state.registerAsset(assetId, blob);
           const isFirst = useEditor.getState().project?.clips.length === 0;
           // A picture becomes a still clip whose length can be changed later.
@@ -56,6 +78,7 @@ export function useImportClips() {
           failures.push({ name: raw.name, reason: e instanceof Error ? e.message : String(e) });
         } finally {
           state.unmarkAssetPending(assetId);
+          state.setImportSaving(null);
         }
       }
     } finally {
@@ -70,5 +93,5 @@ export function useImportClips() {
     if (fit?.known) void stillLength.run(fit.clip.id, fit.seconds);
   };
 
-  return { onFiles, status, error, busy: !!status };
+  return { onFiles, status, error, saving, busy: !!status };
 }
