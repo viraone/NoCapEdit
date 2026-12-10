@@ -18,6 +18,8 @@ import { lottieFrame } from "@/lib/lottie/registry";
 import { fontFamily } from "./fonts";
 import { getPreset, type CaptionPreset, type HighlightMode } from "./presets";
 import { emojiFor } from "./emoji";
+import { COVER_FONTS, COVER_STYLES, coverBoxPad, coverLineHeight, coverOnlyFontFamily } from "@/lib/coach/coverArt";
+import { paintWords } from "@/lib/coach/paintWord";
 
 function easeOutBack(p: number): number {
   const c1 = 1.70158;
@@ -412,10 +414,23 @@ interface TextOverlayLayout {
 
 export function layoutTextOverlay(ctx: Ctx, ov: TextOverlay, frame: Frame, time = ov.start): TextOverlayLayout {
   const fontPx = Math.max(8, Math.round(ov.fontSize * frame.height));
-  const font = `${ov.italic ? "italic " : ""}${ov.bold ? 700 : 400} ${fontPx}px ${fontFamily(ov.fontFamily)}`;
+  let font: string;
+  if (ov.wordFont) {
+    const family = coverOnlyFontFamily(ov.wordFont) ?? fontFamily(ov.fontFamily);
+    const weight = COVER_FONTS[ov.wordFont].weight;
+    font = `${weight} ${fontPx}px ${family}`;
+  } else if (ov.wordStyle) {
+    const family = fontFamily(ov.fontFamily);
+    const entry = Object.values(COVER_FONTS).find((f) => f.key === ov.fontFamily);
+    const weight = entry ? entry.weight : 700;
+    font = `${weight} ${fontPx}px ${family}`;
+  } else {
+    font = `${ov.italic ? "italic " : ""}${ov.bold ? 700 : 400} ${fontPx}px ${fontFamily(ov.fontFamily)}`;
+  }
   ctx.font = font;
   setLetterSpacing(ctx, 0);
-  const lineH = fontPx * 1.25;
+  const wordStyleDef = ov.wordStyle ? COVER_STYLES[ov.wordStyle] : undefined;
+  const lineH = wordStyleDef ? coverLineHeight(fontPx, ov.wordStyle!) : fontPx * 1.25;
   const padX = fontPx * 0.5;
   const padY = fontPx * 0.3;
   const isBanner = ov.variant === "banner";
@@ -440,7 +455,14 @@ export function layoutTextOverlay(ctx: Ctx, ov: TextOverlay, frame: Frame, time 
     wrapped.push(line);
   }
   const widths = wrapped.map((l) => ctx.measureText(l).width);
-  const contentW = isBanner ? frame.width - padX * 2 : Math.max(...widths, 1);
+  let contentW = isBanner ? frame.width - padX * 2 : Math.max(...widths, 1);
+  if (wordStyleDef) {
+    const boxPad = coverBoxPad(ov.wordStyle!);
+    if (boxPad.x > 0) {
+      const minW = Math.max(...widths, 1) + 2 * boxPad.x * fontPx;
+      contentW = Math.max(contentW, minW);
+    }
+  }
   const contentH = wrapped.length * lineH;
   const center = overlayCenter(ov, time);
   const cx = center.x * frame.width;
@@ -499,25 +521,63 @@ export function drawTextOverlay(ctx: Ctx, ov: TextOverlay, frame: Frame, time = 
     ctx.rotate((ov.rotation * Math.PI) / 180);
     ctx.translate(-cx, -cy);
   }
-  if (ov.background) {
-    ctx.fillStyle = ov.background;
-    const r = ov.variant === "banner" ? 0 : layout.fontPx * 0.25;
-    roundRect(ctx, layout.bounds.x, layout.bounds.y, layout.bounds.w, layout.bounds.h, r);
-    ctx.fill();
+
+  const wordStyleDef = ov.wordStyle ? COVER_STYLES[ov.wordStyle] : undefined;
+  if (wordStyleDef) {
+    // Build visible lines (respecting typewriter)
+    let remaining = typewriterChars ?? Infinity;
+    const visibleLines: string[] = [];
+    for (const line of layout.lines) {
+      const text = remaining >= line.text.length ? line.text : line.text.slice(0, Math.max(0, remaining));
+      remaining -= line.text.length;
+      visibleLines.push(text);
+    }
+
+    const fontSize = layout.fontPx;
+    const lineHeight = coverLineHeight(fontSize, ov.wordStyle!);
+    const blockHeight = visibleLines.length * lineHeight;
+    const startY = cy - blockHeight / 2 + lineHeight / 2;
+    const pad = coverBoxPad(ov.wordStyle!);
+
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = layout.font;
+    paintWords(ctx as CanvasRenderingContext2D, {
+      styleDef: wordStyleDef,
+      lines: visibleLines,
+      centerX: cx,
+      centerY: cy,
+      startY,
+      lineHeight,
+      blockHeight,
+      fontSize,
+      pad,
+      style: ov.wordStyle!,
+      measureAt: (line) => ctx.measureText(line).width,
+    });
+    ctx.restore();
   } else {
-    ctx.shadowColor = "rgba(0,0,0,0.55)";
-    ctx.shadowBlur = layout.fontPx * 0.2;
-    ctx.shadowOffsetY = layout.fontPx * 0.05;
-  }
-  ctx.font = layout.font;
-  ctx.textBaseline = "middle";
-  ctx.textAlign = "left";
-  ctx.fillStyle = ov.color;
-  let remaining = typewriterChars ?? Infinity;
-  for (const line of layout.lines) {
-    const text = remaining >= line.text.length ? line.text : line.text.slice(0, Math.max(0, remaining));
-    remaining -= line.text.length;
-    if (text) ctx.fillText(text, line.x, line.y);
+    if (ov.background) {
+      ctx.fillStyle = ov.background;
+      const r = ov.variant === "banner" ? 0 : layout.fontPx * 0.25;
+      roundRect(ctx, layout.bounds.x, layout.bounds.y, layout.bounds.w, layout.bounds.h, r);
+      ctx.fill();
+    } else {
+      ctx.shadowColor = "rgba(0,0,0,0.55)";
+      ctx.shadowBlur = layout.fontPx * 0.2;
+      ctx.shadowOffsetY = layout.fontPx * 0.05;
+    }
+    ctx.font = layout.font;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.fillStyle = ov.color;
+    let remaining = typewriterChars ?? Infinity;
+    for (const line of layout.lines) {
+      const text = remaining >= line.text.length ? line.text : line.text.slice(0, Math.max(0, remaining));
+      remaining -= line.text.length;
+      if (text) ctx.fillText(text, line.x, line.y);
+    }
   }
   ctx.restore();
 }

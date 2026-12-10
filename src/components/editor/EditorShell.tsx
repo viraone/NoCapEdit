@@ -42,6 +42,7 @@ import { focusModality, isActivatableTarget } from "./spaceShortcut";
 import { useReelChat } from "@/lib/chat/chatStore";
 import { ReelChatButton } from "@/components/chat/ReelChatButton";
 import { ReelChatPanel } from "@/components/chat/ReelChatPanel";
+import { TitlePanel } from "@/components/chat/TitlePanel";
 import { useReelTiles } from "@/lib/reels/tilesStore";
 import { MultiClipPanel } from "@/components/multiclip/MultiClipPanel";
 
@@ -364,6 +365,7 @@ export function EditorShell() {
             </main>
             <div ref={setTilesSlot} data-reel-tiles-slot className={tilesShown ? "flex min-h-0 min-w-0 flex-1 flex-col" : "hidden"} />
             {chatOpen && <ReelChatPanel />}
+            <TitlePanel />
             <div className={tilesShown ? "hidden" : "contents"}>
               {!chatOpen && <EditorChat />}
             </div>

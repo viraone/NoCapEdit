@@ -1,6 +1,7 @@
 "use client";
 import { PHONE_BUTTON_SLOT } from "@/components/phone/PhonePanel";
 import { CHAT_BUTTON_SLOT } from "@/components/chat/ReelChatButton";
+import { TitlePanelButton } from "@/components/chat/TitlePanel";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ChevronDown, Undo2, Redo2, Upload, Share, Pencil, RefreshCw, Clapperboard, ArrowLeft, Check, Loader2, History, AlertTriangle, Mic, MessageSquare } from "lucide-react";
@@ -257,6 +258,7 @@ export function TopBar() {
         <Button variant="primary" size="bar" onClick={() => setTool("export")}>
           <Share size={17} /> Export video
         </Button>
+        <TitlePanelButton />
         {/* The phone button, in the desktop app (PhonePanel puts it here). */}
         <div id={PHONE_BUTTON_SLOT} className="contents" />
         {available && (

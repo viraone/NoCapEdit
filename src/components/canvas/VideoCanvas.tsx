@@ -14,6 +14,7 @@ import { manualPan, setManualPan, ZOOM_MAX, ZOOM_MIN } from "@/lib/models/projec
 import { Button } from "@/components/ui/Button";
 import { SafeZoneGuide } from "./SafeZoneGuide";
 import { useChatPreview } from "@/lib/chat/previewDraft";
+import { useReelChat } from "@/lib/chat/chatStore";
 
 type DragKind = "move" | "resize" | "pan";
 interface DragState {
@@ -328,6 +329,15 @@ export function VideoCanvas() {
       return;
     }
     // Opens the element's panel and focuses its content field ("double-click to edit").
+    if (useReelChat.getState().open && hit.kind === "overlay") {
+      const ov = projectRef.current.overlays.find((o) => o.id === hit.id);
+      if (ov && ov.kind === "text" && ov.variant === "title") {
+        const words = document.querySelector<HTMLTextAreaElement>("[data-title-edit] textarea");
+        words?.focus();
+        words?.select();
+        return;
+      }
+    }
     requestEdit({ kind: hit.kind === "cue" ? "cue" : "overlay", id: hit.id });
   };
 

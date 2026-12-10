@@ -3,6 +3,7 @@ import { DEFAULT_FORMAT_ID, type SafeZoneKind } from "./formats";
 import type { MusicPiece } from "./musicTrim";
 import type { DocScript } from "@/lib/documentary/script";
 import type { FilmTimeline } from "@/lib/documentary/timeline";
+import type { CoverFont, CoverStyle } from "@/lib/coach/coverArt";
 
 export const PROJECT_VERSION = 1;
 
@@ -213,6 +214,10 @@ export interface TextOverlay {
   /** Entrance animation (rendered per frame; exported through the compositor). */
   animation?: TextAnimation;
   layer?: OverlayLayer;
+  /** One of the cover's word styles (outline, glow, 3D, box…). When set, color and background are not used. */
+  wordStyle?: CoverStyle;
+  /** One of the cover-only fonts. When set, it is used instead of fontFamily. */
+  wordFont?: CoverFont;
 }
 
 export type TextAnimation = "none" | "pop" | "typewriter" | "slide" | "bounce";

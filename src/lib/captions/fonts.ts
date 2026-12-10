@@ -1,4 +1,5 @@
 import type { FontKey } from "@/lib/models/project";
+import { COVER_FONTS, coverOnlyFontFamily, type CoverFont } from "@/lib/coach/coverArt";
 
 /** Fallback stacks used until the real web fonts are registered by the app. */
 const FALLBACKS: Record<FontKey, string> = {
@@ -45,6 +46,13 @@ export async function ensureFontsLoaded(): Promise<void> {
     for (const w of weights) {
       loads.push(document.fonts.load(`${w} 24px ${fontFamily(key)}`).catch(() => undefined));
       loads.push(document.fonts.load(`italic ${w} 24px ${fontFamily(key)}`).catch(() => undefined));
+    }
+  }
+  for (const font of Object.keys(COVER_FONTS) as CoverFont[]) {
+    const family = coverOnlyFontFamily(font);
+    if (family) {
+      const weight = COVER_FONTS[font].weight;
+      loads.push(document.fonts.load(`${weight} 24px ${family}`).catch(() => undefined));
     }
   }
   await Promise.all(loads);
