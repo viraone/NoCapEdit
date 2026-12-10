@@ -1,5 +1,5 @@
 import type { TikTokFacts } from "@/lib/coach/tiktokChecks";
-import { openingStart, type OpeningStart } from "@/lib/coach/hookRules";
+import { openingStart, titleAtStart, type OpeningStart, type TitleAtStart } from "@/lib/coach/hookRules";
 
 export type Face = "close" | "small" | "none";
 
@@ -43,6 +43,7 @@ export type HookMeasures = {
   firstOverlayAt: number | null;
   firstLoudAt: number | null;
   openingStart?: OpeningStart | null;
+  titleAtStart?: TitleAtStart;
   tiktok?: boolean;
   tiktokFacts?: TikTokFacts;
 };
@@ -134,5 +135,6 @@ export function measureHook(input: HookInput): HookMeasures {
     firstOverlayAt,
     firstLoudAt,
     openingStart: openingStart(input.cues),
+    titleAtStart: titleAtStart(input.texts, input.duration),
   };
 }

@@ -2,7 +2,7 @@ import type { HookMeasures } from "@/lib/coach/hookMeasures";
 import { HOOK_TARGETS } from "@/lib/coach/hookVerdict";
 import { tiktokCheckDetails } from "@/lib/coach/tiktokChecks";
 
-export type CheckId = "face" | "captions" | "words" | "sound" | "opening" | "framing" | "spoken" | "length" | "music" | "claims" | "safebox" | "sentence";
+export type CheckId = "face" | "captions" | "words" | "sound" | "opening" | "framing" | "spoken" | "length" | "music" | "claims" | "safebox" | "sentence" | "title";
 export type CheckStatus = "good" | "bad" | "middle" | "unchecked";
 export type CheckDetail = {
   id: CheckId;
@@ -135,6 +135,26 @@ export function hookCheckDetails(m: HookMeasures): CheckDetail[] {
       ? null
       : "Move the start of the video to where the sentence begins.";
     details.push({ id: "sentence", title: "Sentence start", status, measured, target, note });
+  }
+
+  // title
+  if (!m.tiktok && m.titleAtStart) {
+    const target = "On from the first moment, for at least 3 s";
+    const status: CheckStatus = m.titleAtStart.kind === "ok" ? "good" : "bad";
+    let measured: string;
+    if (m.titleAtStart.kind === "ok") {
+      measured = "A title is up from the start";
+    } else if (m.titleAtStart.kind === "none") {
+      measured = "No title";
+    } else if (m.titleAtStart.kind === "late") {
+      measured = `Title appears at ${fmtTime(m.titleAtStart.at)}`;
+    } else {
+      measured = `Title leaves at ${fmtTime(m.titleAtStart.at)}`;
+    }
+    const note = m.titleAtStart.kind === "ok"
+      ? null
+      : "Add a title that stays up for the first 3 seconds.";
+    details.push({ id: "title", title: "Title at the start", status, measured, target, note });
   }
 
   return details;

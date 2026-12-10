@@ -12,6 +12,7 @@ export function fixKindFor(id: CheckId): FixKind {
     case "captions":
       return "captions";
     case "words":
+    case "title":
       return "title";
     case "sound":
       return "quiet";

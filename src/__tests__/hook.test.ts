@@ -11,6 +11,7 @@ import { hookVerdict } from "@/lib/coach/hookVerdict";
 import { hookCheckDetails } from "@/lib/coach/hookDetail";
 import { type MomentEdit } from "@/lib/recap/momentEdits";
 import type { Cue } from "@/lib/recap/trailerRanges";
+import { fixKindFor } from "@/lib/coach/fixPlans";
 
 describe("openingId", () => {
   const laughs: HookLaugh[] = [
@@ -226,5 +227,51 @@ describe("sentence start hook check", () => {
     expect(v.bad.some((l) => l.includes("mid-sentence"))).toBe(false);
     const details = hookCheckDetails(m);
     expect(details.find((d) => d.id === "sentence")).toBeUndefined();
+  });
+});
+
+describe("title at start hook check", () => {
+  const cues: Cue[] = [];
+
+  it("title up from start is good", () => {
+    const input = { ...baseHookInput(cues), texts: [{ start: 0, end: 5, text: "Hi" }] };
+    const m = measureHook(input);
+    const v = hookVerdict(m);
+    expect(v.good.some((l) => l.includes("A title is up from the start"))).toBe(true);
+    const details = hookCheckDetails(m);
+    const title = details.find((d) => d.id === "title");
+    expect(title).toBeDefined();
+    expect(title!.status).toBe("good");
+  });
+
+  it("no title is bad", () => {
+    const input = { ...baseHookInput(cues), texts: [] };
+    const m = measureHook(input);
+    const v = hookVerdict(m);
+    expect(v.bad.some((l) => l.includes("No title on screen at the start"))).toBe(true);
+    const details = hookCheckDetails(m);
+    const title = details.find((d) => d.id === "title");
+    expect(title).toBeDefined();
+    expect(title!.status).toBe("bad");
+  });
+
+  it("title gone early is bad", () => {
+    const input = { ...baseHookInput(cues), texts: [{ start: 0, end: 1.5, text: "Hi" }] };
+    const m = measureHook(input);
+    const v = hookVerdict(m);
+    expect(v.bad.some((l) => l.includes("title is gone"))).toBe(true);
+  });
+
+  it("TikTok skips title check", () => {
+    const input = { ...baseHookInput(cues), texts: [] };
+    const m = { ...measureHook(input), tiktok: true };
+    const v = hookVerdict(m);
+    expect(v.bad.some((l) => l.includes("No title on screen at the start"))).toBe(false);
+    const details = hookCheckDetails(m);
+    expect(details.find((d) => d.id === "title")).toBeUndefined();
+  });
+
+  it("fixKindFor title is title", () => {
+    expect(fixKindFor("title")).toBe("title");
   });
 });

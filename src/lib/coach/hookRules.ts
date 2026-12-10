@@ -1,5 +1,86 @@
 export type OpeningStart = { kind: "ok" | "midSentence" | "filler"; word: string };
 
+export type TitleAtStart = { kind: "ok" | "none" | "late" | "short"; at: number };
+
+export function holdTitle(
+  texts: { id: string; start: number; end: number; text: string }[],
+  duration: number
+): { id: string; start: number; end: number } | null {
+  const nonBlank = texts.filter((t) => t.text.trim().length > 0);
+  if (nonBlank.length === 0) {
+    return null;
+  }
+
+  let best = nonBlank[0];
+  for (const t of nonBlank) {
+    if (t.start < best.start) {
+      best = t;
+    }
+  }
+
+  return {
+    id: best.id,
+    start: 0,
+    end: Math.max(best.end, Math.min(3, duration)),
+  };
+}
+
+export function titleAtStart(
+  texts: { start: number; end: number; text: string }[],
+  duration: number
+): TitleAtStart {
+  // Ignore texts that are blank after trim()
+  const nonBlank = texts.filter((t) => t.text.trim().length > 0);
+
+  if (nonBlank.length === 0) {
+    return { kind: "none", at: 0 };
+  }
+
+  // Find texts with start <= 0.1
+  const startingTexts = nonBlank.filter((t) => t.start <= 0.1);
+
+  if (startingTexts.length === 0) {
+    // Find earliest start among all non-blank texts
+    let earliestStart = nonBlank[0].start;
+    for (const t of nonBlank) {
+      if (t.start < earliestStart) {
+        earliestStart = t.start;
+      }
+    }
+    return { kind: "late", at: earliestStart };
+  }
+
+  // Coverage: starting from those, extend the covered end with any text that starts no later than covered end + 0.1
+  // Sort by start to make extension logic easier, though order shouldn't matter
+  const sorted = [...nonBlank].sort((a, b) => a.start - b.start);
+
+  let coveredEnd = -Infinity;
+  for (const t of startingTexts) {
+    if (t.end > coveredEnd) {
+      coveredEnd = t.end;
+    }
+  }
+
+  // Extend coverage
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const t of sorted) {
+      if (t.start <= coveredEnd + 0.1 && t.end > coveredEnd) {
+        coveredEnd = t.end;
+        changed = true;
+      }
+    }
+  }
+
+  const needed = Math.min(3, duration);
+  if (coveredEnd >= needed - 0.05) {
+    return { kind: "ok", at: coveredEnd };
+  } else {
+    return { kind: "short", at: coveredEnd };
+  }
+}
+
 const FILLER_WORDS = new Set([
   "um", "uh", "er", "erm", "and", "but", "so", "or", "because", "cause", "'cause",
 ]);

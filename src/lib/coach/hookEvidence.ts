@@ -65,6 +65,18 @@ export const CHECK_EVIDENCE: Record<CheckId, EvidencePoint[]> = {
       text: "We check that the video starts at the start of a sentence, because someone who lands mid-thought has to work out what you meant. This is our own rule of thumb.",
     },
   ],
+  title: [
+    {
+      kind: "data",
+      source: "Aubrium study of 500+ viral stand-up reels, Oct 2026",
+      text: "Reels that opened with a separate on-screen title (not captions repeating the speech) travelled furthest: about 26 times the creator's follower count in views for the middle reel, against about 20 times for spoken-only hooks. These reels had already gone viral, so this shows a pattern, not a guarantee.",
+    },
+    {
+      kind: "ours",
+      source: "NoCap Edit",
+      text: "Staying up for at least 3 seconds is our own rule of thumb, so there is time to read it.",
+    },
+  ],
   // TikTok checks come from the user's own brief; no outside research to cite.
   opening: [],
   framing: [],

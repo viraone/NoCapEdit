@@ -1,6 +1,9 @@
 # Hook rules (stand-up reels)
 
-Agreed 2026-12-10. **Built: rule 1.** The others are not built yet.
+Agreed 2026-12-10. **Built: rules 1 and 2.** The others are not built yet.
+
+Rule 2 counts any text title (not captions); back-to-back titles count as one. Its fix
+button keeps your own title and only holds it longer.
 
 Rule 1 reads the captions only: a first word in lowercase (when other captions use
 capitals), a leading "..." or a filler word fails. It cannot catch a mid-sentence start

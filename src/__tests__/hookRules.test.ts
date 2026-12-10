@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { openingStart } from "@/lib/coach/hookRules";
+import { holdTitle, openingStart, titleAtStart } from "@/lib/coach/hookRules";
 
 describe("openingStart", () => {
   it("returns null for empty cues", () => {
@@ -136,5 +136,69 @@ describe("openingStart", () => {
   it("midSentence via ellipsis even if word starts with capital", () => {
     const result = openingStart([{ start: 0, text: "...Hello world" }]);
     expect(result).toEqual({ kind: "midSentence", word: "Hello" });
+  });
+});
+
+describe("titleAtStart", () => {
+  it("returns none for empty texts", () => {
+    expect(titleAtStart([], 60)).toEqual({ kind: "none", at: 0 });
+  });
+
+  it("returns none for blank texts", () => {
+    expect(titleAtStart([{ start: 0, end: 5, text: "   " }], 60)).toEqual({ kind: "none", at: 0 });
+  });
+
+  it("returns ok for single title covering enough time", () => {
+    expect(titleAtStart([{ start: 0, end: 5, text: "A" }], 60)).toEqual({ kind: "ok", at: 5 });
+  });
+
+  it("returns late if no title starts at 0", () => {
+    expect(titleAtStart([{ start: 2, end: 8, text: "A" }], 60)).toEqual({ kind: "late", at: 2 });
+  });
+
+  it("returns short if coverage is insufficient", () => {
+    expect(titleAtStart([{ start: 0, end: 1.5, text: "A" }], 60)).toEqual({ kind: "short", at: 1.5 });
+  });
+
+  it("returns ok for back-to-back titles", () => {
+    expect(titleAtStart([{ start: 0, end: 1.5, text: "A" }, { start: 1.5, end: 4, text: "B" }], 60)).toEqual({ kind: "ok", at: 4 });
+  });
+
+  it("returns ok for short video where coverage meets duration", () => {
+    expect(titleAtStart([{ start: 0, end: 2, text: "A" }], 2)).toEqual({ kind: "ok", at: 2 });
+  });
+
+  it("handles unordered inputs correctly", () => {
+    expect(titleAtStart([{ start: 1.5, end: 4, text: "B" }, { start: 0, end: 1.5, text: "A" }], 60)).toEqual({ kind: "ok", at: 4 });
+  });
+
+  it("ignores blank texts in coverage calculation", () => {
+    expect(titleAtStart([{ start: 0, end: 1, text: "A" }, { start: 1, end: 2, text: "  " }, { start: 2, end: 4, text: "B" }], 60)).toEqual({ kind: "short", at: 1 });
+  });
+});
+
+describe("holdTitle", () => {
+  it("extends end to 3 when shorter", () => {
+    expect(
+      holdTitle([{ id: "1", start: 0, end: 1.5, text: "A" }], 60)
+    ).toEqual({ id: "1", start: 0, end: 3 });
+  });
+
+  it("moves start to 0 and keeps end when later", () => {
+    expect(
+      holdTitle([{ id: "1", start: 4, end: 9, text: "A" }], 60)
+    ).toEqual({ id: "1", start: 0, end: 9 });
+  });
+
+  it("caps end at duration when duration is smaller than 3", () => {
+    expect(
+      holdTitle([{ id: "1", start: 0, end: 1, text: "A" }], 2)
+    ).toEqual({ id: "1", start: 0, end: 2 });
+  });
+
+  it("returns null when only blank texts", () => {
+    expect(
+      holdTitle([{ id: "1", start: 0, end: 5, text: "   " }], 60)
+    ).toBeNull();
   });
 });

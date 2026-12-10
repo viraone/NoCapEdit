@@ -102,6 +102,19 @@ export function hookVerdict(m: HookMeasures): HookVerdict {
         bad.push(`It starts on a filler word, "${m.openingStart.word}"`);
       }
     }
+
+    // title at start
+    if (m.titleAtStart) {
+      if (m.titleAtStart.kind === "ok") {
+        good.push("A title is up from the start");
+      } else if (m.titleAtStart.kind === "none") {
+        bad.push("No title on screen at the start");
+      } else if (m.titleAtStart.kind === "late") {
+        bad.push(`The title only appears at ${fmtTime(m.titleAtStart.at)}`);
+      } else if (m.titleAtStart.kind === "short") {
+        bad.push(`The title is gone after ${fmtTime(m.titleAtStart.at)}`);
+      }
+    }
   }
 
   let level: HookVerdict["level"];
