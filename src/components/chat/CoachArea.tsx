@@ -195,30 +195,32 @@ export function CoachArea() {
       </div>
 
       {/* Tab Pills */}
-      <div className="flex flex-wrap gap-2">
-        {currentStage.tabs.map((t) => {
-          const isActive = activeTab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              data-coach-tab={t.id}
-              role="tab"
-              aria-selected={isActive}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => handleTabClick(t.id)}
-              className={
-                "rounded-full border px-3 py-1 text-[12px] font-medium transition-colors " +
-                (isActive
-                  ? "border-coach-blue bg-[#1c2c4d] text-[#cfe0ff]"
-                  : "border-coach-edge bg-coach-raise text-white")
-              }
-            >
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
+      {effectiveStage !== "publish" && (
+        <div className="flex flex-wrap gap-2">
+          {currentStage.tabs.map((t) => {
+            const isActive = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                data-coach-tab={t.id}
+                role="tab"
+                aria-selected={isActive}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => handleTabClick(t.id)}
+                className={
+                  "rounded-full border px-3 py-1 text-[12px] font-medium transition-colors " +
+                  (isActive
+                    ? "border-coach-blue bg-[#1c2c4d] text-[#cfe0ff]"
+                    : "border-coach-edge bg-coach-raise text-white")
+                }
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {effectiveStage === "publish" && (
         <PublishBar
