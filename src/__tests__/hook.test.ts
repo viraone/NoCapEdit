@@ -6,6 +6,9 @@ import {
   hookAsk,
   type HookLaugh,
 } from "@/lib/recap/hook";
+import { measureHook, type HookInput } from "@/lib/coach/hookMeasures";
+import { hookVerdict } from "@/lib/coach/hookVerdict";
+import { hookCheckDetails } from "@/lib/coach/hookDetail";
 import { type MomentEdit } from "@/lib/recap/momentEdits";
 import type { Cue } from "@/lib/recap/trailerRanges";
 
@@ -162,5 +165,66 @@ describe("hookAsk", () => {
     const shortLaugh: HookLaugh[] = [{ id: "s", start: 10, end: 10.4 }];
     const result = hookAsk(shortLaugh, ["s"], () => "text");
     expect(result.moments[0].seconds).toBe(1);
+  });
+});
+
+function baseHookInput(cues: HookInput["cues"]): HookInput {
+  return {
+    duration: 60,
+    pieces: [{ start: 0, end: 60, still: false }],
+    texts: [{ start: 0, end: 2, text: "Hello there" }],
+    cues,
+    loudness: [1, 1, 1, 1],
+    step: 1,
+    laughs: [],
+    faces: [{ time: 0.5, face: "close" }],
+  };
+}
+
+describe("sentence start hook check", () => {
+  it("midSentence adds a bad line and a sentence detail", () => {
+    const input = baseHookInput([
+      { start: 0, end: 2, text: "then I saw it" },
+      { start: 3, end: 5, text: "The end" },
+    ]);
+    const m = measureHook(input);
+    const v = hookVerdict(m);
+    expect(v.bad.some((l) => l.includes("mid-sentence"))).toBe(true);
+    const details = hookCheckDetails(m);
+    const sentence = details.find((d) => d.id === "sentence");
+    expect(sentence).toBeDefined();
+    expect(sentence!.status).toBe("bad");
+  });
+
+  it("ok adds a good line", () => {
+    const input = baseHookInput([
+      { start: 0, end: 2, text: "I went to the store" },
+    ]);
+    const m = measureHook(input);
+    const v = hookVerdict(m);
+    expect(v.good.some((l) => l.includes("whole sentence"))).toBe(true);
+  });
+
+  it("no captions adds neither", () => {
+    const input = baseHookInput([]);
+    const m = measureHook(input);
+    const v = hookVerdict(m);
+    expect(v.good.some((l) => l.includes("whole sentence"))).toBe(false);
+    expect(v.bad.some((l) => l.includes("mid-sentence"))).toBe(false);
+    const details = hookCheckDetails(m);
+    expect(details.find((d) => d.id === "sentence")).toBeUndefined();
+  });
+
+  it("TikTok adds neither", () => {
+    const input = baseHookInput([
+      { start: 0, end: 2, text: "and then I saw it" },
+      { start: 3, end: 5, text: "The end" },
+    ]);
+    const m = { ...measureHook(input), tiktok: true };
+    const v = hookVerdict(m);
+    expect(v.good.some((l) => l.includes("whole sentence"))).toBe(false);
+    expect(v.bad.some((l) => l.includes("mid-sentence"))).toBe(false);
+    const details = hookCheckDetails(m);
+    expect(details.find((d) => d.id === "sentence")).toBeUndefined();
   });
 });

@@ -91,6 +91,17 @@ export function hookVerdict(m: HookMeasures): HookVerdict {
         good.push("The sound is strong from the start");
       }
     }
+
+    // sentence start
+    if (m.openingStart) {
+      if (m.openingStart.kind === "ok") {
+        good.push("It starts on a whole sentence");
+      } else if (m.openingStart.kind === "midSentence") {
+        bad.push(`It starts mid-sentence, on "${m.openingStart.word}"`);
+      } else if (m.openingStart.kind === "filler") {
+        bad.push(`It starts on a filler word, "${m.openingStart.word}"`);
+      }
+    }
   }
 
   let level: HookVerdict["level"];

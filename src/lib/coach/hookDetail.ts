@@ -2,7 +2,7 @@ import type { HookMeasures } from "@/lib/coach/hookMeasures";
 import { HOOK_TARGETS } from "@/lib/coach/hookVerdict";
 import { tiktokCheckDetails } from "@/lib/coach/tiktokChecks";
 
-export type CheckId = "face" | "captions" | "words" | "sound" | "opening" | "framing" | "spoken" | "length" | "music" | "claims" | "safebox";
+export type CheckId = "face" | "captions" | "words" | "sound" | "opening" | "framing" | "spoken" | "length" | "music" | "claims" | "safebox" | "sentence";
 export type CheckStatus = "good" | "bad" | "middle" | "unchecked";
 export type CheckDetail = {
   id: CheckId;
@@ -117,6 +117,24 @@ export function hookCheckDetails(m: HookMeasures): CheckDetail[] {
       }
     }
     details.push({ id: "sound", title: "Opening sound", status, measured, target, note: null });
+  }
+
+  // sentence
+  if (!m.tiktok && m.openingStart) {
+    const target = "Starts at the start of a sentence";
+    const status: CheckStatus = m.openingStart.kind === "ok" ? "good" : "bad";
+    let measured: string;
+    if (m.openingStart.kind === "ok") {
+      measured = `First word: "${m.openingStart.word}"`;
+    } else if (m.openingStart.kind === "midSentence") {
+      measured = `Starts mid-sentence, on "${m.openingStart.word}"`;
+    } else {
+      measured = `Starts on a filler word, "${m.openingStart.word}"`;
+    }
+    const note = m.openingStart.kind === "ok"
+      ? null
+      : "Move the start of the video to where the sentence begins.";
+    details.push({ id: "sentence", title: "Sentence start", status, measured, target, note });
   }
 
   return details;

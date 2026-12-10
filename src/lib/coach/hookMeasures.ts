@@ -1,4 +1,5 @@
 import type { TikTokFacts } from "@/lib/coach/tiktokChecks";
+import { openingStart, type OpeningStart } from "@/lib/coach/hookRules";
 
 export type Face = "close" | "small" | "none";
 
@@ -41,6 +42,7 @@ export type HookMeasures = {
   openingSpeech: string;
   firstOverlayAt: number | null;
   firstLoudAt: number | null;
+  openingStart?: OpeningStart | null;
   tiktok?: boolean;
   tiktokFacts?: TikTokFacts;
 };
@@ -131,5 +133,6 @@ export function measureHook(input: HookInput): HookMeasures {
     openingSpeech,
     firstOverlayAt,
     firstLoudAt,
+    openingStart: openingStart(input.cues),
   };
 }

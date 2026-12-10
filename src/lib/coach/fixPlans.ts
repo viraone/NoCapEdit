@@ -24,6 +24,7 @@ export function fixKindFor(id: CheckId): FixKind {
     case "music":
     case "claims":
     case "framing":
+    case "sentence":
       return "note";
   }
 }
