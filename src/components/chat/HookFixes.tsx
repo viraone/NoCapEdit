@@ -17,7 +17,6 @@ import { ReplyBox } from "@/components/chat/ReplyBox";
 import { ReplyThread } from "@/components/chat/ReplyThread";
 import { replyThread } from "@/lib/coach/replyThread";
 import { updatedFix } from "@/lib/coach/updatedFix";
-import { droppedNote } from "@/lib/coach/droppedNote";
 import { plainFix } from "@/lib/coach/plainFix";
 import { captionsTooLow } from "@/lib/coach/captionHeight";
 import { CaptionHeightRow } from "@/components/chat/CaptionHeightRow";
@@ -81,8 +80,6 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
 
   const hiddenCount = ai.fixes.length - visibleFixes.length; // the note below is about start trims only
 
-  const note = droppedNote(ai.dropped);
-
   const captionsLow = project ? captionsTooLow(project) : false;
   if (captionsLow && !wasCaptionsLow) setWasCaptionsLow(true);
   const showCaptionRow = captionsLow || wasCaptionsLow;
@@ -94,8 +91,8 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
         <span className="rounded-full bg-[#1c2c4d] text-[#8fb8ff] px-2.5 py-0.5 text-[11px]">{source}</span>
       </div>
 
-      {shown.length === 0 && note === null && !showCaptionRow ? (
-        <p className="mt-2 text-[12px] text-coach-mute">Nothing to fix from the pictures.</p>
+      {shown.length === 0 && !showCaptionRow ? (
+        <p className="mt-2 text-[12px] text-coach-mute">Nothing left to fix.</p>
       ) : (
         <>
           {shown.map((fix, i) => {
@@ -189,17 +186,6 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
             );
           })}
           <CaptionHeightRow number={shown.length + 1} />
-        </>
-      )}
-
-      {note !== null && (
-        <>
-          <p data-hook-dropped className="mt-2 text-[12px] text-coach-mute">{note}</p>
-          <ul className="mt-1 space-y-0.5 text-[12px] text-coach-mute">
-            {ai.dropped!.map((d, i) => (
-              <li key={i}>&quot;{d.fix}&quot; — {d.why}</li>
-            ))}
-          </ul>
         </>
       )}
 
