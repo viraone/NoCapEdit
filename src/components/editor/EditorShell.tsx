@@ -364,8 +364,8 @@ export function EditorShell() {
               {!chatOpen && <CanvasBar />}
             </main>
             <div ref={setTilesSlot} data-reel-tiles-slot className={tilesShown ? "flex min-h-0 min-w-0 flex-1 flex-col" : "hidden"} />
-            {chatOpen && <ReelChatPanel />}
             <TitlePanel />
+            {chatOpen && <ReelChatPanel />}
             <div className={tilesShown ? "hidden" : "contents"}>
               {!chatOpen && <EditorChat />}
             </div>
