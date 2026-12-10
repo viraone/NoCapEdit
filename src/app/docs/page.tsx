@@ -111,7 +111,7 @@ export default function DocsPage() {
               The first time, click <b className="text-white">Add your AI key</b>. (The other choice, Ollama, runs a model on your own computer: free and private, but slower and it needs installing.)
             </li>
             <li>
-              In the <b className="text-white">Your AI key</b> window choose <b className="text-white">Google Gemini</b> under Company, paste your key (how to get one is the next section), press <b className="text-white">Load models</b> and pick a Flash model, then <b className="text-white">Save</b>. You only do this once: the same key is used by Reels, the Highlight reel and the AI coach. <b className="text-white">Change or remove</b> in any of them opens this window again.
+              In the <b className="text-white">Your AI key</b> window choose <b className="text-white">Google Gemini</b> under Company, paste your key (how to get one is the next section), press <b className="text-white">Load models</b> and pick a Flash model, then <b className="text-white">Save</b>. You only do this once: the same key is used by Reels, the Highlight reel and Bot Coach. <b className="text-white">Change or remove</b> in any of them opens this window again.
             </li>
             <li>
               Under <b className="text-white">Model</b>, Reels has its own model choice. <b className="text-white">Check key</b> lists what your key can use; pick the newest Flash model, for example <code className="rounded bg-sys-gray5 px-1.5 py-0.5 text-[13px] text-white">gemini-3.8-flash</code>. Flash is fast, cheap and good at judging which bits work alone. The Pro models are slower and not better at this.

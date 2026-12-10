@@ -58,7 +58,7 @@ export function ReelTileCard({
       <button
         type="button"
         data-reel-tile-open
-        aria-label={`Open with the AI coach: ${title}`}
+        aria-label={`Open with Bot Coach: ${title}`}
         onClick={() => onCoach(reel)}
         disabled={empty}
         className="relative block w-full shrink-0 overflow-hidden bg-sys-gray6 aspect-[4/5]"

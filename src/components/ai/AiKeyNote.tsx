@@ -17,7 +17,7 @@ export function AiKeyNote() {
         className="space-y-2 rounded-lg border border-sys-blue/60 bg-sys-blue/10 p-3"
       >
         <p className="text-[13px] leading-snug text-white">
-          No AI key yet. Add one key, saved in this browser, for Reels, the Highlight reel and the AI coach.
+          No AI key yet. Add one key, saved in this browser, for Reels, the Highlight reel and Bot Coach.
         </p>
         <Button
           type="button"

@@ -71,7 +71,12 @@ function isAboutOpening(fix: string): boolean {
   return firstTime < 3;
 }
 
+function isAddTitleFix(fix: string): boolean {
+  return /\badd_title\b/i.test(fix);
+}
+
 export function isOpeningTitleFix(fix: string): boolean {
+  if (isAddTitleFix(fix)) return true;
   return hasVerb(fix) && hasTarget(fix) && hasQuotedPhrase(fix) && isAboutOpening(fix);
 }
 

@@ -173,7 +173,7 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
       {gated && (
         <p className="text-sm font-medium text-white">Add your own AI key to start. It stays in this browser.</p>
       )}
-      <p className="text-sm text-label-2">This one key is saved in this browser and used by Reels, the Highlight reel, the AI coach and the documentary maker.</p>
+      <p className="text-sm text-label-2">This one key is saved in this browser and used by Reels, the Highlight reel, Bot Coach and the documentary maker.</p>
       <div className="space-y-1">
         <label htmlFor="ai-company" className={LABEL_CLASS}>Company</label>
         <select id="ai-company" value={company} onChange={(e) => changeCompany(e.target.value as CompanyId)} className={INPUT_CLASS} data-ai-company>

@@ -95,7 +95,7 @@ function ReportBody({
         >
           ✕
         </button>
-        <p className="text-xs uppercase tracking-widest text-zinc-500">AI COACH</p>
+        <p className="text-xs uppercase tracking-widest text-zinc-500">BOT COACH</p>
         <h2 className="mt-1 text-2xl font-bold">Your clip report</h2>
         <p className="mt-1 text-sm text-zinc-400">
           {n} clips · one set · {clock(report.end - report.start)} · lined up by sound

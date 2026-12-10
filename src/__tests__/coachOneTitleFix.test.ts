@@ -103,6 +103,26 @@ describe("oneTitleFix", () => {
     const result = oneTitleFix([H, "Add captions."], () => false, false);
     expect(result).toEqual([H, "Add captions."]);
   });
+
+  it("keeps done title fix and non-title fixes, drops other title fixes", () => {
+    const A = "add_title at 0:00.0 with text 'PC Literature' to clarify the topic immediately.";
+    const B = "add_title at 0:14.0 with text 'Huckleberry Finn' to highlight the specific subject of the joke.";
+    const C = "Cut the quiet gap at 0:20.0.";
+    const fixes = [A, B, C];
+    const result = oneTitleFix(fixes, (f) => f === A, false);
+    expect(result).toEqual([A, C]);
+    expect(result).not.toContain(B);
+  });
+
+  it("keeps first non-done title fix and non-title fixes, drops other title fixes", () => {
+    const A = "add_title at 0:00.0 with text 'PC Literature' to clarify the topic immediately.";
+    const B = "add_title at 0:14.0 with text 'Huckleberry Finn' to highlight the specific subject of the joke.";
+    const C = "Cut the quiet gap at 0:20.0.";
+    const fixes = [A, B, C];
+    const result = oneTitleFix(fixes, () => false, false);
+    expect(result).toEqual([A, C]);
+    expect(result).not.toContain(B);
+  });
 });
 
 describe("chosenTitleOnScreen", () => {

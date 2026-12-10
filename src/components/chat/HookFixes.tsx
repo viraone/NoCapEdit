@@ -18,6 +18,9 @@ import { ReplyThread } from "@/components/chat/ReplyThread";
 import { replyThread } from "@/lib/coach/replyThread";
 import { updatedFix } from "@/lib/coach/updatedFix";
 import { droppedNote } from "@/lib/coach/droppedNote";
+import { plainFix } from "@/lib/coach/plainFix";
+import { captionsTooLow } from "@/lib/coach/captionHeight";
+import { CaptionHeightRow } from "@/components/chat/CaptionHeightRow";
 
 interface HookFixesProps {
   ai: CoachReply;
@@ -26,6 +29,7 @@ interface HookFixesProps {
 
 export default function HookFixes({ ai, source }: HookFixesProps) {
   const [replyFor, setReplyFor] = useState<string | null>(null);
+  const [wasCaptionsLow, setWasCaptionsLow] = useState(false);
   const askAbout = useReelChat((s) => s.askAbout);
   const setOpen = useReelChat((s) => s.setOpen);
   const send = useReelChat((s) => s.send);
@@ -79,6 +83,10 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
 
   const note = droppedNote(ai.dropped);
 
+  const captionsLow = project ? captionsTooLow(project) : false;
+  if (captionsLow && !wasCaptionsLow) setWasCaptionsLow(true);
+  const showCaptionRow = captionsLow || wasCaptionsLow;
+
   return (
     <div data-hook-ai className="rounded-xl border border-coach-line bg-coach-card p-3">
       <div className="flex items-center justify-between">
@@ -86,99 +94,102 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
         <span className="rounded-full bg-[#1c2c4d] text-[#8fb8ff] px-2.5 py-0.5 text-[11px]">{source}</span>
       </div>
 
-      {shown.length === 0 && note === null ? (
+      {shown.length === 0 && note === null && !showCaptionRow ? (
         <p className="mt-2 text-[12px] text-coach-mute">Nothing to fix from the pictures.</p>
       ) : (
-        shown.map((fix, i) => {
-          const isOpen = replyFor === fix;
-          const replies = replyThread(
-            thread.map((t) => ({
-              id: t.id,
-              role: t.role,
-              text: t.text,
-              proposal: t.proposal
-                ? { changes: t.proposal.changes.map((c) => ({ type: c.type, seconds: "seconds" in c ? c.seconds : undefined })) }
-                : undefined,
-            })),
-            fix,
-          );
-          const newText = updatedFix(fix, replies);
-          const shownText = newText ?? fix;
-          const doneApplied = fixIsDone(thread, fix, now) || (newText !== null && fixIsDone(thread, newText, now));
-          const alreadyOnScreen = project && !doneApplied && fixAlreadyOnScreen(project, shownText);
+        <>
+          {shown.map((fix, i) => {
+            const isOpen = replyFor === fix;
+            const replies = replyThread(
+              thread.map((t) => ({
+                id: t.id,
+                role: t.role,
+                text: t.text,
+                proposal: t.proposal
+                  ? { changes: t.proposal.changes.map((c) => ({ type: c.type, seconds: "seconds" in c ? c.seconds : undefined })) }
+                  : undefined,
+              })),
+              fix,
+            );
+            const newText = updatedFix(fix, replies);
+            const shownText = newText ?? fix;
+            const doneApplied = fixIsDone(thread, fix, now) || (newText !== null && fixIsDone(thread, newText, now));
+            const alreadyOnScreen = project && !doneApplied && fixAlreadyOnScreen(project, shownText);
 
-          const handleReplySend = (text: string): boolean => {
-            if (!project) return false;
-            if (useReelChat.getState().busy[project.id]) return false;
-            setOpen(true);
-            void send(project.id, text, project);
-            setReplyFor(null);
-            return true;
-          };
+            const handleReplySend = (text: string): boolean => {
+              if (!project) return false;
+              if (useReelChat.getState().busy[project.id]) return false;
+              setOpen(true);
+              void send(project.id, text, project);
+              setReplyFor(null);
+              return true;
+            };
 
-          return (
-            <div key={i} className="mt-2">
-              <div className="flex items-center gap-2.5 rounded-[10px] bg-coach-raise px-2.5 py-2">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1c2c4d] text-[#8fb8ff] text-[11px]">
-                  {i + 1}
-                </span>
-                <span className={`flex-1 text-[12px] text-white${(doneApplied || alreadyOnScreen) ? " opacity-60" : ""}`}>{shownText}</span>
-                {newText !== null && (
-                  <span className="text-[11px] text-sys-green whitespace-nowrap" title={`Was: ${fix}`}>Updated</span>
-                )}
-                <button
-                  type="button"
-                  aria-label="Reply to this suggestion"
-                  onClick={() => setReplyFor(isOpen ? null : fix)}
-                  className={`flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-bg px-2.5 py-1.5 text-[12px] whitespace-nowrap ${isOpen ? "text-white" : "text-coach-mute"}`}
-                >
-                  {replies.length > 0 ? `Reply (${replies.length})` : "Reply"}
-                </button>
-                {doneApplied ? (
-                  <span className="flex items-center gap-1 text-[12px] text-sys-green whitespace-nowrap">
-                    <Check size={12} />
-                    Done. Applied.
+            return (
+              <div key={i} className="mt-2">
+                <div className="flex items-center gap-2.5 rounded-[10px] bg-coach-raise px-2.5 py-2">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1c2c4d] text-[#8fb8ff] text-[11px]">
+                    {i + 1}
                   </span>
-                ) : alreadyOnScreen ? (
-                  <span className="flex items-center gap-1 text-[12px] text-sys-green whitespace-nowrap">
-                    <Check size={12} />
-                    Done. Already on your video.
-                  </span>
-                ) : canFixFromChat(shownText) ? (
+                  <span className={`flex-1 text-[12px] text-white${(doneApplied || alreadyOnScreen) ? " opacity-60" : ""}`}>{plainFix(shownText)}</span>
+                  {newText !== null && (
+                    <span className="text-[11px] text-sys-green whitespace-nowrap" title={`Was: ${plainFix(fix)}`}>Updated</span>
+                  )}
                   <button
-                    data-hook-fix
                     type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => askAbout(`Fix this in my video's opening: ${shownText}`)}
-                    className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-bg px-2.5 py-1.5 text-[12px] text-white whitespace-nowrap"
+                    aria-label="Reply to this suggestion"
+                    onClick={() => setReplyFor(isOpen ? null : fix)}
+                    className={`flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-bg px-2.5 py-1.5 text-[12px] whitespace-nowrap ${isOpen ? "text-white" : "text-coach-mute"}`}
                   >
-                    <Sparkles size={12} />
-                    Fix with AI
+                    {replies.length > 0 ? `Reply (${replies.length})` : "Reply"}
                   </button>
-                ) : (
-                  <span className="text-[12px] text-coach-mute whitespace-nowrap">Do this by hand</span>
+                  {doneApplied ? (
+                    <span className="flex items-center gap-1 text-[12px] text-sys-green whitespace-nowrap">
+                      <Check size={12} />
+                      Done. Applied.
+                    </span>
+                  ) : alreadyOnScreen ? (
+                    <span className="flex items-center gap-1 text-[12px] text-sys-green whitespace-nowrap">
+                      <Check size={12} />
+                      Done. Already on your video.
+                    </span>
+                  ) : canFixFromChat(shownText) ? (
+                    <button
+                      data-hook-fix
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => askAbout(`Fix this in my video's opening: ${shownText}`)}
+                      className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-bg px-2.5 py-1.5 text-[12px] text-white whitespace-nowrap"
+                    >
+                      <Sparkles size={12} />
+                      Fix with AI
+                    </button>
+                  ) : (
+                    <span className="text-[12px] text-coach-mute whitespace-nowrap">Do this by hand</span>
+                  )}
+                </div>
+                {project && (
+                  <ReplyThread
+                    items={replies}
+                    busy={Boolean(busyMap[project.id])}
+                    projectId={project.id}
+                    messages={thread}
+                  />
+                )}
+                {isOpen && (
+                  <div className="w-full">
+                    <ReplyBox
+                      fix={fix}
+                      onSend={handleReplySend}
+                      onCancel={() => setReplyFor(null)}
+                    />
+                  </div>
                 )}
               </div>
-              {project && (
-                <ReplyThread
-                  items={replies}
-                  busy={Boolean(busyMap[project.id])}
-                  projectId={project.id}
-                  messages={thread}
-                />
-              )}
-              {isOpen && (
-                <div className="w-full">
-                  <ReplyBox
-                    fix={fix}
-                    onSend={handleReplySend}
-                    onCancel={() => setReplyFor(null)}
-                  />
-                </div>
-              )}
-            </div>
-          );
-        })
+            );
+          })}
+          <CaptionHeightRow number={shown.length + 1} />
+        </>
       )}
 
       {note !== null && (

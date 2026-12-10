@@ -35,6 +35,7 @@ import { validPackageAsk, packageMessages, parsePackageReply } from "./lib/postP
 import { studioChat } from "./studioProxy.mjs";
 import { asGeminiReply, keyFromFile, parseDeepseekConfig, toDeepseekRequest } from "./lib/deepseek.mjs";
 import { spareVisionRequest } from "./lib/spareVision.mjs";
+import { askStudioTwice } from "./lib/studioRetry.mjs";
 
 const CONFIG_FILE = process.env.NOCAP_GEMINI_CONFIG ?? path.join(os.homedir(), ".config", "nocap-edit", "gemini.json");
 
@@ -214,17 +215,11 @@ async function titleClips(texts) {
  * @returns {Promise<{ ok: true, reply: unknown, by: "Mac Studio" | "DeepSeek" } | { ok: false, why: string }>}
  */
 async function studioThenSpare(messages, { temperature, maxTokens, parse, tag }) {
-  let why;
-  try {
-    const content = await studioChat({ messages, temperature, max_tokens: maxTokens }, 120_000);
-    const reply = parse(content);
-    if (reply) return { ok: true, reply, by: "Mac Studio" };
-    why = "The Mac Studio's answer could not be read.";
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : "";
-    console.error(`[${tag}]`, msg);
-    why = msg.includes("not set up") ? "The Mac Studio is not set up." : "The Mac Studio did not answer.";
-  }
+  const ask = () => studioChat({ messages, temperature, max_tokens: maxTokens }, 120_000);
+  const onError = (message, detail) => console.error(`[${tag}]`, detail || message);
+  const result = await askStudioTwice(ask, parse, onError);
+  if (result.reply !== null && result.reply !== undefined) return { ok: true, reply: result.reply, by: "Mac Studio" };
+  const why = result.why;
   const spare = await loadSpare();
   if (!spare) return { ok: false, why };
   try {
