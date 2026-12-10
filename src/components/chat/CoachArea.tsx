@@ -36,6 +36,12 @@ interface Stage {
   tabs: { id: Tab; label: string }[];
 }
 
+const IMPROVE_HELP: Record<string, string> = {
+  hook: "Hook checks the first seconds, where people decide to watch or scroll.",
+  video: "Whole video finds quiet or still spots where people may leave.",
+  openings: "Openings shows other ways to start. Nothing changes until you apply one.",
+};
+
 const STAGES: Stage[] = [
   {
     id: "improve",
@@ -228,6 +234,17 @@ export function CoachArea() {
           onPick={handlePickStep}
           onBackToImprove={handleBackToImprove}
         />
+      )}
+
+      {effectiveStage === "improve" && (
+        <div className="space-y-1 px-1">
+          <p className="text-[12px] text-coach-mute">
+            Make the video better before you post it.
+          </p>
+          <p className="text-[12px] text-coach-mute/70">
+            {IMPROVE_HELP[activeTab]}
+          </p>
+        </div>
       )}
 
       {effectiveStage === "improve" && (
