@@ -16,8 +16,9 @@ import { HookWaiting, HookUnfinished } from "@/components/chat/HookWaiting";
 import { hookPhase, pendingChecks } from "@/lib/coach/hookWaiting";
 import { coachAvailable, aiName } from "@/lib/chat/chatBridge";
 import { isTikTok } from "@/lib/coach/audience";
+import type { ReactNode } from "react";
 
-export function HookReport() {
+export function HookReport({ card }: { card?: ReactNode }) {
   const project = useEditor((s) => s.project);
   const projectId = useCoach((s) => s.projectId);
   const status = useCoach((s) => s.status);
@@ -59,7 +60,7 @@ export function HookReport() {
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center justify-between"
       >
-        <span className="text-[13px] font-semibold text-white">Hook report</span>
+        <span className="text-[13px] font-semibold text-white">Hook Report</span>
         {phase === "checking" ? (
           <span
             data-hook-checking
@@ -102,6 +103,7 @@ export function HookReport() {
                 verdict={verdict}
                 pending={pending}
               />
+              {card}
               {stills.length > 0 && measures && <HookSeconds stills={stills} measures={measures} />}
             </>
           )}
@@ -109,6 +111,7 @@ export function HookReport() {
             <p className="text-[12px] text-sys-red">{error}</p>
           )}
           {status === "error" && <ProblemLogButton />}
+          {status === "error" && card}
 
           {phase === "unfinished" && measures && verdict && (
             <>
@@ -118,6 +121,7 @@ export function HookReport() {
                 pending={pending}
                 onAgain={() => useCoach.getState().run()}
               />
+              {card}
               {stills.length > 0 && <HookSeconds stills={stills} measures={measures} />}
               <HookNumbers lines={lines} measures={measures} toFix={verdict.bad.length} />
               <HookChecks measures={measures} />
@@ -128,12 +132,15 @@ export function HookReport() {
           {phase === "final" && lines.length > 0 && verdict && (
             <>
               <HookHero verdict={verdict} onAgain={() => useCoach.getState().run()} by={ai ? (aiBy ?? "") : ""} />
+              {card}
               {stills.length > 0 && <HookSeconds stills={stills} measures={measures!} />}
               <HookNumbers lines={lines} measures={measures!} toFix={verdict.bad.length} />
               <HookChecks measures={measures!} />
               {!tiktok && <HookOpening measures={measures!} />}
             </>
           )}
+
+          {phase !== "checking" && phase !== "unfinished" && phase !== "final" && status !== "error" && card}
 
           <PromiseCard />
 

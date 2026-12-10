@@ -200,10 +200,6 @@ export function CoachArea() {
         })}
       </div>
 
-      {effectiveStage === "improve" && (
-        <ReportCard onOpen={handleOpenGrade} />
-      )}
-
       {/* Tab Pills */}
       {effectiveStage !== "publish" && (
         <div className="flex flex-wrap gap-2">
@@ -256,7 +252,7 @@ export function CoachArea() {
 
       {/* Content */}
       <div hidden={activeTab !== "hook"}>
-        <HookReport />
+        <HookReport card={<ReportCard onOpen={handleOpenGrade} />} />
       </div>
       {activeTab === "video" && (
         <>
