@@ -17,6 +17,7 @@ import { laughsFor, laughFacts, laughterFor } from "@/lib/chat/chatLaughs";
 import { hookFacts } from "@/lib/coach/hookFacts";
 import { useCoach } from "@/lib/coach/coachStore";
 import { coachPrint } from "@/lib/coach/banner";
+import { useEditor } from "@/store/editorStore";
 
 export interface Proposal {
   changes: PlannedChange[];
@@ -39,7 +40,9 @@ interface ReelChatState {
   threads: Record<string, ChatMessage[]>;
   busy: Record<string, boolean>;
   error: Record<string, string>;
-  prefill: { text: string; n: number } | null;
+  prefill: { text: string; n: number; append?: boolean } | null;
+  startedAt: Record<string, number>;
+  queued: Record<string, string>;
   setOpen: (open: boolean) => void;
   setComposerOpen: (open: boolean) => void;
   toggleComposer: () => void;
@@ -48,9 +51,12 @@ interface ReelChatState {
   markApplied: (projectId: string, messageId: number, after: string) => void;
   dismissProposal: (projectId: string, messageId: number) => void;
   clear: (projectId: string) => void;
+  queue: (projectId: string, text: string) => void;
+  stop: (projectId: string) => string;
 }
 
 let nextId = 1;
+const requestCounter: Record<string, number> = {};
 
 export const useReelChat = create<ReelChatState>((set, get) => ({
   open: false,
@@ -59,6 +65,8 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
   busy: {},
   error: {},
   prefill: null,
+  startedAt: {},
+  queued: {},
 
   setOpen(open: boolean) {
     set({ open });
@@ -81,6 +89,9 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
     if (!trimmed) return;
     if (get().busy[projectId]) return;
 
+    const reqId = (requestCounter[projectId] ?? 0) + 1;
+    requestCounter[projectId] = reqId;
+
     const youMsg: ChatMessage = { id: nextId++, role: "you", text: trimmed };
     const thread = [...(get().threads[projectId] ?? []), youMsg];
 
@@ -88,6 +99,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
       threads: { ...s.threads, [projectId]: thread },
       busy: { ...s.busy, [projectId]: true },
       error: { ...s.error, [projectId]: "" },
+      startedAt: { ...s.startedAt, [projectId]: Date.now() },
     }));
 
     const saved = usePromise.getState().byProject[project.id];
@@ -117,6 +129,9 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
 
     try {
       const answer = await askChat({ facts, turns });
+      
+      if (requestCounter[projectId] !== reqId) return;
+
       const { text: replyText, raw, broken } = splitReply(answer.reply);
       let proposal: Proposal | undefined;
       let plan: { changes: PlannedChange[]; refused: string[] } | undefined;
@@ -135,6 +150,9 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
       if (plan && needsRetry(plan, answer.by)) {
         try {
           const second = await askChat({ facts, turns }, { spare: true, hint: retryHint(plan.refused) });
+          
+          if (requestCounter[projectId] !== reqId) return;
+
           const { text: secondText, raw: secondRaw, broken: secondBroken } = splitReply(second.reply);
           let secondProposal: Proposal | undefined;
           let secondPlan: { changes: PlannedChange[]; refused: string[] } | undefined;
@@ -172,12 +190,28 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
         schedule: schedRaw ? { raw: schedRaw } : undefined,
         raw: finalRaw.length > 0 ? finalRaw : undefined,
       };
+      
+      if (requestCounter[projectId] !== reqId) return;
+
+      const queuedText = get().queued[projectId];
       set((s) => ({
         threads: { ...s.threads, [projectId]: [...(s.threads[projectId] ?? []), aiMsg] },
         busy: { ...s.busy, [projectId]: false },
+        startedAt: { ...s.startedAt, [projectId]: 0 },
+        queued: { ...s.queued, [projectId]: "" },
       }));
+
+      if (queuedText) {
+        const editorProject = useEditor.getState().project;
+        if (editorProject && editorProject.id === projectId) {
+          void get().send(projectId, queuedText, editorProject);
+        }
+      }
     } catch (e) {
+      if (requestCounter[projectId] !== reqId) return;
       const msg = e instanceof Error ? e.message : String(e);
+      
+      const queuedText = get().queued[projectId];
       set((s) => {
         const current = s.threads[projectId] ?? [];
         const withoutYou = current.filter((m) => m.id !== youMsg.id);
@@ -185,6 +219,9 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
           threads: { ...s.threads, [projectId]: withoutYou },
           busy: { ...s.busy, [projectId]: false },
           error: { ...s.error, [projectId]: msg },
+          startedAt: { ...s.startedAt, [projectId]: 0 },
+          queued: { ...s.queued, [projectId]: "" },
+          prefill: queuedText ? { text: queuedText, n: (s.prefill?.n ?? 0) + 1, append: true } : s.prefill,
         };
       });
     }
@@ -222,6 +259,41 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
     set((s) => ({
       threads: { ...s.threads, [projectId]: [] },
       error: { ...s.error, [projectId]: "" },
+      queued: { ...s.queued, [projectId]: "" },
     }));
+  },
+
+  queue(projectId: string, text: string) {
+    if (!get().busy[projectId]) return;
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    set((s) => {
+      const current = s.queued[projectId] ?? "";
+      const next = current ? `${current}\n${trimmed}` : trimmed;
+      return { queued: { ...s.queued, [projectId]: next } };
+    });
+  },
+
+  stop(projectId: string): string {
+    if (!get().busy[projectId]) return "";
+    
+    requestCounter[projectId] = (requestCounter[projectId] ?? 0) + 1;
+    
+    const stoppedMsg: ChatMessage = {
+      id: nextId++,
+      role: "ai",
+      text: "Stopped.",
+    };
+    
+    const waitingText = get().queued[projectId] ?? "";
+    
+    set((s) => ({
+      threads: { ...s.threads, [projectId]: [...(s.threads[projectId] ?? []), stoppedMsg] },
+      busy: { ...s.busy, [projectId]: false },
+      startedAt: { ...s.startedAt, [projectId]: 0 },
+      queued: { ...s.queued, [projectId]: "" },
+    }));
+    
+    return waitingText;
   },
 }));

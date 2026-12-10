@@ -1,7 +1,7 @@
 "use client";
 import ProblemLogButton from "@/components/errors/ProblemLogButton";
 import { useEffect, useRef, useState } from "react";
-import { Bot, ArrowLeft, Quote, Hash, Zap, Flag, ArrowUp, LayoutGrid } from "lucide-react";
+import { Bot, ArrowLeft, LayoutGrid, Quote, Hash, Zap, Flag } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
 import { useReelChat, type ChatMessage } from "@/lib/chat/chatStore";
 import { ChangeCard } from "@/components/chat/ChangeCard";
@@ -9,6 +9,7 @@ import { ScheduleCard } from "@/components/chat/ScheduleCard";
 import { scheduleBridge } from "@/lib/schedule/scheduleBridge";
 import { CoachArea } from "@/components/chat/CoachArea";
 import { AiKeyButton } from "@/components/chat/AiKeyButton";
+import { ChatComposer } from "@/components/chat/ChatComposer";
 import { onWebsite, aiName } from "@/lib/chat/chatBridge";
 import { phoneBridge } from "@/lib/phone/phoneBridge";
 import { isTikTok } from "@/lib/coach/audience";
@@ -40,6 +41,8 @@ export function ReelChatPanel() {
   const send = useReelChat((s) => s.send);
   const clear = useReelChat((s) => s.clear);
   const composerOpen = useReelChat((s) => s.composerOpen);
+  const startedAt = useReelChat((s) => (project ? s.startedAt[project.id] ?? 0 : 0));
+  const queued = useReelChat((s) => (project ? s.queued[project.id] ?? "" : ""));
 
   const [draft, setDraft] = useState("");
   const [copiedId, setCopiedId] = useState<number | null>(null);
@@ -48,6 +51,13 @@ export function ReelChatPanel() {
 
   const visible = withoutReplies(thread);
   const replying = endsWithReply(thread);
+
+  const modelLabel = (() => {
+    const lastAi = [...thread].reverse().find((m) => m.role === "ai" && m.by);
+    const name = lastAi?.by || aiName();
+    if (name === "Mac Studio" || name === "The Mac Studio") return "Qwen · Mac Studio";
+    return name;
+  })();
 
   useEffect(() => {
     if (visible.length === 0) return;
@@ -62,7 +72,11 @@ export function ReelChatPanel() {
       const p = state.prefill;
       if (p && p.n !== lastN) {
         lastN = p.n;
-        setDraft(p.text);
+        if (p.append) {
+          setDraft((d) => (d ? p.text + "\n" + d : p.text));
+        } else {
+          setDraft(p.text);
+        }
         raf = requestAnimationFrame(() => {
           const el = textareaRef.current;
           if (!el) return;
@@ -224,54 +238,35 @@ export function ReelChatPanel() {
       {error && <ProblemLogButton className="px-3 pb-1" />}
 
       {composerOpen && (
-        <div className="m-2 rounded-xl border border-coach-line bg-coach-card p-2.5">
-          {!noVideo && (
-            <div className="mb-2 flex flex-wrap items-center gap-1.5" data-reel-chat-write>
-              <span className="text-[12px] text-label-3">Write</span>
-              {(tiktok ? TIKTOK_WRITE_BUTTONS : WRITE_BUTTONS).map((b) => (
-                <button
-                  key={b.label}
-                  type="button"
-                  onClick={() => void doSend(b.message)}
-                  disabled={busy}
-                  className="flex items-center gap-1.5 rounded-full border border-coach-edge bg-coach-raise px-3 py-1 text-[12px] text-white disabled:opacity-50"
-                >
-                  {b.label === "Caption" && <Quote size={14} />}
-                  {b.label === "Hashtags" && <Hash size={14} />}
-                  {b.label === "Opening line" && <Zap size={14} />}
-                  {b.label === "End card words" && <Flag size={14} />}
-                  {b.label}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="flex items-end rounded-3xl border border-coach-edge bg-coach-bg pl-4 pr-1.5 py-1.5 focus-within:border-coach-blue">
-            <textarea
-              ref={textareaRef}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void doSend(draft);
-                }
-              }}
-              rows={2}
-              maxLength={4000}
-              placeholder="Ask about this video…"
-              aria-label="Message to the AI"
-              className="min-h-[2.5rem] flex-1 resize-none bg-transparent px-0 py-2 text-[13px] text-white placeholder:text-label-3 focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={() => void doSend(draft)}
-              disabled={!draft.trim() || busy}
-              aria-label="Send"
-              className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-coach-blue text-white disabled:opacity-50"
-            >
-              <ArrowUp size={16} />
-            </button>
-          </div>
+        <div className="m-2">
+          <ChatComposer
+            value={draft}
+            onChange={setDraft}
+            inputRef={textareaRef}
+            busy={busy}
+            startedAt={startedAt}
+            queued={queued}
+            modelLabel={modelLabel}
+            onSubmit={() => {
+              if (busy) {
+                useReelChat.getState().queue(project.id, draft);
+                setDraft("");
+              } else {
+                void doSend(draft);
+              }
+            }}
+            onStop={() => {
+              const back = useReelChat.getState().stop(project.id);
+              if (back) {
+                setDraft((d) => (d ? back + "\n" + d : back));
+              }
+            }}
+            menu={noVideo ? [] : (tiktok ? TIKTOK_WRITE_BUTTONS : WRITE_BUTTONS).map((b) => ({
+              label: b.label === "Caption" ? "Write a caption" : b.label === "Hashtags" ? "Write hashtags" : b.label === "Opening line" ? "Write an opening line" : b.label === "End card words" ? "Write end card words" : "Write " + b.label.toLowerCase(),
+              Icon: b.label === "Caption" ? Quote : b.label === "Hashtags" ? Hash : b.label === "Opening line" ? Zap : Flag,
+              onPick: () => void doSend(b.message),
+            }))}
+          />
         </div>
       )}
     </section>
