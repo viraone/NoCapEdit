@@ -12,7 +12,7 @@ import { ResultsEntry } from "./ResultsEntry";
 import { WhatWorks } from "./WhatWorks";
 import { MatchReel } from "./MatchReel";
 import { PublishBar, NextStepButton } from "./PublishBar";
-import { TrendingUp, Send, ChartColumn } from "lucide-react";
+import { TrendingUp, Send, ChartColumn, Info } from "lucide-react";
 import {
   publishStates,
   nextPublishStep,
@@ -200,6 +200,10 @@ export function CoachArea() {
         })}
       </div>
 
+      {effectiveStage === "improve" && (
+        <ReportCard onOpen={handleOpenGrade} />
+      )}
+
       {/* Tab Pills */}
       {effectiveStage !== "publish" && (
         <div className="flex flex-wrap gap-2">
@@ -237,18 +241,17 @@ export function CoachArea() {
       )}
 
       {effectiveStage === "improve" && (
-        <div className="space-y-1 px-1">
-          <p className="text-[12px] text-coach-mute">
-            Make the video better before you post it.
-          </p>
-          <p className="text-[12px] text-coach-mute/70">
-            {IMPROVE_HELP[activeTab]}
-          </p>
+        <div className="flex items-start gap-3 rounded-lg border border-[#3b82f6] bg-[#172744] px-3.5 py-3">
+          <Info size={22} className="shrink-0 text-[#7db0ff]" aria-hidden />
+          <div>
+            <p className="text-[16px] font-medium leading-snug text-white">
+              Make the video better before you post it.
+            </p>
+            <p className="mt-1.5 text-[14px] leading-normal text-[#dbe7fb]">
+              {IMPROVE_HELP[activeTab]}
+            </p>
+          </div>
         </div>
-      )}
-
-      {effectiveStage === "improve" && (
-        <ReportCard onOpen={handleOpenGrade} />
       )}
 
       {/* Content */}
