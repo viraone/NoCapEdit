@@ -2,7 +2,7 @@ import type { HookMeasures } from "@/lib/coach/hookMeasures";
 import { HOOK_TARGETS } from "@/lib/coach/hookVerdict";
 import { tiktokCheckDetails } from "@/lib/coach/tiktokChecks";
 
-export type CheckId = "face" | "captions" | "words" | "sound" | "opening" | "framing" | "spoken" | "length" | "music" | "claims" | "safebox" | "sentence" | "title";
+export type CheckId = "face" | "captions" | "words" | "sound" | "opening" | "framing" | "spoken" | "length" | "music" | "claims" | "safebox" | "sentence" | "title" | "cover";
 export type CheckStatus = "good" | "bad" | "middle" | "unchecked";
 export type CheckDetail = {
   id: CheckId;
@@ -155,6 +155,17 @@ export function hookCheckDetails(m: HookMeasures): CheckDetail[] {
       ? null
       : "Add a title that stays up for the first 3 seconds.";
     details.push({ id: "title", title: "Title at the start", status, measured, target, note });
+  }
+
+  // title clear of face
+  if (!m.tiktok && m.titleCover && (m.titleCover.kind === "clear" || m.titleCover.kind === "covered")) {
+    const target = "No overlap with your face in the first 3 s";
+    const status: CheckStatus = m.titleCover.kind === "clear" ? "good" : "bad";
+    const measured = m.titleCover.kind === "clear"
+      ? "Clear of your face"
+      : `Covers your face at ${fmtTime(m.titleCover.at)}`;
+    const note = m.titleCover.kind === "clear" ? null : "Move the title so your face shows.";
+    details.push({ id: "cover", title: "Title clear of face", status, measured, target, note });
   }
 
   return details;

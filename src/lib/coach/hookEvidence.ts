@@ -77,6 +77,13 @@ export const CHECK_EVIDENCE: Record<CheckId, EvidencePoint[]> = {
       text: "Staying up for at least 3 seconds is our own rule of thumb, so there is time to read it.",
     },
   ],
+  cover: [
+    {
+      kind: "ours",
+      source: "NoCap Edit",
+      text: "A title over the speaker's face hides the expression people stop to read.",
+    },
+  ],
   // TikTok checks come from the user's own brief; no outside research to cite.
   opening: [],
   framing: [],

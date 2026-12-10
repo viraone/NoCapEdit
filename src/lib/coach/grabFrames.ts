@@ -25,6 +25,7 @@ export async function grabFrames(
   times: number[],
   signal?: AbortSignal,
   longSide: number = 640,
+  bare?: boolean,
 ): Promise<Still[]> {
   const format = getFormat(project.formatId);
   const fw = format.width;
@@ -98,8 +99,8 @@ export async function grabFrames(
         from: time,
         to: time + 1, // captureFrames iterates i < total, so to-from=1 means 1 frame at time
         images: imagesGetter,
-        includeCaptions: true,
-        includeOverlays: true,
+        includeCaptions: !bare,
+        includeOverlays: !bare,
         format: "image/jpeg",
         quality: 0.7,
         signal,

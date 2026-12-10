@@ -115,6 +115,15 @@ export function hookVerdict(m: HookMeasures): HookVerdict {
         bad.push(`The title is gone after ${fmtTime(m.titleAtStart.at)}`);
       }
     }
+
+    // title clear of face
+    if (m.titleCover) {
+      if (m.titleCover.kind === "clear") {
+        good.push("The title does not cover your face");
+      } else if (m.titleCover.kind === "covered") {
+        bad.push(`The title covers your face at ${fmtTime(m.titleCover.at)}`);
+      }
+    }
   }
 
   let level: HookVerdict["level"];

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { holdTitle, openingStart, titleAtStart } from "@/lib/coach/hookRules";
+import {
+  clearSpot,
+  coveredShare,
+  faceBoxFromPose,
+  holdTitle,
+  openingStart,
+  titleAtStart,
+  titleCover,
+} from "@/lib/coach/hookRules";
 
 describe("openingStart", () => {
   it("returns null for empty cues", () => {
@@ -200,5 +208,90 @@ describe("holdTitle", () => {
     expect(
       holdTitle([{ id: "1", start: 0, end: 5, text: "   " }], 60)
     ).toBeNull();
+  });
+});
+
+describe("faceBoxFromPose", () => {
+  it("returns null when nose unseen", () => {
+    const lm = [
+      { x: 0.5, y: 0.5, visibility: 0 },
+      { x: 0.4, y: 0.4, visibility: 1 },
+      { x: 0.6, y: 0.4, visibility: 1 },
+      { x: 0.5, y: 0.6, visibility: 1 },
+    ];
+    expect(faceBoxFromPose(lm, 100, 100)).toBeNull();
+  });
+
+  it("centres box on nose with h = eyeMouth*2.6/height when ears unseen", () => {
+    // indices: 0=nose, 2=leftEye, 5=rightEye, 9=leftMouth, 10=rightMouth, 7=leftEar, 8=rightEar
+    const lm: { x: number; y: number; visibility: number }[] = new Array(13).fill({ x: 0, y: 0, visibility: 0 });
+    lm[0] = { x: 0.5, y: 0.5, visibility: 1 };   // nose
+    lm[2] = { x: 0.4, y: 0.4, visibility: 1 };   // left eye
+    lm[5] = { x: 0.6, y: 0.4, visibility: 1 };   // right eye
+    lm[9] = { x: 0.45, y: 0.6, visibility: 1 };  // left mouth
+    lm[10] = { x: 0.55, y: 0.6, visibility: 1 }; // right mouth
+    lm[7] = { x: 0.3, y: 0.5, visibility: 0 };   // left ear (unseen)
+    lm[8] = { x: 0.7, y: 0.5, visibility: 0 };   // right ear (unseen)
+    const box = faceBoxFromPose(lm, 100, 100);
+    expect(box).not.toBeNull();
+    // eyeMouth = |0.4*100 - 0.6*100| = 20, faceH = 20*2.6 = 52, h = 52/100 = 0.52
+    expect(box!.h).toBeCloseTo(0.52, 5);
+    expect(box!.x + box!.w / 2).toBeCloseTo(0.5, 5);
+    expect(box!.y + box!.h / 2).toBeCloseTo(0.5, 5);
+  });
+});
+
+describe("coveredShare", () => {
+  it("returns 0.5 for half overlap", () => {
+    const face = { x: 0, y: 0, w: 0.2, h: 0.2 };
+    const title = { x: 0, y: 0, w: 0.1, h: 0.2 };
+    expect(coveredShare(face, title)).toBeCloseTo(0.5, 5);
+  });
+
+  it("returns 0 for no overlap", () => {
+    const face = { x: 0, y: 0, w: 0.2, h: 0.2 };
+    const title = { x: 0.5, y: 0.5, w: 0.2, h: 0.2 };
+    expect(coveredShare(face, title)).toBe(0);
+  });
+});
+
+describe("titleCover", () => {
+  it("returns null when no titles", () => {
+    expect(titleCover([{ time: 0, face: { x: 0, y: 0, w: 0.1, h: 0.1 }, titles: [] }])).toBeNull();
+  });
+
+  it("returns noFace when face is null", () => {
+    const result = titleCover([{ time: 0, face: null, titles: [{ x: 0, y: 0, w: 0.1, h: 0.1 }] }]);
+    expect(result!.kind).toBe("noFace");
+  });
+
+  it("returns clear for small share", () => {
+    // face area = 0.4*0.4 = 0.16, overlap = 0.1*0.08 = 0.008, share = 0.008/0.16 = 0.05
+    const face = { x: 0, y: 0, w: 0.4, h: 0.4 };
+    const title = { x: 0, y: 0, w: 0.1, h: 0.08 };
+    const result = titleCover([{ time: 0, face, titles: [title] }]);
+    expect(result!.kind).toBe("clear");
+  });
+
+  it("returns covered with at = sample time for large share", () => {
+    const face = { x: 0, y: 0, w: 0.2, h: 0.2 };
+    const title = { x: 0, y: 0, w: 0.2, h: 0.2 };
+    const result = titleCover([{ time: 1.5, face, titles: [title] }]);
+    expect(result!.kind).toBe("covered");
+    expect(result!.at).toBe(1.5);
+  });
+});
+
+describe("clearSpot", () => {
+  it("finds nearest clear y", () => {
+    const rectAt = (y: number) => ({ x: 0.2, y: y - 0.04, w: 0.6, h: 0.08 });
+    const face = { x: 0.4, y: 0.2, w: 0.2, h: 0.16 };
+    expect(clearSpot(rectAt, 0.32, [face])).toBe(0.4);
+  });
+
+  it("returns null when title too tall", () => {
+    const rectAt = () => ({ x: 0, y: 0, w: 1, h: 0.7 });
+    const face = { x: 0.4, y: 0.2, w: 0.2, h: 0.16 };
+    expect(clearSpot(rectAt, 0.32, [face])).toBeNull();
   });
 });

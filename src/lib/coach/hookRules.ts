@@ -159,3 +159,209 @@ export function openingStart(cues: { start: number; text: string }[]): OpeningSt
 
   return { kind: "ok", word };
 }
+
+export type Box = { x: number; y: number; w: number; h: number };
+
+function isSeenLandmark(
+  lm: { x: number; y: number; visibility?: number } | undefined
+): lm is { x: number; y: number; visibility?: number } {
+  return !!lm && (lm.visibility ?? 1) > 0.5;
+}
+
+export function faceBoxFromPose(
+  lm: { x: number; y: number; visibility?: number }[],
+  width: number,
+  height: number
+): Box | null {
+  if (width <= 0 || height <= 0) {
+    return null;
+  }
+
+  const nose = lm[0];
+  if (!isSeenLandmark(nose)) {
+    return null;
+  }
+
+  const noseX = nose.x * width;
+  const noseY = nose.y * height;
+
+  let eyeYSum = 0;
+  let eyeCount = 0;
+  for (const index of [2, 5]) {
+    const point = lm[index];
+    if (isSeenLandmark(point)) {
+      eyeYSum += point.y * height;
+      eyeCount += 1;
+    }
+  }
+
+  let mouthYSum = 0;
+  let mouthCount = 0;
+  for (const index of [9, 10]) {
+    const point = lm[index];
+    if (isSeenLandmark(point)) {
+      mouthYSum += point.y * height;
+      mouthCount += 1;
+    }
+  }
+
+  const eyeMouth =
+    eyeCount > 0 && mouthCount > 0
+      ? Math.abs(eyeYSum / eyeCount - mouthYSum / mouthCount)
+      : 0;
+
+  const leftEar = lm[7];
+  const rightEar = lm[8];
+  let ears = 0;
+  if (isSeenLandmark(leftEar) && isSeenLandmark(rightEar)) {
+    ears = Math.hypot(
+      (leftEar.x - rightEar.x) * width,
+      (leftEar.y - rightEar.y) * height
+    );
+  }
+
+  const leftShoulder = lm[11];
+  const rightShoulder = lm[12];
+  let shoulders = 0;
+  if (isSeenLandmark(leftShoulder) && isSeenLandmark(rightShoulder)) {
+    shoulders = Math.hypot(
+      (leftShoulder.x - rightShoulder.x) * width,
+      (leftShoulder.y - rightShoulder.y) * height
+    );
+  }
+
+  const faceH = Math.max(eyeMouth * 2.6, ears * 1.25, shoulders * 0.5);
+  if (faceH <= 0) {
+    return null;
+  }
+
+  const faceW = faceH * 0.8;
+
+  return {
+    x: (noseX - faceW / 2) / width,
+    y: (noseY - faceH / 2) / height,
+    w: faceW / width,
+    h: faceH / height,
+  };
+}
+
+export function coveredShare(face: Box, title: Box): number {
+  if (face.w <= 0 || face.h <= 0) {
+    return 0;
+  }
+
+  const overlapX = Math.max(
+    0,
+    Math.min(face.x + face.w, title.x + title.w) - Math.max(face.x, title.x)
+  );
+  const overlapY = Math.max(
+    0,
+    Math.min(face.y + face.h, title.y + title.h) - Math.max(face.y, title.y)
+  );
+  const overlapArea = overlapX * overlapY;
+  if (overlapArea <= 0) {
+    return 0;
+  }
+
+  return Math.min(1, overlapArea / (face.w * face.h));
+}
+
+export type TitleCover = {
+  kind: "clear" | "covered" | "noFace";
+  at: number;
+  share: number;
+  faces: Box[];
+};
+
+export function titleCover(
+  samples: { time: number; face: Box | null; titles: Box[] }[]
+): TitleCover | null {
+  const counted = samples.filter((sample) => sample.titles.length > 0);
+  if (counted.length === 0) {
+    return null;
+  }
+
+  const faces = counted
+    .map((sample) => sample.face)
+    .filter((face): face is Box => face !== null);
+
+  if (faces.length === 0) {
+    return { kind: "noFace", at: 0, share: 0, faces: [] };
+  }
+
+  const COVER_EPS = 1e-12;
+  let largestShare = 0;
+  let firstCoveredAt: number | null = null;
+
+  for (const sample of counted) {
+    let sampleShare = 0;
+
+    if (sample.face) {
+      for (const title of sample.titles) {
+        const share = coveredShare(sample.face, title);
+        if (share > sampleShare) {
+          sampleShare = share;
+        }
+      }
+    }
+
+    if (sampleShare > largestShare) {
+      largestShare = sampleShare;
+    }
+
+    if (sampleShare > 0.1 + COVER_EPS && firstCoveredAt === null) {
+      firstCoveredAt = sample.time;
+    }
+  }
+
+  if (firstCoveredAt !== null) {
+    return { kind: "covered", at: firstCoveredAt, share: largestShare, faces };
+  }
+
+  return { kind: "clear", at: 0, share: largestShare, faces };
+}
+
+export function clearSpot(
+  rectAt: (y: number) => Box,
+  currentY: number,
+  faces: Box[]
+): number | null {
+  const EPS = 1e-12;
+  let bestY: number | null = null;
+  let bestDistance = Infinity;
+
+  for (let i = 10; i <= 70; i += 1) {
+    const y = i / 100;
+    const rect = rectAt(y);
+    const top = rect.y;
+    const bottom = rect.y + rect.h;
+
+    if (top < 0.08 - EPS || bottom > 0.68 + EPS) {
+      continue;
+    }
+
+    let blocked = false;
+    for (const face of faces) {
+      if (coveredShare(face, rect) > EPS) {
+        blocked = true;
+        break;
+      }
+    }
+
+    if (blocked) {
+      continue;
+    }
+
+    const distance = Math.abs(y - currentY);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      bestY = y;
+    }
+  }
+
+  if (bestY === null) {
+    return null;
+  }
+
+  return Math.round(bestY * 100) / 100;
+}

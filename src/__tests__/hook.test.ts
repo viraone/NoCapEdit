@@ -275,3 +275,58 @@ describe("title at start hook check", () => {
     expect(fixKindFor("title")).toBe("title");
   });
 });
+
+describe("title cover hook check", () => {
+  const cues: Cue[] = [];
+
+  it("clear is good", () => {
+    const input = baseHookInput(cues);
+    const m = { ...measureHook(input), titleCover: { kind: "clear" as const, at: 0.5, share: 0.4, faces: [] } };
+    const v = hookVerdict(m);
+    expect(v.good.some((l) => l.includes("The title does not cover your face"))).toBe(true);
+    const details = hookCheckDetails(m);
+    const cover = details.find((d) => d.id === "cover");
+    expect(cover).toBeDefined();
+    expect(cover!.status).toBe("good");
+  });
+
+  it("covered is bad", () => {
+    const input = baseHookInput(cues);
+    const m = { ...measureHook(input), titleCover: { kind: "covered" as const, at: 0.5, share: 0.4, faces: [] } };
+    const v = hookVerdict(m);
+    expect(v.bad.some((l) => l.includes("covers your face"))).toBe(true);
+    const details = hookCheckDetails(m);
+    const cover = details.find((d) => d.id === "cover");
+    expect(cover).toBeDefined();
+    expect(cover!.status).toBe("bad");
+  });
+
+  it("noFace adds neither line nor detail", () => {
+    const input = baseHookInput(cues);
+    const m = { ...measureHook(input), titleCover: { kind: "noFace" as const, at: 0.5, share: 0.4, faces: [] } };
+    const v = hookVerdict(m);
+    expect(v.good.some((l) => l.includes("face") && l.includes("title"))).toBe(false);
+    expect(v.bad.some((l) => l.includes("face") && l.includes("title"))).toBe(false);
+    const details = hookCheckDetails(m);
+    expect(details.find((d) => d.id === "cover")).toBeUndefined();
+  });
+
+  it("TikTok skips cover check", () => {
+    const input = baseHookInput(cues);
+    const m = { ...measureHook(input), tiktok: true, titleCover: { kind: "covered" as const, at: 0.5, share: 0.4, faces: [] } };
+    const v = hookVerdict(m);
+    expect(v.bad.some((l) => l.includes("covers your face"))).toBe(false);
+    const details = hookCheckDetails(m);
+    expect(details.find((d) => d.id === "cover")).toBeUndefined();
+  });
+
+  it("fixKindFor cover is titleSpot", () => {
+    expect(fixKindFor("cover")).toBe("titleSpot");
+  });
+
+  it("fixKindFor claims, framing, sentence is note", () => {
+    expect(fixKindFor("claims")).toBe("note");
+    expect(fixKindFor("framing")).toBe("note");
+    expect(fixKindFor("sentence")).toBe("note");
+  });
+});

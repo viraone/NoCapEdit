@@ -14,6 +14,7 @@ import { seekFrame } from "@/lib/media/seekFrame";
 import { cameraPath, type SubjectSample } from "./cameraPath";
 import { lazyResource, type LazyResource } from "./lazyResource";
 import { waistUpZoom, percentileSize, SIZE_PERCENTILE, FRAMING_PRESETS, FACE_TO_SHOULDERS, type ReelFraming } from "./framing";
+import { faceBoxFromPose, type Box } from "@/lib/coach/hookRules";
 
 export { cameraPath, subjectPathToPan, type SubjectSample } from "./cameraPath";
 
@@ -73,6 +74,58 @@ export type DetectorSession = LazyResource<Locator>;
 
 export function createDetectorSession(onProgress?: ReframeOptions["onProgress"]): DetectorSession {
   return lazyResource(() => loadLocator(onProgress), { limitMs: 45_000, tries: 2, dispose: (l) => l.close() });
+}
+
+export interface FaceBoxFinder {
+  find(image: HTMLImageElement): Box | null;
+  close(): void;
+}
+
+export async function loadFaceBoxFinder(): Promise<FaceBoxFinder> {
+  const { FilesetResolver, FaceDetector, PoseLandmarker } = await import("@mediapipe/tasks-vision");
+  const vision = await FilesetResolver.forVisionTasks(WASM_BASE);
+  const gpuThenCpu = async <T,>(create: (delegate: "GPU" | "CPU") => Promise<T>) => {
+    try {
+      return await create("GPU");
+    } catch {
+      return await create("CPU");
+    }
+  };
+  const face = await gpuThenCpu((delegate) => FaceDetector.createFromOptions(vision, { baseOptions: { modelAssetPath: FACE_MODEL_URL, delegate }, runningMode: "IMAGE", minDetectionConfidence: 0.5 }));
+  let pose: PoseLandmarkerT | null = null;
+  try {
+    pose = await gpuThenCpu((delegate) => PoseLandmarker.createFromOptions(vision, { baseOptions: { modelAssetPath: POSE_MODEL_URL, delegate }, runningMode: "IMAGE", numPoses: MAX_PEOPLE, minPoseDetectionConfidence: 0.5 }));
+  } catch {
+    /* faces only */
+  }
+  return {
+    find(image) {
+      if (pose) {
+        const boxes = pose.detect(image).landmarks
+          .map((lm) => faceBoxFromPose(lm, image.naturalWidth, image.naturalHeight))
+          .filter((b): b is Box => b !== null);
+        if (boxes.length) {
+          return boxes.reduce((best, b) => (b.h > best.h ? b : best));
+        }
+      }
+      const best = face
+        .detect(image)
+        .detections.filter((d) => d.boundingBox)
+        .sort((a, b) => (b.categories[0]?.score ?? 0) - (a.categories[0]?.score ?? 0))[0];
+      const b = best?.boundingBox;
+      if (!b) return null;
+      return {
+        x: b.originX / image.naturalWidth,
+        y: b.originY / image.naturalHeight,
+        w: b.width / image.naturalWidth,
+        h: b.height / image.naturalHeight,
+      };
+    },
+    close() {
+      pose?.close();
+      face.close();
+    },
+  };
 }
 
 /**
