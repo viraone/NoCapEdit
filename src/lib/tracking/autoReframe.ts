@@ -14,7 +14,7 @@ import { seekFrame } from "@/lib/media/seekFrame";
 import { cameraPath, type SubjectSample } from "./cameraPath";
 import { lazyResource, type LazyResource } from "./lazyResource";
 import { waistUpZoom, percentileSize, SIZE_PERCENTILE, FRAMING_PRESETS, FACE_TO_SHOULDERS, type ReelFraming } from "./framing";
-import { faceBoxFromPose, type Box } from "@/lib/coach/hookRules";
+import { faceBoxFromPose, fromPiece, type Box } from "@/lib/coach/hookRules";
 
 export { cameraPath, subjectPathToPan, type SubjectSample } from "./cameraPath";
 
@@ -98,29 +98,72 @@ export async function loadFaceBoxFinder(): Promise<FaceBoxFinder> {
   } catch {
     /* faces only */
   }
-  return {
-    find(image) {
-      if (pose) {
-        const boxes = pose.detect(image).landmarks
-          .map((lm) => faceBoxFromPose(lm, image.naturalWidth, image.naturalHeight))
-          .filter((b): b is Box => b !== null);
-        if (boxes.length) {
-          return boxes.reduce((best, b) => (b.h > best.h ? b : best));
-        }
-      }
+    const detectBest = (source: HTMLCanvasElement | HTMLImageElement) => {
       const best = face
-        .detect(image)
+        .detect(source)
         .detections.filter((d) => d.boundingBox)
         .sort((a, b) => (b.categories[0]?.score ?? 0) - (a.categories[0]?.score ?? 0))[0];
-      const b = best?.boundingBox;
-      if (!b) return null;
-      return {
-        x: b.originX / image.naturalWidth,
-        y: b.originY / image.naturalHeight,
-        w: b.width / image.naturalWidth,
-        h: b.height / image.naturalHeight,
-      };
-    },
+      if (!best?.boundingBox) return null;
+      return { box: best.boundingBox, score: best.categories[0]?.score ?? 0 };
+    };
+    return {
+      find(image) {
+        const W = image.naturalWidth;
+        const H = image.naturalHeight;
+        // 1. Face model on the whole image.
+        const whole = detectBest(image);
+        if (whole) {
+          const b = whole.box;
+          return { x: b.originX / W, y: b.originY / H, w: b.width / W, h: b.height / H };
+        }
+        // 2. Face model on enlarged pieces of the image.
+        const pieceW = 0.6 * W;
+        const pieceH = 0.6 * H;
+        const origins: { x: number; y: number }[] = [];
+        for (const oy of [0, 0.2]) {
+          for (const ox of [0, 0.2, 0.4]) {
+            origins.push({ x: ox, y: oy });
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext("2d");
+        let bestPiece: { box: { originX: number; originY: number; width: number; height: number }; score: number; ox: number; oy: number } | null = null;
+        if (ctx) {
+          for (const { x: ox, y: oy } of origins) {
+            ctx.clearRect(0, 0, W, H);
+            ctx.drawImage(image, ox * W, oy * H, pieceW, pieceH, 0, 0, W, H);
+            const result = detectBest(canvas);
+            if (result) {
+              if (!bestPiece || result.score > bestPiece.score) {
+                bestPiece = { box: result.box, score: result.score, ox, oy };
+              }
+            }
+          }
+        }
+        if (bestPiece) {
+          const { box, ox, oy } = bestPiece;
+          const pieceBox: Box = {
+            x: box.originX / W,
+            y: box.originY / H,
+            w: box.width / W,
+            h: box.height / H,
+          };
+          return fromPiece(pieceBox, ox, oy, 0.6);
+        }
+        // 3. Pose boxes.
+        if (pose) {
+          const boxes = pose.detect(image).landmarks
+            .map((lm) => faceBoxFromPose(lm, W, H))
+            .filter((b): b is Box => b !== null);
+          if (boxes.length) {
+            return boxes.reduce((best, b) => (b.h > best.h ? b : best));
+          }
+        }
+        // 4. null.
+        return null;
+      },
     close() {
       pose?.close();
       face.close();

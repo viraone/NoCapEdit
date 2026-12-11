@@ -268,6 +268,21 @@ export function openingStart(cues: { start: number; text: string }[]): OpeningSt
 
 export type Box = { x: number; y: number; w: number; h: number };
 
+/**
+ * Maps a box found on a piece canvas back to fractions of the whole picture.
+ * The piece shows the window (ox*W, oy*H, scale*W, scale*H) of the whole image,
+ * so a box at fractions (x, y, w, h) of the piece maps to:
+ *   x = ox + (x * scale), y = oy + (y * scale), w = w * scale, h = h * scale
+ */
+export function fromPiece(box: Box, ox: number, oy: number, scale: number): Box {
+  return {
+    x: ox + box.x * scale,
+    y: oy + box.y * scale,
+    w: box.w * scale,
+    h: box.h * scale,
+  };
+}
+
 function isSeenLandmark(
   lm: { x: number; y: number; visibility?: number } | undefined
 ): lm is { x: number; y: number; visibility?: number } {

@@ -5,7 +5,9 @@ Agreed 2026-12-10. **Built: rules 1, 2 and 3.** The others are not built yet.
 Rule 3 looks at the finished picture at 0 to 3 s, finds the face on the user's own computer
 (MediaPipe) and compares it with the title's rectangle. More than a tenth of the face
 covered fails, so the face estimate has a little room. With no face found, the rule is
-left out. Its fix button only moves the title up or down, never over the captions.
+left out. It asks the face model first, then the face model on enlarged pieces of the
+picture (for small or dim faces), and the body-shape model only after that, which can
+mistake a microphone or a sign for a head. Its fix button only moves the title up or down, never over the captions.
 
 Rule 2 counts any text title (not captions); back-to-back titles count as one. Its fix
 button keeps your own title and only holds it longer.

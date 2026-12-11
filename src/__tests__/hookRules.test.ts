@@ -3,6 +3,7 @@ import {
   clearSpot,
   coveredShare,
   faceBoxFromPose,
+  fromPiece,
   holdTitle,
   openingStart,
   titleAtStart,
@@ -392,6 +393,16 @@ describe("titleCover", () => {
     const result = titleCover([{ time: 1.5, face, titles: [title] }]);
     expect(result!.kind).toBe("covered");
     expect(result!.at).toBe(1.5);
+  });
+});
+
+describe("fromPiece", () => {
+  it("maps a piece box to fractions of the whole picture", () => {
+    const result = fromPiece({ x: 0.5, y: 0.5, w: 0.2, h: 0.1 }, 0.4, 0.2, 0.6);
+    expect(result.x).toBeCloseTo(0.7, 5);
+    expect(result.y).toBeCloseTo(0.5, 5);
+    expect(result.w).toBeCloseTo(0.12, 5);
+    expect(result.h).toBeCloseTo(0.06, 5);
   });
 });
 
