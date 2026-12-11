@@ -17,6 +17,7 @@ function makeMeasures(overrides: Partial<HookMeasures> = {}): HookMeasures {
     facesChecked: true,
     firstFaceAt: 0.5,
     firstSmallFaceAt: null,
+    faceSize: { kind: "big", at: 0.5, size: 0.3, face: null },
     openingLoudness: 100,
     openingSpeech: "",
     firstOverlayAt: null,
@@ -46,6 +47,7 @@ describe("hookFacts", () => {
       facesChecked: true,
       openingLoudness: 100,
       laughsChecked: false,
+      faceSize: { kind: "none", at: 0, size: 0, face: null },
     });
     const v = hookVerdict(m);
     expect(v.level).toBe("weak");
@@ -54,10 +56,10 @@ describe("hookFacts", () => {
 
     const res = hookFacts({ verdict: v, measures: m });
     expect(res).toContain("Weak hook, 1 of 5 checks pass");
-    expect(res).toContain("The first close face comes at 5.5 s");
+    expect(res).toContain("No face found in the first second");
     expect(res).toContain("The first spoken words come at 5.5 s");
     expect(res).toContain("Nothing to read in the first 3 s");
     expect(res).toContain("It opens on a still picture for 4.0 s");
-    expect(res).toContain("Measured: First close face: 5.5 s; First spoken word: 5.5 s; First words on screen: none; First laugh: not checked; Opening sound: 100% of average; Cuts in first 3 s: 0; Opens on a still: 4.0 s");
+    expect(res).toContain("Measured: First close face: none found; First spoken word: 5.5 s; First words on screen: none; First laugh: not checked; Opening sound: 100% of average; Cuts in first 3 s: 0; Opens on a still: 4.0 s");
   });
 });

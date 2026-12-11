@@ -2,7 +2,7 @@ import type { VideoProject, TextOverlay } from "@/lib/models/project";
 import { grabFrames } from "@/lib/coach/grabFrames";
 import { loadFaceBoxFinder } from "@/lib/tracking/autoReframe";
 import { textOverlayRect, type Frame } from "@/lib/captions/renderer";
-import { titleCover, type Box, type TitleCover } from "@/lib/coach/hookRules";
+import { titleCover, type Box, type TitleCover, faceSize, type FaceSize } from "@/lib/coach/hookRules";
 import { getFormat } from "@/lib/models/formats";
 import { videoLength } from "@/lib/coach/projectInput";
 
@@ -58,6 +58,30 @@ export async function checkTitleCover(project: VideoProject, urls: Record<string
       }
     }
     return titleCover(samples);
+  } finally {
+    finder.close();
+  }
+}
+
+export async function checkFaceSize(project: VideoProject, urls: Record<string, string>): Promise<FaceSize | null> {
+  const duration = videoLength(project);
+  const times = [0, 0.5, 1].filter((t) => t < duration);
+  if (!times.length) return null;
+
+  const stills = await grabFrames(project, urls, times, undefined, 640, true);
+  if (!stills.length) return null;
+
+  const finder = await loadFaceBoxFinder();
+  try {
+    const samples: { time: number; face: Box | null }[] = [];
+    for (const still of stills) {
+      const img = new Image();
+      img.src = still.jpeg;
+      await img.decode();
+      const face = finder.find(img, true);
+      samples.push({ time: still.time, face });
+    }
+    return faceSize(samples);
   } finally {
     finder.close();
   }

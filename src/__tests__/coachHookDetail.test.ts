@@ -17,6 +17,7 @@ function makeMeasures(overrides: Partial<HookMeasures> = {}): HookMeasures {
     facesChecked: true,
     firstFaceAt: 0.5,
     firstSmallFaceAt: null,
+    faceSize: { kind: "big", at: 0.5, size: 0.3, face: null },
     openingLoudness: 100,
     openingSpeech: "",
     firstOverlayAt: null,
@@ -40,6 +41,7 @@ describe("hookCheckDetails", () => {
       facesChecked: true,
       firstFaceAt: null,
       firstSmallFaceAt: null,
+      faceSize: { kind: "none", at: 0, size: 0, face: null },
       openingLoudness: 260,
     });
     const d = hookCheckDetails(m);
@@ -69,15 +71,17 @@ describe("hookCheckDetails", () => {
       firstWordAt: 2,
       firstTextAt: 1,
       openingLoudness: 70,
+      faceSize: { kind: "big", at: 0.5, size: 0.3, face: null },
     });
     const d = hookCheckDetails(m);
-    expect(d.every(x => x.status === "middle")).toBe(true);
+    expect(d.filter(x => x.id !== "face").every(x => x.status === "middle")).toBe(true);
   });
 
   it("unchecked when facesChecked false and openingLoudness null", () => {
     const m = makeMeasures({
       facesChecked: false,
       openingLoudness: null,
+      faceSize: null,
     });
     const d = hookCheckDetails(m);
     const byId = Object.fromEntries(d.map(x => [x.id, x]));
@@ -91,18 +95,19 @@ describe("hookCheckDetails", () => {
     const m = makeMeasures({
       firstFaceAt: null,
       firstSmallFaceAt: 2.0,
+      faceSize: { kind: "small", at: 0, size: 0.1, face: null },
     });
     const d = hookCheckDetails(m);
     const face = d.find(x => x.id === "face")!;
     expect(face.status).toBe("bad");
-    expect(face.measured).toBe("No close face. A small face (wide shot) at 2.0 s");
-    expect(face.note).toBe("The performer is in frame but small. A tighter shot would pass.");
+    expect(face.measured).toBe("Your face is small at the start (10% of the picture)");
+    expect(face.note).toBe("Zoom in until your face fills more of the picture.");
   });
 
   it("targets are built from HOOK_TARGETS", () => {
     const d = hookCheckDetails(makeMeasures());
     const byId = Object.fromEntries(d.map(x => [x.id, x]));
-    expect(byId.face.target).toBe("A face filling the frame by 1.0 s");
+    expect(byId.face.target).toBe("At least 18% of the picture's height by 1 s");
     expect(byId.captions.target).toBe("Captions starting by 1.5 s");
     expect(byId.words.target).toBe("Words on screen by 0.5 s");
     expect(byId.sound.target).toBe("At least 100% of average");
@@ -111,17 +116,17 @@ describe("hookCheckDetails", () => {
   it("consistency: good/bad counts match hookVerdict for several measures", () => {
     const cases: Partial<HookMeasures>[] = [
       // strong
-      { firstFaceAt: 0.5, firstWordAt: 0.4, firstTextAt: 0.2, openingLoudness: 120 },
+      { firstFaceAt: 0.5, firstWordAt: 0.4, firstTextAt: 0.2, openingLoudness: 120, faceSize: { kind: "big", at: 0.5, size: 0.3, face: null } },
       // weak (real case)
-      { hasCaptions: false, firstWordAt: null, firstTextAt: null, firstFaceAt: null, firstSmallFaceAt: null, openingLoudness: 260 },
+      { hasCaptions: false, firstWordAt: null, firstTextAt: null, firstFaceAt: null, firstSmallFaceAt: null, openingLoudness: 260, faceSize: { kind: "none", at: 0, size: 0, face: null } },
       // middle
-      { firstFaceAt: 2, firstWordAt: 2, firstTextAt: 1, openingLoudness: 70 },
+      { firstFaceAt: 2, firstWordAt: 2, firstTextAt: 1, openingLoudness: 70, faceSize: { kind: "big", at: 0.5, size: 0.3, face: null } },
       // face late, captions late, words late, sound low
-      { firstFaceAt: 4, firstWordAt: 4, firstTextAt: 4, openingLoudness: 30 },
+      { firstFaceAt: 4, firstWordAt: 4, firstTextAt: 4, openingLoudness: 30, faceSize: { kind: "none", at: 0, size: 0, face: null } },
       // face good, captions good, words bad, sound middle
-      { firstFaceAt: 0.5, firstWordAt: 0.4, firstTextAt: null, openingLoudness: 70 },
+      { firstFaceAt: 0.5, firstWordAt: 0.4, firstTextAt: null, openingLoudness: 70, faceSize: { kind: "big", at: 0.5, size: 0.3, face: null } },
       // face middle, captions bad (no captions), words good, sound good
-      { firstFaceAt: 2, hasCaptions: false, firstWordAt: null, firstTextAt: 0.2, openingLoudness: 150 },
+      { firstFaceAt: 2, hasCaptions: false, firstWordAt: null, firstTextAt: 0.2, openingLoudness: 150, faceSize: { kind: "big", at: 0.5, size: 0.3, face: null } },
     ];
     for (const overrides of cases) {
       const m = makeMeasures({

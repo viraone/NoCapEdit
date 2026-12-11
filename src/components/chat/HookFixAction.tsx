@@ -37,7 +37,7 @@ export function HookFixAction({
     case "captions":
       return <FixCaptions />;
     case "face":
-      return <FixFace />;
+      return <FixFace measures={measures} />;
     case "opening": {
       if (measures.tiktokFacts) {
         const at = openingPicture(measures.tiktokFacts).realAt;

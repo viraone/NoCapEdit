@@ -1,5 +1,5 @@
 import type { TikTokFacts } from "@/lib/coach/tiktokChecks";
-import { openingStart, titleAtStart, type OpeningStart, type TitleAtStart, type TitleCover } from "@/lib/coach/hookRules";
+import { openingStart, titleAtStart, type OpeningStart, type TitleAtStart, type TitleCover, type FaceSize } from "@/lib/coach/hookRules";
 
 export type Face = "close" | "small" | "none";
 
@@ -45,6 +45,7 @@ export type HookMeasures = {
   openingStart?: OpeningStart | null;
   titleAtStart?: TitleAtStart;
   titleCover?: TitleCover | null;
+  faceSize?: FaceSize | null;
   tiktok?: boolean;
   tiktokFacts?: TikTokFacts;
 };

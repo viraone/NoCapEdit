@@ -21,6 +21,7 @@ import { bakedMusicName } from "@/lib/phone/bakedMusic";
 import { textOutsideBox } from "@/lib/coach/safeBox";
 import type { TikTokFacts } from "@/lib/coach/tiktokChecks";
 import { checkTitleCover } from "@/lib/coach/titleCoverCheck";
+import { checkFaceSize } from "@/lib/coach/titleCoverCheck";
 
 interface CoachState {
   projectId: string;
@@ -143,6 +144,15 @@ export const useCoach = create<CoachState>((set, get) => ({
 
       if (!tiktok) {
         try {
+          const size = await checkFaceSize(project, assetUrls);
+          if (!checkAlive()) return;
+          measures = { ...measures, faceSize: size };
+          verdict = hookVerdict(measures);
+          set({ measures, verdict });
+        } catch {
+          /* the check is left out */
+        }
+        try {
           const cover = await checkTitleCover(project, assetUrls);
           if (!checkAlive()) return;
           measures = { ...measures, titleCover: cover };
@@ -228,7 +238,7 @@ export const useCoach = create<CoachState>((set, get) => ({
         
         const updatedInput = { ...input, faces: moved };
         // Rebuilding the measures drops the TikTok facts, so put them back.
-        measures = { ...measureHook(updatedInput), tiktok, tiktokFacts: measures.tiktokFacts, titleCover: measures.titleCover };
+        measures = { ...measureHook(updatedInput), tiktok, tiktokFacts: measures.tiktokFacts, titleCover: measures.titleCover, faceSize: measures.faceSize };
         
         if (tiktok && measures.tiktokFacts) {
           const reply = answer.reply as unknown as { cards?: unknown; cutoff?: unknown; covered?: unknown };

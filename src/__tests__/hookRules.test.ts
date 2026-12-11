@@ -6,8 +6,11 @@ import {
   fromPiece,
   holdTitle,
   openingStart,
+  panForFace,
   titleAtStart,
   titleCover,
+  zoomForFace,
+  faceSize,
 } from "@/lib/coach/hookRules";
 
 describe("openingStart", () => {
@@ -417,5 +420,87 @@ describe("clearSpot", () => {
     const rectAt = () => ({ x: 0, y: 0, w: 1, h: 0.7 });
     const face = { x: 0.4, y: 0.2, w: 0.2, h: 0.16 };
     expect(clearSpot(rectAt, 0.32, [face])).toBeNull();
+  });
+});
+
+describe("faceSize", () => {
+  it("returns big at 0.5s", () => {
+    const samples = [
+      { time: 0.5, face: { x: 0, y: 0, w: 0.2, h: 0.2 } },
+    ];
+    const result = faceSize(samples);
+    expect(result).toEqual({
+      kind: "big",
+      at: 0.5,
+      size: 0.2,
+      face: { x: 0, y: 0, w: 0.2, h: 0.2 },
+    });
+  });
+
+  it("ignores big face at 2s", () => {
+    const samples = [
+      { time: 0.5, face: { x: 0, y: 0, w: 0.1, h: 0.1 } },
+      { time: 2.0, face: { x: 0, y: 0, w: 0.2, h: 0.2 } },
+    ];
+    const result = faceSize(samples);
+    expect(result!.kind).toBe("small");
+    expect(result!.at).toBe(0.5);
+  });
+
+  it("small keeps the largest", () => {
+    const samples = [
+      { time: 0.1, face: { x: 0, y: 0, w: 0.1, h: 0.1 } },
+      { time: 0.2, face: { x: 0, y: 0, w: 0.15, h: 0.15 } },
+      { time: 0.3, face: { x: 0, y: 0, w: 0.1, h: 0.1 } },
+    ];
+    const result = faceSize(samples);
+    expect(result!.kind).toBe("small");
+    expect(result!.size).toBe(0.15);
+    expect(result!.at).toBe(0.2);
+  });
+
+  it("returns none if no faces", () => {
+    const samples = [
+      { time: 0.1, face: null },
+      { time: 0.2, face: null },
+    ];
+    const result = faceSize(samples);
+    expect(result).toEqual({ kind: "none", at: 0, size: 0, face: null });
+  });
+
+  it("returns null for no samples", () => {
+    expect(faceSize([])).toBeNull();
+  });
+});
+
+describe("zoomForFace", () => {
+  it("calculates zoom", () => {
+    expect(zoomForFace(1, 0.1)).toBe(2);
+  });
+
+  it("never below zoom", () => {
+    expect(zoomForFace(1.5, 0.3)).toBe(1.5);
+  });
+
+  it("never above 4", () => {
+    expect(zoomForFace(3, 0.1)).toBe(4);
+  });
+});
+
+describe("panForFace", () => {
+  it("centers face at 0.5, 0.35", () => {
+    const face = { x: 0.4, y: 0.4, w: 0.2, h: 0.2 }; // center 0.5, 0.5
+    const picture = { x: 0, y: 0, w: 1, h: 1 };
+    const result = panForFace(face, picture, 2);
+    expect(result.x).toBeCloseTo(0, 5);
+    expect(result.y).toBeCloseTo(-0.15, 5);
+  });
+
+  it("handles off-center face", () => {
+    const face = { x: 0.15, y: 0.4, w: 0.2, h: 0.2 }; // center 0.25, 0.5
+    const picture = { x: 0, y: 0, w: 1, h: 1 };
+    const result = panForFace(face, picture, 2);
+    expect(result.x).toBeCloseTo(0.5, 5);
+    expect(result.y).toBeCloseTo(-0.15, 5);
   });
 });

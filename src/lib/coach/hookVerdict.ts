@@ -46,14 +46,18 @@ export function hookVerdict(m: HookMeasures): HookVerdict {
       }
     }
   } else {
-    // face (only when m.facesChecked)
-    if (m.facesChecked) {
-      if (m.firstFaceAt !== null && m.firstFaceAt <= HOOK_TARGETS.faceGoodBy) {
-        good.push(`A face fills the screen at ${fmtTime(m.firstFaceAt)}`);
-      } else if (m.firstFaceAt !== null && m.firstFaceAt > HOOK_TARGETS.faceBadAfter) {
-        bad.push(`The first close face comes at ${fmtTime(m.firstFaceAt)}`);
-      } else if (m.firstFaceAt === null) {
-        bad.push("No close face in the pictures checked");
+    // face (judged by measured faceSize, not AI)
+    if (m.faceSize) {
+      if (m.faceSize.kind === "big") {
+        if (m.faceSize.at === 0) {
+          good.push("A big face from the first moment");
+        } else {
+          good.push(`A big face by ${m.faceSize.at.toFixed(1)} s`);
+        }
+      } else if (m.faceSize.kind === "small") {
+        bad.push(`Your face is small at the start (${Math.round(m.faceSize.size * 100)}% of the picture)`);
+      } else {
+        bad.push("No face found in the first second");
       }
     }
 
@@ -163,12 +167,22 @@ export function measureLines(m: HookMeasures): { label: string; value: string }[
   // First close face
   if (!m.tiktok) {
     let faceValue: string;
-    if (!m.facesChecked) {
-      faceValue = "not checked";
-    } else if (m.firstFaceAt === null) {
-      faceValue = "none seen";
+    if (m.faceSize) {
+      if (m.faceSize.kind === "big") {
+        faceValue = `big (${Math.round(m.faceSize.size * 100)}% of the picture)`;
+      } else if (m.faceSize.kind === "small") {
+        faceValue = `small (${Math.round(m.faceSize.size * 100)}% of the picture)`;
+      } else {
+        faceValue = "none found";
+      }
     } else {
-      faceValue = fmtTime(m.firstFaceAt);
+      if (!m.facesChecked) {
+        faceValue = "not checked";
+      } else if (m.firstFaceAt === null) {
+        faceValue = "none seen";
+      } else {
+        faceValue = fmtTime(m.firstFaceAt);
+      }
     }
     lines.push({ label: "First close face", value: faceValue });
   }

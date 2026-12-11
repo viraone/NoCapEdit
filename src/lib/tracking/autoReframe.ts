@@ -77,7 +77,7 @@ export function createDetectorSession(onProgress?: ReframeOptions["onProgress"])
 }
 
 export interface FaceBoxFinder {
-  find(image: HTMLImageElement): Box | null;
+  find(image: HTMLImageElement, faceOnly?: boolean): Box | null;
   close(): void;
 }
 
@@ -107,7 +107,7 @@ export async function loadFaceBoxFinder(): Promise<FaceBoxFinder> {
       return { box: best.boundingBox, score: best.categories[0]?.score ?? 0 };
     };
     return {
-      find(image) {
+      find(image, faceOnly) {
         const W = image.naturalWidth;
         const H = image.naturalHeight;
         // 1. Face model on the whole image.
@@ -153,7 +153,7 @@ export async function loadFaceBoxFinder(): Promise<FaceBoxFinder> {
           return fromPiece(pieceBox, ox, oy, 0.6);
         }
         // 3. Pose boxes.
-        if (pose) {
+        if (pose && !faceOnly) {
           const boxes = pose.detect(image).landmarks
             .map((lm) => faceBoxFromPose(lm, W, H))
             .filter((b): b is Box => b !== null);

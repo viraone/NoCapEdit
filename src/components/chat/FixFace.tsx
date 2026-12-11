@@ -12,10 +12,12 @@ import { coachPrint } from "@/lib/coach/banner";
 import { useCoach } from "@/lib/coach/coachStore";
 import { recutHelps } from "@/lib/coach/recutHelps";
 import { zoomRange } from "@/lib/chat/zoomRange";
-import { FACE_OPENING_SECONDS, detectOpeningFace, applyFaceOpening } from "@/lib/coach/faceOpening";
+import { FACE_OPENING_SECONDS, detectOpeningFace, applyFaceOpening, applyBigFace } from "@/lib/coach/faceOpening";
 import { getFormat } from "@/lib/models/formats";
+import type { HookMeasures } from "@/lib/coach/hookMeasures";
+import type { Box } from "@/lib/coach/hookRules";
 
-export function FixFace() {
+export function FixFace({ measures }: { measures?: HookMeasures } = {}) {
   const setOpen = useReelChat((s) => s.setOpen);
   const [progress, setProgress] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -25,6 +27,10 @@ export function FixFace() {
   const isReel = !!project?.reel && !!project?.sourceProjectId;
 
   const [guideError, setGuideError] = useState<string | null>(null);
+
+  const faceSize = measures?.faceSize;
+  const isMeasuredSmall = faceSize?.kind === "small" && !!faceSize.face && !measures?.tiktokFacts;
+  const isMeasuredNone = faceSize?.kind === "none";
 
   const onYesReel = async (): Promise<string | null> => {
     cancelledRef.current = false;
@@ -126,6 +132,51 @@ export function FixFace() {
 
     return null;
   };
+
+  const onYesBigFace = async (): Promise<string | null> => {
+    const s = useEditor.getState();
+    const project = s.project;
+    if (!project) return "Open a project first.";
+    if (activeMoment() !== null) return "Close the open moment first.";
+    if (coachPrint(project) !== useCoach.getState().print) return "The video changed since this report. Press Measure again first.";
+
+    const format = getFormat(project.formatId);
+    const frame = { width: format.width, height: format.height };
+    const face = faceSize?.face as Box | null;
+    if (!face) return "I can't zoom in any further, so I changed nothing.";
+
+    let ok = false;
+    useEditor.getState().update((draft) => {
+      ok = applyBigFace(draft, face, frame);
+    });
+    if (!ok) return "I can't zoom in any further, so I changed nothing.";
+
+    useEditor.getState().seek(0);
+    void useCoach.getState().run().catch(() => {});
+
+    return null;
+  };
+
+  if (isMeasuredNone) {
+    return null;
+  }
+
+  if (isMeasuredSmall) {
+    return (
+      <FixConfirm
+        buttonLabel="Zoom in on my face"
+        summary="Zoom in on my face for the first 3 s"
+        progress={progress}
+        onCancel={() => {
+          cancelledRef.current = true;
+          abortRef.current?.abort();
+          setProgress("Cancelling… this stops at the next safe point.");
+        }}
+        doneText="Done. The first 3 seconds are closer. Press Measure again to see the new report. Undo under the video takes it back."
+        onYes={onYesBigFace}
+      />
+    );
+  }
 
   if (!isReel) {
     return (

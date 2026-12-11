@@ -25,29 +25,24 @@ export function hookCheckDetails(m: HookMeasures): CheckDetail[] {
 
   // face
   if (!m.tiktok) {
-    const target = `A face filling the frame by ${fmtTime(HOOK_TARGETS.faceGoodBy)}`;
+    const target = "At least 18% of the picture's height by 1 s";
     let status: CheckStatus;
     let measured: string;
     let note: string | null = null;
-    if (!m.facesChecked) {
+    if (!m.faceSize) {
       status = "unchecked";
       measured = "Not checked";
-    } else if (m.firstFaceAt !== null) {
-      measured = `Close face at ${fmtTime(m.firstFaceAt)}`;
-      if (m.firstFaceAt <= HOOK_TARGETS.faceGoodBy) {
-        status = "good";
-      } else if (m.firstFaceAt > HOOK_TARGETS.faceBadAfter) {
-        status = "bad";
-      } else {
-        status = "middle";
-      }
-    } else if (m.firstSmallFaceAt !== null) {
+    } else if (m.faceSize.kind === "big") {
+      status = "good";
+      measured = `Face is ${Math.round(m.faceSize.size * 100)}% of the picture`;
+    } else if (m.faceSize.kind === "small") {
       status = "bad";
-      measured = `No close face. A small face (wide shot) at ${fmtTime(m.firstSmallFaceAt)}`;
-      note = "The performer is in frame but small. A tighter shot would pass.";
+      measured = `Your face is small at the start (${Math.round(m.faceSize.size * 100)}% of the picture)`;
+      note = "Zoom in until your face fills more of the picture.";
     } else {
       status = "bad";
-      measured = "No face found in the pictures checked";
+      measured = "No face found in the first second";
+      note = "Start on a shot where your face can be seen.";
     }
     details.push({ id: "face", title: "Close face", status, measured, target, note });
   }

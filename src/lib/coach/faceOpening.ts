@@ -1,8 +1,11 @@
 import type { Clip, VideoProject } from "@/lib/models/project";
 import { layoutClips } from "@/lib/models/timeline";
+import { clipPanAt } from "@/lib/models/project";
 import { splitClipAt } from "@/lib/models/clipOps";
 import { autoReframeWaistUp, type WaistUpReframe } from "@/lib/tracking/autoReframe";
 import type { Frame } from "@/lib/captions/renderer";
+import { computePlacement } from "@/lib/models/placement";
+import { zoomForFace, panForFace, type Box } from "@/lib/coach/hookRules";
 
 export const FACE_OPENING_SECONDS = 3;
 
@@ -42,5 +45,37 @@ export function applyFaceOpening(draft: VideoProject, seconds: number, r: { zoom
   if (!piece) return false;
   piece.zoom = r.zoom;
   piece.reframe = { keyframes: r.keyframes, label: "Face tracking", zoom: r.zoom };
+  return true;
+}
+
+/** Zooms the first FACE_OPENING_SECONDS so the measured face gets big. */
+export function applyBigFace(draft: VideoProject, face: Box, frame: Frame): boolean {
+  if (!draft.clips.length) return false;
+  const layouts = layoutClips(draft.clips);
+  const first = layouts[0];
+  const clip = first.clip;
+  
+  const zoom = zoomForFace(clip.zoom, face.h);
+  if (zoom <= clip.zoom) return false;
+
+  if (first.end - first.start > FACE_OPENING_SECONDS + 0.2) {
+    if (splitClipAt(draft, FACE_OPENING_SECONDS) === null) return false;
+  }
+  
+  const piece = draft.clips.find((c) => c.id === clip.id);
+  if (!piece) return false;
+
+  const panNow = clipPanAt(clip, clip.inPoint);
+  const p = computePlacement({ width: clip.width, height: clip.height }, { zoom: clip.zoom, pan: panNow }, frame);
+  const picture = {
+    x: p.dx / frame.width,
+    y: p.dy / frame.height,
+    w: p.dw / frame.width,
+    h: p.dh / frame.height,
+  };
+
+  piece.pan = panForFace(face, picture, zoom / clip.zoom);
+  piece.zoom = zoom;
+  piece.reframe = undefined;
   return true;
 }

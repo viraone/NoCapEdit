@@ -1,6 +1,14 @@
 # Hook rules (stand-up reels)
 
-Agreed 2026-12-10. **Built: rules 1, 2 and 3.** The others are not built yet.
+Agreed 2026-12-10. **Built: rules 1, 2, 3 and the face part of 4.** The others, and the
+"something odd" half of rule 4, are not built yet.
+
+Rule 4 measures the face in the finished picture at 0, 0.5 and 1 s on the user's own
+computer. It passes when the face model's box is at least 17.5% of the picture's height
+(about 22% from hairline to chin, picked from example crops). Only the face model counts
+here, never the body-shape model, and the AI no longer judges it. Its fix button zooms
+the first 3 s until the face is about 20%, with the face in the upper middle; this
+replaces any face tracking on that stretch. With no face found there is no button.
 
 Rule 3 looks at the finished picture at 0 to 3 s, finds the face on the user's own computer
 (MediaPipe) and compares it with the title's rectangle. More than a tenth of the face
@@ -28,7 +36,7 @@ change the score. Anything the AI judges is advice.
 | 1 | The video starts at the start of a sentence | No mid-phrase or filler start | New | Our judgement |
 | 2 | A title is up from the start | On at 0.0 s, stays at least 3 s | Advice only | Study |
 | 3 | The title does not cover the face | No overlap | New | Our judgement |
-| 4 | Something to see | A big face by 1 s (measured size), or you confirm something odd is on screen | AI judges the face | Our judgement |
+| 4 | Something to see | A big face by 1 s (measured size), or you confirm something odd is on screen | Face size measured; "something odd" not built | Our judgement |
 | 5a | Words on screen | By 0.5 s | Scored | Keep |
 | 5b | Someone is talking | By 1.5 s | Scored | Keep |
 | 5c | The sound is strong | At least the video's average | Scored | Keep |
@@ -65,7 +73,6 @@ No new boxes on screen. TikTok checks are separate and do not change.
 
 ## Still to decide
 
-- The face size that counts as big. Pick it from example crops.
 - A button that fixes a mid-sentence start.
 - How you confirm "something odd is on screen".
 - What the score is out of once the new rules count.

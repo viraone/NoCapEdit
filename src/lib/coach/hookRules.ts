@@ -268,6 +268,83 @@ export function openingStart(cues: { start: number; text: string }[]): OpeningSt
 
 export type Box = { x: number; y: number; w: number; h: number };
 
+export const BIG_FACE = 0.175; // face box height / picture height
+
+export type FaceSize = {
+  kind: "big" | "small" | "none";
+  at: number;
+  size: number;
+  face: Box | null;
+};
+
+export function faceSize(
+  samples: { time: number; face: Box | null }[]
+): FaceSize | null {
+  const counted = samples.filter((s) => s.time <= 1.001);
+  if (counted.length === 0) {
+    return null;
+  }
+
+  let largestFace: Box | null = null;
+  let largestSize = 0;
+  let largestAt = 0;
+
+  for (const sample of counted) {
+    if (sample.face) {
+      if (sample.face.h >= BIG_FACE) {
+        return {
+          kind: "big",
+          at: sample.time,
+          size: sample.face.h,
+          face: sample.face,
+        };
+      }
+      if (sample.face.h > largestSize) {
+        largestSize = sample.face.h;
+        largestFace = sample.face;
+        largestAt = sample.time;
+      }
+    }
+  }
+
+  if (largestFace) {
+    return {
+      kind: "small",
+      at: largestAt,
+      size: largestSize,
+      face: largestFace,
+    };
+  }
+
+  return { kind: "none", at: 0, size: 0, face: null };
+}
+
+export function zoomForFace(zoom: number, size: number): number {
+  if (size <= 0) {
+    return zoom;
+  }
+  let result = (zoom * 0.2) / size;
+  if (result < zoom) {
+    result = zoom;
+  }
+  if (result > 4) {
+    result = 4;
+  }
+  return Math.round(result * 100) / 100;
+}
+
+export function panForFace(
+  face: Box,
+  picture: Box,
+  scaleUp: number
+): { x: number; y: number } {
+  const u = (face.x + face.w / 2 - picture.x) / picture.w;
+  const v = (face.y + face.h / 2 - picture.y) / picture.h;
+  const x = picture.w * scaleUp * (0.5 - u);
+  const y = picture.h * scaleUp * (0.5 - v) - 0.15;
+  return { x, y };
+}
+
 /**
  * Maps a box found on a piece canvas back to fractions of the whole picture.
  * The piece shows the window (ox*W, oy*H, scale*W, scale*H) of the whole image,
