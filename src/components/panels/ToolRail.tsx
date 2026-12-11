@@ -27,7 +27,7 @@ const TOOLS: { id: ToolId; label: string; hint: string; icon: React.ComponentTyp
 ];
 
 /** Tools that only exist in the desktop app; the website's rail leaves them out. */
-const DESKTOP_ONLY: ToolId[] = ["instagram", "recap"];
+const DESKTOP_ONLY: ToolId[] = ["instagram", "recap", "tiktok"];
 /** Tools that only exist on the website; the desktop app's rail leaves them out. */
 const WEBSITE_ONLY: ToolId[] = ["multiclip"];
 const noSubscription = () => () => undefined;
