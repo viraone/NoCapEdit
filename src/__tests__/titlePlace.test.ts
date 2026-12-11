@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { createProject, createTextOverlay } from "@/lib/models/project";
-import { clearTitleY, addTitleAt } from "@/lib/coach/titlePlace";
+import { clearTitleY, clearOverlayY, addTitleAt } from "@/lib/coach/titlePlace";
 import { checkTitleCover, titleBox } from "@/lib/coach/titleCoverCheck";
 
 vi.mock("@/lib/coach/titleCoverCheck", () => ({
@@ -119,6 +119,130 @@ describe("clearTitleY", () => {
     };
 
     const result = await clearTitleY(project, urls, add, 10);
+    expect(result).toBeNull();
+  });
+});
+
+describe("clearOverlayY", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("returns a height whose box does not overlap the face when covered", async () => {
+    const project = createProject();
+    const urls = {};
+
+    const face = { x: 0.3, y: 0.25, w: 0.4, h: 0.2 };
+    vi.mocked(checkTitleCover).mockResolvedValue({
+      kind: "covered",
+      at: 0,
+      share: 0.5,
+      faces: [face],
+    });
+
+    vi.mocked(titleBox).mockImplementation((_, ov) => {
+      return {
+        x: 0.2,
+        y: ov.y - 0.05,
+        w: 0.6,
+        h: 0.1,
+      };
+    });
+
+    const overlay = createTextOverlay("title", 0, 3);
+    overlay.y = 0.32;
+    project.overlays.push(overlay);
+
+    const result = await clearOverlayY(project, urls, overlay);
+
+    expect(result).not.toBeNull();
+    if (result !== null) {
+      const boxY = result - 0.05;
+      const boxH = 0.1;
+      const boxBottom = boxY + boxH;
+
+      const faceY = face.y;
+      const faceH = face.h;
+      const faceBottom = faceY + faceH;
+
+      const overlapsVertically = boxY < faceBottom && boxBottom > faceY;
+
+      const boxX = 0.2;
+      const boxW = 0.6;
+      const boxRight = boxX + boxW;
+
+      const faceX = face.x;
+      const faceW = face.w;
+      const faceRight = faceX + faceW;
+
+      const overlapsHorizontally = boxX < faceRight && boxRight > faceX;
+
+      expect(overlapsVertically && overlapsHorizontally).toBe(false);
+    }
+  });
+
+  it("returns null when kind is clear", async () => {
+    const project = createProject();
+    const urls = {};
+
+    vi.mocked(checkTitleCover).mockResolvedValue({ kind: "clear", at: 0, share: 0, faces: [] });
+
+    const overlay = createTextOverlay("title", 0, 3);
+    project.overlays.push(overlay);
+
+    const result = await clearOverlayY(project, urls, overlay);
+    expect(result).toBeNull();
+  });
+
+  it("returns null when kind is noFace", async () => {
+    const project = createProject();
+    const urls = {};
+
+    vi.mocked(checkTitleCover).mockResolvedValue({ kind: "noFace", at: 0, share: 0, faces: [] });
+
+    const overlay = createTextOverlay("title", 0, 3);
+    project.overlays.push(overlay);
+
+    const result = await clearOverlayY(project, urls, overlay);
+    expect(result).toBeNull();
+  });
+
+  it("returns null when checkTitleCover returns null", async () => {
+    const project = createProject();
+    const urls = {};
+
+    vi.mocked(checkTitleCover).mockResolvedValue(null);
+
+    const overlay = createTextOverlay("title", 0, 3);
+    project.overlays.push(overlay);
+
+    const result = await clearOverlayY(project, urls, overlay);
+    expect(result).toBeNull();
+  });
+
+  it("returns null when checkTitleCover never resolves and timeout occurs", async () => {
+    const project = createProject();
+    const urls = {};
+
+    vi.mocked(checkTitleCover).mockImplementation(() => new Promise(() => {}));
+
+    const overlay = createTextOverlay("title", 0, 3);
+    project.overlays.push(overlay);
+
+    const result = await clearOverlayY(project, urls, overlay, 10);
+    expect(result).toBeNull();
+  });
+
+  it("returns null when checkTitleCover rejects", async () => {
+    const project = createProject();
+    const urls = {};
+
+    vi.mocked(checkTitleCover).mockRejectedValue(new Error("fail"));
+
+    const overlay = createTextOverlay("title", 0, 3);
+    project.overlays.push(overlay);
+
+    const result = await clearOverlayY(project, urls, overlay);
     expect(result).toBeNull();
   });
 });

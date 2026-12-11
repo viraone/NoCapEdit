@@ -41,6 +41,10 @@ vi.mock("@/lib/tracking/autoReframe", () => ({
   autoReframe: vi.fn(async () => []),
 }));
 
+vi.mock("@/lib/coach/titlePlace", () => ({
+  clearOverlayY: vi.fn(async () => null),
+}));
+
 vi.mock("@/lib/ffmpegEngine", () => ({
   ffmpegEngine: {},
   FFmpegHungError: class extends Error {},

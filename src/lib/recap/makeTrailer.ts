@@ -1,4 +1,4 @@
-import { createProject, type CaptionCue, type Clip, type VideoProject } from "@/lib/models/project";
+import { createProject, type CaptionCue, type Clip, type TextOverlay, type VideoProject } from "@/lib/models/project";
 import { getFormat } from "@/lib/models/formats";
 import { layoutClips, locateFrame, toSourceTime } from "@/lib/models/timeline";
 import { fitZoom } from "@/lib/models/clipOps";
@@ -18,6 +18,7 @@ import { cutEach } from "./cutPieces";
 import { endCardOverlays, oneWordCues, trailerOverlays } from "./trailerDressing";
 import { currentWords } from "@/lib/recap/captionWords";
 import { applyEndLayout, type EndLayout } from "@/lib/recap/endLayout";
+import { clearOverlayY } from "@/lib/coach/titlePlace";
 
 export const SPARE_SECONDS = 8;
 
@@ -296,6 +297,7 @@ async function makeTrailerInner(o: TrailerOptions): Promise<VideoProject> {
       trailer.music = { assetId: music.assetId, name: "Trailer music", duration: music.duration, volume: 1, fadeIn: 0, fadeOut: 0, startOffset: 0, loop: false };
     }
 
+    await keepHookOffFace(trailer, clips, clipBlobs, o.hookWords ?? "");
     await saveProject(trailer);
     if (clips.length > 0) {
       const thumbTime = Math.min(clips[0].inPoint + 1, clips[0].duration);
@@ -305,5 +307,36 @@ async function makeTrailerInner(o: TrailerOptions): Promise<VideoProject> {
   } catch (e) {
     await deleteProject(trailer.id).catch(() => undefined);
     throw e;
+  }
+}
+
+async function keepHookOffFace(
+  trailer: VideoProject,
+  clips: Clip[],
+  clipBlobs: Blob[],
+  hookWords: string
+): Promise<void> {
+  if (!clips.length || trailer.clips[0] !== clips[0]) return;
+  if (!hookWords.trim()) return;
+  const hook = trailer.overlays.find(
+    (o): o is TextOverlay => o.kind === "text" && o.start === 0 && o.text === hookWords.trim()
+  );
+  if (!hook) return;
+
+  const urls: Record<string, string> = {};
+  try {
+    for (let i = 0; i < clips.length; i++) {
+      if (clipBlobs[i]) {
+        urls[clips[i].assetId] = URL.createObjectURL(clipBlobs[i]);
+      }
+    }
+    const y = await clearOverlayY(trailer, urls, hook);
+    if (y !== null) hook.y = y;
+  } catch {
+    // Leave the overlay where it was.
+  } finally {
+    for (const url of Object.values(urls)) {
+      URL.revokeObjectURL(url);
+    }
   }
 }

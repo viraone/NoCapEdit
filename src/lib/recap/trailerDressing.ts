@@ -55,6 +55,8 @@ export function trailerOverlays(pieces: TrailerPiece[], closing: string, hookWor
     if (style) {
       overlay.fontFamily = style.fontFamily;
       overlay.animation = style.animation;
+      if (style.wordStyle) overlay.wordStyle = style.wordStyle as TextOverlay["wordStyle"];
+      if (style.uppercase) overlay.uppercase = true;
     }
     overlays.push(overlay);
   }
@@ -152,6 +154,8 @@ export function endCardOverlays(start: number, end: number, headline: string, de
     headlineOverlay.background = style.background;
     headlineOverlay.fontSize = style.fontSize;
     headlineOverlay.animation = style.animation;
+    if (style.wordStyle) headlineOverlay.wordStyle = style.wordStyle as TextOverlay["wordStyle"];
+    if (style.uppercase) headlineOverlay.uppercase = true;
     if (overlays.length > 1) {
       overlays[1].fontFamily = style.fontFamily;
     }

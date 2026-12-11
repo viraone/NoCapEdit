@@ -31,9 +31,9 @@ export const DEFAULT_POLISH: PolishSettings = {
   endDetails: "",
   music: true,
   keepMine: true,
-  titleStyle: "marquee",
+  titleStyle: "bold",
   photosFirst: false,
-  endStyle: "plain",
+  endStyle: "bold",
   endLayout: {},
 };
 
@@ -76,10 +76,25 @@ export function ownCutIds(keptIds: string[], edits: Record<string, unknown>): st
   return keptIds.filter((id) => id in edits);
 }
 
+export const LOOK_RESET_KEY = "reelflow.recap.polish.boldDefault";
+
 export function loadPolish(): PolishSettings {
   try {
     const raw = localStorage.getItem("reelflow.recap.polish");
-    return parsePolish(raw);
+    const result = parsePolish(raw);
+    
+    if (!localStorage.getItem(LOOK_RESET_KEY)) {
+      if (raw !== null) {
+        result.titleStyle = DEFAULT_POLISH.titleStyle;
+        result.endStyle = DEFAULT_POLISH.endStyle;
+        localStorage.setItem(LOOK_RESET_KEY, "1");
+        savePolish(result);
+      } else {
+        localStorage.setItem(LOOK_RESET_KEY, "1");
+      }
+    }
+    
+    return result;
   } catch {
     return { ...DEFAULT_POLISH };
   }

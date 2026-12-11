@@ -16,6 +16,6 @@ describe("titleStyle", () => {
   it("falls back to the first style for unknown ids", () => {
     const style = titleStyle("unknown");
     expect(style).toBe(TITLE_STYLES[0]);
-    expect(style.id).toBe("marquee");
+    expect(style.id).toBe("bold");
   });
 });

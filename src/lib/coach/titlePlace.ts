@@ -2,6 +2,31 @@ import type { VideoProject, TextOverlay } from "@/lib/models/project";
 import { checkTitleCover, titleBox } from "@/lib/coach/titleCoverCheck";
 import { clearSpot } from "@/lib/coach/hookRules";
 
+export async function clearOverlayY(
+  project: VideoProject,
+  urls: Record<string, string>,
+  overlay: TextOverlay,
+  timeoutMs = 20000
+): Promise<number | null> {
+  try {
+    const coverPromise = checkTitleCover(project, urls);
+    const timeoutPromise = new Promise<null>((resolve) =>
+      setTimeout(() => resolve(null), timeoutMs)
+    );
+    const cover = await Promise.race([coverPromise, timeoutPromise]);
+
+    if (cover?.kind !== "covered") return null;
+
+    return clearSpot(
+      (y) => titleBox(project, { ...overlay, y }, overlay.start),
+      overlay.y,
+      cover.faces
+    );
+  } catch {
+    return null;
+  }
+}
+
 export async function clearTitleY(
   project: VideoProject,
   urls: Record<string, string>,

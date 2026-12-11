@@ -164,4 +164,39 @@ describe("endCardOverlays", () => {
     expect(withPlain[1].background).toBe(without[1].background);
     expect(withPlain[1].fontSize).toBe(without[1].fontSize);
   });
+
+  it("bold style applies wordStyle and uppercase to hook overlay", () => {
+    const pieces: TrailerPiece[] = [
+      { start: 0, end: 10, name: "Alice" },
+      { start: 10, end: 20, name: "Bob" },
+    ];
+    const out = trailerOverlays(pieces, "The End", "Wait for it", false, "bold");
+    const hook = out[0];
+    expect(hook.fontFamily).toBe("montserrat");
+    expect(hook.color).toBe("#ffffff");
+    expect(hook.background).toBeNull();
+    expect(hook.wordStyle).toBe("shadow-hard-white");
+    expect(hook.uppercase).toBe(true);
+  });
+
+  it("bold style applies wordStyle and uppercase to end card headline", () => {
+    const out = endCardOverlays(10, 15, "Headline", "Details", "bold");
+    expect(out[0].wordStyle).toBe("shadow-hard-white");
+    expect(out[0].uppercase).toBe(true);
+  });
+
+  it("marquee style does not set wordStyle or uppercase", () => {
+    const pieces: TrailerPiece[] = [
+      { start: 0, end: 10, name: "Alice" },
+      { start: 10, end: 20, name: "Bob" },
+    ];
+    const out = trailerOverlays(pieces, "The End", "Wait for it", false, "marquee");
+    const hook = out[0];
+    expect(hook.wordStyle).toBeUndefined();
+    expect(hook.uppercase).toBeUndefined();
+
+    const endOut = endCardOverlays(10, 15, "Headline", "Details", "marquee");
+    expect(endOut[0].wordStyle).toBeUndefined();
+    expect(endOut[0].uppercase).toBeUndefined();
+  });
 });
