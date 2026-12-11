@@ -2,11 +2,14 @@ export type OpeningStart = { kind: "ok" | "midSentence" | "filler"; word: string
 
 export type TitleAtStart = { kind: "ok" | "none" | "late" | "short"; at: number };
 
+// A text that first appears after this many seconds is not an opening title (for example an end card line), so the rule ignores it.
+export const LATE_TITLE_LIMIT = 10;
+
 export function holdTitle(
   texts: { id: string; start: number; end: number; text: string }[],
   duration: number
 ): { id: string; start: number; end: number }[] {
-  const nonBlank = texts.filter((t) => t.text.trim().length > 0);
+  const nonBlank = texts.filter((t) => t.text.trim().length > 0 && t.start <= LATE_TITLE_LIMIT);
   if (nonBlank.length === 0) {
     return [];
   }
@@ -135,8 +138,8 @@ export function titleAtStart(
   texts: { start: number; end: number; text: string }[],
   duration: number
 ): TitleAtStart {
-  // Ignore texts that are blank after trim()
-  const nonBlank = texts.filter((t) => t.text.trim().length > 0);
+  // Ignore texts that are blank after trim() or that start after the late-title limit
+  const nonBlank = texts.filter((t) => t.text.trim().length > 0 && t.start <= LATE_TITLE_LIMIT);
 
   if (nonBlank.length === 0) {
     return { kind: "none", at: 0 };

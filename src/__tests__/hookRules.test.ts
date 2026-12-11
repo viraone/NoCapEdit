@@ -187,6 +187,22 @@ describe("titleAtStart", () => {
   it("ignores blank texts in coverage calculation", () => {
     expect(titleAtStart([{ start: 0, end: 1, text: "A" }, { start: 1, end: 2, text: "  " }, { start: 2, end: 4, text: "B" }], 60)).toEqual({ kind: "short", at: 1 });
   });
+
+  it("returns none when the only text starts after the late-title limit", () => {
+    expect(titleAtStart([{ start: 40.85, end: 45, text: "Friday, December 4 at the Rickshaw" }], 60)).toEqual({ kind: "none", at: 0 });
+  });
+
+  it("treats a text at 5s as the title and ignores one at 40s", () => {
+    expect(
+      titleAtStart([{ start: 5, end: 8, text: "A" }, { start: 40, end: 45, text: "End card" }], 60)
+    ).toEqual({ kind: "late", at: 5 });
+  });
+
+  it("ignores an end-card line at 40s when a title at 0s exists (short verdict unchanged)", () => {
+    expect(
+      titleAtStart([{ start: 0, end: 1.5, text: "A" }, { start: 40, end: 45, text: "End card" }], 60)
+    ).toEqual({ kind: "short", at: 1.5 });
+  });
 });
 
 describe("holdTitle", () => {
@@ -196,9 +212,9 @@ describe("holdTitle", () => {
     ).toEqual([]);
   });
 
-  it("a 20-23 -> [{a,0,3}]", () => {
+  it("a 8-11 -> [{a,0,3}]", () => {
     expect(
-      holdTitle([{ id: "a", start: 20, end: 23, text: "A" }], 60)
+      holdTitle([{ id: "a", start: 8, end: 11, text: "A" }], 60)
     ).toEqual([{ id: "a", start: 0, end: 3 }]);
   });
 
@@ -295,6 +311,30 @@ describe("holdTitle", () => {
       holdTitle([
         { id: "a", start: 0, end: 2.5, text: "A" },
         { id: "b", start: 0.5, end: 1, text: "B" },
+      ], 60)
+    ).toEqual([{ id: "a", start: 0, end: 3 }]);
+  });
+
+  it("returns [] when the only text starts after the late-title limit", () => {
+    expect(
+      holdTitle([{ id: "a", start: 40.85, end: 45, text: "Friday, December 4 at the Rickshaw" }], 60)
+    ).toEqual([]);
+  });
+
+  it("moves only the 5s overlay and never touches the 40s one", () => {
+    expect(
+      holdTitle([
+        { id: "a", start: 5, end: 8, text: "A" },
+        { id: "b", start: 40, end: 45, text: "End card" },
+      ], 60)
+    ).toEqual([{ id: "a", start: 0, end: 3 }]);
+  });
+
+  it("a 0-2, b 40-45 -> [{a,0,3}] (end card ignored)", () => {
+    expect(
+      holdTitle([
+        { id: "a", start: 0, end: 2, text: "A" },
+        { id: "b", start: 40, end: 45, text: "End card" },
       ], 60)
     ).toEqual([{ id: "a", start: 0, end: 3 }]);
   });
