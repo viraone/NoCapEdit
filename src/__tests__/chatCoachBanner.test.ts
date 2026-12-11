@@ -168,11 +168,10 @@ describe("coach banner", () => {
     expect(bannerLines("  Short   hook ")).toBe("Short hook");
   });
 
-  it("putBanner default is white background, variant title, y 0.32", () => {
+  it("putBanner default is variant title, y 0.32", () => {
     const project = makeProject();
     putBanner(project, "Test", false, 10);
     const overlay = project.overlays.find((o) => o.id.startsWith(BANNER_ID)) as TextOverlay;
-    expect(overlay.background).toBe("#ffffff");
     expect(overlay.variant).toBe("title");
     expect(overlay.y).toBe(0.32);
   });

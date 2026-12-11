@@ -218,6 +218,8 @@ export interface TextOverlay {
   wordStyle?: CoverStyle;
   /** One of the cover-only fonts. When set, it is used instead of fontFamily. */
   wordFont?: CoverFont;
+  /** Show the words in capitals; the stored text is unchanged. */
+  uppercase?: boolean;
 }
 
 export type TextAnimation = "none" | "pop" | "typewriter" | "slide" | "bounce";

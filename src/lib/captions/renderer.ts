@@ -436,7 +436,7 @@ export function layoutTextOverlay(ctx: Ctx, ov: TextOverlay, frame: Frame, time 
   const isBanner = ov.variant === "banner";
   const maxW = isBanner ? frame.width - padX * 2 : Math.max(fontPx, ov.maxWidth * frame.width);
 
-  const paragraphs = ov.text.split(/\n/);
+  const paragraphs = (ov.uppercase ? ov.text.toUpperCase() : ov.text).split(/\n/);
   const wrapped: string[] = [];
   for (const p of paragraphs) {
     const words = tokenize(p);

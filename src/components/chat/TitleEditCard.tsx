@@ -98,7 +98,7 @@ export function TitleEditCard() {
         <button
           type="button"
           className={btnClass(!overlay.wordStyle)}
-          onClick={() => edit((o) => { delete o.wordStyle; applyLook(o, "none"); })}
+          onClick={() => edit((o) => { delete o.wordStyle; delete o.uppercase; applyLook(o, "none"); })}
         >
           Plain
         </button>

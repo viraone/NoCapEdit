@@ -271,7 +271,7 @@ describe("applyChanges", () => {
     expect(banner).toBeDefined();
     expect(banner.text).toBe("New Title");
     expect(banner.start).toBe(0);
-    expect(banner.background).toBe("#ffffff");
+    expect(banner.background).toBeNull();
     expect(banner.variant).toBe("title");
     expect(banner.y).toBe(0.32);
   });

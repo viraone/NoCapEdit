@@ -21,11 +21,23 @@ export function applyLook(overlay: TextOverlay, look: TitleLook): void {
   if (!def) return;
   overlay.color = def.color;
   overlay.background = def.background;
+  delete overlay.wordStyle;
+  delete overlay.uppercase;
 }
 
 export function lookOf(overlay: TextOverlay): TitleLook | null {
+  if (overlay.wordStyle) return null;
   const match = TITLE_LOOKS.find((l) => hexEq(l.color, overlay.color) && hexEq(l.background, overlay.background));
   return match ? match.id : null;
+}
+
+export function applyDefaultTitleStyle(o: TextOverlay): void {
+  o.fontFamily = "montserrat";
+  delete o.wordFont;
+  o.color = "#ffffff";
+  o.background = null;
+  o.wordStyle = "shadow-hard-white";
+  o.uppercase = true;
 }
 
 export type TitleSpot = "top" | "middle" | "bottom";

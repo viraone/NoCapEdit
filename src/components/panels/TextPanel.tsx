@@ -20,6 +20,7 @@ import { Toggle } from "@/components/ui/Toggle";
 import { TrackControls } from "./TrackControls";
 import { AiStyleCard } from "@/components/phone/AiStyleCard";
 import { useStoryReturn } from "@/lib/phone/storyReturn";
+import { applyDefaultTitleStyle } from "@/lib/coach/titleEdit";
 
 export function TextPanel() {
   const project = useProject();
@@ -54,6 +55,9 @@ export function TextPanel() {
     const t = useEditor.getState().currentTime;
     const ov = createTextOverlay(variant, t, Math.min(duration || t + 3, t + 3));
     if (ov.end <= ov.start) ov.end = ov.start + 3;
+    if (variant === "title") {
+      applyDefaultTitleStyle(ov);
+    }
     update((p) => void p.overlays.push(ov));
     select({ kind: "overlay", id: ov.id });
   };

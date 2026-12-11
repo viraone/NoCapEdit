@@ -5,7 +5,7 @@ import { CaseSensitive, X } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
 import { useReelChat } from "@/lib/chat/chatStore";
 import { useTitlePanel } from "@/lib/coach/titlePanelStore";
-import { titleBySelection, applyLook } from "@/lib/coach/titleEdit";
+import { titleBySelection, applyDefaultTitleStyle } from "@/lib/coach/titleEdit";
 import { createTextOverlay } from "@/lib/models/project";
 import { layoutClips } from "@/lib/models/timeline";
 import { cx } from "@/lib/utils/cx";
@@ -76,7 +76,7 @@ export function TitlePanel() {
 
   const addTitle = () => {
     const o = createTextOverlay("title", 0, Math.min(5, duration));
-    applyLook(o, "white");
+    applyDefaultTitleStyle(o);
     o.y = 0.32;
     o.x = 0.5;
     useEditor.getState().update((d) => {
