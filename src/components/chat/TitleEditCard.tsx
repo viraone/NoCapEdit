@@ -19,12 +19,40 @@ export function TitleEditCard() {
   const tx = useSliderTx();
   const textRef = useRef<HTMLTextAreaElement>(null);
   const textTx = useRef(false);
+  const sizeTx = useRef(false);
+  const colorTx = useRef(false);
 
   const duration = project ? layoutClips(project.clips).reduce((max, l) => Math.max(max, l.end), 0) : 0;
 
   const closeTextTx = () => {
     if (!textTx.current) return;
     textTx.current = false;
+    tx.onDragEnd();
+  };
+
+  const openSizeTx = () => {
+    if (sizeTx.current) return;
+    // The click changes the value before the words box loses focus: end its step first.
+    closeTextTx();
+    closeColorTx();
+    sizeTx.current = tx.onDragStart() !== false;
+  };
+
+  const closeSizeTx = () => {
+    if (!sizeTx.current) return;
+    sizeTx.current = false;
+    tx.onDragEnd();
+  };
+
+  const openColorTx = () => {
+    if (colorTx.current) return;
+    closeTextTx();
+    colorTx.current = tx.onDragStart() !== false;
+  };
+
+  const closeColorTx = () => {
+    if (!colorTx.current) return;
+    colorTx.current = false;
     tx.onDragEnd();
   };
 
@@ -107,9 +135,11 @@ export function TitleEditCard() {
           max={0.09}
           step={0.001}
           value={overlay.fontSize}
-          onChange={(e) => edit((o) => setTitleSize(o, Number(e.target.value)), false)}
-          onFocus={() => void (textTx.current = tx.onDragStart() !== false)}
-          onBlur={closeTextTx}
+          onChange={(e) => { openSizeTx(); edit((o) => setTitleSize(o, Number(e.target.value)), false); }}
+          onPointerDown={openSizeTx}
+          onPointerUp={closeSizeTx}
+          onKeyUp={closeSizeTx}
+          onBlur={closeSizeTx}
           className="h-1"
           style={{ width: 140, accentColor: "#0a84ff" }}
         />
@@ -122,10 +152,11 @@ export function TitleEditCard() {
           <input
             type="color"
             aria-label="Words colour"
+            ref={(el) => { if (el) el.onchange = closeColorTx; }}
             value={overlay.color}
-            onChange={(e) => edit((o) => { o.color = e.target.value; delete o.wordStyle; }, false)}
-            onFocus={() => void (textTx.current = tx.onDragStart() !== false)}
-            onBlur={closeTextTx}
+            onChange={(e) => { openColorTx(); edit((o) => { o.color = e.target.value; delete o.wordStyle; }, false); }}
+            onBlur={closeColorTx}
+            onKeyUp={closeColorTx}
             className="h-6 w-8 cursor-pointer rounded border border-coach-edge bg-coach-bg"
           />
         </label>
@@ -134,10 +165,11 @@ export function TitleEditCard() {
           <input
             type="color"
             aria-label="Box colour"
+            ref={(el) => { if (el) el.onchange = closeColorTx; }}
             value={overlay.background ?? "#000000"}
-            onChange={(e) => edit((o) => { o.background = e.target.value; delete o.wordStyle; }, false)}
-            onFocus={() => void (textTx.current = tx.onDragStart() !== false)}
-            onBlur={closeTextTx}
+            onChange={(e) => { openColorTx(); edit((o) => { o.background = e.target.value; delete o.wordStyle; }, false); }}
+            onBlur={closeColorTx}
+            onKeyUp={closeColorTx}
             className="h-6 w-8 cursor-pointer rounded border border-coach-edge bg-coach-bg"
           />
         </label>

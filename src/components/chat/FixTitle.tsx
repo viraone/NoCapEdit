@@ -30,7 +30,8 @@ export function FixTitle({ measures }: { measures: HookMeasures }) {
     ? layoutClips(project.clips).reduce((max, l) => Math.max(max, l.end), 0)
     : 0;
 
-  const hold = isHoldCase ? holdTitle(texts, duration) : null;
+  const holdChanges = isHoldCase ? holdTitle(texts, duration) : [];
+  const hasHoldChanges = holdChanges.length > 0;
 
   const onYes = (): string | null => {
     if (words.trim() === "") return "Type the words for the title first.";
@@ -50,22 +51,28 @@ export function FixTitle({ measures }: { measures: HookMeasures }) {
     if (activeMoment() !== null) return "Close the open moment first.";
     const s = useEditor.getState();
     if (!s.project) return "Open a project first.";
-    if (!hold) return null;
+    if (holdChanges.length === 0) return null;
     s.update((draft) => {
-      const overlay = draft.overlays.find((o) => o.id === hold.id);
-      if (overlay && overlay.kind === "text") {
-        overlay.start = hold.start;
-        overlay.end = hold.end;
+      for (const change of holdChanges) {
+        const overlay = draft.overlays.find((o) => o.id === change.id);
+        if (overlay && overlay.kind === "text") {
+          overlay.start = change.start;
+          overlay.end = change.end;
+        }
       }
     });
     s.seek(0);
     return null;
   };
 
-  if (hold) {
+  if (hasHoldChanges) {
+    const summary = kind === "late" 
+      ? "Move my title to the start of the video" 
+      : "Keep my title on for the first 3 seconds";
+      
     return (
       <FixConfirm
-        summary="Keep my title on from the start"
+        summary={summary}
         onYes={onYesHold}
         doneText="Done. Your title now starts at the first moment and stays at least 3 s. Press Measure again to check."
       />

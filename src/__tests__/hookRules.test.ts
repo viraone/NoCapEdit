@@ -186,28 +186,141 @@ describe("titleAtStart", () => {
 });
 
 describe("holdTitle", () => {
-  it("extends end to 3 when shorter", () => {
-    expect(
-      holdTitle([{ id: "1", start: 0, end: 1.5, text: "A" }], 60)
-    ).toEqual({ id: "1", start: 0, end: 3 });
-  });
-
-  it("moves start to 0 and keeps end when later", () => {
-    expect(
-      holdTitle([{ id: "1", start: 4, end: 9, text: "A" }], 60)
-    ).toEqual({ id: "1", start: 0, end: 9 });
-  });
-
-  it("caps end at duration when duration is smaller than 3", () => {
-    expect(
-      holdTitle([{ id: "1", start: 0, end: 1, text: "A" }], 2)
-    ).toEqual({ id: "1", start: 0, end: 2 });
-  });
-
-  it("returns null when only blank texts", () => {
+  it("returns [] when only blank texts", () => {
     expect(
       holdTitle([{ id: "1", start: 0, end: 5, text: "   " }], 60)
-    ).toBeNull();
+    ).toEqual([]);
+  });
+
+  it("a 20-23 -> [{a,0,3}]", () => {
+    expect(
+      holdTitle([{ id: "a", start: 20, end: 23, text: "A" }], 60)
+    ).toEqual([{ id: "a", start: 0, end: 3 }]);
+  });
+
+  it("a 4-6, duration 8.1 -> [{a,0,3}]", () => {
+    expect(
+      holdTitle([{ id: "a", start: 4, end: 6, text: "A" }], 8.1)
+    ).toEqual([{ id: "a", start: 0, end: 3 }]);
+  });
+
+  it("a 4-10 -> [{a,0,6}]", () => {
+    expect(
+      holdTitle([{ id: "a", start: 4, end: 10, text: "A" }], 60)
+    ).toEqual([{ id: "a", start: 0, end: 6 }]);
+  });
+
+  it("a 0-2 -> [{a,0,3}]", () => {
+    expect(
+      holdTitle([{ id: "a", start: 0, end: 2, text: "A" }], 60)
+    ).toEqual([{ id: "a", start: 0, end: 3 }]);
+  });
+
+  it("a 1-2 -> [{a,0,3}]", () => {
+    expect(
+      holdTitle([{ id: "a", start: 1, end: 2, text: "A" }], 60)
+    ).toEqual([{ id: "a", start: 0, end: 3 }]);
+  });
+
+  it("a 1-4 -> [{a,0,4}]", () => {
+    expect(
+      holdTitle([{ id: "a", start: 1, end: 4, text: "A" }], 60)
+    ).toEqual([{ id: "a", start: 0, end: 4 }]);
+  });
+
+  it("a 0-1, b 1.05-2 -> [{b,1.05,3}] (a unchanged)", () => {
+    expect(
+      holdTitle([
+        { id: "a", start: 0, end: 1, text: "A" },
+        { id: "b", start: 1.05, end: 2, text: "B" },
+      ], 60)
+    ).toEqual([{ id: "b", start: 1.05, end: 3 }]);
+  });
+
+  it("a 0-1, b 2-2.5 -> [{a,0,2},{b,2,3}]", () => {
+    expect(
+      holdTitle([
+        { id: "a", start: 0, end: 1, text: "A" },
+        { id: "b", start: 2, end: 2.5, text: "B" },
+      ], 60)
+    ).toEqual([
+      { id: "a", start: 0, end: 2 },
+      { id: "b", start: 2, end: 3 },
+    ]);
+  });
+
+  it("a 0-2, b 10-12 -> [{a,0,3}]", () => {
+    expect(
+      holdTitle([
+        { id: "a", start: 0, end: 2, text: "A" },
+        { id: "b", start: 10, end: 12, text: "B" },
+      ], 60)
+    ).toEqual([{ id: "a", start: 0, end: 3 }]);
+  });
+
+  it("a 0-1, duration 2 -> [{a,0,2}]", () => {
+    expect(
+      holdTitle([{ id: "a", start: 0, end: 1, text: "A" }], 2)
+    ).toEqual([{ id: "a", start: 0, end: 2 }]);
+  });
+
+  it("a 0-3 -> []", () => {
+    expect(
+      holdTitle([{ id: "a", start: 0, end: 3, text: "A" }], 60)
+    ).toEqual([]);
+  });
+
+  it("a 0-1, b 1-2.2, c 2.2-2.4 -> [{c,2.2,3}]", () => {
+    expect(
+      holdTitle([
+        { id: "a", start: 0, end: 1, text: "A" },
+        { id: "b", start: 1, end: 2.2, text: "B" },
+        { id: "c", start: 2.2, end: 2.4, text: "C" },
+      ], 60)
+    ).toEqual([{ id: "c", start: 2.2, end: 3 }]);
+  });
+
+  it("a 0-2.97 -> [{a,0,3}]", () => {
+    expect(
+      holdTitle([{ id: "a", start: 0, end: 2.97, text: "A" }], 60)
+    ).toEqual([{ id: "a", start: 0, end: 3 }]);
+  });
+
+  it("a 0-2.5, b 0.5-1 -> [{a,0,3}]", () => {
+    expect(
+      holdTitle([
+        { id: "a", start: 0, end: 2.5, text: "A" },
+        { id: "b", start: 0.5, end: 1, text: "B" },
+      ], 60)
+    ).toEqual([{ id: "a", start: 0, end: 3 }]);
+  });
+
+  it("applies changes and checks titleAtStart is ok", () => {
+    const inputs = [
+      [
+        { id: "a", start: 0, end: 1, text: "A" },
+        { id: "b", start: 1, end: 2.2, text: "B" },
+        { id: "c", start: 2.2, end: 2.4, text: "C" },
+      ],
+      [{ id: "a", start: 0, end: 2.97, text: "A" }],
+      [
+        { id: "a", start: 0, end: 2.5, text: "A" },
+        { id: "b", start: 0.5, end: 1, text: "B" },
+      ],
+      [
+        { id: "a", start: 0, end: 1, text: "A" },
+        { id: "b", start: 2, end: 2.5, text: "B" },
+      ],
+    ];
+
+    for (const texts of inputs) {
+      const changes = holdTitle(texts, 60);
+      const applied = texts.map((t) => {
+        const change = changes.find((c) => c.id === t.id);
+        return change ? { ...t, start: change.start, end: change.end } : t;
+      });
+      expect(titleAtStart(applied, 60).kind).toBe("ok");
+    }
   });
 });
 

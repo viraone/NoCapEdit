@@ -5,24 +5,130 @@ export type TitleAtStart = { kind: "ok" | "none" | "late" | "short"; at: number 
 export function holdTitle(
   texts: { id: string; start: number; end: number; text: string }[],
   duration: number
-): { id: string; start: number; end: number } | null {
+): { id: string; start: number; end: number }[] {
   const nonBlank = texts.filter((t) => t.text.trim().length > 0);
   if (nonBlank.length === 0) {
-    return null;
+    return [];
   }
 
-  let best = nonBlank[0];
-  for (const t of nonBlank) {
-    if (t.start < best.start) {
-      best = t;
+  const sorted = [...nonBlank].sort((a, b) => a.start - b.start);
+  const changes: { id: string; start: number; end: number }[] = [];
+  const needed = Math.min(3, duration);
+
+  // Step 1: only if no title starts at 0.1s or earlier
+  const hasStartAt0 = sorted.some((t) => t.start <= 0.1);
+  if (!hasStartAt0) {
+    const earliest = sorted[0];
+    if (earliest.start < 3) {
+      // Set start to 0, keep end
+      changes.push({ id: earliest.id, start: 0, end: earliest.end });
+    } else {
+      // Move it: start 0, end = old length, at least 3, never past duration, never past next title start
+      const oldLen = earliest.end - earliest.start;
+      let newEnd = Math.max(3, oldLen);
+      newEnd = Math.min(newEnd, duration);
+      
+      // Find next title start
+      const nextTitle = sorted.find((t) => t.start > earliest.start);
+      if (nextTitle) {
+        newEnd = Math.min(newEnd, nextTitle.start);
+      }
+      
+      changes.push({ id: earliest.id, start: 0, end: newEnd });
     }
   }
 
-  return {
-    id: best.id,
-    start: 0,
-    end: Math.max(best.end, Math.min(3, duration)),
+  // Step 2: extend coverage to min(3, duration) using a single walk
+  // A title's times with any change made so far.
+  const getEffective = (t: { id: string; start: number; end: number }) => {
+    const change = changes.find((c) => c.id === t.id);
+    if (change) {
+      return { start: change.start, end: change.end };
+    }
+    return { start: t.start, end: t.end };
   };
+
+  // Calculate initial coverage from titles starting at 0.1 or earlier
+  let coveredEnd = -Infinity;
+  let reachingTitle: { id: string; start: number; end: number } | null = null;
+  
+  const startingTexts = sorted.filter((t) => getEffective(t).start <= 0.1);
+  for (const t of startingTexts) {
+    const eff = getEffective(t);
+    if (eff.end > coveredEnd) {
+      coveredEnd = eff.end;
+      reachingTitle = t;
+    }
+  }
+
+  if (reachingTitle === null) {
+    return changes;
+  }
+
+  // Walk through remaining titles
+  for (const t of sorted) {
+    if (coveredEnd >= needed) {
+      break;
+    }
+
+    const eff = getEffective(t);
+    
+    if (eff.start <= coveredEnd + 0.1) {
+      // It joins
+      if (eff.end > coveredEnd) {
+        coveredEnd = eff.end;
+        reachingTitle = t;
+      }
+    } else {
+      // Gap detected
+      // Extend the title that reaches coveredEnd up to this title's start
+      if (reachingTitle) {
+        const reachEff = getEffective(reachingTitle);
+        const targetEnd = Math.min(eff.start, needed);
+        
+        if (reachEff.end < targetEnd) {
+          const existingChangeIndex = changes.findIndex((c) => c.id === reachingTitle!.id);
+          if (existingChangeIndex >= 0) {
+            changes[existingChangeIndex].end = targetEnd;
+          } else {
+            changes.push({ id: reachingTitle.id, start: reachEff.start, end: targetEnd });
+          }
+          coveredEnd = targetEnd;
+          
+          // Check if this closed the gap
+          if (coveredEnd >= eff.start - 0.1) {
+             // It joins
+             if (eff.end > coveredEnd) {
+               coveredEnd = eff.end;
+               reachingTitle = t;
+             }
+          }
+        }
+      }
+    }
+  }
+
+  // After the last title, if covered is still short, extend the title that reaches covered
+  if (coveredEnd < needed && reachingTitle) {
+    const reachEff = getEffective(reachingTitle);
+    if (reachEff.end < needed) {
+      const existingChangeIndex = changes.findIndex((c) => c.id === reachingTitle.id);
+      if (existingChangeIndex >= 0) {
+        changes[existingChangeIndex].end = needed;
+      } else {
+        changes.push({ id: reachingTitle.id, start: reachEff.start, end: needed });
+      }
+    }
+  }
+
+  // Filter changes to only include those where start or end really differ
+  const finalChanges = changes.filter((c) => {
+    const original = texts.find((t) => t.id === c.id);
+    if (!original) return false;
+    return original.start !== c.start || original.end !== c.end;
+  });
+
+  return finalChanges;
 }
 
 export function titleAtStart(
