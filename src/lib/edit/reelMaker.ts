@@ -255,7 +255,7 @@ async function trimMediaOnce(blob: Blob, sourceStart: number, seconds: number, o
       [
         "-hide_banner", "-y",
         "-ss", sourceStart.toFixed(3), "-t", seconds.toFixed(3), "-i", mounted.inputPath("reel_src.bin"),
-        "-map", "0:v:0", "-map", "0:a?",
+        "-map", "0:v:0", "-map", "0:a:0?",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
         "-movflags", "+faststart", out,
