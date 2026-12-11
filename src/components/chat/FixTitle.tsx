@@ -6,6 +6,7 @@ import { titleSuggestion } from "@/lib/coach/fixPlans";
 import { holdTitle } from "@/lib/coach/hookRules";
 import { useEditor } from "@/store/editorStore";
 import { putBanner, currentBanner } from "@/lib/coach/banner";
+import { clearTitleY, addTitleAt } from "@/lib/coach/titlePlace";
 import { layoutClips } from "@/lib/models/timeline";
 import { activeMoment } from "@/components/timeline/useActiveMoment";
 import { FixConfirm } from "@/components/chat/FixConfirm";
@@ -33,17 +34,24 @@ export function FixTitle({ measures }: { measures: HookMeasures }) {
   const holdChanges = isHoldCase ? holdTitle(texts, duration) : [];
   const hasHoldChanges = holdChanges.length > 0;
 
-  const onYes = (): string | null => {
+  const onYes = async (): Promise<string | null> => {
     if (words.trim() === "") return "Type the words for the title first.";
     if (activeMoment() !== null) return "Close the open moment first.";
     const s = useEditor.getState();
     if (!s.project) return "Open a project first.";
+    const projectBefore = s.project;
     const dur = layoutClips(s.project.clips).reduce(
       (max, l) => Math.max(max, l.end),
       0,
     );
-    s.update((draft) => putBanner(draft, words.trim(), false, dur, "chest"));
-    s.seek(0);
+    const add = (d: typeof s.project) => putBanner(d!, words.trim(), false, dur, "chest");
+    const y = await clearTitleY(s.project, s.assetUrls, add);
+    const s2 = useEditor.getState();
+    if (s2.project !== projectBefore) {
+      return "The video changed while I was looking for the face. Try again.";
+    }
+    s2.update((draft) => addTitleAt(draft, add, y));
+    s2.seek(0);
     return null;
   };
 

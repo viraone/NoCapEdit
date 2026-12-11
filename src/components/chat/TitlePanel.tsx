@@ -1,11 +1,12 @@
 "use client";
 import "@/lib/coach/coverFonts"; // registers the cover-only fonts titles can use
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { CaseSensitive, X } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
 import { useReelChat } from "@/lib/chat/chatStore";
 import { useTitlePanel } from "@/lib/coach/titlePanelStore";
 import { titleBySelection, applyDefaultTitleStyle } from "@/lib/coach/titleEdit";
+import { clearTitleY, addTitleAt } from "@/lib/coach/titlePlace";
 import { createTextOverlay } from "@/lib/models/project";
 import { layoutClips } from "@/lib/models/timeline";
 import { cx } from "@/lib/utils/cx";
@@ -62,6 +63,7 @@ export function TitlePanel() {
   const selection = useEditor((s) => s.selection);
   const open = useTitlePanel((s) => s.open);
   const setOpen = useTitlePanel((s) => s.setOpen);
+  const [adding, setAdding] = useState(false);
 
   if (!open || !project) return null;
 
@@ -74,15 +76,33 @@ export function TitlePanel() {
     useEditor.getState().select(null);
   };
 
-  const addTitle = () => {
-    const o = createTextOverlay("title", 0, Math.min(5, duration));
-    applyDefaultTitleStyle(o);
-    o.y = 0.32;
-    o.x = 0.5;
-    useEditor.getState().update((d) => {
-      d.overlays.push(o);
-    });
-    useEditor.getState().select({ kind: "overlay", id: o.id });
+  const addTitle = async () => {
+    if (adding) return;
+    const s = useEditor.getState();
+    if (!s.project) return;
+    const projectBefore = s.project;
+    setAdding(true);
+    try {
+      const o = createTextOverlay("title", 0, Math.min(5, duration));
+      applyDefaultTitleStyle(o);
+      o.y = 0.32;
+      o.x = 0.5;
+      const add = (d: typeof s.project) => {
+        d!.overlays.push(structuredClone(o));
+      };
+      const measure = (d: typeof s.project) => {
+        const m = structuredClone(o);
+        m.text = "Your title\nYour title";
+        d!.overlays.push(m);
+      };
+      const y = await clearTitleY(s.project, s.assetUrls, measure);
+      const s2 = useEditor.getState();
+      if (s2.project !== projectBefore) return;
+      s2.update((draft) => addTitleAt(draft, add, y));
+      s2.select({ kind: "overlay", id: o.id });
+    } finally {
+      setAdding(false);
+    }
   };
 
   return (
@@ -106,10 +126,11 @@ export function TitlePanel() {
             <p className="text-coach-mute">No title yet.</p>
             <button
               type="button"
+              disabled={adding}
               onClick={addTitle}
               className="mt-2 rounded-lg border border-coach-edge bg-coach-bg px-2.5 py-1 text-[12px] text-white hover:text-white"
             >
-              Add a title
+              {adding ? "Looking for the face…" : "Add a title"}
             </button>
           </>
         )}

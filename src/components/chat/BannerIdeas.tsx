@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import { useCoach } from "@/lib/coach/coachStore";
 import { bannerProblem, putBanner, currentBanner, type BannerSpot } from "@/lib/coach/banner";
+import { clearTitleY, addTitleAt } from "@/lib/coach/titlePlace";
 import { layoutClips } from "@/lib/models/timeline";
 import { grabFrames } from "@/lib/coach/grabFrames";
 import { activeMoment } from "@/components/timeline/useActiveMoment";
@@ -18,6 +19,7 @@ export function BannerIdeas() {
   });
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  const [applying, setApplying] = useState(false);
 
   const ideas = (ai?.banners ?? []).filter((b) => bannerProblem(b.text) === null);
   const ideaTexts = ideas.map((b) => b.text).join("|");
@@ -58,7 +60,8 @@ export function BannerIdeas() {
   const duration = layoutClips(project.clips).reduce((max, l) => Math.max(max, l.end), 0);
   const current = currentBanner(project);
 
-  const apply = (text: string) => {
+  const apply = async (text: string) => {
+    if (applying) return;
     if (activeMoment() !== null) {
       setError("Close the open moment first.");
       return;
@@ -66,8 +69,18 @@ export function BannerIdeas() {
     setError(null);
     const s = useEditor.getState();
     if (!s.project) return;
-    s.update((draft) => putBanner(draft, text, whole, duration, spot));
-    s.seek(0);
+    const projectBefore = s.project;
+    setApplying(true);
+    try {
+      const add = (d: typeof s.project) => putBanner(d!, text, whole, duration, spot);
+      const y = await clearTitleY(s.project, s.assetUrls, add);
+      const s2 = useEditor.getState();
+      if (s2.project !== projectBefore) return;
+      s2.update((draft) => addTitleAt(draft, add, y));
+      s2.seek(0);
+    } finally {
+      setApplying(false);
+    }
   };
 
   return (
@@ -165,6 +178,7 @@ export function BannerIdeas() {
                   <button
                     type="button"
                     data-banner-apply
+                    disabled={applying}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => apply(idea.text)}
                     className="w-full rounded-lg py-1.5 text-[12px] bg-coach-blue text-white"
