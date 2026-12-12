@@ -18,6 +18,14 @@ describe("transcriptLines / buildAiPrompt", () => {
     expect(user).toContain("between 18 and 48 seconds");
     expect(system).toMatch(/Never pick intros, outros/);
   });
+  it("adds the cat-first guidance only for the TikTok platform", () => {
+    const tiktok = buildAiPrompt(sentences, { count: 4, minSeconds: 18, maxSeconds: 48, platform: "tiktok" });
+    expect(tiktok.system).toContain("not mainly about the product");
+    expect(tiktok.system).toContain("something happens");
+    const plain = buildAiPrompt(sentences, { count: 4, minSeconds: 18, maxSeconds: 48 });
+    expect(plain.system).not.toContain("not mainly about the product");
+    expect(plain.system).not.toContain("something happens");
+  });
 });
 
 describe("clipsToHighlights", () => {

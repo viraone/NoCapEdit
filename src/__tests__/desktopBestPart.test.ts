@@ -106,6 +106,12 @@ describe("bestPartMessages", () => {
     expect(msgs[1].content).toContain("This is the best. [CLAIM]");
     expect(msgs[1].content).toContain("It cures asthma. [CLAIM]");
   });
+
+  it("system message contains new cat/smell focus sentences", () => {
+    const msgs = bestPartMessages(ASK);
+    expect(msgs[0].content).toContain("not mainly about the product");
+    expect(msgs[0].content).toContain("something happens");
+  });
 });
 
 describe("parseBestPartReply", () => {

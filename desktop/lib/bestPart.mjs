@@ -129,7 +129,7 @@ export function bestPartMessages(ask) {
       ask.min +
       " and " +
       ask.max +
-      " seconds long. It must open on a strong first sentence that makes a viewer stay, show the product or the problem early, make sense on its own and end on a finished sentence. Lines marked [CLAIM] must not be in the part you pick, unless no part of the right length avoids them. Do not pick an intro such as \"my next recommendation\". Reply with JSON only: {\"first\": <line number>, \"last\": <line number>, \"why\": \"<one short plain sentence under 15 words>\"}.",
+      " seconds long. It must open on a strong first sentence that makes a viewer stay, show the cat or the problem early, make sense on its own and end on a finished sentence. Lines marked [CLAIM] must not be in the part you pick, unless no part of the right length avoids them. Do not pick an intro such as \"my next recommendation\". The part must be about the cat or the smell problem, not mainly about the product or a list of things to buy; the product may come in after. Prefer a part where something happens (a reaction, something funny the cat does, a mess being cleaned, a story) over one where the cat only sits there. In \"why\", say in plain words what the part is about and what happens in it. If every possible part is mainly about the product, still pick the best one and say so in \"why\". Reply with JSON only: {\"first\": <line number>, \"last\": <line number>, \"why\": \"<one short plain sentence under 15 words>\"}.",
   };
   const merged = sentenceLines(ask.lines);
   const lines = merged.map(

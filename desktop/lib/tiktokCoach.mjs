@@ -24,4 +24,6 @@ export const TIKTOK_RULES = [
   "Do not suggest adding music or a trending sound to the file: music is added inside TikTok from its Commercial Music Library.",
   "A caption is one short line that uses words people search for and ends with a question. Give 3 to 5 hashtags, such as #catsoftiktok #litterbox #catowner #cattok.",
   "If someone got a gift for the clip, the caption says so. Never tag or mention an account.",
+  "Make the video about the cat or the smell problem, not about the product or a shopping list. The product may appear, but it is not the subject.",
+  "Tip, weaker than a rule: something should happen (a reaction, something funny the cat does, a mess being cleaned, a story), not only a cat sitting there.",
 ].join("\n");

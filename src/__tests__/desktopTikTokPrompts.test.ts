@@ -251,6 +251,11 @@ describe("desktop tiktok prompts", () => {
     expect(TIKTOK_RULES).toContain("First work out what the video is about");
   });
 
+  it("tiktok rules contain new cat/smell focus rules", () => {
+    expect(TIKTOK_RULES).toContain("not about the product or a shopping list");
+    expect(TIKTOK_RULES).toContain("something should happen");
+  });
+
   it("non-tiktok hook prompt does not contain the first-work-out rule", () => {
     const ask = {
       facts: normalFacts,
