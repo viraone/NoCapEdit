@@ -11,8 +11,12 @@ import { tagNames } from "@/lib/phone/postPicture";
 import { loadReelChoices, saveReelChoices, typeableNote } from "@/lib/phone/reelChoices";
 import { Card, DialogHeader, SwitchRow, dialogClass, goButtonClass, segment, segmentRow } from "./dialogParts";
 import { PostPictureCard, type ChosenPicture } from "./PostPictureCard";
+import { LineupButton } from "./LineupButton";
+import { ALWAYS_TAGGED_TEXT, SHOW_PLACE, withAlwaysTagged } from "@/lib/phone/lineup";
 import { CHANGED, type Still } from "@/lib/phone/projectStill";
+import { projectMusicName, songFromFileName } from "@/lib/phone/projectSong";
 import { SongSuggestions } from "@/components/schedule/SongSuggestions";
+import { SilentPostWarning } from "./SilentPostWarning";
 import { TagSuggestions } from "./TagSuggestions";
 import { usePublishProgress } from "@/lib/coach/publishProgress";
 import { sendCaption } from "@/lib/coach/sendCaption";
@@ -38,13 +42,17 @@ export function PostReelDialog({ open, onClose, prepare, onShowPhone, projectSti
   const [overlay, setOverlay] = useState("");
   const [caption, setCaption] = useState("");
   const [location, setLocation] = useState(saved.current.location);
-  const [people, setPeople] = useState("");
-  const [song, setSong] = useState("");
-  const [artist, setArtist] = useState("");
+  const [peoplePost, setPeoplePost] = useState(ALWAYS_TAGGED_TEXT);
+  const [peopleReel, setPeopleReel] = useState("");
+  const [fromMusic] = useState(() => songFromFileName(projectMusicName(useEditor.getState().project)));
+  const [song, setSong] = useState(fromMusic?.title ?? "");
+  const [artist, setArtist] = useState(fromMusic?.artist ?? "");
   const [mode, setMode] = useState<"post" | "reel">("post");
+  const people = mode === "post" ? peoplePost : peopleReel;
+  const setPeople = mode === "post" ? setPeoplePost : setPeopleReel;
   const [picture, setPicture] = useState<ChosenPicture | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "form" });
-  const [ai, setAi] = useState<{ available: boolean; spare: boolean; busy: boolean; error: string | null; before: string | null }>({ available: false, spare: false, busy: false, error: null, before: null });
+  const [ai, setAi] = useState<{ available: boolean; busy: boolean; error: string | null; before: string | null }>({ available: false, busy: false, error: null, before: null });
   const runRef = useRef<Run | null>(null);
 
   // The window can be taken away mid-run (another tool opened, the project closed): the steps stop
@@ -64,7 +72,7 @@ export function PostReelDialog({ open, onClose, prepare, onShowPhone, projectSti
     let gone = false;
     void window.nocapDesktop?.caption
       ?.info()
-      .then((i) => !gone && setAi((a) => ({ ...a, available: i.available, spare: !!i.spare })))
+      .then((i) => !gone && setAi((a) => ({ ...a, available: i.available })))
       .catch(() => undefined);
     return () => {
       gone = true;
@@ -192,6 +200,13 @@ export function PostReelDialog({ open, onClose, prepare, onShowPhone, projectSti
   const busy = phase.kind === "running" || phase.kind === "countdown";
   const songHalfFilled = mode === "post" && ((song.trim() === "") !== (artist.trim() === ""));
 
+  const fillLineup = (text: string) => {
+    setAi((a) => ({ ...a, before: caption || null }));
+    setCaption(text);
+    setPeople(withAlwaysTagged(people));
+    if (!location.trim()) setLocation(SHOW_PLACE);
+  };
+
   if (!open) return null;
   // On the page itself, not inside the Export column, which would show through it and box it in.
   return createPortal(
@@ -231,7 +246,7 @@ export function PostReelDialog({ open, onClose, prepare, onShowPhone, projectSti
           <Card icon={<MessageSquare size={16} />} tone="bg-sys-pink/15 text-sys-pink">
             <Field
               label="Caption"
-              hint={captionNote ?? `Rough notes are fine. AI polish writes the caption; you can edit it.${ai.spare ? " DeepSeek steps in if Gemini is busy." : ""}`}
+              hint={captionNote ?? `Rough notes are fine. AI polish writes the caption; you can edit it.`}
               right={
                 ai.available ? (
                   <span className="flex items-center gap-1.5">
@@ -256,6 +271,7 @@ export function PostReelDialog({ open, onClose, prepare, onShowPhone, projectSti
               }
             >
               <textarea className={`${textareaClass} min-h-28 rounded-xl`} value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Nov 28, open mic, 12 comics, packed room" maxLength={2200} data-reel-caption />
+              {mode === "post" && <LineupButton onFill={fillLineup} />}
             </Field>
             {ai.error && <p className="rf-read-note rf-error">{ai.error}</p>}
           </Card>
@@ -268,6 +284,9 @@ export function PostReelDialog({ open, onClose, prepare, onShowPhone, projectSti
                 <Input value={artist} onChange={(e) => setArtist(e.target.value)} placeholder="Artist name" data-post-artist />
               </Field>
               <SongSuggestions artist={artist} song={song} onPick={(s) => { setSong(s.title); setArtist(s.artist); }} />
+              {fromMusic && song === fromMusic.title && artist === fromMusic.artist && (
+                <p className="rf-read-note" data-song-from-music>Filled from the project&apos;s music file. Check it, or clear both boxes for no music.</p>
+              )}
               {songHalfFilled && <p className="rf-read-note rf-warn">Type both the song and the artist.</p>}
             </Card>
           )}
@@ -286,6 +305,7 @@ export function PostReelDialog({ open, onClose, prepare, onShowPhone, projectSti
         </fieldset>
       </div>
       <div className="shrink-0 space-y-2.5 border-t border-white/10 bg-black/20 p-3">
+        {mode === "post" && phase.kind !== "running" && phase.kind !== "done" && <SilentPostWarning song={song} artist={artist} />}
 
         {phase.kind === "running" && (
           <p className="rf-read-note animate-pulse" data-reel-status>

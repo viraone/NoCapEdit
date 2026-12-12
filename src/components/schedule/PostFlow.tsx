@@ -9,6 +9,7 @@ import { SongSuggestions } from "./SongSuggestions";
 import { PostReview } from "./PostReview";
 import { Button } from "@/components/ui/Button";
 import { goButtonClass } from "@/components/phone/dialogParts";
+import { SilentPostWarning } from "@/components/phone/SilentPostWarning";
 
 export function PostFlow({ changing, onBack, onDone }: { changing: ScheduledItem | null; onBack: () => void; onDone: () => void }) {
   const api = scheduleBridge();
@@ -139,6 +140,7 @@ export function PostFlow({ changing, onBack, onDone }: { changing: ScheduledItem
                 <span className="rf-read-note">Artist</span>
                 <input data-post-artist className={inputClass} value={fields.musicArtist} onChange={(e) => setFields({ ...fields, musicArtist: e.target.value })} />
               </label>
+              <SilentPostWarning song={fields.musicTitle} artist={fields.musicArtist} />
               <SongSuggestions artist={fields.musicArtist} song={fields.musicTitle} onPick={(s) => setFields({ ...fields, musicTitle: s.title, musicArtist: s.artist })} />
             </>
           ) : (

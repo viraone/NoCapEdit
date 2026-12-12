@@ -85,7 +85,6 @@ export function StoryDialog({ open, onClose, prepare, video, onStyle, bakedMusic
   /** Gemini has a key on this Mac, so it can be asked to pick a cover. */
   const [gemini, setGemini] = useState(false);
   /** DeepSeek steps in when Gemini is busy. */
-  const [spare, setSpare] = useState(false);
   /** DeepSeek is set up, so Style it asks it for a look. */
   const [aiLook, setAiLook] = useState(false);
   const [phase, setPhase] = useState<Phase>({ kind: "form" });
@@ -111,7 +110,6 @@ export function StoryDialog({ open, onClose, prepare, video, onStyle, bakedMusic
       .then((i) => {
         if (gone) return;
         setGemini(i.available);
-        setSpare(!!i.spare);
         setAiLook(!!i.style);
       })
       .catch(() => undefined);
@@ -348,8 +346,8 @@ export function StoryDialog({ open, onClose, prepare, video, onStyle, bakedMusic
                     checked={cover}
                     onChange={setCover}
                     disabled={!share || !highlight.trim()}
-                    label="Gemini picks the cover"
-                    hint={share && highlight.trim() ? `Sends a few frames of this video to Gemini${spare ? " (DeepSeek if Gemini is busy)" : ""}, then replaces that Highlight's cover. Off leaves the cover as it is.` : "Needs a Highlight name above."}
+                    label="DeepSeek picks the cover"
+                    hint={share && highlight.trim() ? `Sends a few frames of this video to DeepSeek, then replaces that Highlight's cover. Off leaves the cover as it is.` : "Needs a Highlight name above."}
                   />
                 )}
               </>

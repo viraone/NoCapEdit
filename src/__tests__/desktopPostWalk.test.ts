@@ -20,8 +20,8 @@ interface Screen {
   back?: string;
 }
 
-function node(y: number, id: string, text = "", desc = ""): N {
-  return { text, desc, id, cls: "", clickable: false, x: 500, y, w: 100, h: 50 };
+function node(y: number, id: string, text = "", desc = "", checked?: boolean): N {
+  return { text, desc, id, cls: "", clickable: false, x: 500, y, w: 100, h: 50, checked };
 }
 
 function makePhone(screens: Record<string, Screen>, start: string) {
@@ -202,6 +202,94 @@ describe("safeTap", () => {
     const otherNode = node(2250, "other");
     await expect(safeTap(phone, otherNode)).rejects.toThrow("That row is under the Share button.");
     expect(phone.tapped).toHaveLength(0);
+  });
+});
+
+describe("walkPost unavailable subtitle", () => {
+  it("ready when subtitle reads 1 unavailable after all switches off", async () => {
+    const phone = makePhone({
+      editor: { nodes: [node(2280, "media_thumbnail_tray_button")], goes: { 2280: "post" } },
+      post: {
+        nodes: [
+          node(215, "action_bar_textview_title", "New post"),
+          node(600, "caption_input_text_view", "Hi\n\nThere"),
+          node(1900, "", "Also share on…"),
+          node(1900, "inline_subtitle", "1 unavailable"),
+          node(2300, "share_footer_button", "", "Share"),
+        ],
+        goes: { 1900: "share" },
+      },
+      share: {
+        nodes: [
+          node(300, "share_switch", "", "", false),
+          node(400, "share_switch", "", "", false),
+        ],
+        back: "post",
+      },
+    }, "editor");
+    const r = await walkPost(phone, opts);
+    expect(r.ready).toBe(true);
+    expect(r.why).toBe("");
+  });
+
+  it("not ready when one switch stays checked despite 1 unavailable subtitle", async () => {
+    const phone = makePhone({
+      editor: { nodes: [node(2280, "media_thumbnail_tray_button")], goes: { 2280: "post" } },
+      post: {
+        nodes: [
+          node(215, "action_bar_textview_title", "New post"),
+          node(600, "caption_input_text_view", "Hi\n\nThere"),
+          node(1900, "", "Also share on…"),
+          node(1900, "inline_subtitle", "1 unavailable"),
+          node(2300, "share_footer_button", "", "Share"),
+        ],
+        goes: { 1900: "share" },
+      },
+      share: {
+        nodes: [
+          node(300, "share_switch", "", "", false),
+          node(400, "share_switch", "", "", true),
+        ],
+        back: "post",
+      },
+    }, "editor");
+    const r = await walkPost(phone, opts);
+    expect(r.ready).toBe(false);
+    expect(r.why).toContain("cross-posting switch was still on");
+  });
+
+  it("not ready when subtitle reads Facebook at final check", async () => {
+    const phone = makePhone({
+      editor: { nodes: [node(2280, "media_thumbnail_tray_button")], goes: { 2280: "post" } },
+      post: {
+        nodes: [
+          node(215, "action_bar_textview_title", "New post"),
+          node(600, "caption_input_text_view", "Hi\n\nThere"),
+          node(1900, "", "Also share on…"),
+          node(1900, "inline_subtitle", "1 unavailable"),
+          node(2300, "share_footer_button", "", "Share"),
+        ],
+        goes: { 1900: "share" },
+      },
+      share: {
+        nodes: [
+          node(300, "share_switch", "", "", false),
+          node(400, "share_switch", "", "", false),
+        ],
+        back: "post2",
+      },
+      post2: {
+        nodes: [
+          node(215, "action_bar_textview_title", "New post"),
+          node(600, "caption_input_text_view", "Hi\n\nThere"),
+          node(1900, "", "Also share on…"),
+          node(1900, "inline_subtitle", "Facebook"),
+          node(2300, "share_footer_button", "", "Share"),
+        ],
+      },
+    }, "editor");
+    const r = await walkPost(phone, opts);
+    expect(r.ready).toBe(false);
   });
 });
 

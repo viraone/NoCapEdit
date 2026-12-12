@@ -1,10 +1,10 @@
 /**
- * A Highlight's new cover (desktop app): grab a few moments of the video, let Gemini pick the one
+ * A Highlight's new cover (desktop app): grab a few moments of the video, let DeepSeek pick the one
  * that reads best in a small circle, cut a square from it and put it on the Highlight.
  */
 import { brightness, candidates, sampleTimes, squareCrop } from "./coverFrames";
 
-/** One grabbed moment: small, for Gemini to look at. */
+/** One grabbed moment: small, for DeepSeek to look at. */
 export interface CoverFrame {
   time: number;
   brightness: number;
@@ -19,7 +19,7 @@ export interface CoverSource {
   close(): void;
 }
 
-/** Longest side of the pictures Gemini sees. */
+/** Longest side of the pictures DeepSeek sees. */
 const LOOK_SIDE = 512;
 const COVER_SIDE = 1080;
 const SEEK_MS = 10_000;
@@ -134,11 +134,11 @@ export async function giveHighlightCover({
     onStep("Picking the best frame");
     const choice = await pick(usable.map((f) => f.jpeg));
     const frame = usable[choice.frame];
-    if (!frame) return { set: false, note: "Gemini did not pick a frame, so the cover was not changed." };
+    if (!frame) return { set: false, note: "DeepSeek did not pick a frame, so the cover was not changed." };
     const jpeg = await source.square(frame.time, choice.center);
     if (stopped()) return halted;
     const result = await setCover(name, jpeg);
-    return choice.by === "DeepSeek" ? { ...result, note: `${result.note} Gemini was busy, so DeepSeek picked it.` } : result;
+    return result;
   } catch (e) {
     return { set: false, note: `${plain(e).replace(/\.?$/, ".")} The cover was not changed.` };
   } finally {

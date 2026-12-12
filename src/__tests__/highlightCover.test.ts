@@ -22,7 +22,7 @@ function fakeSource() {
 const base = { video: new Blob(), name: "Thanksgiving", onStep: () => undefined, stopped: () => false };
 
 describe("giving a Highlight a new cover", () => {
-  it("sends only the usable frames and cuts the one Gemini picked", async () => {
+  it("sends only the usable frames and cuts the one DeepSeek picked", async () => {
     const { source, log } = fakeSource();
     const sent: string[][] = [];
     const set: string[] = [];
@@ -44,27 +44,21 @@ describe("giving a Highlight a new cover", () => {
     expect(set).toEqual(["Thanksgiving"]);
   });
 
-  it("says when DeepSeek did the picking", async () => {
-    const { source } = fakeSource();
-    const result = await giveHighlightCover({ ...base, open: async () => source, pick: async () => ({ frame: 0, center: 0.5, by: "DeepSeek" }), setCover: async () => ({ set: true, note: "Gave it a new cover." }) });
-    expect(result).toEqual({ set: true, note: "Gave it a new cover. Gemini was busy, so DeepSeek picked it." });
-  });
-
-  it("says why and changes nothing when Gemini fails", async () => {
+  it("says why and changes nothing when DeepSeek fails", async () => {
     const { source, log } = fakeSource();
     let touched = false;
     const result = await giveHighlightCover({
       ...base,
       open: async () => source,
       pick: async () => {
-        throw new Error("Error invoking remote method 'caption:cover': Error: Gemini did not answer.");
+        throw new Error("Error invoking remote method 'caption:cover': Error: DeepSeek did not answer.");
       },
       setCover: async () => {
         touched = true;
         return { set: true, note: "" };
       },
     });
-    expect(result).toEqual({ set: false, note: "Gemini did not answer. The cover was not changed." });
+    expect(result).toEqual({ set: false, note: "DeepSeek did not answer. The cover was not changed." });
     expect(touched).toBe(false);
     expect(log).toEqual(["close"]);
   });

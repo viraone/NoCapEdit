@@ -115,6 +115,8 @@ contextBridge.exposeInMainWorld("nocapDesktop", {
     post: (uri, options) => ipcRenderer.invoke("phone:post", uri, options),
     sharePost: () => ipcRenderer.invoke("phone:sharePost"),
   },
+  // The sign-up list as a caption (desktop/lineupHost.mjs): the sheet is read in the shell.
+  lineup: { caption: () => ipcRenderer.invoke("lineup:caption") },
   // "AI polish" for a caption (desktop/captionAi.mjs): the key stays in the shell.
   caption: {
     info: () => ipcRenderer.invoke("caption:info"),

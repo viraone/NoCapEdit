@@ -205,7 +205,7 @@ async function stepCrossPosting(phone) {
   const found = await findRow(phone, (n) => n.text.startsWith("Also share on"));
   if (!found) throw new Stop(`Instagram did not show the cross-posting row.${FAIL_SUFFIX}`);
   const state = found.nodes.find((n) => n.id === "inline_subtitle" && Math.abs(n.y - found.hit.y) <= 60);
-  if (state?.text === "Off") return;
+  if (state?.text === "Off") return "Off";
   await safeTap(phone, found.hit);
   await need(phone, { id: "share_switch" }, 15000, "the cross-posting switches.");
   for (let i = 0; i < 5; i++) {
@@ -229,11 +229,16 @@ async function stepCrossPosting(phone) {
     }
   }
   const nodes = await phone.look();
-  if (nodes.some((n) => n.id === "share_switch" && n.checked === true)) {
+  if (nodes.some((n) => n.checked === true)) {
     throw new Stop(`A cross-posting switch was still on.${FAIL_SUFFIX}`);
   }
   await phone.back();
   await need(phone, { id: "share_footer_button" }, 15000, "the post screen.");
+  // With Threads greyed out Instagram writes "1 unavailable", not "Off". Every switch was just read
+  // as off, so that one wording is accepted for this run.
+  const row = await findRow(phone, (n) => n.text.startsWith("Also share on"));
+  const after = row?.nodes.find((n) => n.id === "inline_subtitle" && Math.abs(n.y - row.hit.y) <= 60)?.text ?? "";
+  return /^\d+ unavailable$/.test(after) ? after : "Off";
 }
 
 /**
@@ -242,7 +247,7 @@ async function stepCrossPosting(phone) {
  * @param {{caption: string, location: string, music: {title: string, artist: string} | null}} options
  * @param {{title: string, artist: string} | null} chosen
  */
-function verifyFinalState(phone, reads, options, chosen) {
+function verifyFinalState(phone, reads, options, chosen, offText = "Off") {
   // caption check
   if (options.caption) {
     const expected = typeable(options.caption).lines.join("\n").trim();
@@ -296,10 +301,10 @@ function verifyFinalState(phone, reads, options, chosen) {
         const sub = nodes.find(
           (n) => n.id === "inline_subtitle" && Math.abs(n.y - node.y) <= 60
         );
-        if (sub && sub.text !== "Off") {
+        if (sub && sub.text !== "Off" && sub.text !== offText) {
           throw new Stop(`A cross-posting switch was still on.${FAIL_SUFFIX}`);
         }
-        if (sub && sub.text === "Off") {
+        if (sub && (sub.text === "Off" || sub.text === offText)) {
           foundOff = true;
         }
       }
@@ -325,7 +330,7 @@ export async function walkPost(phone, options) {
     let chosenLocation = "";
     if (options.location) chosenLocation = await stepLocation(phone, options.location, notes);
     if (options.afterLocation) await options.afterLocation();
-    await stepCrossPosting(phone);
+    const offText = await stepCrossPosting(phone);
 
     phone.step("Checking everything");
     /** @type {UiNode[][]} */
@@ -340,7 +345,7 @@ export async function walkPost(phone, options) {
       await phone.wait(700);
     }
     const finalOptions = options.location ? { ...options, location: chosenLocation } : options;
-    verifyFinalState(phone, reads, finalOptions, chosen);
+    verifyFinalState(phone, reads, finalOptions, chosen, offText);
 
     return { ready: true, why: "", notes };
   } catch (e) {

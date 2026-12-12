@@ -13,6 +13,7 @@ import { registerCaptionAi } from "./captionAi.mjs";
 import { registerExportFolder } from "./exportFolderHost.mjs";
 import { registerFfmpegHost } from "./ffmpegHost.mjs";
 import { registerHandles } from "./handlesHost.mjs";
+import { registerLineup } from "./lineupHost.mjs";
 import { registerPhone } from "./phoneHost.mjs";
 import { registerSchedule, scheduleKeepsRunning, scheduleQuitStopped } from "./scheduleHost.mjs";
 import { handleStudioRequest, isStudioRequest, registerStudio } from "./studioProxy.mjs";
@@ -197,6 +198,7 @@ if (!app.requestSingleInstanceLock()) {
     registerCaptionAi();
     registerExportFolder();
     registerHandles();
+    registerLineup();
     try {
       registerSchedule({ show: showSchedule });
     } catch (error) {

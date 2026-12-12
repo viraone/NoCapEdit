@@ -14,6 +14,8 @@ import os from "node:os";
 import path from "node:path";
 import { afterShare } from "./lib/afterShare.mjs";
 import { isAppUrl } from "./lib/appUrl.mjs";
+import { findFfmpeg } from "./ffmpegHost.mjs";
+import { inOnePiece } from "./lib/joinVideo.mjs";
 import { cleanMentions, findMentionRow } from "./lib/mentions.mjs";
 import { Busy, createGate } from "./lib/oneAtATime.mjs";
 import { barNames, byThemAlone, pickTrack } from "./lib/songPick.mjs";
@@ -368,7 +370,12 @@ async function pushToPhone(file, name) {
   const serial = await requireDevice();
   const remote = `${PHONE_FOLDER}/${phoneFileName(name)}`;
   await sh(serial, ["mkdir", "-p", PHONE_FOLDER]);
-  await adb(["push", file, remote], { serial, timeout: 10 * 60_000 });
+  const ready = await inOnePiece(file, findFfmpeg);
+  try {
+    await adb(["push", ready.file, remote], { serial, timeout: 10 * 60_000 });
+  } finally {
+    await ready.done();
+  }
   // Tells the gallery about the file right away; it answers with the file's gallery address.
   await sh(serial, ["content", "call", "--uri", "content://media", "--method", "scan_file", "--arg", remote], 30_000);
   const rows = await sh(serial, ["content", "query", "--uri", "content://media/external/video/media", "--projection", "_id", "--where", `_data LIKE '%/${phoneFileName(name)}'`], 15_000);
@@ -1219,6 +1226,11 @@ async function addToHighlight(sender, rawName, rawMaxAge, mine) {
         continue;
       }
       unknown = 0;
+      // A failed upload stays in the viewer with a menu that only offers Delete: stop and say so.
+      if (storyOwner(head.desc) === me && nodes.some((n) => /couldn.?t upload/i.test(`${n.text} ${n.desc}`))) {
+        await leave();
+        return { added: false, note: "Instagram says it could not upload this Story, so it is NOT posted. Delete the failed one in your Story and try again. Nothing was added to a Highlight." };
+      }
       if (storyOwner(head.desc) !== me) {
         // Instagram has moved on to other people's Stories: back to the home screen and in again.
         await leave();
