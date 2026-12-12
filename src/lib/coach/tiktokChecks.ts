@@ -34,7 +34,7 @@ export function openingPicture(f: TikTokFacts): { state: "good" | "bad" | "unche
 }
 
 export function riskyWords(lines: string[]): string[] {
-  const re = /\b100\s*%|\b100\s+percent\b|\bcompletely\s+(?:erase|eliminate|remove)[sd]?\b|\b(?:health|allerg|asthma|medical)\w*|\bbest\b/g;
+  const re = /\b100\s*%|\b100\s+percent\b|\bcompletely\s+(?:erase|eliminate|remove)[sd]?\b|\b(?:health|allerg|asthma|medical)\w*|\bbest\b|\beradicat(?:e|es|ed|ing)\b|\beliminat(?:e|es|ed|ing)\b|\bcure[sd]?\b|\bkill(?:s|ed|ing)?\s+(?:germs|bacteria|viruses|virus|mold)\b/g;
   const found: string[] = [];
   const seen = new Set<string>();
   for (const line of lines) {

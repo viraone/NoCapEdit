@@ -225,4 +225,25 @@ describe("desktop tiktok prompts", () => {
     expect(parsed).not.toHaveProperty("cutoff");
     expect(parsed).not.toHaveProperty("covered");
   });
+
+  it("tiktok rules contain new banned words and rules", () => {
+    expect(TIKTOK_RULES).toContain("eradicate");
+    expect(TIKTOK_RULES).toContain("Smell cannot be seen");
+    expect(TIKTOK_RULES).toContain("text-to-speech");
+    expect(TIKTOK_RULES).toContain("credit her on screen");
+  });
+
+  it("non-tiktok hook prompt does not contain new tiktok rules", () => {
+    const ask = {
+      facts: normalFacts,
+      measures: "Opening sound: 50%",
+      frames: [{ time: 0, jpeg: "data:image/jpeg;base64,AAAA" }],
+    };
+    const messages = hookMessages(ask);
+    const systemText = messages[0].content as string;
+    expect(systemText).not.toContain("eradicate");
+    expect(systemText).not.toContain("Smell cannot be seen");
+    expect(systemText).not.toContain("text-to-speech");
+    expect(systemText).not.toContain("credit her on screen");
+  });
 });

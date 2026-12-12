@@ -78,6 +78,30 @@ describe("riskyWords", () => {
   it("dedupes distinct matches", () => {
     expect(riskyWords(["best best"])).toEqual(["best"]);
   });
+  it("matches eradicated", () => {
+    expect(riskyWords(["It completely eradicated the odor"])).toContain("eradicated");
+  });
+  it("matches eliminates standalone", () => {
+    expect(riskyWords(["Eliminates litter smell"])).toContain("eliminates");
+  });
+  it("matches kills bacteria", () => {
+    expect(riskyWords(["kills bacteria fast"])).toContain("kills bacteria");
+  });
+  it("matches cure", () => {
+    expect(riskyWords(["a cure for smell"])).toContain("cure");
+  });
+  it("does not match secure (cure inside secure)", () => {
+    expect(riskyWords(["Secure your litter box"])).toEqual([]);
+  });
+  it("does not match accurate", () => {
+    expect(riskyWords(["accurate sound meter"])).toEqual([]);
+  });
+  it("does not match okay", () => {
+    expect(riskyWords(["Her cats were okay with it"])).toEqual([]);
+  });
+  it("does not match guarantee", () => {
+    expect(riskyWords(["Lifetime fan guarantee"])).toEqual([]);
+  });
 });
 
 describe("tiktokCheckDetails", () => {

@@ -138,3 +138,62 @@ describe("unticked", () => {
     expect(unticked(all)).toBe(0);
   });
 });
+
+describe("new reminders", () => {
+  it("realVoice reminder text is present", () => {
+    const r = REMINDERS.find((x) => x.id === "realVoice");
+    expect(r).toBeDefined();
+    expect(r!.text).toBe("Use your real voice. No AI voice or text-to-speech.");
+  });
+
+  it("smellProof reminder text is present", () => {
+    const r = REMINDERS.find((x) => x.id === "smellProof");
+    expect(r).toBeDefined();
+    expect(r!.text).toBe("Smell can't be seen: don't use a before/after as proof the smell is gone.");
+  });
+
+  it("creditReviewer reminder text is present", () => {
+    const r = REMINDERS.find((x) => x.id === "creditReviewer");
+    expect(r).toBeDefined();
+    expect(r!.text).toBe('Credit the reviewer on screen, for example "Review: All About Cats".');
+  });
+
+  it("paidReviewer reminder text is present", () => {
+    const r = REMINDERS.find((x) => x.id === "paidReviewer");
+    expect(r).toBeDefined();
+    expect(r!.text).toBe("Say in the caption if the reviewer was paid or gifted.");
+  });
+
+  it("priceCurrent reminder text is present", () => {
+    const r = REMINDERS.find((x) => x.id === "priceCurrent");
+    expect(r).toBeDefined();
+    expect(r!.text).toBe("Check the price and guarantee are current before they appear in the video.");
+  });
+
+  it("existing reminders still present", () => {
+    expect(REMINDERS.find((x) => x.id === "consent")).toBeDefined();
+    expect(REMINDERS.find((x) => x.id === "rights")).toBeDefined();
+    expect(REMINDERS.find((x) => x.id === "gift")).toBeDefined();
+    expect(REMINDERS.find((x) => x.id === "disclose")).toBeDefined();
+  });
+
+  it("new reminders can be ticked and read back", () => {
+    const storage = fakeStorage();
+    const p = projectWithClips(["a"]);
+    const result = setTick(p, "realVoice", true, storage);
+    expect(result).toEqual(["realVoice"]);
+    expect(tickedFor(p, storage)).toEqual(["realVoice"]);
+  });
+
+  it("all new reminders tick together in REMINDERS order", () => {
+    const storage = fakeStorage();
+    const p = projectWithClips(["a"]);
+    setTick(p, "priceCurrent", true, storage);
+    setTick(p, "realVoice", true, storage);
+    setTick(p, "smellProof", true, storage);
+    setTick(p, "creditReviewer", true, storage);
+    setTick(p, "paidReviewer", true, storage);
+    const result = tickedFor(p, storage);
+    expect(result).toEqual(["realVoice", "smellProof", "creditReviewer", "paidReviewer", "priceCurrent"]);
+  });
+});
