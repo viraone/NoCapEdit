@@ -20,30 +20,30 @@ describe("listenVideo", () => {
   it("returns existing cues without transcribing", async () => {
     const transcribe = vi.fn<Transcribe>();
     const project = makeProject({
-      cues: [{ start: 1, text: "hello" }, { start: 2, text: "world" }],
+      cues: [{ start: 1, end: 1.5, text: "hello" }, { start: 2, end: 2.5, text: "world" }],
     });
     const result = await listenVideo(project, { transcribe });
     expect(result).toEqual([
-      { start: 1, text: "hello" },
-      { start: 2, text: "world" },
+      { start: 1, end: 1.5, text: "hello" },
+      { start: 2, end: 2.5, text: "world" },
     ]);
     expect(transcribe).not.toHaveBeenCalled();
   });
 
   it("second call uses cache", async () => {
-    const transcribe = vi.fn<Transcribe>().mockResolvedValue([{ start: 0, text: "hi" }]);
+    const transcribe = vi.fn<Transcribe>().mockResolvedValue([{ start: 0, end: 1, text: "hi" }]);
     const project = makeProject({
       clips: [{ assetId: "a", inPoint: 0, outPoint: 10, speed: 1 }],
     });
     const r1 = await listenVideo(project, { transcribe });
     const r2 = await listenVideo(project, { transcribe });
-    expect(r1).toEqual([{ start: 0, text: "hi" }]);
-    expect(r2).toEqual([{ start: 0, text: "hi" }]);
+    expect(r1).toEqual([{ start: 0, end: 1, text: "hi" }]);
+    expect(r2).toEqual([{ start: 0, end: 1, text: "hi" }]);
     expect(transcribe).toHaveBeenCalledTimes(1);
   });
 
   it("changed trim transcribes again", async () => {
-    const transcribe = vi.fn<Transcribe>().mockResolvedValue([{ start: 0, text: "hi" }]);
+    const transcribe = vi.fn<Transcribe>().mockResolvedValue([{ start: 0, end: 1, text: "hi" }]);
     const project1 = makeProject({
       clips: [{ assetId: "a", inPoint: 0, outPoint: 10, speed: 1 }],
     });

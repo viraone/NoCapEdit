@@ -28,10 +28,15 @@ export type ShotAnswer = { ok: true; by: string; reply: ShotReply } | { ok: fals
 export interface WatchAsk { duration: number; transcript: string; frames: { time: number; jpeg: string }[] }
 export type WatchAnswer = { ok: true; by: string; reply: Watched } | { ok: false; why: string };
 
+export type BestPartAsk = { lines: { start: number; end: number; text: string }[]; min: number; max: number; about: string };
+export type BestPart = { start: number; end: number; why: string; words: string };
+export type BestPartAnswer = { ok: true; by: string; reply: BestPart } | { ok: false; why: string };
+
 export interface DesktopChatBridge {
   chat?(ask: { facts: string; turns: ChatTurn[] }): Promise<ChatAnswer>;
   coach?(ask: CoachAsk): Promise<CoachAnswer>;
   watch?(ask: WatchAsk): Promise<WatchAnswer>;
+  bestPart?(ask: BestPartAsk): Promise<BestPartAnswer>;
   coverPick?(ask: { facts: string; frames: { time: number; jpeg: string }[] }): Promise<CoverAnswer>;
   postPackage?(ask: { facts: string }): Promise<PackageAnswer>;
   insights?(ask: { jpegs: string[] }): Promise<ShotAnswer>;
@@ -83,6 +88,11 @@ export function watchAvailable(): boolean {
   return typeof bridge?.watch === "function";
 }
 
+export function bestPartAvailable(): boolean {
+  const bridge = getBridge();
+  return typeof bridge?.bestPart === "function";
+}
+
 export function plainError(message: string): string {
   const prefix = "Error invoking remote method 'caption:chat': Error: ";
   if (message.startsWith(prefix)) return message.slice(prefix.length);
@@ -123,6 +133,18 @@ export async function askWatch(ask: WatchAsk): Promise<WatchAnswer> {
   const bridge = getBridge()!;
   try {
     return await bridge.watch!(ask);
+  } catch (e) {
+    throw new Error(plainError(e instanceof Error ? e.message : String(e)));
+  }
+}
+
+export async function askBestPart(ask: BestPartAsk): Promise<BestPartAnswer> {
+  if (!bestPartAvailable()) {
+    throw new Error("Picking the best part needs the desktop app.");
+  }
+  const bridge = getBridge()!;
+  try {
+    return await bridge.bestPart!(ask);
   } catch (e) {
     throw new Error(plainError(e instanceof Error ? e.message : String(e)));
   }
