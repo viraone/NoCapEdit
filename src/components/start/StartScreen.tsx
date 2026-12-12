@@ -74,6 +74,7 @@ export function StartScreen() {
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
   const [deletingAll, setDeletingAll] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const backupInputRef = useRef<HTMLInputElement>(null);
   const canRecord = useRecordingSupported();
 
@@ -172,8 +173,17 @@ export function StartScreen() {
   const saveFolder = useSaveFolder();
 
   useEffect(() => {
-    ensureCrossOriginIsolation();
+    const coi = ensureCrossOriginIsolation();
     let cancelled = false;
+    // A first visit reloads once; anything picked before that would be thrown away, so lock the screen until then.
+    if (coi) {
+      void Promise.resolve().then(() => {
+        if (!cancelled) setPreparing(true);
+      });
+      void coi.then(() => {
+        if (!cancelled) setPreparing(false);
+      });
+    }
     void (async () => {
       await refresh();
       if (cancelled) return;
@@ -311,21 +321,23 @@ export function StartScreen() {
               <Archive size={18} /> Back up all
             </Button>
           )}
-          <Button variant="secondary" size="lg" onClick={() => backupInputRef.current?.click()} disabled={!!busy} title="Restore one or more .nocap backups">
+          <Button variant="secondary" size="lg" onClick={() => backupInputRef.current?.click()} disabled={!!busy || preparing} title="Restore one or more .nocap backups">
             <PackageOpen size={18} /> Import backup
           </Button>
           {canRecord && (
-            <Button variant="secondary" size="lg" onClick={() => requireKey(() => setRecording(true))} disabled={!!busy}>
+            <Button variant="secondary" size="lg" onClick={() => requireKey(() => setRecording(true))} disabled={!!busy || preparing}>
               <Video size={18} /> Record
             </Button>
           )}
-          <Button variant="primary" size="lg" onClick={() => requireKey(() => { if (inDesktopApp()) setNewOpen(true); else void createDefault(); })}>
+          <Button variant="primary" size="lg" onClick={() => requireKey(() => { if (inDesktopApp()) setNewOpen(true); else void createDefault(); })} disabled={preparing}>
             <Plus size={18} /> New project
           </Button>
         </div>
       </header>
 
-      <YouTubeBar onSubmit={(...args) => requireKey(() => youtube.start(...args))} onTranscript={(link: string) => requireKey(() => setDocLink(link))} onPasteText={() => requireKey(() => setPasteOpen(true))} active={youtube.items.find((it) => it.stage !== "error") ?? null} onCancel={youtube.cancel} saveFolder={saveFolder} savedTo={youtube.savedTo} />
+      <fieldset disabled={preparing} className="contents">
+        <YouTubeBar onSubmit={(...args) => requireKey(() => youtube.start(...args))} onTranscript={(link: string) => requireKey(() => setDocLink(link))} onPasteText={() => requireKey(() => setPasteOpen(true))} active={youtube.items.find((it) => it.stage !== "error") ?? null} onCancel={youtube.cancel} saveFolder={saveFolder} savedTo={youtube.savedTo} />
+      </fieldset>
       <PasteTextDialog open={pasteOpen} onClose={() => setPasteOpen(false)} onUse={(title, text) => { setPasteOpen(false); setPasted({ title, text }); }} />
       <DocumentaryDialog link={docLink} pasted={pasted} onClose={() => { setDocLink(null); setPasted(null); }} onOpenProject={openProject} />
 
@@ -441,14 +453,14 @@ export function StartScreen() {
           accept="video/*,image/*"
           multiple
           onFiles={quickImport}
-          disabled={!!busy}
+          disabled={!!busy || preparing}
           className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-sys-gray5 px-5 py-4 sm:flex-nowrap"
         >
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sys-gray4 text-sys-blue">
             <Upload size={22} />
           </div>
           <div className="min-w-0 flex-1 text-left">
-            <p className="text-base font-semibold text-white">Drop a recording or a flyer here to start a new reel</p>
+            <p className="text-base font-semibold text-white">{preparing ? "Getting ready, one moment…" : "Drop a recording or a flyer here to start a new reel"}</p>
             <p className="text-[13px] text-label-3">MP4, MOV or WebM, or an image, which becomes a {STILL_SECONDS} s Instagram post. Files never leave this device.</p>
           </div>
         </FileDrop>
