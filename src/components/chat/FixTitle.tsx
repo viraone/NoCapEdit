@@ -4,7 +4,9 @@ import { useState } from "react";
 import type { HookMeasures } from "@/lib/coach/hookMeasures";
 import { titleSuggestion } from "@/lib/coach/fixPlans";
 import { holdTitle } from "@/lib/coach/hookRules";
+import { hookIdeas } from "@/lib/coach/hookIdeas";
 import { useEditor } from "@/store/editorStore";
+import { useCoach } from "@/lib/coach/coachStore";
 import { putBanner, currentBanner } from "@/lib/coach/banner";
 import { clearTitleY, addTitleAt } from "@/lib/coach/titlePlace";
 import { layoutClips } from "@/lib/models/timeline";
@@ -12,7 +14,10 @@ import { activeMoment } from "@/components/timeline/useActiveMoment";
 import { FixConfirm } from "@/components/chat/FixConfirm";
 
 export function FixTitle({ measures }: { measures: HookMeasures }) {
-  const [words, setWords] = useState(titleSuggestion(measures));
+  const banners = useCoach((s) => s.ai?.banners);
+  const ideas = hookIdeas(banners, measures.tiktok === true);
+  const [typed, setTyped] = useState<string | null>(null);
+  const words = typed ?? ideas[0] ?? titleSuggestion(measures);
   const project = useEditor((s) => s.project);
   const existingBanner = project ? currentBanner(project) : null;
 
@@ -98,11 +103,32 @@ export function FixTitle({ measures }: { measures: HookMeasures }) {
       <input
         type="text"
         value={words}
-        onChange={(e) => setWords(e.target.value)}
+        onChange={(e) => setTyped(e.target.value)}
         maxLength={60}
         data-fix-title-input
         className="mt-1 w-full rounded bg-[#0f1218] px-2 py-1.5 text-[14px] text-white"
       />
+      {ideas.length > 0 && (
+        <div className="mt-1" data-testid="coach-hook-ideas">
+          <div className="text-[13px] text-coach-mute">
+            The coach suggests (tap one):
+          </div>
+          <div className="mt-1 flex flex-wrap gap-1">
+            {ideas.map((idea) => (
+              <button
+                key={idea}
+                type="button"
+                onClick={() => setTyped(idea)}
+                className={`rounded bg-[#0f1218] px-2 py-1 text-[13px] text-white ${
+                  idea === words ? "ring-1 ring-white" : ""
+                }`}
+              >
+                {idea}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="mt-1 text-[13px] text-coach-mute">
         Name one specific thing a viewer can picture, not a broad topic.
       </div>
