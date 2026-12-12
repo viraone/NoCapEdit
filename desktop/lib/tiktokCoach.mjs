@@ -9,6 +9,7 @@ export function isTikTokFacts(facts) {
 export const TIKTOK_ROLE = "a TikTok coach for a small store that sells products for cat owners";
 
 export const TIKTOK_RULES = [
+  "First work out what the video is about from all the frames and words you are given: who is in it, what happens, what is said, and whether it is a cat clip or a how-to, demo or review. Judge everything else against that, and never guess at parts you were not shown.",
   "This video is for TikTok. It is not stand-up comedy: never mention comics, jokes, punchlines, laughs, shows, venues or Instagram.",
   "The first frame should show a cat or the problem, never a logo, title card or slogan. One promise per opening line. Show the pet or the problem before the product.",
   "Write the way a person talks, not like an advert. Keep each line of on-screen words to 7 words or fewer.",

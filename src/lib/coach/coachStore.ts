@@ -6,7 +6,9 @@ import { soundAssetIds, type PeakData } from "@/lib/coach/timelineLoudness";
 import { measureHook, type HookMeasures } from "@/lib/coach/hookMeasures";
 import { hookVerdict, measureLines, type HookVerdict } from "@/lib/coach/hookVerdict";
 import { grabFrames, type Still } from "@/lib/coach/grabFrames";
-import { askCoach, coachAvailable, type CoachReply } from "@/lib/chat/chatBridge";
+import { askCoach, coachAvailable, askWatch, watchAvailable, type CoachReply } from "@/lib/chat/chatBridge";
+import { spreadTimes, transcriptText, type Watched } from "@/lib/coach/watchVideo";
+import { listenVideo } from "@/lib/coach/listenVideo";
 import { ensurePeaks } from "@/lib/media/peaksBackfill";
 import { getPeaks } from "@/lib/storage/db";
 import { findLaughs } from "@/lib/recap/findLaughs";
@@ -39,6 +41,9 @@ interface CoachState {
   laughSpans: { start: number; end: number; score: number }[] | null;
   laughter: { assetId: string; start: number; end: number }[] | null;
   startedAt: number;
+  watched: Watched | null;
+  watchStep: string | null;
+  watchNote: string | null;
   run(): Promise<void>;
 }
 
@@ -60,6 +65,9 @@ export const useCoach = create<CoachState>((set, get) => ({
   laughSpans: null,
   laughter: null,
   startedAt: 0,
+  watched: null,
+  watchStep: null,
+  watchNote: null,
 
   async run(): Promise<void> {
     const editor = useEditor.getState();
@@ -88,6 +96,9 @@ export const useCoach = create<CoachState>((set, get) => ({
       laughSpans: null,
       laughter: null,
       startedAt: Date.now(),
+      watched: null,
+      watchStep: null,
+      watchNote: null,
     });
 
     const checkAlive = (): boolean => {
@@ -137,6 +148,55 @@ export const useCoach = create<CoachState>((set, get) => ({
       let verdict = hookVerdict(measures);
       if (!checkAlive()) return;
       set({ measures, verdict, peaks, laughs, laughSpans, laughter });
+
+      let watched: Watched | null = null;
+      let watchNote: string | null = null;
+      let cues: { start: number; text: string }[] = [];
+      if (tiktok && watchAvailable()) {
+        try {
+          const duration = videoLength(project);
+          set({ watchStep: "Watching the whole video…" });
+          const watchFrames = await grabFrames(project, assetUrls, spreadTimes(duration), undefined, 384);
+          if (!checkAlive()) return;
+
+          set({ watchStep: "Listening to what is said…" });
+          try {
+            cues = await listenVideo(project, {
+              signal: undefined,
+              onProgress: (m) => { if (checkAlive()) set({ watchStep: "Listening: " + m }); },
+            });
+          } catch (e) {
+            if (e instanceof DOMException && e.name === "AbortError") {
+              if (!checkAlive()) return;
+              return;
+            }
+            cues = [];
+            watchNote = "Could not hear the speech, so only the picture was watched.";
+          }
+          if (!checkAlive()) return;
+
+          set({ watchStep: "Working out what it is about…" });
+          try {
+            const res = await askWatch({ duration, transcript: transcriptText(cues), frames: watchFrames });
+            if (res.ok) {
+              watched = res.reply;
+            } else {
+              watchNote = "Could not work out what the video is about.";
+            }
+          } catch (e) {
+            if (e instanceof DOMException && e.name === "AbortError") {
+              if (!checkAlive()) return;
+              return;
+            }
+            watched = null;
+            watchNote = "Could not work out what the video is about.";
+          }
+          if (!checkAlive()) return;
+          set({ watchStep: null, watched, watchNote });
+        } catch {
+          set({ watchStep: null });
+        }
+      }
 
       const stills = await grabFrames(project, assetUrls, [0, 0.5, 1, 2, 3, 4, 5, 6, 8]);
       if (!checkAlive()) return;
@@ -191,6 +251,8 @@ export const useCoach = create<CoachState>((set, get) => ({
           cutTimes: null,
           coveredTimes: null,
           outsideBox: hasText ? textOutsideBox(project) : null,
+          kind: watched?.kind,
+          spokenLines: cues.map((c) => c.text),
         };
         measures = { ...measures, tiktokFacts };
         verdict = hookVerdict(measures);
@@ -211,6 +273,10 @@ export const useCoach = create<CoachState>((set, get) => ({
         if (pattern) facts += "\n" + pattern;
       } catch {
         // ignore
+      }
+      if (watched) {
+        const prefix = "WHAT THE VIDEO IS ABOUT: " + watched.about + " (" + (watched.kind === "cat" ? "cat clip" : "review or demo") + ")\n";
+        facts = prefix + facts;
       }
       const answer = await askCoach({
         facts,
@@ -239,6 +305,13 @@ export const useCoach = create<CoachState>((set, get) => ({
         const updatedInput = { ...input, faces: moved };
         // Rebuilding the measures drops the TikTok facts, so put them back.
         measures = { ...measureHook(updatedInput), tiktok, tiktokFacts: measures.tiktokFacts, titleCover: measures.titleCover, faceSize: measures.faceSize };
+        if (tiktok && measures.tiktokFacts) {
+          measures.tiktokFacts = {
+            ...measures.tiktokFacts,
+            kind: watched?.kind,
+            spokenLines: cues.map((c) => c.text),
+          };
+        }
         
         if (tiktok && measures.tiktokFacts) {
           const reply = answer.reply as unknown as { cards?: unknown; cutoff?: unknown; covered?: unknown };

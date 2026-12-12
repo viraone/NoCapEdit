@@ -32,6 +32,7 @@ import { fixCheckMessages, parseFixCheck, applyFixCheck } from "./lib/fixCheck.m
 import { validCoverAsk, coverMessages, parseCoverReply } from "./lib/coverPick.mjs";
 import { validShotAsk, shotMessages, parseShotReply } from "./lib/insightsShot.mjs";
 import { validPackageAsk, packageMessages, parsePackageReply } from "./lib/postPackage.mjs";
+import { validWatchAsk, watchMessages, parseWatchReply } from "./lib/watchVideo.mjs";
 import { studioChat } from "./studioProxy.mjs";
 import { asGeminiReply, keyFromFile, parseDeepseekConfig, toDeepseekRequest } from "./lib/deepseek.mjs";
 import { spareVisionRequest } from "./lib/spareVision.mjs";
@@ -425,6 +426,15 @@ export function registerCaptionAi() {
   handle("caption:coach", (ask) => {
     if (!validCoachAsk(ask)) throw new Error("That could not be sent.");
     return coachHook(/** @type {{ facts: string, measures: string, frames: { time: number, jpeg: string }[] }} */ (ask));
+  });
+  handle("caption:watch", (ask) => {
+    if (!validWatchAsk(ask)) throw new Error("That could not be sent.");
+    return studioThenSpare(watchMessages(/** @type {any} */ (ask)), {
+      temperature: 0.3,
+      maxTokens: 400,
+      parse: (content) => parseWatchReply(content),
+      tag: "watch",
+    });
   });
   handle("caption:coverpick", (ask) => {
     if (!validCoverAsk(ask)) throw new Error("That could not be sent.");

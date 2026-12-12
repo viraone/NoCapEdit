@@ -3,6 +3,7 @@ import ProblemLogButton from "@/components/errors/ProblemLogButton";
 import { useEffect, useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import { useCoach } from "@/lib/coach/coachStore";
+import { watchedLine } from "@/lib/coach/watchVideo";
 import { coachPrint } from "@/lib/coach/banner";
 import { measureLines } from "@/lib/coach/hookVerdict";
 import { BannerIdeas } from "@/components/chat/BannerIdeas";
@@ -31,6 +32,9 @@ export function HookReport({ card }: { card?: ReactNode }) {
   const error = useCoach((s) => s.error);
   const print = useCoach((s) => s.print);
   const startedAt = useCoach((s) => s.startedAt);
+  const watched = useCoach((s) => s.watched);
+  const watchStep = useCoach((s) => s.watchStep);
+  const watchNote = useCoach((s) => s.watchNote);
 
   const [open, setOpen] = useState(true);
 
@@ -94,6 +98,11 @@ export function HookReport({ card }: { card?: ReactNode }) {
 
       {open && (
         <div className="mt-2 space-y-2.5">
+          {watched ? (
+            <p data-testid="coach-watched" className="text-[13px] text-white">{watchedLine(watched)}</p>
+          ) : watchNote ? (
+            <p data-testid="coach-watched" className="text-[13px] text-coach-mute">{watchNote}</p>
+          ) : null}
           {phase === "checking" && (
             <>
               <HookWaiting
@@ -102,6 +111,7 @@ export function HookReport({ card }: { card?: ReactNode }) {
                 startedAt={startedAt}
                 verdict={verdict}
                 pending={pending}
+                watchStep={watchStep}
               />
               {card}
               {stills.length > 0 && measures && <HookSeconds stills={stills} measures={measures} />}

@@ -1,5 +1,7 @@
 import type { CheckDetail } from "@/lib/coach/hookDetail";
 import type { HookMeasures } from "@/lib/coach/hookMeasures";
+import type { VideoKind } from "@/lib/coach/watchVideo";
+import { lengthRange } from "@/lib/coach/watchVideo";
 
 export interface TikTokFacts {
   duration: number;            // whole video length in seconds
@@ -11,6 +13,8 @@ export interface TikTokFacts {
   cutTimes?: number[] | null;  // which frames have the picture cut off; null/missing = nobody has looked yet
   coveredTimes?: number[] | null; // which frames have captions covering words in the picture; null/missing = nobody has looked yet
   outsideBox?: string[] | null; // sentences naming text that can reach under TikTok's buttons; [] = all inside; null/missing = no text to judge
+  kind?: VideoKind;             // what the coach decided the video is; undefined = not watched yet
+  spokenLines?: string[];       // lines said aloud in the video
 }
 
 export type TikTokCheckId = "opening" | "framing" | "words" | "safebox" | "captions" | "spoken" | "length" | "music" | "claims";
@@ -176,17 +180,35 @@ export function tiktokCheckDetails(m: HookMeasures, f: TikTokFacts): TikTokCheck
 
   // length
   {
-    const target = "7 to 30 seconds";
+    const { min, max } = lengthRange(f.kind);
+    let target = `${min} to ${max} seconds`;
+    if (f.kind === "cat") target += " (cat clip)";
+    else if (f.kind === "review") target += " (review or demo)";
     let status: TikTokCheckDetail["status"];
     let measured: string;
-    if (f.duration >= 7 && f.duration <= 30) {
+    let note: string | null = null;
+    if (f.duration >= min && f.duration <= max) {
       status = "good";
       measured = `${Math.round(f.duration)}s long`;
     } else {
       status = "bad";
-      measured = `${Math.round(f.duration)}s long (aim for 7 to 30)`;
+      measured = `${Math.round(f.duration)}s long (aim for ${min} to ${max})`;
+      if (f.duration > max) {
+        const over = Math.round(f.duration - max);
+        let x: string;
+        if (over >= 60) {
+          const m = Math.floor(over / 60);
+          const s = over % 60;
+          x = s === 0 ? `${m} min` : `${m} min ${s} s`;
+        } else {
+          x = `${over} s`;
+        }
+        note = `Cut about ${x}. Never pad.`;
+      } else {
+        note = "Add real footage only if there is more to show. Never pad.";
+      }
     }
-    details.push({ id: "length", title: "Length", status, measured, target, note: null });
+    details.push({ id: "length", title: "Length", status, measured, target, note });
   }
 
   // music
@@ -209,18 +231,20 @@ export function tiktokCheckDetails(m: HookMeasures, f: TikTokFacts): TikTokCheck
     const target = "No risky claim words";
     let status: TikTokCheckDetail["status"];
     let measured: string;
-    const allBlank = f.textLines.every(l => l.trim() === "");
-    if (allBlank) {
+    const spoken = f.spokenLines ?? [];
+    const textBlank = f.textLines.every(l => l.trim() === "");
+    const spokenBlank = spoken.every(l => l.trim() === "");
+    if (textBlank && spokenBlank) {
       status = "unchecked";
       measured = "No on-screen text to check";
     } else {
-      const risky = riskyWords(f.textLines);
+      const risky = riskyWords([...f.textLines, ...spoken]);
       if (risky.length === 0) {
         status = "good";
-        measured = "No risky claim words";
+        measured = "No risky claim words on screen or said";
       } else {
         status = "bad";
-        measured = `Risky words: ${risky.map(w => `"${w}"`).join(", ")}`;
+        measured = `Risky words on screen or said: ${risky.map(w => `"${w}"`).join(", ")}`;
       }
     }
     details.push({ id: "claims", title: "Safe claims", status, measured, target, note: null });

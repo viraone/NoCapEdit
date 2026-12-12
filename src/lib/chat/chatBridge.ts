@@ -2,6 +2,7 @@ import { webBridge } from "@/lib/ai/webBridge";
 import { useKeyUi } from "@/lib/ai/keyUiStore";
 import { loadKey } from "@/lib/ai/userKey";
 import { companyById } from "@/lib/ai/keyProviders";
+import type { Watched } from "@/lib/coach/watchVideo";
 
 export interface ChatTurn {
   role: "you" | "ai";
@@ -24,9 +25,13 @@ export type PackageAnswer = { ok: true; by: string; reply: PackageReply } | { ok
 export interface ShotReply { views: string; reach: string; avgWatch: string; skip: string; likes: string; comments: string; sends: string; saves: string; follows: string }
 export type ShotAnswer = { ok: true; by: string; reply: ShotReply } | { ok: false; why: string }
 
+export interface WatchAsk { duration: number; transcript: string; frames: { time: number; jpeg: string }[] }
+export type WatchAnswer = { ok: true; by: string; reply: Watched } | { ok: false; why: string };
+
 export interface DesktopChatBridge {
   chat?(ask: { facts: string; turns: ChatTurn[] }): Promise<ChatAnswer>;
   coach?(ask: CoachAsk): Promise<CoachAnswer>;
+  watch?(ask: WatchAsk): Promise<WatchAnswer>;
   coverPick?(ask: { facts: string; frames: { time: number; jpeg: string }[] }): Promise<CoverAnswer>;
   postPackage?(ask: { facts: string }): Promise<PackageAnswer>;
   insights?(ask: { jpegs: string[] }): Promise<ShotAnswer>;
@@ -73,6 +78,11 @@ export function coachAvailable(): boolean {
   return typeof bridge?.coach === "function";
 }
 
+export function watchAvailable(): boolean {
+  const bridge = getBridge();
+  return typeof bridge?.watch === "function";
+}
+
 export function plainError(message: string): string {
   const prefix = "Error invoking remote method 'caption:chat': Error: ";
   if (message.startsWith(prefix)) return message.slice(prefix.length);
@@ -101,6 +111,18 @@ export async function askCoach(ask: CoachAsk): Promise<CoachAnswer> {
   const bridge = getBridge()!;
   try {
     return await bridge.coach!(ask);
+  } catch (e) {
+    throw new Error(plainError(e instanceof Error ? e.message : String(e)));
+  }
+}
+
+export async function askWatch(ask: WatchAsk): Promise<WatchAnswer> {
+  if (!watchAvailable()) {
+    throw new Error("Watching the video needs the desktop app.");
+  }
+  const bridge = getBridge()!;
+  try {
+    return await bridge.watch!(ask);
   } catch (e) {
     throw new Error(plainError(e instanceof Error ? e.message : String(e)));
   }

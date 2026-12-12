@@ -12,12 +12,14 @@ export function HookWaiting({
   startedAt,
   verdict,
   pending,
+  watchStep,
 }: {
   stage: "measuring" | "asking";
   ai: string;
   startedAt: number;
   verdict: HookVerdict | null;
   pending: string[];
+  watchStep?: string | null;
 }) {
   const [now, setNow] = useState(() => Date.now());
 
@@ -27,8 +29,9 @@ export function HookWaiting({
   }, []);
 
   const clock = waitClock(now - startedAt);
-  const line2 =
-    stage === "asking"
+  const line2 = watchStep
+    ? `${watchStep} · ${clock}`
+    : stage === "asking"
       ? `${ai} is looking at the opening · ${clock}`
       : `Measuring the opening on this computer · ${clock}`;
 

@@ -246,4 +246,19 @@ describe("desktop tiktok prompts", () => {
     expect(systemText).not.toContain("text-to-speech");
     expect(systemText).not.toContain("credit her on screen");
   });
+
+  it("tiktok rules contain the first-work-out rule", () => {
+    expect(TIKTOK_RULES).toContain("First work out what the video is about");
+  });
+
+  it("non-tiktok hook prompt does not contain the first-work-out rule", () => {
+    const ask = {
+      facts: normalFacts,
+      measures: "Opening sound: 50%",
+      frames: [{ time: 0, jpeg: "data:image/jpeg;base64,AAAA" }],
+    };
+    const messages = hookMessages(ask);
+    const systemText = messages[0].content as string;
+    expect(systemText).not.toContain("First work out what the video is about");
+  });
 });

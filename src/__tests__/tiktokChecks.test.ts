@@ -233,6 +233,26 @@ describe("tiktokCheckDetails", () => {
     expect(byId(d, "length").status).toBe("bad");
     expect(byId(d, "length").measured).toBe("235s long (aim for 7 to 30)");
   });
+  it("length review 175s note", () => {
+    const d = tiktokCheckDetails(measures(), facts({ duration: 175, kind: "review" }));
+    expect(byId(d, "length").status).toBe("bad");
+    expect(byId(d, "length").target).toBe("15 to 30 seconds (review or demo)");
+    expect(byId(d, "length").measured).toBe("175s long (aim for 15 to 30)");
+    expect(byId(d, "length").note).toBe("Cut about 2 min 25 s. Never pad.");
+  });
+  it("length cat 20s bad", () => {
+    const d = tiktokCheckDetails(measures(), facts({ duration: 20, kind: "cat" }));
+    expect(byId(d, "length").status).toBe("bad");
+    expect(byId(d, "length").target).toBe("7 to 15 seconds (cat clip)");
+    expect(byId(d, "length").measured).toBe("20s long (aim for 7 to 15)");
+    expect(byId(d, "length").note).toBe("Cut about 5 s. Never pad.");
+  });
+  it("length review 20s good", () => {
+    const d = tiktokCheckDetails(measures(), facts({ duration: 20, kind: "review" }));
+    expect(byId(d, "length").status).toBe("good");
+    expect(byId(d, "length").measured).toBe("20s long");
+    expect(byId(d, "length").note).toBeNull();
+  });
 
   it("music good", () => {
     const d = tiktokCheckDetails(measures(), facts({ musicTrack: false }));
@@ -253,11 +273,17 @@ describe("tiktokCheckDetails", () => {
   it("claims good", () => {
     const d = tiktokCheckDetails(measures(), facts({ textLines: ["hello world"] }));
     expect(byId(d, "claims").status).toBe("good");
-    expect(byId(d, "claims").measured).toBe("No risky claim words");
+    expect(byId(d, "claims").measured).toBe("No risky claim words on screen or said");
   });
   it("claims bad", () => {
     const d = tiktokCheckDetails(measures(), facts({ textLines: ["the best 100%"] }));
     expect(byId(d, "claims").status).toBe("bad");
-    expect(byId(d, "claims").measured).toBe('Risky words: "best", "100%"');
+    expect(byId(d, "claims").measured).toBe('Risky words on screen or said: "best", "100%"');
+  });
+  it("claims spoken-only risky word flagged", () => {
+    const d = tiktokCheckDetails(measures(), facts({ textLines: [], spokenLines: ["It completely eradicated the odor"] }));
+    expect(byId(d, "claims").status).toBe("bad");
+    expect(byId(d, "claims").measured).toContain("eradicated");
+    expect(byId(d, "claims").measured).toContain("on screen or said");
   });
 });

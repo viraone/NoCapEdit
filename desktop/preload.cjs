@@ -129,6 +129,8 @@ contextBridge.exposeInMainWorld("nocapDesktop", {
     chat: (ask) => ipcRenderer.invoke("caption:chat", ask),
     // The hook coach: stills from the opening, sent to the Mac Studio only (never to a cloud service).
     coach: (ask) => ipcRenderer.invoke("caption:coach", ask),
+    // The TikTok coach's first look: stills and speech from the whole video. Same route as the coach.
+    watch: (ask) => ipcRenderer.invoke("caption:watch", ask),
     // The cover picker: stills from the whole video, again to the Mac Studio only.
     coverPick: (ask) => ipcRenderer.invoke("caption:coverpick", ask),
     // The post package (caption, hashtags, first comment) from text facts: the Studio, then DeepSeek.

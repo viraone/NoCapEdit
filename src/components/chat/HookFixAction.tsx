@@ -4,6 +4,8 @@ import type { CheckId } from "@/lib/coach/hookDetail";
 import type { HookMeasures } from "@/lib/coach/hookMeasures";
 import { fixKindFor, quietStartCut } from "@/lib/coach/fixPlans";
 import { openingPicture } from "@/lib/coach/tiktokChecks";
+import { useCoach } from "@/lib/coach/coachStore";
+import { lengthRange } from "@/lib/coach/watchVideo";
 import { FixTitle } from "@/components/chat/FixTitle";
 import { FixTitleSpot } from "@/components/chat/FixTitleSpot";
 import { FixQuiet } from "@/components/chat/FixQuiet";
@@ -19,6 +21,8 @@ export function HookFixAction({
   id: CheckId;
   measures: HookMeasures;
 }) {
+  const watched = useCoach((s) => s.watched);
+  const { min, max } = lengthRange(watched?.kind);
   switch (fixKindFor(id)) {
     case "title":
       return <FixTitle measures={measures} />;
@@ -58,11 +62,11 @@ export function HookFixAction({
       if (id === "spoken") {
         text = "Say your hook out loud in the first 3 seconds.";
       } else if (id === "length") {
-        text = "Use TikTok Reels to cut a 7 to 30 second clip.";
+        text = `Use TikTok Reels to cut a ${min} to ${max} second clip.`;
       } else if (id === "music") {
         text = "Remove the music track. Add TikTok library music in the app when you post.";
       } else if (id === "claims") {
-        text = "Change or delete that text. No health claims, \"100%\" or \"best\".";
+        text = "Change that text, or cut the part where it is said. No health claims, \"100%\" or \"best\".";
       } else if (id === "framing") {
         text = "Slide the picture with the Reframe tool so nothing is cut off, move captions off words in the picture, or cut that part. Avoid black bars.";
       }
