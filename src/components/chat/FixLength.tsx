@@ -10,6 +10,7 @@ import { useEditor } from "@/store/editorStore";
 import { activeMoment } from "@/components/timeline/useActiveMoment";
 import { keepRange } from "@/lib/coach/keepRange";
 import { FixConfirm } from "@/components/chat/FixConfirm";
+import { PICK_RULE_NOTE } from "@/lib/coach/auditRule";
 
 function fmt(t: number): string {
   const m = Math.floor(t / 60);
@@ -117,6 +118,7 @@ export function FixLength() {
         &ldquo;{words}&rdquo;
       </div>
       <div className="mt-1 text-[13px] text-coach-mute">{answer.why}</div>
+      <div className="mt-1 text-[13px] text-coach-mute" data-testid="coach-pick-rule">{PICK_RULE_NOTE}</div>
       {risky.length > 0 && (
         <div className="mt-1 text-[13px] text-coach-mute">
           Heads up: this part says {risky.map((w) => `“${w}”`).join("; ")}.
