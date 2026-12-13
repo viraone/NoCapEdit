@@ -20,7 +20,8 @@ export interface CoverReply { best: number; why: string; titles: string[]; water
 export type CoverAnswer = { ok: true; by: string; reply: CoverReply } | { ok: false; why: string }
 
 export interface PackageReply { caption: string; hashtags: string[]; firstComment: string; sendReason: string }
-export type PackageAnswer = { ok: true; by: string; reply: PackageReply } | { ok: false; why: string }
+export interface PostCheck { ran: boolean; changes: { field: string; was: string; why: string }[]; warnings: string[] }
+export type PackageAnswer = { ok: true; by: string; reply: PackageReply; check?: PostCheck } | { ok: false; why: string }
 
 export interface ShotReply { views: string; reach: string; avgWatch: string; skip: string; likes: string; comments: string; sends: string; saves: string; follows: string }
 export type ShotAnswer = { ok: true; by: string; reply: ShotReply } | { ok: false; why: string }

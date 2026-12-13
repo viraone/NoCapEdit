@@ -26,6 +26,7 @@ export function PostPackage() {
   const print = usePackage((s) => s.print);
   const voice = usePackage((s) => s.voice);
   const writtenVoice = usePackage((s) => s.writtenVoice);
+  const check = usePackage((s) => s.check);
 
   const [newName, setNewName] = useState("");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -122,6 +123,36 @@ export function PostPackage() {
             <p data-package-by className="text-[11px] text-label-3">
               Written by {by}
             </p>
+          )}
+
+          {written && check !== null && (
+            <div data-package-check className="space-y-0.5 text-[11px] text-label-3">
+              {!check.ran ? (
+                <p>The second look did not run. Read it carefully.</p>
+              ) : check.changes.length === 0 && check.warnings.length === 0 ? (
+                <p>Second look: nothing to change.</p>
+              ) : (
+                <>
+                  {check.changes.length > 0 && (
+                    <>
+                      <p>Second look changed this:</p>
+                      {check.changes.map((c, i) => {
+                        const label =
+                          c.field === "caption"
+                            ? "Caption"
+                            : c.field === "firstComment"
+                              ? "First comment"
+                              : "Why send it";
+                        return <p key={i}>{`${label} before: "${c.was}" (${c.why})`}</p>;
+                      })}
+                    </>
+                  )}
+                  {check.warnings.map((w, i) => (
+                    <p key={i} data-package-warn>{`Still check: ${w}`}</p>
+                  ))}
+                </>
+              )}
+            </div>
           )}
 
           <div className="space-y-1">

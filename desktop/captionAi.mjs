@@ -28,6 +28,7 @@ import { fixCheckMessages, parseFixCheck, applyFixCheck } from "./lib/fixCheck.m
 import { validCoverAsk, coverMessages, parseCoverReply } from "./lib/coverPick.mjs";
 import { validShotAsk, shotMessages, parseShotReply } from "./lib/insightsShot.mjs";
 import { validPackageAsk, packageMessages, parsePackageReply } from "./lib/postPackage.mjs";
+import { checkMessages, applyCheck, ownWordsProblems } from "./lib/postCheck.mjs";
 import { validWatchAsk, watchMessages, parseWatchReply } from "./lib/watchVideo.mjs";
 import { validBestPartAsk } from "./lib/bestPart.mjs";
 import { piecesMessages, parsePiecesReply } from "./lib/pickPieces.mjs";
@@ -269,6 +270,59 @@ async function packagePost(ask) {
 }
 
 /**
+ * Checks a post package: the Mac Studio first, DeepSeek when it does not answer or the check fails.
+ * @param {{ facts: string, voice?: { speaker: "me" | "review", brand?: string }, seen?: string }} ask
+ * @param {unknown} reply
+ * @returns {Promise<{ reply: unknown, changes: {field: string, was: string, why: string}[], warnings: string[] } | null>}
+ */
+async function checkPost(ask, reply) {
+  const oneLook = async (r) => {
+    try {
+      const messages = checkMessages(ask, r);
+      try {
+        const content = await studioChat({ messages, temperature: 0.1, max_tokens: 1600 }, 90_000);
+        const checked = applyCheck(content, ask, r);
+        if (checked) return checked;
+        console.error("[check] the Mac Studio's answer could not be used");
+      } catch (e) {
+        console.error("[check]", e instanceof Error ? e.message : e);
+      }
+      const spare = await loadSpare();
+      if (!spare) return null;
+      const [system, user] = messages;
+      const dsReply = await askDeepseek(spare, {
+        systemInstruction: { parts: [{ text: system.content }] },
+        contents: [{ parts: [{ text: user.content }] }],
+        generationConfig: { responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: 1600 },
+      }).catch((e) => {
+        console.error("[check]", e instanceof Error ? e.message : e);
+        return null;
+      });
+      const text = /** @type {any} */ (dsReply)?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) return null;
+      return applyCheck(text, ask, r);
+    } catch {
+      return null;
+    }
+  };
+
+  const first = await oneLook(reply);
+  if (!first) return null;
+  if (ownWordsProblems(first.reply, ask.voice).length > 0) {
+    const second = await oneLook(first.reply);
+    if (second) {
+      return {
+        reply: second.reply,
+        // One note per field, holding the words as the writer first had them.
+        changes: [...first.changes, ...second.changes.filter((c) => !first.changes.some((f) => f.field === c.field))],
+        warnings: second.warnings
+      };
+    }
+  }
+  return first;
+}
+
+/**
  * A free-form chat about the short highlight video: the Mac Studio first, DeepSeek when it does not answer.
  * @param {{ facts: string, turns: { role: "you" | "ai", text: string }[], spare?: boolean, hint?: string }} ask
  * @returns {Promise<{ reply: string, by: "Mac Studio" | "DeepSeek" }>}
@@ -385,9 +439,15 @@ export function registerCaptionAi() {
     if (!validShotAsk(ask)) throw new Error("That could not be sent.");
     return readInsights(/** @type {{ jpegs: string[] }} */ (ask));
   });
-  handle("caption:package", (ask) => {
+  handle("caption:package", async (ask) => {
     if (!validPackageAsk(ask)) throw new Error("That could not be sent.");
-    return packagePost(/** @type {{ facts: string }} */ (ask));
+    const result = await packagePost(/** @type {{ facts: string }} */ (ask));
+    if (!result.ok || !ask.voice) return result;
+    const checked = await checkPost(/** @type {any} */ (ask), result.reply);
+    if (checked) {
+      return { ok: true, by: result.by, reply: checked.reply, check: { ran: true, changes: checked.changes, warnings: checked.warnings } };
+    }
+    return { ...result, check: { ran: false, changes: [], warnings: [] } };
   });
   handle("caption:hook", (moments) => {
     if (!validHookAsk(moments)) throw new Error("The moments' words could not be used.");

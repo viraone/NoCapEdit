@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { useEditor } from "@/store/editorStore";
 import { coachPrint } from "@/lib/coach/banner";
 import { reelFacts } from "@/lib/chat/reelFacts";
-import { askPostPackage } from "@/lib/chat/chatBridge";
+import { askPostPackage, type PostCheck } from "@/lib/chat/chatBridge";
 import { loadRecap } from "@/lib/recap/recapNames";
 import { cleanHandle, rememberHandle, savedHandles, stripMentions, tagRows, type TagRow } from "@/lib/coach/tagging";
 import { EMPTY_VOICE, loadVoice, saveVoice, voiceKey, type Voice } from "@/lib/coach/postVoice";
@@ -24,6 +24,7 @@ interface PackageState {
   rows: TagRow[];
   voice: Voice;
   writtenVoice: string;
+  check: PostCheck | null;
   open(projectId: string): void;
   run(): Promise<void>;
   set(field: "caption" | "hashtags" | "comment", value: string): void;
@@ -49,6 +50,7 @@ export const usePackage = create<PackageState>((set, get) => ({
   rows: [],
   voice: EMPTY_VOICE,
   writtenVoice: "",
+  check: null,
 
   open(projectId: string): void {
     if (get().projectId === projectId) return;
@@ -69,6 +71,7 @@ export const usePackage = create<PackageState>((set, get) => ({
       rows: tagRows(names, saved),
       voice: loadVoice(projectId),
       writtenVoice: "",
+      check: null,
     });
   },
 
@@ -115,6 +118,7 @@ export const usePackage = create<PackageState>((set, get) => ({
         written: true,
         note: null,
         writtenVoice: tiktok ? voiceKey(voice) : "",
+        check: answer.check ?? null,
       });
     } else {
       set({ note: answer.why });
