@@ -154,13 +154,7 @@ export function FixLength() {
         min={min}
         max={max}
         videoChanged={project ? clipsKey(project) !== snapshot : false}
-        onChangeSpan={(i, span) => {
-          setSpans((prev) => {
-            const next = prev ? [...prev] : answer.pieces.map((p) => ({ ...p }));
-            next[i] = span;
-            return next;
-          });
-        }}
+        onChangeSpans={(next) => setSpans(next)}
       />
       <div className="mt-3 flex flex-wrap gap-2.5 items-start">
         <div className="flex-1">

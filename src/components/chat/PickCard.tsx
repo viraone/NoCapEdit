@@ -8,8 +8,8 @@ import { currentBanner } from "@/lib/coach/banner";
 import { useEditor } from "@/store/editorStore";
 import { previewPiece } from "@/lib/coach/previewPiece";
 import { PLAYER } from "@/lib/coach/previewPlayer";
-import { SectionEditor } from "@/components/chat/SectionEditor";
-import { limits, type Word, type Span } from "@/lib/coach/editPiece";
+import { SectionWindow } from "@/components/chat/section/SectionWindow";
+import { type Word, type Span } from "@/lib/coach/editPiece";
 
 const COLORS = ["#8fb8ff", "#5fe0a8", "#c99bff", "#ffc14d"];
 
@@ -57,7 +57,7 @@ export function PickCard({
   min,
   max,
   videoChanged,
-  onChangeSpan,
+  onChangeSpans,
 }: {
   pick: BestPart;
   original: BestPart;
@@ -67,7 +67,7 @@ export function PickCard({
   min: number;
   max: number;
   videoChanged: boolean;
-  onChangeSpan: (index: number, span: Span) => void;
+  onChangeSpans: (spans: Span[]) => void;
 }) {
   const totalSec = pick.pieces.reduce((sum, p) => sum + (p.end - p.start), 0);
   const groups = checkGroups(pick.checks, max);
@@ -254,18 +254,16 @@ export function PickCard({
       </details>
 
       {editingIdx !== null && (
-        <SectionEditor
-          title={`Section ${editingIdx + 1}${pick.pieces[editingIdx].label ? ` · ${pick.pieces[editingIdx].label}` : ""}`}
-          originalSpan={original.pieces[editingIdx]}
-          currentSpan={pick.pieces[editingIdx]}
-          lo={limits(pick.pieces, editingIdx, videoSeconds).lo}
-          hi={limits(pick.pieces, editingIdx, videoSeconds).hi}
+        <SectionWindow
+          originals={original.pieces}
+          pieces={pick.pieces}
+          startIndex={editingIdx}
           words={words}
-          otherSeconds={pick.pieces.reduce((sum, p, j) => (j === editingIdx ? sum : sum + (p.end - p.start)), 0)}
+          videoSeconds={videoSeconds}
           min={min}
           max={max}
-          onDone={(span) => {
-            onChangeSpan(editingIdx, span);
+          onDone={(spans) => {
+            onChangeSpans(spans);
             setEditingIdx(null);
           }}
           onCancel={() => setEditingIdx(null)}

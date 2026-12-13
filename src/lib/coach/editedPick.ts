@@ -13,7 +13,7 @@ function moved(edge: number, before: number): boolean {
 }
 
 // A moved start is fine when every earlier word back to a sentence end is a filler.
-function startsFine(words: Word[], span: Span): boolean {
+export function startsFine(words: Word[], span: Span): boolean {
   const inside = wordsIn(words, span);
   if (inside.length === 0) return true;
   let at = words.indexOf(inside[0]) - 1;
@@ -24,7 +24,7 @@ function startsFine(words: Word[], span: Span): boolean {
   return true;
 }
 
-function endsFine(words: Word[], span: Span): boolean {
+export function endsFine(words: Word[], span: Span): boolean {
   const inside = wordsIn(words, span);
   if (inside.length === 0) return true;
   return SENTENCE_END.test(inside[inside.length - 1].text.trim());
