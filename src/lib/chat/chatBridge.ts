@@ -40,7 +40,7 @@ export interface DesktopChatBridge {
   watch?(ask: WatchAsk): Promise<WatchAnswer>;
   bestPart?(ask: BestPartAsk): Promise<BestPartAnswer>;
   coverPick?(ask: { facts: string; frames: { time: number; jpeg: string }[] }): Promise<CoverAnswer>;
-  postPackage?(ask: { facts: string }): Promise<PackageAnswer>;
+  postPackage?(ask: { facts: string; voice?: { speaker: "me" | "review"; brand?: string }; seen?: string }): Promise<PackageAnswer>;
   insights?(ask: { jpegs: string[] }): Promise<ShotAnswer>;
 }
 
@@ -174,7 +174,7 @@ export function postPackageAvailable(): boolean {
   return typeof bridge?.postPackage === "function";
 }
 
-export async function askPostPackage(ask: { facts: string }): Promise<PackageAnswer> {
+export async function askPostPackage(ask: { facts: string; voice?: { speaker: "me" | "review"; brand?: string }; seen?: string }): Promise<PackageAnswer> {
   if (!postPackageAvailable()) {
     return { ok: false, why: "The post package works in the desktop app only." };
   }

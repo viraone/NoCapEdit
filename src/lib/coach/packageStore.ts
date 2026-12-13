@@ -5,6 +5,10 @@ import { reelFacts } from "@/lib/chat/reelFacts";
 import { askPostPackage } from "@/lib/chat/chatBridge";
 import { loadRecap } from "@/lib/recap/recapNames";
 import { cleanHandle, rememberHandle, savedHandles, stripMentions, tagRows, type TagRow } from "@/lib/coach/tagging";
+import { EMPTY_VOICE, loadVoice, saveVoice, voiceKey, type Voice } from "@/lib/coach/postVoice";
+import { useCoach } from "@/lib/coach/coachStore";
+import { isTikTok } from "@/lib/coach/audience";
+import type { VideoProject } from "@/lib/models/project";
 
 interface PackageState {
   projectId: string | null;
@@ -18,12 +22,15 @@ interface PackageState {
   by: string | null;
   note: string | null;
   rows: TagRow[];
+  voice: Voice;
+  writtenVoice: string;
   open(projectId: string): void;
   run(): Promise<void>;
   set(field: "caption" | "hashtags" | "comment", value: string): void;
   setHandle(index: number, handle: string): void;
   setConfirmed(index: number, confirmed: boolean): void;
   addComic(name: string): void;
+  setVoice(patch: Partial<Voice>): void;
 }
 
 let runCounter = 0;
@@ -40,6 +47,8 @@ export const usePackage = create<PackageState>((set, get) => ({
   by: null,
   note: null,
   rows: [],
+  voice: EMPTY_VOICE,
+  writtenVoice: "",
 
   open(projectId: string): void {
     if (get().projectId === projectId) return;
@@ -58,6 +67,8 @@ export const usePackage = create<PackageState>((set, get) => ({
       by: null,
       note: null,
       rows: tagRows(names, saved),
+      voice: loadVoice(projectId),
+      writtenVoice: "",
     });
   },
 
@@ -70,9 +81,24 @@ export const usePackage = create<PackageState>((set, get) => ({
 
     const runId = ++runCounter;
     const print = coachPrint(project);
+
+    const voice = get().voice;
+    const tiktok = isTikTok(project);
+    let payload: Parameters<typeof askPostPackage>[0];
+
+    if (tiktok) {
+      if (voice.speaker === null) return;
+      const brand = voice.brand.trim().slice(0, 60);
+      const seen = seenFor(project);
+      payload = { facts: reelFacts(project), voice: { speaker: voice.speaker, brand } };
+      if (seen) payload.seen = seen;
+    } else {
+      payload = { facts: reelFacts(project) };
+    }
+
     set({ print, status: "asking" });
 
-    const answer = await askPostPackage({ facts: reelFacts(project) });
+    const answer = await askPostPackage(payload);
     if (runId !== runCounter) return;
     if (useEditor.getState().project?.id !== projectId) {
       if (get().projectId === projectId) set({ status: "idle" });
@@ -88,6 +114,7 @@ export const usePackage = create<PackageState>((set, get) => ({
         by: answer.by,
         written: true,
         note: null,
+        writtenVoice: tiktok ? voiceKey(voice) : "",
       });
     } else {
       set({ note: answer.why });
@@ -122,4 +149,19 @@ export const usePackage = create<PackageState>((set, get) => ({
     const handle = saved[trimmed.toLowerCase()] ?? "";
     set({ rows: [...get().rows, { name: trimmed, handle, confirmed: false }] });
   },
+
+  setVoice(patch: Partial<Voice>): void {
+    const voice = { ...get().voice, ...patch };
+    set({ voice });
+    const projectId = get().projectId;
+    if (projectId) saveVoice(projectId, voice);
+  },
 }));
+
+export function seenFor(project: VideoProject): string {
+  const coach = useCoach.getState();
+  if (coach.projectId !== project.id) return "";
+  if (coach.watched === null) return "";
+  if (coach.watchedPrint !== coachPrint(project)) return "";
+  return coach.watched.about.trim().slice(0, 800);
+}

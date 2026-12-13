@@ -34,22 +34,65 @@ const TIKTOK_SYSTEM_CONTENT =
  */
 export function validPackageAsk(ask) {
   if (!ask || typeof ask !== "object") return false;
-  const a = /** @type {{ facts?: unknown }} */ (ask);
+  const a = /** @type {{ facts?: unknown, voice?: unknown, seen?: unknown }} */ (ask);
   if (typeof a.facts !== "string") return false;
   const factsLen = a.facts.trim().length;
   if (factsLen < 1 || factsLen > 20000) return false;
+
+  if (a.voice !== undefined) {
+    if (typeof a.voice !== "object" || a.voice === null) return false;
+    const v = /** @type {{ speaker?: unknown, brand?: unknown }} */ (a.voice);
+    if (v.speaker !== "me" && v.speaker !== "review") return false;
+    if (v.brand !== undefined) {
+      if (typeof v.brand !== "string") return false;
+      if (v.brand.length > 60) return false;
+    }
+  }
+
+  if (a.seen !== undefined) {
+    if (typeof a.seen !== "string") return false;
+    if (a.seen.length > 800) return false;
+  }
+
   return true;
 }
 
 /**
  * Builds the chat messages: a system message, then one user message whose content is a text block
  * with the facts.
- * @param {{ facts: string }} ask
+ * @param {{ facts: string, voice?: { speaker: "me" | "review", brand?: string }, seen?: string }} ask
  * @returns {{ role: string, content: string }[]}
  */
 export function packageMessages(ask) {
-  const system = { role: "system", content: isTikTokFacts(ask.facts) ? TIKTOK_SYSTEM_CONTENT : SYSTEM_CONTENT };
-  const user = { role: "user", content: "Facts about the video:\n" + ask.facts };
+  let systemContent = isTikTokFacts(ask.facts) ? TIKTOK_SYSTEM_CONTENT : SYSTEM_CONTENT;
+  let userContent = "Facts about the video:\n" + ask.facts;
+
+  if (ask.voice) {
+    if (ask.voice.speaker === "review") {
+      systemContent += " VOICE: The video is another person's review and the store is posting it. The person talking is not the store. Never write I, me, my, we or our about anything in the video; say 'this reviewer' and 'their'. Do not invent what a person or a cat did. The app adds the credit line itself: do not write one.";
+    } else if (ask.voice.speaker === "me") {
+      systemContent += " VOICE: The person talking is the one posting, so first person is fine.";
+    }
+
+    if (ask.voice.brand) {
+      const trimmedBrand = ask.voice.brand.trim();
+      if (trimmedBrand) {
+        const cleanBrand = trimmedBrand.replace(/[\n"]/g, "");
+        systemContent += ` The product is spelled exactly "${cleanBrand}".`;
+      }
+    }
+  }
+
+  if (ask.seen) {
+    const trimmedSeen = ask.seen.trim();
+    if (trimmedSeen) {
+      const cleanSeen = trimmedSeen.replace(/\n/g, " ");
+      userContent += `\nWhat the pictures show: ${cleanSeen}`;
+    }
+  }
+
+  const system = { role: "system", content: systemContent };
+  const user = { role: "user", content: userContent };
   return [system, user];
 }
 

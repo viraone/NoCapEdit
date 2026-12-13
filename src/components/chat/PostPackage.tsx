@@ -6,6 +6,8 @@ import { coachPrint } from "@/lib/coach/banner";
 import { cleanHandle, tagLine, postText } from "@/lib/coach/tagging";
 import { aiName, onWebsite } from "@/lib/chat/chatBridge";
 import { isTikTok } from "@/lib/coach/audience";
+import { VoiceRow } from "./VoiceRow";
+import { voiceKey, withCredit } from "@/lib/coach/postVoice";
 
 export function PostPackage() {
   const project = useEditor((s) => s.project);
@@ -22,6 +24,8 @@ export function PostPackage() {
   const note = usePackage((s) => s.note);
   const rows = usePackage((s) => s.rows);
   const print = usePackage((s) => s.print);
+  const voice = usePackage((s) => s.voice);
+  const writtenVoice = usePackage((s) => s.writtenVoice);
 
   const [newName, setNewName] = useState("");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -40,8 +44,9 @@ export function PostPackage() {
 
   const tiktok = isTikTok(project);
   const tags = tiktok ? "" : tagLine(rows);
-  const finalText = postText(caption, tags, hashtags);
+  const finalText = postText(tiktok ? withCredit(caption, voice) : caption, tags, hashtags);
   const isStale = written && project && coachPrint(project) !== print && print !== "";
+  const isVoiceStale = written && tiktok && voiceKey(voice) !== writtenVoice;
   const showCopied = copiedKey !== null && copiedKey === finalText + "|" + comment;
   const showCopyError = copyError !== null && copiedKey === finalText + "|" + comment;
   const sendInCaption = sendReason !== "" && caption.includes(sendReason);
@@ -82,16 +87,22 @@ export function PostPackage() {
   return (
     <div className="mt-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2 space-y-2" data-package>
       <div className="space-y-1">
+        {tiktok && <VoiceRow project={project} />}
         <button
           type="button"
           data-package-run
-          disabled={view === "asking"}
+          disabled={view === "asking" || (tiktok && voice.speaker === null)}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => usePackage.getState().run()}
           className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-50"
         >
           {view === "asking" ? "Writing..." : written ? "Write again" : "Write the post package"}
         </button>
+        {tiktok && voice.speaker === null && (
+          <p className="text-[11px] text-label-3" data-package-who>
+            Say who is talking first.
+          </p>
+        )}
         <p className="text-[10px] text-label-3">
           {onWebsite()
             ? `Uses the video&apos;s words, sent to ${aiName()} with your key. Accounts are never written by the AI.`
@@ -253,6 +264,11 @@ export function PostPackage() {
           {isStale && (
             <p data-package-stale className="text-[11px] text-label-3">
               The video changed since this was written. Read it again before you post, or press Write again.
+            </p>
+          )}
+          {isVoiceStale && (
+            <p data-package-stale-voice className="text-[11px] text-label-3">
+              Who is talking changed since this was written. Press Write again.
             </p>
           )}
         </div>

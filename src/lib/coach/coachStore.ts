@@ -42,6 +42,7 @@ interface CoachState {
   laughter: { assetId: string; start: number; end: number }[] | null;
   startedAt: number;
   watched: Watched | null;
+  watchedPrint: string;
   watchStep: string | null;
   watchNote: string | null;
   run(): Promise<void>;
@@ -66,6 +67,7 @@ export const useCoach = create<CoachState>((set, get) => ({
   laughter: null,
   startedAt: 0,
   watched: null,
+  watchedPrint: "",
   watchStep: null,
   watchNote: null,
 
@@ -97,6 +99,7 @@ export const useCoach = create<CoachState>((set, get) => ({
       laughter: null,
       startedAt: Date.now(),
       watched: null,
+      watchedPrint: "",
       watchStep: null,
       watchNote: null,
     });
@@ -192,7 +195,7 @@ export const useCoach = create<CoachState>((set, get) => ({
             watchNote = "Could not work out what the video is about.";
           }
           if (!checkAlive()) return;
-          set({ watchStep: null, watched, watchNote });
+          set({ watchStep: null, watched, watchedPrint: watched ? print : "", watchNote });
         } catch {
           set({ watchStep: null });
         }
