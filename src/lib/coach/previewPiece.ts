@@ -39,7 +39,10 @@ export function previewPiece(
       return;
     }
     if (s.currentTime >= piece.end) {
+      unsub?.(); // first, so the seek below is not seen here
+      unsub = null;
       store.getState().setPlaying(false);
+      store.getState().seek(piece.end); // the check runs a frame late: leave the line on the end
       finish();
       return;
     }

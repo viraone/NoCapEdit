@@ -3,7 +3,7 @@ import { textOf, wordsIn, type Word, type Span } from "@/lib/coach/editPiece";
 import { lengthOf } from "@/lib/coach/spanParts";
 import { lineFlags } from "../../../desktop/lib/cutPieces.mjs";
 
-const EDGE_SECONDS = 0.01;
+const EDGE_SECONDS = 0.005;
 const SENTENCE_END = /[.!?]["')\]]?\s*$/;
 const FILLER = /^(so|okay|ok|well|alright)[,.]?$/i;
 

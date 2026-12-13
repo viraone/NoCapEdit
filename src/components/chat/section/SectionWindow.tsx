@@ -231,6 +231,16 @@ export function SectionWindow({ originals, pieces, startIndex, words, videoSecon
     setDraft(setSpan(base, index, next));
   };
 
+  const stepEdge = (edge: "start" | "end", delta: number) => {
+    stopPreview();
+    const t = Math.round((span[edge] + delta) * 100) / 100;
+    const next = dragEdge(span, edge, t, lo, hi);
+    apply(next);
+    setSelected(null);
+    useEditor.getState().setPlaying(false);
+    useEditor.getState().seek(next[edge]);
+  };
+
   // Seek on open, on a tab change, and to the edge an edit moved. Never because a play stopped.
   const lastRef = useRef<{ index: number; start: number; end: number } | null>(null);
   useEffect(() => {
@@ -335,6 +345,7 @@ export function SectionWindow({ originals, pieces, startIndex, words, videoSecon
               viewEnd={viewForStrip.end}
               onDragStart={onDragStart}
               onDrag={onDrag}
+              onStep={stepEdge}
               gaps={gaps}
               marks={currentMarks}
               selected={currentParts.length > 1 ? selected : null}

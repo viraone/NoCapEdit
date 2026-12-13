@@ -43,9 +43,10 @@ describe('previewPiece', () => {
     const { store, state, emit } = makeFakeStore();
     const onDone = vi.fn();
     previewPiece(store, { start: 5, end: 10 }, onDone);
-    state.currentTime = 10;
+    state.currentTime = 10.04;
     emit();
     expect(store.getState().isPlaying).toBe(false);
+    expect(state.currentTime).toBe(10);
     expect(onDone).toHaveBeenCalledTimes(1);
     emit();
     expect(onDone).toHaveBeenCalledTimes(1);

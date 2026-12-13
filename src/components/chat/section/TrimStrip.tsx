@@ -17,11 +17,12 @@ interface Props {
   selected?: number | null;
   onScrub?: (t: number) => void;
   onRestore?: (t: number) => void;
+  onStep?: (edge: "start" | "end", delta: number) => void;
 }
 
 const FRAMES = 10, WAVE_H = 34, HANDLE_W = 20;
 
-export function TrimStrip({ span, viewStart, viewEnd, onDragStart, onDrag, gaps, marks, selected, onScrub, onRestore }: Props) {
+export function TrimStrip({ span, viewStart, viewEnd, onDragStart, onDrag, gaps, marks, selected, onScrub, onRestore, onStep }: Props) {
   const project = useEditor((s) => s.project);
   const assetUrls = useEditor((s) => s.assetUrls);
   const currentTime = useEditor((s) => s.currentTime);
@@ -174,7 +175,7 @@ export function TrimStrip({ span, viewStart, viewEnd, onDragStart, onDrag, gaps,
   };
 
   return (
-    <div data-testid="trim-strip" className="select-none">
+    <div data-testid="trim-strip" data-playhead={currentTime.toFixed(2)} className="select-none">
       <div ref={trackRef} className="relative cursor-pointer rounded-md bg-sys-gray4" onPointerDown={handleScrub}>
         <div className="relative h-[56px]">
           <div className="absolute inset-0 flex overflow-hidden rounded-t-md">
@@ -275,36 +276,68 @@ export function TrimStrip({ span, viewStart, viewEnd, onDragStart, onDrag, gaps,
       </div>
       <div className="mt-0.5 flex items-center justify-between text-[11px] text-label-3">
         <span>{viewStart.toFixed(2)} s</span>
-        {onScrub ? (
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              data-testid="time-back"
-              title="Back 0.1 s"
-              className="rounded-md bg-sys-gray4 px-2.5 py-0.5 text-[13px] text-white hover:bg-sys-gray3"
-              onClick={() => {
-                const t = Math.round((currentTime - 0.1) * 100) / 100;
-                onScrub(Math.min(viewEnd, Math.max(viewStart, t)));
-              }}
-            >
-              −
-            </button>
-            <span data-testid="trim-time">at {currentTime.toFixed(2)} s</span>
-            <button
-              type="button"
-              data-testid="time-forward"
-              title="Forward 0.1 s"
-              className="rounded-md bg-sys-gray4 px-2.5 py-0.5 text-[13px] text-white hover:bg-sys-gray3"
-              onClick={() => {
-                const t = Math.round((currentTime + 0.1) * 100) / 100;
-                onScrub(Math.min(viewEnd, Math.max(viewStart, t)));
-              }}
-            >
-              +
-            </button>
-          </div>
+        {onStep ? (
+          <>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="start-back"
+                title="Start 0.01 s earlier (Shift: 0.1 s)"
+                className="rounded-md bg-sys-gray4 px-2.5 py-0.5 text-[13px] text-white hover:bg-sys-gray3"
+                onClick={(e) => {
+                  const step = e.shiftKey ? 0.1 : 0.01;
+                  onStep("start", -step);
+                }}
+              >
+                −
+              </button>
+              <span data-testid="start-time" className="text-[12px] text-white">starts {span.start.toFixed(2)} s</span>
+              <button
+                type="button"
+                data-testid="start-forward"
+                title="Start 0.01 s later (Shift: 0.1 s)"
+                className="rounded-md bg-sys-gray4 px-2.5 py-0.5 text-[13px] text-white hover:bg-sys-gray3"
+                onClick={(e) => {
+                  const step = e.shiftKey ? 0.1 : 0.01;
+                  onStep("start", step);
+                }}
+              >
+                +
+              </button>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="end-back"
+                title="End 0.01 s earlier (Shift: 0.1 s)"
+                className="rounded-md bg-sys-gray4 px-2.5 py-0.5 text-[13px] text-white hover:bg-sys-gray3"
+                onClick={(e) => {
+                  const step = e.shiftKey ? 0.1 : 0.01;
+                  onStep("end", -step);
+                }}
+              >
+                −
+              </button>
+              <span data-testid="end-time" className="text-[12px] text-white">ends {span.end.toFixed(2)} s</span>
+              <button
+                type="button"
+                data-testid="end-forward"
+                title="End 0.01 s later (Shift: 0.1 s)"
+                className="rounded-md bg-sys-gray4 px-2.5 py-0.5 text-[13px] text-white hover:bg-sys-gray3"
+                onClick={(e) => {
+                  const step = e.shiftKey ? 0.1 : 0.01;
+                  onStep("end", step);
+                }}
+              >
+                +
+              </button>
+            </div>
+          </>
         ) : (
-          <span data-testid="trim-time">at {currentTime.toFixed(2)} s</span>
+          <>
+            <span data-testid="start-time" className="text-[12px] text-white">starts {span.start.toFixed(2)} s</span>
+            <span data-testid="end-time" className="text-[12px] text-white">ends {span.end.toFixed(2)} s</span>
+          </>
         )}
         <span>{viewEnd.toFixed(2)} s</span>
       </div>
