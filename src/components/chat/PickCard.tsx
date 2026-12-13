@@ -10,6 +10,7 @@ import { previewPiece } from "@/lib/coach/previewPiece";
 import { PLAYER } from "@/lib/coach/previewPlayer";
 import { SectionWindow } from "@/components/chat/section/SectionWindow";
 import { type Word, type Span } from "@/lib/coach/editPiece";
+import { type Section, sameWords } from "@/lib/coach/reference";
 
 const COLORS = ["#8fb8ff", "#5fe0a8", "#c99bff", "#ffc14d"];
 
@@ -58,6 +59,9 @@ export function PickCard({
   max,
   videoChanged,
   onChangeSpans,
+  reference,
+  hearing,
+  onToggleOk,
 }: {
   pick: BestPart;
   original: BestPart;
@@ -68,6 +72,9 @@ export function PickCard({
   max: number;
   videoChanged: boolean;
   onChangeSpans: (spans: Span[]) => void;
+  reference?: (Section | undefined)[];
+  hearing?: boolean;
+  onToggleOk?: (i: number) => void;
 }) {
   const totalSec = pick.pieces.reduce((sum, p) => sum + (p.end - p.start), 0);
   const groups = checkGroups(pick.checks, max);
@@ -209,10 +216,47 @@ export function PickCard({
               <div className="text-[13px]">
                 &ldquo;{rawWords}&rdquo;
               </div>
+              {reference?.[i] && (
+                <>
+                  <div data-testid="coach-heard" className="text-[11px] text-coach-mute">
+                    {reference[i]!.heard === null
+                      ? hearing
+                        ? "Listening…"
+                        : "Not listened to yet"
+                      : sameWords(reference[i]!.written, reference[i]!.heard!)
+                        ? "Heard: the same words"
+                        : (
+                          <span className="text-coach-warn">
+                            Heard: &ldquo;{reference[i]!.heard || "nothing"}&rdquo;
+                          </span>
+                        )}
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="coach-sounds-good"
+                    aria-pressed={reference[i]!.ok}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleOk?.(i);
+                    }}
+                    className={`text-[11px] mt-1 self-start ${
+                      reference[i]!.ok ? "text-sys-green" : "text-coach-mute"
+                    }`}
+                  >
+                    {reference[i]!.ok ? "✓ Sounds good" : "Sounds good?"}
+                  </button>
+                </>
+              )}
             </div>
           </div>
         );
       })}
+
+      {reference?.some((r) => r !== undefined) && (
+        <div data-testid="coach-saved" className="text-[11px] text-coach-mute">
+          Your sections are saved with this project.
+        </div>
+      )}
 
       {groups.toFix.length > 0 && (
         <div className="rounded-[10px] bg-[#2b2414] px-3 py-2.5">

@@ -16,15 +16,22 @@ import { currentBanner } from "@/lib/coach/banner";
 import { allWords, type Word } from "@/lib/coach/editPiece";
 import { editedPick } from "@/lib/coach/editedPick";
 import type { Span } from "@/lib/coach/editPiece";
+import { loadPick, savePick, forgetPick } from "@/lib/coach/pickMemory";
+import { loadReference, saveReference } from "@/lib/coach/reference";
+import { useReference } from "@/lib/coach/useReference";
 
 export function FixLength() {
+  const [restored] = useState(() => {
+    const p = useEditor.getState().project;
+    return p ? loadPick(p.id, clipsKey(p)) : null;
+  });
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [answer, setAnswer] = useState<BestPart | null>(null);
-  const [spans, setSpans] = useState<Span[] | null>(null);
-  const [lines, setLines] = useState<{ start: number; end: number; text: string; words?: Word[] }[]>([]);
-  const [snapshot, setSnapshot] = useState<string | null>(null);
-  const [videoSeconds, setVideoSeconds] = useState(0);
+  const [answer, setAnswer] = useState<BestPart | null>(restored?.answer ?? null);
+  const [spans, setSpans] = useState<Span[] | null>(restored?.spans ?? null);
+  const [lines, setLines] = useState<{ start: number; end: number; text: string; words?: Word[] }[]>(restored?.lines ?? []);
+  const [snapshot, setSnapshot] = useState<string | null>(restored?.snapshot ?? null);
+  const [videoSeconds, setVideoSeconds] = useState(restored?.videoSeconds ?? 0);
   const [frames, setFrames] = useState<Record<number, string>>({});
 
   const kind = useCoach((s) => s.watched?.kind);
@@ -81,6 +88,24 @@ export function FixLength() {
     if (!answer) return null;
     return spans ? editedPick(answer, spans, words, { min, max }) : answer;
   }, [answer, spans, words, min, max]);
+
+  const shownPieces = useMemo(() => {
+    if (!shown) return null;
+    return shown.pieces.map((p) => ({
+      start: p.start,
+      end: p.end,
+      label: p.label ?? "",
+      words: p.words ?? "",
+    }));
+  }, [shown]);
+
+  const enabled = !!(shown && project && snapshot && clipsKey(project) === snapshot);
+  const { rows: reference, hearing, toggleOk } = useReference(project, shownPieces, enabled);
+
+  useEffect(() => {
+    if (!answer || !project) return;
+    savePick(project.id, { snapshot: snapshot ?? "", answer, spans, lines, videoSeconds });
+  }, [answer, spans, lines, videoSeconds, snapshot, project]);
 
   useEffect(() => {
     if (!shown) return;
@@ -155,6 +180,9 @@ export function FixLength() {
         max={max}
         videoChanged={project ? clipsKey(project) !== snapshot : false}
         onChangeSpans={(next) => setSpans(next)}
+        reference={reference}
+        hearing={hearing}
+        onToggleOk={toggleOk}
       />
       <div className="mt-3 flex flex-wrap gap-2.5 items-start">
         <div className="flex-1">
@@ -163,6 +191,10 @@ export function FixLength() {
             onYes={onYes}
             doneText="Done. Press Undo to take it back, then press Measure again."
             onCancel={() => {
+              if (project) {
+                forgetPick(project.id);
+                saveReference(project.id, loadReference(project.id).filter((s) => s.ok));
+              }
               setAnswer(null);
               setSpans(null);
             }}
