@@ -128,7 +128,9 @@ export function TrimStrip({ span, viewStart, viewEnd, onDragStart, onDrag }: Pro
       const frac = rect.width > 0 ? (clientX - rect.left) / rect.width : 0;
       return Math.min(viewEnd, Math.max(viewStart, viewStart + frac * viewDur));
     };
-    const move = (ev: PointerEvent) => onDrag(edge, timeAt(ev.clientX));
+    // Move by how far the mouse moves: grabbing a handle off its middle must not shift the edge.
+    const grab = span[edge] - timeAt(e.clientX);
+    const move = (ev: PointerEvent) => onDrag(edge, Math.min(viewEnd, Math.max(viewStart, timeAt(ev.clientX) + grab)));
     const up = () => stopDrag();
     dragRef.current = { move, up };
     window.addEventListener("pointermove", move);
