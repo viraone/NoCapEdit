@@ -1,0 +1,237 @@
+import { describe, it, expect } from "vitest";
+import { piecesMessages, parsePiecesReply } from "../../desktop/lib/pickPieces.mjs";
+
+describe("piecesMessages", () => {
+  it("builds system and user messages", () => {
+    const ask = {
+      lines: [
+        { start: 0, end: 2, text: "The cat is here." },
+        { start: 2, end: 4, text: "It smells bad." },
+      ],
+      min: 5,
+      max: 10,
+      about: "About the cat",
+    };
+    const msgs = piecesMessages(ask);
+    expect(msgs.length).toBe(2);
+    expect(msgs[0].role).toBe("system");
+    expect(msgs[1].role).toBe("user");
+    expect(msgs[1].content).toContain("About the cat");
+    expect(msgs[1].content).toContain("1. [0.0-2.0] The cat is here.");
+    expect(msgs[1].content).toContain("2. [2.0-4.0] [NO OPENER] It smells bad.");
+  });
+});
+
+describe("parsePiecesReply", () => {
+  it("drops a NOT ALLOWED line (claim)", () => {
+    const ask = {
+      lines: [
+        { start: 0, end: 2, text: "The cat is here." },
+        { start: 2, end: 4, text: "This is the best product." },
+        { start: 4, end: 6, text: "It smells bad." },
+      ],
+      min: 2,
+      max: 10,
+      about: "About the cat",
+    };
+    const content = '{"pieces":[[1,3]],"why":"test"}';
+    const result = parsePiecesReply(content, ask);
+    expect(result).not.toBeNull();
+    expect(result!.words).not.toContain("best");
+  });
+
+  it("removes a leaning-back opener", () => {
+    const ask = {
+      lines: [
+        { start: 0, end: 2, text: "Next, we see the cat." },
+        { start: 2, end: 4, text: "The cat is here." },
+        { start: 4, end: 6, text: "It smells bad." },
+      ],
+      min: 2,
+      max: 10,
+      about: "About the cat",
+    };
+    const content = '{"pieces":[[1,3]],"why":"test"}';
+    const result = parsePiecesReply(content, ask);
+    expect(result).not.toBeNull();
+    expect(result!.words).not.toContain("Next");
+  });
+
+  it("joins neighbours into one piece and non-neighbours give two", () => {
+    const ask = {
+      lines: [
+        { start: 0, end: 2, text: "The cat is here." },
+        { start: 2, end: 4, text: "It is cute." },
+        { start: 4, end: 6, text: "It smells bad." },
+        { start: 6, end: 8, text: "I like it." },
+      ],
+      min: 2,
+      max: 20,
+      about: "About the cat",
+    };
+    const content = '{"pieces":[[1,2],[4,4]],"why":"test"}';
+    const result = parsePiecesReply(content, ask);
+    expect(result).not.toBeNull();
+    expect(result!.pieces.length).toBe(2);
+  });
+
+  it("too long drops the last", () => {
+    const ask = {
+      lines: [
+        { start: 0, end: 2, text: "The cat is here." },
+        { start: 2, end: 4, text: "It is cute." },
+        { start: 4, end: 6, text: "It smells bad." },
+      ],
+      min: 2,
+      max: 3,
+      about: "About the cat",
+    };
+    const content = '{"pieces":[[1,3]],"why":"test"}';
+    const result = parsePiecesReply(content, ask);
+    expect(result).not.toBeNull();
+    expect(result!.end).toBeLessThanOrEqual(4);
+  });
+
+  it("bad JSON gives null", () => {
+    const ask = {
+      lines: [{ start: 0, end: 2, text: "The cat is here." }],
+      min: 2,
+      max: 10,
+      about: "About the cat",
+    };
+    expect(parsePiecesReply("not json", ask)).toBeNull();
+  });
+
+  it("reports half sentence check when piece starts partway through a sentence", () => {
+    const ask = {
+      lines: [
+        { start: 0, end: 10, text: "My next tip is about odor, but this is going to be about litter." },
+        { start: 11, end: 16, text: "The cat likes it a lot." },
+      ],
+      min: 2,
+      max: 30,
+      about: "About the cat",
+    };
+    const content = '{"pieces":[[2,3]],"why":"x"}';
+    const result = parsePiecesReply(content, ask);
+    expect(result).not.toBeNull();
+    const sentencesCheck = result!.checks.find((c) => c.id === "sentences");
+    expect(sentencesCheck).toBeDefined();
+    expect(sentencesCheck!.state).toBe("check");
+    for (const p of result!.pieces) {
+      expect(Object.keys(p).sort()).toEqual(["end", "start", "words"]);
+    }
+  });
+
+  it("handles afterBut joining and namesSubject opening check", () => {
+    const ask = {
+      lines: [
+        { start: 0, end: 6, text: "My next tip is about odor, but this is going to be specific to litter box odor." },
+        { start: 6, end: 20, text: "I was not sure how well it would work, but I was very surprised by the results." },
+      ],
+      min: 5,
+      max: 30,
+      about: "About the cat",
+    };
+    const content = '{"pieces":[[3,4]],"why":"x"}';
+    const result = parsePiecesReply(content, ask);
+    expect(result).not.toBeNull();
+    expect(result!.words.startsWith("this is going to be specific to litter box odor.")).toBe(true);
+    expect(result!.words).toContain("work, but I was");
+    const openingCheck = result!.checks.find((c) => c.id === "opening");
+    expect(openingCheck).toBeDefined();
+    expect(openingCheck!.state).toBe("check");
+  });
+
+  it("length note uses padded pieces sum", () => {
+    const ask = {
+      lines: [
+        { start: 0, end: 2, text: "The cat is here." },
+        { start: 3, end: 5, text: "It is cute." },
+        { start: 6, end: 8, text: "It smells bad." },
+        { start: 9, end: 11, text: "I like it." },
+      ],
+      min: 2,
+      max: 20,
+      about: "About the cat",
+    };
+    const content = '{"pieces":[[1,1],[3,3]],"why":"test"}';
+    const result = parsePiecesReply(content, ask);
+    expect(result).not.toBeNull();
+    const sum = result!.pieces.reduce((s, p) => s + (p.end - p.start), 0);
+    const lengthCheck = result!.checks.find((c) => c.id === "length");
+    expect(lengthCheck).toBeDefined();
+    expect(lengthCheck!.note).toBe(`${Math.round(sum)} s`);
+  });
+
+  it("drops a listRef line", () => {
+    const ask = {
+      lines: [
+        { start: 0, end: 2, text: "The cat is here." },
+        { start: 2, end: 4, text: "On this list, we have a purifier." },
+        { start: 4, end: 6, text: "It smells bad." },
+      ],
+      min: 2,
+      max: 10,
+      about: "About the cat",
+    };
+    const content = '{"pieces":[[1,3]],"why":"test"}';
+    const result = parsePiecesReply(content, ask);
+    expect(result).not.toBeNull();
+    expect(result!.words).not.toContain("On this list");
+  });
+
+  it("removes a non-first piece starting with 'next' if previous clause not chosen", () => {
+    const ask = {
+      lines: [
+        { start: 0, end: 2, text: "The cat is here." },
+        { start: 2, end: 4, text: "It is cute." },
+        { start: 4, end: 6, text: "Next, it smells bad." },
+        { start: 6, end: 8, text: "I like it." },
+      ],
+      min: 2,
+      max: 20,
+      about: "About the cat",
+    };
+    // Choose 1 and 3. Clause 3 starts with "Next". Clause 2 is not chosen. So clause 3 should be removed.
+    const content = '{"pieces":[[1,1],[3,3]],"why":"test"}';
+    const result = parsePiecesReply(content, ask);
+    expect(result).not.toBeNull();
+    expect(result!.words).not.toContain("Next");
+  });
+
+  it("padded total stays within max when lines fill exactly max", () => {
+    const ask = {
+      lines: [
+        { start: 0, end: 5, text: "The cat is here." },
+        { start: 5, end: 10, text: "It is cute." },
+      ],
+      min: 2,
+      max: 10,
+      about: "About the cat",
+    };
+    const content = '{"pieces":[[1,2]],"why":"test"}';
+    const result = parsePiecesReply(content, ask);
+    expect(result).not.toBeNull();
+    const paddedTotal = result!.pieces.reduce((s, p) => s + (p.end - p.start), 0);
+    expect(paddedTotal).toBeLessThanOrEqual(ask.max);
+  });
+
+  it("drops leaning-back clauses starting with It/They/These/Those/That", () => {
+    const ask = {
+      lines: [
+        { start: 0, end: 3, text: "My next tip is about odor, but this is going to be specific to litter box odor." },
+        { start: 3, end: 12, text: "It looks like a box that sits on the litter box." },
+        { start: 12, end: 20, text: "I was very surprised by the results." },
+      ],
+      min: 5,
+      max: 30,
+      about: "About the cat",
+    };
+    const content = '{"pieces":[[3,4]],"why":"x"}';
+    const result = parsePiecesReply(content, ask);
+    expect(result).not.toBeNull();
+    expect(result!.words.startsWith("this is going to be specific to litter box odor.")).toBe(true);
+    expect(result!.words).not.toContain("It looks");
+  });
+});

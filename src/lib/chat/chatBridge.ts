@@ -29,7 +29,9 @@ export interface WatchAsk { duration: number; transcript: string; frames: { time
 export type WatchAnswer = { ok: true; by: string; reply: Watched } | { ok: false; why: string };
 
 export type BestPartAsk = { lines: { start: number; end: number; text: string }[]; min: number; max: number; about: string };
-export type BestPart = { start: number; end: number; why: string; words: string };
+export interface CutPieceInfo { start: number; end: number; words: string }
+export interface CutCheck { id: string; label: string; state: "pass" | "check" | "fail" | "notChecked"; note: string }
+export type BestPart = { start: number; end: number; why: string; words: string; pieces: CutPieceInfo[]; checks: CutCheck[] };
 export type BestPartAnswer = { ok: true; by: string; reply: BestPart } | { ok: false; why: string };
 
 export interface DesktopChatBridge {

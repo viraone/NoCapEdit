@@ -1,0 +1,261 @@
+import { clauseLines, lineFlags } from "./cutPieces.mjs";
+
+/**
+ * @typedef {{ start: number, end: number, text: string }} AskLine
+ * @typedef {{ lines: AskLine[], min: number, max: number, about: string }} Ask
+ * @typedef {{ role: string, content: string }} Message
+ * @typedef {{ start: number, end: number, words: string }} Piece
+ * @typedef {{ id: string, label: string, state: string, note: string }} Check
+ * @typedef {{ start: number, end: number, words: string, why: string, pieces: Piece[], checks: Check[] }} Picked
+ */
+
+/**
+ * Builds the system and user messages for asking an LLM to pick pieces.
+ * @param {Ask} ask
+ * @returns {Message[]}
+ */
+export function piecesMessages(ask) {
+  const clauses = clauseLines(ask.lines);
+  const userLines = [ask.about];
+  clauses.forEach((c, i) => {
+    const flags = lineFlags(c.text);
+    let mark = "";
+    if (flags.claim || flags.price || flags.listRef) {
+      mark = "[NOT ALLOWED] ";
+    } else if (flags.leansBack) {
+      mark = "[NO OPENER] ";
+    }
+    userLines.push(`${i + 1}. [${c.start.toFixed(1)}-${c.end.toFixed(1)}] ${mark}${c.text}`);
+  });
+  const system = `You cut one short TikTok about a cat or the litter box smell from a longer talking video. Choose 2 to 5 pieces. A piece is [first,last] line numbers (first may equal last). Keep the original order. The FIRST piece is the intro; it must make sense to someone who has seen nothing else and be about the cat or the litter box smell. Its first line must itself name the subject (cat, litter box, smell, odor or purifier). Then the best moments where something happens or a result is told. End on a finished thought. Total between ${ask.min} and ${ask.max} seconds. Keep each piece under 10 seconds. Never join lines so the speaker seems to say something they did not mean. Never use a [NOT ALLOWED] line. Never open on a [NO OPENER] line. The video is about the cat or the smell problem, not mainly about the product or a list of things to buy; the product may come in after. Reply ONLY JSON {"pieces":[[first,last]],"why":"one short plain sentence"}.`;
+  return [
+    { role: "system", content: system },
+    { role: "user", content: userLines.join("\n") },
+  ];
+}
+
+/**
+ * Parses the LLM reply into a picked result, or null if invalid.
+ * @param {string} content
+ * @param {Ask} ask
+ * @returns {Picked | null}
+ */
+export function parsePiecesReply(content, ask) {
+  let obj;
+  try {
+    const match = content.match(/\{[\s\S]*\}/);
+    if (!match) return null;
+    obj = JSON.parse(match[0]);
+  } catch {
+    return null;
+  }
+  if (!obj || !Array.isArray(obj.pieces)) return null;
+
+  const clauses = clauseLines(ask.lines);
+  const flags = clauses.map((c) => lineFlags(c.text));
+
+  // b. chosen = every clause number covered by the pairs, integers within 1..clauses.length, unique, ascending.
+  let chosen = new Set();
+  for (const pair of obj.pieces) {
+    if (!Array.isArray(pair) || pair.length < 2) continue;
+    const first = Math.floor(pair[0]);
+    const last = Math.floor(pair[1]);
+    if (first < 1 || last > clauses.length || first > last) continue;
+    for (let n = first; n <= last; n++) {
+      chosen.add(n);
+    }
+  }
+  chosen = Array.from(chosen).sort((a, b) => a - b);
+
+  // c. remove clauses flagged claim, price, or listRef.
+  chosen = chosen.filter((n) => !flags[n - 1].claim && !flags[n - 1].price && !flags[n - 1].listRef);
+  if (chosen.length === 0) return null;
+
+  // d. while more than one chosen and the first leansBack: remove it.
+  while (chosen.length > 1 && flags[chosen[0] - 1].leansBack) {
+    chosen.shift();
+  }
+  // If the first still leansBack, replace it with the nearest EARLIER clause that is not claim, price, leansBack or listRef (keep it if none).
+  if (chosen.length > 0 && flags[chosen[0] - 1].leansBack) {
+    const firstNum = chosen[0];
+    let replacement = null;
+    for (let n = firstNum - 1; n >= 1; n--) {
+      if (!flags[n - 1].claim && !flags[n - 1].price && !flags[n - 1].leansBack && !flags[n - 1].listRef) {
+        replacement = n;
+        break;
+      }
+    }
+    if (replacement !== null) {
+      chosen[0] = replacement;
+      chosen.sort((a, b) => a - b);
+    }
+  }
+  // If the first chosen clause does not have namesSubject, find the EARLIEST clause, numbered before the first chosen one, that has namesSubject and is not claim, price, leansBack or listRef; if found, ADD it to the front of chosen.
+  if (chosen.length > 0 && !flags[chosen[0] - 1].namesSubject) {
+    const firstNum = chosen[0];
+    let addition = null;
+    for (let n = 1; n < firstNum; n++) {
+      if (flags[n - 1].namesSubject && !flags[n - 1].claim && !flags[n - 1].price && !flags[n - 1].leansBack && !flags[n - 1].listRef) {
+        addition = n;
+        break;
+      }
+    }
+    if (addition !== null) {
+      chosen.unshift(addition);
+      chosen.sort((a, b) => a - b);
+    }
+  }
+
+  // Rule 3: A piece after the first one must not start on a clause whose text STARTS with "instead", "also" or "next" (any case): such a clause is removed from chosen when the clause numbered just before it is not chosen.
+  const startsWithForbidden = (n) => {
+    const t = clauses[n - 1].text.trim().toLowerCase();
+    return t.startsWith("instead") || t.startsWith("also") || t.startsWith("next");
+  };
+  for (let i = chosen.length - 1; i >= 1; i--) {
+    const n = chosen[i];
+    if (startsWithForbidden(n)) {
+      const prevNum = n - 1;
+      if (!chosen.includes(prevNum)) {
+        chosen.splice(i, 1);
+      }
+    }
+  }
+
+  // e. total = sum of (end-start).
+  let total = chosen.reduce((sum, n) => sum + (clauses[n - 1].end - clauses[n - 1].start), 0);
+
+  // While total > max - 1 and more than one chosen: remove the last.
+  while (total > ask.max - 1 && chosen.length > 1) {
+    const lastNum = chosen.pop();
+    total -= clauses[lastNum - 1].end - clauses[lastNum - 1].start;
+  }
+
+  // While total < min: add the first not-chosen, not claim, not price, not listRef clause after the last chosen one, only if total stays <= max - 1; else stop.
+  while (total < ask.min) {
+    const lastChosen = chosen[chosen.length - 1];
+    let added = false;
+    for (let n = lastChosen + 1; n <= clauses.length; n++) {
+      if (!chosen.includes(n) && !flags[n - 1].claim && !flags[n - 1].price && !flags[n - 1].listRef) {
+        const dur = clauses[n - 1].end - clauses[n - 1].start;
+        if (total + dur <= ask.max - 1) {
+          chosen.push(n);
+          total += dur;
+          added = true;
+          break;
+        }
+      }
+    }
+    if (!added) break;
+  }
+
+  // Rule 3 again after length steps
+  for (let i = chosen.length - 1; i >= 1; i--) {
+    const n = chosen[i];
+    if (startsWithForbidden(n)) {
+      const prevNum = n - 1;
+      if (!chosen.includes(prevNum)) {
+        chosen.splice(i, 1);
+      }
+    }
+  }
+
+  // f. neighbouring numbers join into one piece
+  const pieces = [];
+  const pieceClauseNums = [];
+  if (chosen.length > 0) {
+    let currentStart = chosen[0];
+    let currentEnd = chosen[0];
+    let currentTexts = [clauses[chosen[0] - 1].text];
+    for (let i = 1; i < chosen.length; i++) {
+      if (chosen[i] === currentEnd + 1) {
+        currentEnd = chosen[i];
+        let text = clauses[chosen[i] - 1].text;
+        if (clauses[chosen[i] - 1].afterBut) {
+          text = "but " + text;
+        }
+        currentTexts.push(text);
+      } else {
+        pieces.push({
+          start: clauses[currentStart - 1].start,
+          end: clauses[currentEnd - 1].end,
+          words: currentTexts.join(" "),
+        });
+        pieceClauseNums.push({ first: currentStart, last: currentEnd });
+        currentStart = chosen[i];
+        currentEnd = chosen[i];
+        currentTexts = [clauses[chosen[i] - 1].text];
+      }
+    }
+    pieces.push({
+      start: clauses[currentStart - 1].start,
+      end: clauses[currentEnd - 1].end,
+      words: currentTexts.join(" "),
+    });
+    pieceClauseNums.push({ first: currentStart, last: currentEnd });
+  }
+
+  // Then pad:
+  for (let i = 0; i < pieces.length; i++) {
+    const firstClauseNum = pieceClauseNums[i].first;
+    const lastClauseNum = pieceClauseNums[i].last;
+
+    const prevClause = firstClauseNum > 1 ? clauses[firstClauseNum - 2] : null;
+    const nextClause = lastClauseNum < clauses.length ? clauses[lastClauseNum] : null;
+
+    const unpaddedStart = pieces[i].start;
+    const unpaddedEnd = pieces[i].end;
+
+    const padStart = prevClause ? Math.max(prevClause.end, unpaddedStart - 0.15) : unpaddedStart - 0.15;
+    pieces[i].start = Math.min(padStart, unpaddedStart);
+
+    const padEnd = nextClause ? Math.min(nextClause.start, unpaddedEnd + 0.15) : unpaddedEnd + 0.15;
+    pieces[i].end = Math.max(padEnd, unpaddedEnd);
+  }
+
+  // g. start = first piece start, end = last piece end, words = piece words joined with " … ", why = reply.why if string else "", trimmed to 300 chars.
+  const start = pieces.length > 0 ? pieces[0].start : 0;
+  const end = pieces.length > 0 ? pieces[pieces.length - 1].end : 0;
+  const words = pieces.map((p) => p.words).join(" … ");
+  let why = typeof obj.why === "string" ? obj.why : "";
+  if (why.length > 300) why = why.slice(0, 300);
+
+  // h. checks
+  const checks = [];
+  const firstClause = clauses[chosen[0] - 1];
+  const firstFlags = flags[chosen[0] - 1];
+
+  if (firstFlags.leansBack) {
+    checks.push({ id: "opening", label: "The opening makes sense on its own", state: "fail", note: "It points back to something" });
+  } else if (!firstFlags.namesSubject) {
+    checks.push({ id: "opening", label: "The opening makes sense on its own", state: "fail", note: "It does not say what it is about" });
+  } else if (firstFlags.vague) {
+    const firstWord = firstClause.text.trim().split(/\s+/)[0].toLowerCase();
+    checks.push({ id: "opening", label: "The opening makes sense on its own", state: "check", note: `Starts with "${firstWord}"` });
+  } else {
+    checks.push({ id: "opening", label: "The opening makes sense on its own", state: "pass", note: "" });
+  }
+
+  checks.push({ id: "claims", label: "No banned words said", state: "pass", note: "" });
+  checks.push({ id: "prices", label: "No prices", state: "pass", note: "" });
+
+  let halfSentence = false;
+  for (let i = 0; i < pieces.length; i++) {
+    const firstNum = pieceClauseNums[i].first;
+    const lastNum = pieceClauseNums[i].last;
+    if (!clauses[firstNum - 1].wholeStart) halfSentence = true;
+    if (!clauses[lastNum - 1].wholeEnd) halfSentence = true;
+  }
+  if (halfSentence) {
+    checks.push({ id: "sentences", label: "No half sentences", state: "check", note: "A piece starts or ends partway through a sentence" });
+  } else {
+    checks.push({ id: "sentences", label: "No half sentences", state: "pass", note: "" });
+  }
+
+  const paddedTotal = pieces.reduce((sum, p) => sum + (p.end - p.start), 0);
+  const lengthState = paddedTotal >= ask.min && paddedTotal <= ask.max ? "pass" : "fail";
+  checks.push({ id: "length", label: `${ask.min} to ${ask.max} seconds`, state: lengthState, note: `${Math.round(paddedTotal)} s` });
+
+  checks.push({ id: "picture", label: "Cat or problem in the first picture", state: "notChecked", note: "The AI reads only the words" });
+
+  return { start, end, words, why, pieces, checks };
+}

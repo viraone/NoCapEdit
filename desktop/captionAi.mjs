@@ -29,7 +29,8 @@ import { validCoverAsk, coverMessages, parseCoverReply } from "./lib/coverPick.m
 import { validShotAsk, shotMessages, parseShotReply } from "./lib/insightsShot.mjs";
 import { validPackageAsk, packageMessages, parsePackageReply } from "./lib/postPackage.mjs";
 import { validWatchAsk, watchMessages, parseWatchReply } from "./lib/watchVideo.mjs";
-import { validBestPartAsk, bestPartMessages, parseBestPartReply } from "./lib/bestPart.mjs";
+import { validBestPartAsk } from "./lib/bestPart.mjs";
+import { piecesMessages, parsePiecesReply } from "./lib/pickPieces.mjs";
 import { studioChat } from "./studioProxy.mjs";
 import { asGeminiReply, keyFromFile, parseDeepseekConfig, toDeepseekRequest } from "./lib/deepseek.mjs";
 import { spareVisionRequest } from "./lib/spareVision.mjs";
@@ -369,10 +370,10 @@ export function registerCaptionAi() {
   });
   handle("caption:bestpart", (ask) => {
     if (!validBestPartAsk(ask)) throw new Error("That could not be sent.");
-    return studioThenSpare(bestPartMessages(/** @type {any} */ (ask)), {
+    return studioThenSpare(piecesMessages(/** @type {any} */ (ask)), {
       temperature: 0.3,
       maxTokens: 300,
-      parse: (content) => parseBestPartReply(content, /** @type {any} */ (ask)),
+      parse: (content) => parsePiecesReply(content, /** @type {any} */ (ask)),
       tag: "bestpart",
     });
   });
