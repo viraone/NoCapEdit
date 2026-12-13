@@ -119,7 +119,7 @@ describe("parsePiecesReply", () => {
     expect(sentencesCheck).toBeDefined();
     expect(sentencesCheck!.state).toBe("check");
     for (const p of result!.pieces) {
-      expect(Object.keys(p).sort()).toEqual(["end", "start", "words"]);
+      expect(Object.keys(p).filter((k) => k !== "label").sort()).toEqual(["end", "start", "words"]);
     }
   });
 

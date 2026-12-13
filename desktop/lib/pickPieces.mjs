@@ -4,7 +4,7 @@ import { clauseLines, lineFlags } from "./cutPieces.mjs";
  * @typedef {{ start: number, end: number, text: string }} AskLine
  * @typedef {{ lines: AskLine[], min: number, max: number, about: string }} Ask
  * @typedef {{ role: string, content: string }} Message
- * @typedef {{ start: number, end: number, words: string }} Piece
+ * @typedef {{ start: number, end: number, words: string, label?: string }} Piece
  * @typedef {{ id: string, label: string, state: string, note: string }} Check
  * @typedef {{ start: number, end: number, words: string, why: string, pieces: Piece[], checks: Check[] }} Picked
  */
@@ -27,7 +27,7 @@ export function piecesMessages(ask) {
     }
     userLines.push(`${i + 1}. [${c.start.toFixed(1)}-${c.end.toFixed(1)}] ${mark}${c.text}`);
   });
-  const system = `You cut one short TikTok about a cat or the litter box smell from a longer talking video. Choose 2 to 5 pieces. A piece is [first,last] line numbers (first may equal last). Keep the original order. The FIRST piece is the intro; it must make sense to someone who has seen nothing else and be about the cat or the litter box smell. Its first line must itself name the subject (cat, litter box, smell, odor or purifier). Then the best moments where something happens or a result is told. End on a finished thought. Total between ${ask.min} and ${ask.max} seconds. Keep each piece under 10 seconds. Never join lines so the speaker seems to say something they did not mean. Never use a [NOT ALLOWED] line. Never open on a [NO OPENER] line. The video is about the cat or the smell problem, not mainly about the product or a list of things to buy; the product may come in after. Reply ONLY JSON {"pieces":[[first,last]],"why":"one short plain sentence"}.`;
+  const system = `You cut one short TikTok about a cat or the litter box smell from a longer talking video. Choose 2 to 5 pieces. A piece is [first,last,"name"] line numbers (first may equal last), where name is one or two short plain words saying what that piece shows (for example Surprise, Proof, Noise test) and never a word like eliminate. Keep the original order. The FIRST piece is the intro; it must make sense to someone who has seen nothing else and be about the cat or the litter box smell. Its first line must itself name the subject (cat, litter box, smell, odor or purifier). Then the best moments where something happens or a result is told. End on a finished thought. Total between ${ask.min} and ${ask.max} seconds. Keep each piece under 10 seconds. Never join lines so the speaker seems to say something they did not mean. Never use a [NOT ALLOWED] line. Never open on a [NO OPENER] line. The video is about the cat or the smell problem, not mainly about the product or a list of things to buy; the product may come in after. Reply ONLY JSON {"pieces":[[first,last,"name"]],"why":"one short plain sentence"}.`;
   return [
     { role: "system", content: system },
     { role: "user", content: userLines.join("\n") },
@@ -192,6 +192,55 @@ export function parsePiecesReply(content, ask) {
       words: currentTexts.join(" "),
     });
     pieceClauseNums.push({ first: currentStart, last: currentEnd });
+  }
+
+  // Map raw labels to pieces based on clause coverage
+  // We need to associate each piece with the label from the model's pair that covers its first clause.
+  // Since pieces are formed by merging adjacent clauses, we find the first model pair that includes the piece's first clause.
+  const mappedLabels = new Array(pieces.length).fill(null);
+  for (let pIdx = 0; pIdx < pieces.length; pIdx++) {
+    const firstClauseNum = pieceClauseNums[pIdx].first;
+    // Find the first model pair that covers this clause
+    for (let mIdx = 0; mIdx < obj.pieces.length; mIdx++) {
+      const pair = obj.pieces[mIdx];
+      if (!Array.isArray(pair) || pair.length < 2) continue;
+      const first = Math.floor(pair[0]);
+      const last = Math.floor(pair[1]);
+      if (first <= firstClauseNum && firstClauseNum <= last) {
+        if (pair.length >= 3) {
+          mappedLabels[pIdx] = pair[2];
+        }
+        break;
+      }
+    }
+  }
+
+  // Validate and clean labels
+  const cleanLabels = mappedLabels.map((raw, idx) => {
+    if (idx === 0) return "Opening";
+    if (typeof raw !== "string") return null;
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    // Check for letters and single spaces only
+    if (!/^[a-zA-Z ]+$/.test(trimmed)) return null;
+    // Check word count <= 2
+    const words = trimmed.split(" ").filter(w => w.length > 0);
+    if (words.length > 2) return null;
+    if (trimmed.toLowerCase() === "opening") return null; // only the first piece is the opening
+    // Check length <= 22 (it sits on the card's small heading line)
+    if (trimmed.length > 22) return null;
+    // Check flags
+    const f = lineFlags(trimmed);
+    if (f.claim || f.price) return null;
+    // Capitalize first letter
+    return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+  });
+
+  // Apply labels to pieces
+  for (let i = 0; i < pieces.length; i++) {
+    if (cleanLabels[i]) {
+      pieces[i].label = cleanLabels[i];
+    }
   }
 
   // Then pad:

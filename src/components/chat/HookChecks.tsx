@@ -46,6 +46,7 @@ export function HookChecks({ measures }: { measures: HookMeasures }) {
           const tone = STATUS_TONE[detail.status];
           const toneClass = TONE_CLASS[tone] || "text-coach-mute";
           const dotClass = DOT_CLASS[detail.status];
+          const first = detail.badge === "Do this first";
 
           return (
             <div
@@ -58,21 +59,31 @@ export function HookChecks({ measures }: { measures: HookMeasures }) {
                   <span className={`h-2.5 w-2.5 rounded-full ${dotClass}`} />
                   <span className="text-[14px] text-white">{detail.title}</span>
                 </div>
-                <span className={`text-[13px] ${toneClass}`}>
+                <span
+                  className={
+                    first
+                      ? "rounded-full bg-[#3a1d22] text-[#ff8f8f] px-2.5 py-0.5 text-[11px]"
+                      : `text-[13px] ${toneClass}`
+                  }
+                >
                   {detail.badge ?? STATUS_WORD[detail.status]}
                 </span>
               </div>
 
-              <div className="mt-1.5 text-[13px] text-coach-mute">
-                Measured: {detail.measured}
-              </div>
-              <div className="text-[13px] text-coach-mute">
-                Target: {detail.target}
-              </div>
-              {detail.note && (
-                <div className="mt-1 text-[13px] text-coach-mute">
-                  {detail.note}
-                </div>
+              {!first && (
+                <>
+                  <div className="mt-1.5 text-[13px] text-coach-mute">
+                    Measured: {detail.measured}
+                  </div>
+                  <div className="text-[13px] text-coach-mute">
+                    Target: {detail.target}
+                  </div>
+                  {detail.note && (
+                    <div className="mt-1 text-[13px] text-coach-mute">
+                      {detail.note}
+                    </div>
+                  )}
+                </>
               )}
               {detail.status === "bad" && (
                 <div className="mt-2">

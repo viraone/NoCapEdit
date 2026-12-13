@@ -10,25 +10,23 @@ import { activeMoment } from "@/components/timeline/useActiveMoment";
 import { keepPieces } from "@/lib/coach/keepPieces";
 import { grabFrames } from "@/lib/coach/grabFrames";
 import { FixConfirm } from "@/components/chat/FixConfirm";
-import { PICK_RULE_NOTE } from "@/lib/coach/auditRule";
-
-function fmt(t: number): string {
-  const m = Math.floor(t / 60);
-  const s = Math.floor(t % 60);
-  return `${m}:${s.toString().padStart(2, "0")}`;
-}
+import { PickCard, LengthNumbers } from "@/components/chat/PickCard";
+import { videoLength } from "@/lib/coach/projectInput";
 
 export function FixLength() {
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [answer, setAnswer] = useState<BestPart | null>(null);
   const [snapshot, setSnapshot] = useState<string | null>(null);
+  const [videoSeconds, setVideoSeconds] = useState(0);
   const [frames, setFrames] = useState<Record<number, string>>({});
 
   const kind = useCoach((s) => s.watched?.kind);
   const about = useCoach((s) => s.watched?.about) ?? "";
   const { min, max } = lengthRange(kind);
   const assetUrls = useEditor((s) => s.assetUrls);
+  const project = useEditor((s) => s.project);
+  const currentSeconds = project ? videoLength(project) : 0;
 
   async function onPick() {
     setError(null);
@@ -60,6 +58,8 @@ export function FixLength() {
         setError(res.why);
         return;
       }
+      const live = useEditor.getState().project;
+      setVideoSeconds(live ? videoLength(live) : 0);
       setAnswer(res.reply);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -101,6 +101,11 @@ export function FixLength() {
   if (!answer) {
     return (
       <div>
+        {currentSeconds > max && (
+          <div className="mb-2">
+            <LengthNumbers from={currentSeconds} min={min} max={max} />
+          </div>
+        )}
         <button
           type="button"
           data-testid="coach-pick-part"
@@ -122,64 +127,33 @@ export function FixLength() {
     );
   }
 
-  const totalSec = Math.round(answer.pieces.reduce((sum, p) => sum + (p.end - p.start), 0));
-  const pieceCount = answer.pieces.length;
-  const heading = `Keep ${pieceCount} ${pieceCount === 1 ? "piece" : "pieces"} (${totalSec} s)`;
-
   return (
     <div data-testid="coach-best-part">
-      <div className="text-[13px] text-white">
-        {heading}
-      </div>
-      {answer.pieces.map((p, i) => {
-        const timeStr = `${fmt(p.start)} to ${fmt(p.end)}`;
-        const rawWords = p.words || "";
-        const displayWords = rawWords.length > 90 ? rawWords.slice(0, 90) + "…" : rawWords;
-        const frame = frames[p.start];
-        return (
-          <div key={i} data-testid="coach-piece" className="mt-2 flex items-start gap-2">
-            <div className="w-[36px] h-[48px] rounded overflow-hidden bg-coach-raise flex-shrink-0">
-              {frame && <img src={frame} alt="" className="w-full h-full object-cover" />}
-            </div>
-            <div className="flex-1">
-              <div className="text-[13px] text-white">{timeStr}</div>
-              <div className="mt-1 text-[13px] text-coach-mute">
-                &ldquo;{displayWords}&rdquo;
-              </div>
-            </div>
-          </div>
-        );
-      })}
-      <div className="mt-1 text-[13px] text-coach-mute">{answer.why}</div>
-      <div className="mt-1 text-[13px] text-coach-mute" data-testid="coach-pick-rule">{PICK_RULE_NOTE}</div>
-      {answer.checks.map((c, i) => {
-        let label = "";
-        let cls = "text-coach-mute";
-        if (c.state === "pass") label = "Passed";
-        else if (c.state === "check") { label = "To check"; cls = "text-coach-warn"; }
-        else if (c.state === "fail") { label = "Not met"; cls = "text-coach-warn"; }
-        else if (c.state === "notChecked") label = "Not checked";
-        
-        return (
-          <div key={i} data-testid="coach-check" className={`mt-1 text-[13px] ${cls}`}>
-            {label}: {c.label}{c.note ? ` (${c.note})` : ""}
-          </div>
-        );
-      })}
-      <button
-        type="button"
-        onClick={() => useEditor.getState().seek(answer.pieces[0].start)}
-        className="mt-2 rounded bg-coach-raise px-3 py-1.5 text-[14px] font-medium text-white hover:bg-coach-raise/90"
-      >
-        Show me where it starts
-      </button>
-      <FixConfirm
-        summary="Cut the video down to these pieces?"
-        onYes={onYes}
-        doneText="Done. Press Undo to take it back, then press Measure again."
-        onCancel={() => setAnswer(null)}
-        buttonLabel="Use these pieces"
+      <PickCard
+        pick={answer}
+        frames={frames}
+        videoSeconds={videoSeconds}
+        min={min}
+        max={max}
       />
+      <div className="mt-3 flex flex-wrap gap-2.5 items-start">
+        <div className="flex-1">
+          <FixConfirm
+            summary="Cut the video down to these pieces?"
+            onYes={onYes}
+            doneText="Done. Press Undo to take it back, then press Measure again."
+            onCancel={() => setAnswer(null)}
+            buttonLabel="Use these pieces"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => useEditor.getState().seek(answer.pieces[0].start)}
+          className="rounded border border-white/25 bg-coach-raise px-3 py-1.5 text-[14px] font-medium text-white hover:bg-coach-raise/90"
+        >
+          Show the start
+        </button>
+      </div>
     </div>
   );
 }
