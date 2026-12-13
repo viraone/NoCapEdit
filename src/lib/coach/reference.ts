@@ -1,5 +1,7 @@
 import type { VideoProject } from "@/lib/models/project";
-import { keepRange } from "./keepRange";
+import { keepPieces } from "@/lib/coach/keepPieces";
+import { partsOf } from "@/lib/coach/spanParts";
+import type { Span } from "@/lib/coach/editPiece";
 
 export type Part = { assetId: string; inPoint: number; outPoint: number; speed: number };
 export type Section = {
@@ -19,11 +21,11 @@ function fmt(n: number): string {
   return n.toFixed(2);
 }
 
-export function sectionParts(project: VideoProject, span: { start: number; end: number }): Part[] {
+export function sectionParts(project: VideoProject, span: Span): Part[] {
   if (!(span.end - span.start > 0.05)) return [];
   try {
     const copy = structuredClone(project);
-    keepRange(copy, span.start, span.end);
+    keepPieces(copy, partsOf(span));
     return copy.clips.map((c) => ({
       assetId: c.assetId,
       inPoint: c.inPoint,

@@ -4,16 +4,21 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { engine } from "@/lib/playback/engine";
-import { previewPiece } from "@/lib/coach/previewPiece";
 import { playJoin } from "@/lib/coach/playJoin";
 import { PLAYER } from "@/lib/coach/previewPlayer";
-import { limits, moveStart, moveEnd, stepStart, stepEnd, type Span, type Word } from "@/lib/coach/editPiece";
+import { limits, stepStart, stepEnd, type Span, type Word } from "@/lib/coach/editPiece";
 import { newDraft, setSpan, undo, pickWord, type Draft } from "@/lib/coach/sectionDraft";
 import { spanWarnings } from "@/lib/coach/spanWarnings";
 import { SectionTabs, TotalBar } from "@/components/chat/section/SectionBars";
 import { MediaMirror } from "@/components/chat/section/VideoMirror";
 import { WordPicker } from "@/components/chat/section/WordPicker";
 import { TrimStrip } from "@/components/chat/section/TrimStrip";
+import { SectionTools } from "@/components/chat/section/SectionTools";
+import { partsOf, splitParts, addCut, removeCutAt, dragEdge, zoomView } from "@/lib/coach/spanParts";
+import { snapToGap } from "@/lib/coach/quietGaps";
+import { useQuietGaps } from "@/lib/coach/useQuietGaps";
+import { playParts, lastSeconds } from "@/lib/coach/playParts";
+import { useEditor } from "@/store/editorStore";
 
 interface Piece {
   start: number;
@@ -59,12 +64,23 @@ export function SectionWindow({ originals, pieces, startIndex, words, videoSecon
   const stopRef = useRef<(() => void) | null>(null);
   const dragRef = useRef<Draft | null>(null);
   const dragClearRef = useRef<(() => void) | null>(null);
+  const [marks, setMarks] = useState<Record<number, number[]>>({});
+  const [selected, setSelected] = useState<number | null>(null);
+  const [zoom, setZoom] = useState<{ center: number; width: number } | null>(null);
+  const [snap, setSnap] = useState(true);
 
   const span = draft.spans[index];
   const spanStart = span.start;
   const spanEnd = span.end;
   const { lo, hi } = limits(draft.spans, index, videoSeconds);
   const warnings = spanWarnings(words, span, originals[index], index === 0);
+  const gaps = useQuietGaps(view.start, view.end);
+  const currentMarks = marks[index] ?? [];
+  const currentParts = splitParts(span, currentMarks);
+  const selectedPart = selected != null && selected >= 0 && selected < currentParts.length ? currentParts[selected] : null;
+  const canDelete = selected != null && currentParts.length > 1;
+  const zoomed = zoom !== null;
+  const viewForStrip = zoom ? zoomView(view, zoom.center, zoom.width) : view;
 
   const stopPreview = () => {
     if (stopRef.current) {
@@ -97,13 +113,16 @@ export function SectionWindow({ originals, pieces, startIndex, words, videoSecon
     keepView(nextDraft);
   };
 
+  /** The word buttons move an edge: pieces cut out of the middle stay cut. */
+  const applyWords = (next: Span) => apply(span.cuts ? { ...next, cuts: span.cuts } : next);
+
   const togglePlay = () => {
     if (playing) {
       stopPreview();
       return;
     }
     stopPreview();
-    const stop = previewPiece(PLAYER, draft.spans[index], () => {
+    const stop = playParts(PLAYER, partsOf(draft.spans[index]), () => {
       stopRef.current = null;
       setPlaying(false);
     });
@@ -114,7 +133,12 @@ export function SectionWindow({ originals, pieces, startIndex, words, videoSecon
   const playIntoNext = () => {
     if (index >= draft.spans.length - 1) return;
     stopPreview();
-    const stop = playJoin(PLAYER, draft.spans[index], draft.spans[index + 1], () => {
+    const currentParts = partsOf(draft.spans[index]);
+    const nextParts = partsOf(draft.spans[index + 1]);
+    if (currentParts.length === 0 || nextParts.length === 0) return;
+    const lastPart = currentParts[currentParts.length - 1];
+    const firstPart = nextParts[0];
+    const stop = playJoin(PLAYER, lastPart, firstPart, () => {
       stopRef.current = null;
       setPlaying(false);
     });
@@ -126,6 +150,8 @@ export function SectionWindow({ originals, pieces, startIndex, words, videoSecon
     if (i === index) return;
     stopPreview();
     setIndex(i);
+    setSelected(null);
+    setZoom(null);
     const bounds = limits(draft.spans, i, videoSeconds);
     setView(viewFor(originals[i], draft.spans[i], bounds.lo, bounds.hi));
   };
@@ -143,11 +169,40 @@ export function SectionWindow({ originals, pieces, startIndex, words, videoSecon
     setView(viewFor(originals[i], nextDraft.spans[i], bounds.lo, bounds.hi));
   };
 
+  const splitHere = () => {
+    const t = useEditor.getState().currentTime;
+    const parts = splitParts(span, currentMarks);
+    const part = parts.find((p) => t > p.start + 0.05 && t < p.end - 0.05);
+    if (part) {
+      const newMarks = [...currentMarks, t].sort((a, b) => a - b);
+      setMarks((m) => ({ ...m, [index]: newMarks }));
+      const newParts = splitParts(span, newMarks);
+      const idx = newParts.findIndex((p) => Math.abs(p.start - t) < 1e-6);
+      setSelected(idx >= 0 ? idx : null);
+    }
+  };
+
+  const deleteSelected = () => {
+    if (selected != null && selectedPart) {
+      const next = addCut(span, selectedPart);
+      if (next !== span) {
+        apply(next);
+        setSelected(null);
+        const newParts = partsOf(next);
+        const newMarks = currentMarks.filter((m) => newParts.some((p) => m > p.start && m < p.end));
+        setMarks((m) => ({ ...m, [index]: newMarks }));
+      }
+    }
+  };
+
   const reset = () => {
     apply({
       start: Math.max(lo, originals[index].start),
       end: Math.min(hi, originals[index].end),
     });
+    setMarks((m) => ({ ...m, [index]: [] }));
+    setSelected(null);
+    setZoom(null);
   };
 
   const onDragStart = () => {
@@ -171,10 +226,8 @@ export function SectionWindow({ originals, pieces, startIndex, words, videoSecon
     const base = dragRef.current;
     if (!base) return;
     const current = base.spans[index];
-    const next =
-      edge === "start"
-        ? moveStart(words, current, t, view.start)
-        : moveEnd(words, current, t, view.end);
+    const time = snap ? snapToGap(t, gaps, (viewForStrip.end - viewForStrip.start) * 0.012) : t;
+    const next = dragEdge(current, edge, time, lo, hi);
     setDraft(setSpan(base, index, next));
   };
 
@@ -215,13 +268,19 @@ export function SectionWindow({ originals, pieces, startIndex, words, videoSecon
         const handle = (document.activeElement as HTMLElement | null)?.dataset.handle;
         if (handle !== "start" && handle !== "end") return;
         const step: -1 | 1 = e.key === "ArrowLeft" ? -1 : 1;
-        apply(handle === "start" ? stepStart(words, span, step, lo) : stepEnd(words, span, step, hi));
+        applyWords(handle === "start" ? stepStart(words, span, step, lo) : stepEnd(words, span, step, hi));
         return;
       }
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "z") {
         e.preventDefault();
         doUndo();
+        return;
       }
+      if (e.key === "s" || e.key === "S") {
+        splitHere();
+        return;
+      }
+      if (e.key === "Delete" || e.key === "Backspace") deleteSelected();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -258,9 +317,9 @@ export function SectionWindow({ originals, pieces, startIndex, words, videoSecon
               span={span}
               disabledBefore={lo}
               disabledAfter={hi}
-              onPick={(wordIndex) => apply(pickWord(words, draft.spans, index, wordIndex, videoSeconds))}
+              onPick={(wordIndex) => applyWords(pickWord(words, draft.spans, index, wordIndex, videoSeconds))}
               onStep={(edge, step) =>
-                apply(edge === "start" ? stepStart(words, span, step, lo) : stepEnd(words, span, step, hi))
+                applyWords(edge === "start" ? stepStart(words, span, step, lo) : stepEnd(words, span, step, hi))
               }
             />
             <div data-testid="section-warnings" className="flex flex-col gap-0.5">
@@ -270,7 +329,72 @@ export function SectionWindow({ originals, pieces, startIndex, words, videoSecon
                 </div>
               ))}
             </div>
-            <TrimStrip span={span} viewStart={view.start} viewEnd={view.end} onDragStart={onDragStart} onDrag={onDrag} />
+            <TrimStrip
+              span={span}
+              viewStart={viewForStrip.start}
+              viewEnd={viewForStrip.end}
+              onDragStart={onDragStart}
+              onDrag={onDrag}
+              gaps={gaps}
+              marks={currentMarks}
+              selected={currentParts.length > 1 ? selected : null}
+              onScrub={(t) => {
+                stopPreview();
+                useEditor.getState().setPlaying(false);
+                useEditor.getState().seek(t);
+                const parts = splitParts(span, currentMarks);
+                const idx = parts.findIndex((p) => t >= p.start && t <= p.end);
+                setSelected(idx >= 0 ? idx : null);
+              }}
+              onRestore={(t) => {
+                const next = removeCutAt(span, t);
+                apply(next);
+                setSelected(null);
+              }}
+            />
+            <SectionTools
+              canDelete={canDelete}
+              snap={snap}
+              zoomed={zoomed}
+              onSplit={splitHere}
+              onDelete={deleteSelected}
+              onZoomStart={() => setZoom({ center: span.start, width: 3 })}
+              onZoomEnd={() => setZoom({ center: span.end, width: 3 })}
+              onZoomIn={() => {
+                const currentView = zoom ? zoomView(view, zoom.center, zoom.width) : view;
+                const currentWidth = currentView.end - currentView.start;
+                const newWidth = Math.max(1, currentWidth / 2);
+                const t = useEditor.getState().currentTime;
+                const center = t >= currentView.start && t <= currentView.end ? t : (currentView.start + currentView.end) / 2;
+                setZoom({ center, width: newWidth });
+              }}
+              onZoomOut={() => {
+                const currentView = zoom ? zoomView(view, zoom.center, zoom.width) : view;
+                const currentWidth = currentView.end - currentView.start;
+                const newWidth = currentWidth * 2;
+                const baseWidth = view.end - view.start;
+                if (newWidth >= baseWidth) {
+                  setZoom(null);
+                } else {
+                  const t = useEditor.getState().currentTime;
+                  const center = t >= currentView.start && t <= currentView.end ? t : (currentView.start + currentView.end) / 2;
+                  setZoom({ center, width: newWidth });
+                }
+              }}
+              onZoomWhole={() => setZoom(null)}
+              onPlayEnd={() => {
+                stopPreview();
+                const parts = partsOf(span);
+                const last = lastSeconds(parts, 2);
+                const stop = playParts(PLAYER, last, () => {
+                  stopRef.current = null;
+                  setPlaying(false);
+                });
+                stopRef.current = stop;
+                setPlaying(true);
+              }}
+              onSnap={(on) => setSnap(on)}
+            />
           </div>
         </div>
 

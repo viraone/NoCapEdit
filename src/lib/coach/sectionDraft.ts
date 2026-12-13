@@ -2,17 +2,33 @@ import { Span, Word, limits, moveStart, moveEnd } from "./editPiece";
 
 export type Draft = { spans: Span[]; history: Span[][] };
 
+function cutsEqual(a: Span, b: Span): boolean {
+  const ac = a.cuts ?? [];
+  const bc = b.cuts ?? [];
+  if (ac.length !== bc.length) return false;
+  for (let i = 0; i < ac.length; i++) {
+    if (Math.abs(ac[i].start - bc[i].start) >= 0.001 || Math.abs(ac[i].end - bc[i].end) >= 0.001) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function newDraft(spans: Span[]): Draft {
-  return { spans: spans.map(s => ({ ...s })), history: [] };
+  return { spans: spans.map(s => ({ ...s, ...(s.cuts ? { cuts: [...s.cuts] } : {}) })), history: [] };
 }
 
 export function setSpan(draft: Draft, i: number, span: Span): Draft {
   const current = draft.spans[i];
-  if (Math.abs(current.start - span.start) < 0.001 && Math.abs(current.end - span.end) < 0.001) {
+  if (
+    Math.abs(current.start - span.start) < 0.001 &&
+    Math.abs(current.end - span.end) < 0.001 &&
+    cutsEqual(current, span)
+  ) {
     return draft;
   }
-  const newSpans = draft.spans.map((s, idx) => (idx === i ? { ...span } : { ...s }));
-  const newHistory = [...draft.history, draft.spans.map(s => ({ ...s }))];
+  const newSpans = draft.spans.map((s, idx) => (idx === i ? { ...span, ...(span.cuts ? { cuts: [...span.cuts] } : {}) } : { ...s, ...(s.cuts ? { cuts: [...s.cuts] } : {}) }));
+  const newHistory = [...draft.history, draft.spans.map(s => ({ ...s, ...(s.cuts ? { cuts: [...s.cuts] } : {}) }))];
   if (newHistory.length > 50) {
     newHistory.shift();
   }
@@ -25,7 +41,7 @@ export function undo(draft: Draft): Draft {
   }
   const lastHistory = draft.history[draft.history.length - 1];
   const newHistory = draft.history.slice(0, -1);
-  return { spans: lastHistory.map(s => ({ ...s })), history: newHistory };
+  return { spans: lastHistory.map(s => ({ ...s, ...(s.cuts ? { cuts: [...s.cuts] } : {}) })), history: newHistory };
 }
 
 export function pickWord(

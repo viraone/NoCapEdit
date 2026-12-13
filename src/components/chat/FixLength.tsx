@@ -20,6 +20,7 @@ import { loadPick, savePick, forgetPick } from "@/lib/coach/pickMemory";
 import { loadReference, saveReference, approvedSamples } from "@/lib/coach/reference";
 import { useReference } from "@/lib/coach/useReference";
 import { keepHeardWords } from "@/lib/coach/heardWords";
+import { partsOf } from "@/lib/coach/spanParts";
 
 export function FixLength() {
   const [restored] = useState(() => {
@@ -146,7 +147,7 @@ export function FixLength() {
       draft.cues = shown!.pieces.reduce((cs, p, i) => keepHeardWords(cs, p, reference[i]?.heard), draft.cues);
       const words = final!.screenWords;
       const shouldAddWords = words && words.trim() !== "" && currentBanner(draft) === null;
-      ok = keepPieces(draft, final!.pieces, shouldAddWords ? words : undefined);
+      ok = keepPieces(draft, final!.pieces.flatMap(partsOf), shouldAddWords ? words : undefined);
     });
     if (ok) s.seek(0);
     return ok ? null : "That part could not be cut.";

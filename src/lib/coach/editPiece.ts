@@ -1,5 +1,5 @@
 export type Word = { start: number; end: number; text: string };
-export type Span = { start: number; end: number };
+export type Span = { start: number; end: number; cuts?: { start: number; end: number }[] };
 
 export function allWords(lines: { start: number; end: number; text: string; words?: Word[] }[]): Word[] {
   const result: Word[] = [];
@@ -30,7 +30,13 @@ export function limits(pieces: Span[], i: number, duration: number): { lo: numbe
 export function wordsIn(words: Word[], span: Span): Word[] {
   return words.filter(w => {
     const mid = (w.start + w.end) / 2;
-    return mid >= span.start && mid <= span.end;
+    if (mid < span.start || mid > span.end) return false;
+    if (span.cuts) {
+      for (const cut of span.cuts) {
+        if (mid > cut.start && mid < cut.end) return false;
+      }
+    }
+    return true;
   });
 }
 

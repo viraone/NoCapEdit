@@ -7,15 +7,21 @@ import { grabFrames } from "@/lib/coach/grabFrames";
 import { getPeaks, type PeaksRecord } from "@/lib/storage/db";
 import { layoutClips, locateFrame, toSourceTime } from "@/lib/models/timeline";
 import type { Span } from "@/lib/coach/editPiece";
+import { splitParts } from "@/lib/coach/spanParts";
 
 interface Props {
   span: Span; viewStart: number; viewEnd: number;
   onDragStart: () => void; onDrag: (edge: "start" | "end", t: number) => void;
+  gaps?: { start: number; end: number }[];
+  marks?: number[];
+  selected?: number | null;
+  onScrub?: (t: number) => void;
+  onRestore?: (t: number) => void;
 }
 
 const FRAMES = 10, WAVE_H = 34, HANDLE_W = 20;
 
-export function TrimStrip({ span, viewStart, viewEnd, onDragStart, onDrag }: Props) {
+export function TrimStrip({ span, viewStart, viewEnd, onDragStart, onDrag, gaps, marks, selected, onScrub, onRestore }: Props) {
   const project = useEditor((s) => s.project);
   const assetUrls = useEditor((s) => s.assetUrls);
   const currentTime = useEditor((s) => s.currentTime);
@@ -25,6 +31,9 @@ export function TrimStrip({ span, viewStart, viewEnd, onDragStart, onDrag }: Pro
   const pctOf = (t: number) => Math.min(100, Math.max(0, ((t - viewStart) / viewDur) * 100));
   const pctStart = pctOf(span.start);
   const pctEnd = pctOf(span.end);
+  const cuts = span.cuts ?? [];
+  const split = splitParts(span, marks ?? []);
+  const selectedPart = selected != null && selected >= 0 && selected < split.length ? split[selected] : null;
 
   const trackRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -119,6 +128,7 @@ export function TrimStrip({ span, viewStart, viewEnd, onDragStart, onDrag }: Pro
 
   const handleDrag = (e: ReactPointerEvent<HTMLButtonElement>, edge: "start" | "end") => {
     e.preventDefault();
+    e.stopPropagation();
     const track = trackRef.current;
     if (!track) return;
     stopDrag();
@@ -143,9 +153,29 @@ export function TrimStrip({ span, viewStart, viewEnd, onDragStart, onDrag }: Pro
   });
   const handleClass = "absolute top-0 bottom-0 z-20 w-5 cursor-ew-resize touch-none rounded-sm bg-sys-blue hover:bg-sys-blue/90";
 
+  const handleScrub = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!onScrub) return;
+    const track = trackRef.current;
+    if (!track) return;
+    e.preventDefault();
+    stopDrag();
+    const rect = track.getBoundingClientRect();
+    const timeAt = (clientX: number) => {
+      const frac = rect.width > 0 ? (clientX - rect.left) / rect.width : 0;
+      return Math.min(viewEnd, Math.max(viewStart, viewStart + frac * viewDur));
+    };
+    onScrub(timeAt(e.clientX));
+    const move = (ev: PointerEvent) => onScrub(timeAt(ev.clientX));
+    const up = () => stopDrag();
+    dragRef.current = { move, up };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  };
+
   return (
     <div data-testid="trim-strip" className="select-none">
-      <div ref={trackRef} className="relative rounded-md bg-sys-gray4">
+      <div ref={trackRef} className="relative cursor-pointer rounded-md bg-sys-gray4" onPointerDown={handleScrub}>
         <div className="relative h-[56px]">
           <div className="absolute inset-0 flex overflow-hidden rounded-t-md">
             {frameTimes.map((t, i) => {
@@ -168,6 +198,68 @@ export function TrimStrip({ span, viewStart, viewEnd, onDragStart, onDrag }: Pro
         {currentTime >= viewStart && currentTime <= viewEnd && (
           <div data-testid="trim-playhead" className="pointer-events-none absolute inset-y-0 z-10 -ml-px w-[2px] bg-white" style={{ left: `${pctOf(currentTime)}%` }} />
         )}
+        {gaps?.map((g, i) => {
+          const left = pctOf(g.start);
+          const right = pctOf(g.end);
+          if (right <= left) return null;
+          const width = Math.max(2, right - left);
+          return (
+            <div
+              key={`gap-${i}`}
+              data-testid="quiet-gap"
+              title="Quiet here"
+              className="pointer-events-none absolute bg-green-500/30"
+              style={{ left: `${left}%`, width: `${width}%`, bottom: 0, height: WAVE_H }}
+            />
+          );
+        })}
+        {marks?.map((m, i) => {
+          if (m < span.start || m > span.end) return null;
+          return (
+            <div
+              key={`mark-${i}`}
+              data-testid="split-mark"
+              className="pointer-events-none absolute inset-y-0 w-[2px] bg-yellow-400"
+              style={{ left: `${pctOf(m)}%` }}
+            />
+          );
+        })}
+        {selectedPart && (
+          <div
+            data-testid="selected-part"
+            className="pointer-events-none absolute inset-y-0 border-[3px] border-yellow-400"
+            style={{ left: `${pctOf(selectedPart.start)}%`, width: `${Math.max(0, pctOf(selectedPart.end) - pctOf(selectedPart.start))}%` }}
+          />
+        )}
+        {cuts.map((c, i) => {
+          const left = pctOf(c.start);
+          const right = pctOf(c.end);
+          if (right <= left) return null;
+          return (
+            <div
+              key={`cut-${i}`}
+              data-testid="cut-piece"
+              className="pointer-events-none absolute inset-y-0"
+              style={{
+                left: `${left}%`,
+                width: `${right - left}%`,
+                backgroundImage: "repeating-linear-gradient(45deg, rgba(127,29,29,0.7) 0, rgba(127,29,29,0.7) 4px, rgba(127,29,29,0.3) 4px, rgba(127,29,29,0.3) 8px)",
+              }}
+            >
+              {onRestore && (
+                <button
+                  type="button"
+                  data-testid="cut-restore"
+                  className="pointer-events-auto absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded bg-white/90 px-1 text-[10px] text-red-800"
+                  onPointerDown={(e) => { e.stopPropagation(); }}
+                  onClick={(e) => { e.stopPropagation(); onRestore((c.start + c.end) / 2); }}
+                >
+                  Put back
+                </button>
+              )}
+            </div>
+          );
+        })}
         {(["start", "end"] as const).map((edge) => (
           <button
             key={edge}
@@ -181,7 +273,11 @@ export function TrimStrip({ span, viewStart, viewEnd, onDragStart, onDrag }: Pro
           />
         ))}
       </div>
-      <div className="mt-0.5 flex justify-between text-[11px] text-label-3"><span>{viewStart.toFixed(1)} s</span><span>{viewEnd.toFixed(1)} s</span></div>
+      <div className="mt-0.5 flex justify-between text-[11px] text-label-3">
+        <span>{viewStart.toFixed(2)} s</span>
+        <span data-testid="trim-time">at {currentTime.toFixed(2)} s</span>
+        <span>{viewEnd.toFixed(2)} s</span>
+      </div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BestPart } from "@/lib/chat/chatBridge";
 import { editedPick } from "@/lib/coach/editedPick";
-import type { Word } from "@/lib/coach/editPiece";
+import type { Word, Span } from "@/lib/coach/editPiece";
 
 const words: Word[] = [
   { start: 0.0, end: 0.4, text: "We" },
@@ -162,5 +162,14 @@ describe("editedPick", () => {
       state: "pass",
       note: "",
     });
+  });
+
+  it("a cut removes its words from the piece's words", () => {
+    const pick = original();
+    const spans: Span[] = spansOf(pick);
+    spans[1] = { start: 2.0, end: 3.9, cuts: [{ start: 2.5, end: 2.9 }] };
+    const result = editedPick(pick, spans, words, { min: 5, max: 6 });
+    expect(result.pieces[1].words).toBe("The is cleaner.");
+    expect(result.pieces[1].cuts).toEqual([{ start: 2.5, end: 2.9 }]);
   });
 });

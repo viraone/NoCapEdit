@@ -1,5 +1,7 @@
 import type { VideoProject } from "@/lib/models/project";
-import { keepRange } from "./keepRange";
+import { keepPieces } from "@/lib/coach/keepPieces";
+import { partsOf } from "@/lib/coach/spanParts";
+import type { Span } from "@/lib/coach/editPiece";
 
 type ListenOpts = { signal?: AbortSignal };
 type ListenResult = { text: string }[];
@@ -7,7 +9,7 @@ type ListenFn = (project: VideoProject, opts: ListenOpts) => Promise<ListenResul
 
 export async function hearSection(
   project: VideoProject,
-  span: { start: number; end: number },
+  span: Span,
   opts?: { signal?: AbortSignal; listen?: ListenFn }
 ): Promise<string | null> {
   if (!(span.end - span.start > 0.05)) return null;
@@ -15,7 +17,7 @@ export async function hearSection(
 
   try {
     const copy = structuredClone(project);
-    keepRange(copy, span.start, span.end);
+    keepPieces(copy, partsOf(span));
     copy.cues = [];
 
     const listen: ListenFn =

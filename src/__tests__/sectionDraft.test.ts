@@ -100,4 +100,16 @@ describe("sectionDraft", () => {
     // Result { start: 2, end: 4 }. Same as original.
     expect(res).toEqual(spans[1]);
   });
+
+  it("cuts-only change is recorded and undo restores it", () => {
+    const draft = newDraft(spans);
+    const withCuts: Span = { start: 0, end: 2, cuts: [{ start: 0.5, end: 1 }] };
+    const updated = setSpan(draft, 0, withCuts);
+    expect(updated).not.toBe(draft);
+    expect(updated.spans[0].cuts).toEqual([{ start: 0.5, end: 1 }]);
+    expect(updated.history.length).toBe(1);
+    const undone = undo(updated);
+    expect(undone.spans[0].cuts).toBeUndefined();
+    expect(undone.spans[0]).toEqual(spans[0]);
+  });
 });

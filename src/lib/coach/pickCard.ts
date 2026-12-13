@@ -1,3 +1,4 @@
+import { lengthOf } from "@/lib/coach/spanParts";
 import type { CutPieceInfo, CutCheck } from "@/lib/chat/chatBridge";
 
 export function clock(seconds: number): string {
@@ -22,7 +23,7 @@ export function goalLine(total: number, min: number, max: number): { text: strin
 
 export function pieceHeading(index: number, piece: CutPieceInfo): string {
   const num = index + 1;
-  const secs = Math.max(1, Math.round(piece.end - piece.start));
+  const secs = Math.max(1, Math.round(lengthOf(piece)));
   const parts: string[] = [`${num}`];
   if (piece.label) parts.push(piece.label);
   parts.push(`${secs} s`);

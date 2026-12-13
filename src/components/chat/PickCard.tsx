@@ -6,7 +6,8 @@ import { clock, goalLine, pieceHeading, checkGroups } from "@/lib/coach/pickCard
 import { PICK_RULE_NOTE } from "@/lib/coach/auditRule";
 import { currentBanner } from "@/lib/coach/banner";
 import { useEditor } from "@/store/editorStore";
-import { previewPiece } from "@/lib/coach/previewPiece";
+import { playParts } from "@/lib/coach/playParts";
+import { lengthOf, partsOf } from "@/lib/coach/spanParts";
 import { PLAYER } from "@/lib/coach/previewPlayer";
 import { SectionWindow } from "@/components/chat/section/SectionWindow";
 import { type Word, type Span } from "@/lib/coach/editPiece";
@@ -76,7 +77,7 @@ export function PickCard({
   hearing?: boolean;
   onToggleOk?: (i: number) => void;
 }) {
-  const totalSec = pick.pieces.reduce((sum, p) => sum + (p.end - p.start), 0);
+  const totalSec = pick.pieces.reduce((sum, p) => sum + lengthOf(p), 0);
   const groups = checkGroups(pick.checks, max);
   const project = useEditor((s) => s.project);
   const hasTitle = project ? (currentBanner(project)?.text ?? pick.screenWords) !== pick.screenWords : false;
@@ -110,7 +111,7 @@ export function PickCard({
     }
     stopPlay();
     const piece = pick.pieces[i];
-    const stop = previewPiece(PLAYER, piece, () => {
+    const stop = playParts(PLAYER, partsOf(piece), () => {
       setPlayingIdx(null);
       stopRef.current = null;
     });
@@ -134,7 +135,7 @@ export function PickCard({
             key={i}
             className="rounded"
             style={{
-              flexGrow: p.end - p.start,
+              flexGrow: lengthOf(p),
               backgroundColor: COLORS[i % COLORS.length],
             }}
           />

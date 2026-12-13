@@ -1,5 +1,8 @@
 "use client";
 
+import { lengthOf } from "@/lib/coach/spanParts";
+import type { Span } from "@/lib/coach/editPiece";
+
 const COLORS = ["#8fb8ff", "#5fe0a8", "#c99bff", "#ffc14d"];
 
 export function SectionTabs({
@@ -9,14 +12,14 @@ export function SectionTabs({
   onSelect,
 }: {
   pieces: { label?: string }[];
-  spans: { start: number; end: number }[];
+  spans: Span[];
   index: number;
   onSelect: (i: number) => void;
 }) {
   return (
     <div className="flex flex-wrap gap-2">
       {spans.map((span, i) => {
-        const len = Math.round(span.end - span.start);
+        const len = Math.round(lengthOf(span));
         const label = pieces[i]?.label;
         const selected = i === index;
         return (
@@ -45,12 +48,12 @@ export function TotalBar({
   min,
   max,
 }: {
-  spans: { start: number; end: number }[];
+  spans: Span[];
   index: number;
   min: number;
   max: number;
 }) {
-  const total = spans.reduce((sum, s) => sum + (s.end - s.start), 0);
+  const total = spans.reduce((sum, s) => sum + lengthOf(s), 0);
   const shown = Math.round(total);
   const over = shown > max;
   const under = shown < min;
@@ -74,8 +77,8 @@ export function TotalBar({
             key={i}
             className="absolute inset-y-0"
             style={{
-              left: `${(spans.slice(0, i).reduce((sum, p) => sum + p.end - p.start, 0) / full) * 100}%`,
-              width: `${((s.end - s.start) / full) * 100}%`,
+              left: `${(spans.slice(0, i).reduce((sum, p) => sum + lengthOf(p), 0) / full) * 100}%`,
+              width: `${(lengthOf(s) / full) * 100}%`,
               backgroundColor: COLORS[i % COLORS.length],
               opacity: i === index ? 1 : 0.45,
             }}
