@@ -28,7 +28,7 @@ export function hookVerdict(m: HookMeasures): HookVerdict {
         if (d.status === "good") {
           good.push(d.measured);
         } else if (d.status === "bad") {
-          bad.push(d.measured);
+          bad.push(d.badge === "Do this first" ? `Cut it down first: ${d.measured}` : d.measured);
         }
       }
     } else {

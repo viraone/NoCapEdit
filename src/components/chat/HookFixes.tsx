@@ -20,6 +20,9 @@ import { updatedFix } from "@/lib/coach/updatedFix";
 import { plainFix } from "@/lib/coach/plainFix";
 import { captionsTooLow } from "@/lib/coach/captionHeight";
 import { CaptionHeightRow } from "@/components/chat/CaptionHeightRow";
+import { useCoach } from "@/lib/coach/coachStore";
+import { agreeFixes } from "@/lib/coach/agreeFixes";
+import { isTikTok } from "@/lib/coach/audience";
 
 interface HookFixesProps {
   ai: CoachReply;
@@ -38,12 +41,15 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
   const thread = project ? threads[project.id] ?? [] : [];
   const now = project ? videoPrint(project) : "";
   const byProject = usePromise((s) => s.byProject);
+  const tooLong = useCoach((s) => s.verdict?.bad[0]?.startsWith("Cut it down first") ?? false);
 
   const saved = project ? byProject[project.id] : undefined;
   const locked = !!saved?.openingKey && !!project && saved.openingKey === openingKey(project);
   const line = project && saved?.promise ? promiseLine(project.cues, saved.promise) : null;
 
-  const visibleFixes = ai.fixes.filter((fix) => {
+  const agreedFixes = agreeFixes(ai.fixes, tooLong, project ? isTikTok(project) : false);
+
+  const visibleFixes = agreedFixes.filter((fix) => {
     const done = fixIsDone(thread, fix, now);
     if (done) return true;
     if (!isStartTrimFix(fix)) return true;
@@ -78,11 +84,15 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
 
   const shown = oneTitleFix(visibleFixes, isDone, chosenTitleOnScreen(appliedTitles, onScreen));
 
-  const hiddenCount = ai.fixes.length - visibleFixes.length; // the note below is about start trims only
+  const hiddenCount = agreedFixes.length - visibleFixes.length; // the note below is about start trims only
+  const cutFirstText = "Cut it down first: use Length, at the top of Why each check.";
+  const aiShownCount = shown.length;
+  const totalShownCount = tooLong ? aiShownCount + 1 : aiShownCount;
 
   const captionsLow = project ? captionsTooLow(project) : false;
   if (captionsLow && !wasCaptionsLow) setWasCaptionsLow(true);
   const showCaptionRow = captionsLow || wasCaptionsLow;
+  const showList = totalShownCount > 0 || showCaptionRow;
 
   return (
     <div data-hook-ai className="rounded-xl border border-coach-line bg-coach-card p-3">
@@ -91,10 +101,20 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
         <span className="rounded-full bg-[#1c2c4d] text-[#8fb8ff] px-2.5 py-0.5 text-[11px]">{source}</span>
       </div>
 
-      {shown.length === 0 && !showCaptionRow ? (
+      {!showList ? (
         <p className="mt-2 text-[12px] text-coach-mute">Nothing left to fix.</p>
       ) : (
         <>
+          {tooLong && (
+            <div data-testid="coach-cut-first" className="mt-2">
+              <div className="flex items-center gap-2.5 rounded-[10px] bg-coach-raise px-2.5 py-2">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1c2c4d] text-[#8fb8ff] text-[11px]">
+                  1
+                </span>
+                <span className="flex-1 text-[12px] text-white">{cutFirstText}</span>
+              </div>
+            </div>
+          )}
           {shown.map((fix, i) => {
             const isOpen = replyFor === fix;
             const replies = replyThread(
@@ -112,6 +132,7 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
             const shownText = newText ?? fix;
             const doneApplied = fixIsDone(thread, fix, now) || (newText !== null && fixIsDone(thread, newText, now));
             const alreadyOnScreen = project && !doneApplied && fixAlreadyOnScreen(project, shownText);
+            const displayNum = tooLong ? i + 2 : i + 1;
 
             const handleReplySend = (text: string): boolean => {
               if (!project) return false;
@@ -126,7 +147,7 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
               <div key={i} className="mt-2">
                 <div className="flex items-center gap-2.5 rounded-[10px] bg-coach-raise px-2.5 py-2">
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1c2c4d] text-[#8fb8ff] text-[11px]">
-                    {i + 1}
+                    {displayNum}
                   </span>
                   <span className={`flex-1 text-[12px] text-white${(doneApplied || alreadyOnScreen) ? " opacity-60" : ""}`}>{plainFix(shownText)}</span>
                   {newText !== null && (
@@ -185,7 +206,7 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
               </div>
             );
           })}
-          <CaptionHeightRow number={shown.length + 1} />
+          <CaptionHeightRow number={totalShownCount + 1} />
         </>
       )}
 

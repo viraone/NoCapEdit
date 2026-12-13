@@ -286,4 +286,31 @@ describe("tiktokCheckDetails", () => {
     expect(byId(d, "claims").measured).toContain("eradicated");
     expect(byId(d, "claims").measured).toContain("on screen or said");
   });
+
+  it("too long reorders first ids and sets badges", () => {
+    const d = tiktokCheckDetails(
+      measures({ firstTextAt: null, hasCaptions: false }),
+      facts({ duration: 235, textLines: ["the best 100%"] }),
+    );
+    expect(d.slice(0, 4).map(x => x.id)).toEqual(["length", "words", "captions", "claims"]);
+    expect(byId(d, "length").badge).toBe("Do this first");
+    expect(byId(d, "words").badge).toBe("After you cut");
+    expect(byId(d, "captions").badge).toBe("After you cut");
+    expect(byId(d, "claims").badge).toBe("After you cut");
+  });
+
+  it("too long passing claims row gets no badge", () => {
+    const d = tiktokCheckDetails(
+      measures({ firstTextAt: null, hasCaptions: false }),
+      facts({ duration: 235, textLines: ["hello world"] }),
+    );
+    expect(byId(d, "claims").status).toBe("good");
+    expect(byId(d, "claims").badge).toBeUndefined();
+  });
+
+  it("within range keeps old order and no badges", () => {
+    const d = tiktokCheckDetails(measures(), facts({ duration: 12 }));
+    expect(d.map(x => x.id)).toEqual(["opening", "framing", "words", "safebox", "captions", "spoken", "length", "music", "claims"]);
+    expect(d.every(x => x.badge === undefined)).toBe(true);
+  });
 });

@@ -11,6 +11,7 @@ export type CheckDetail = {
   measured: string;
   target: string;
   note: string | null;
+  badge?: string;
 };
 
 function fmtTime(s: number): string {

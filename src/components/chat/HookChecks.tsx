@@ -59,7 +59,7 @@ export function HookChecks({ measures }: { measures: HookMeasures }) {
                   <span className="text-[14px] text-white">{detail.title}</span>
                 </div>
                 <span className={`text-[13px] ${toneClass}`}>
-                  {STATUS_WORD[detail.status]}
+                  {detail.badge ?? STATUS_WORD[detail.status]}
                 </span>
               </div>
 

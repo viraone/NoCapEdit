@@ -250,5 +250,22 @@ export function tiktokCheckDetails(m: HookMeasures, f: TikTokFacts): TikTokCheck
     details.push({ id: "claims", title: "Safe claims", status, measured, target, note: null });
   }
 
+  // When the video is too long, reorder so the cut comes first.
+  const { max } = lengthRange(f.kind);
+  if (f.duration > max) {
+    const firstIds: TikTokCheckId[] = ["length", "words", "captions", "claims"];
+    const first = firstIds.map(id => details.find(d => d.id === id)!);
+    const rest = details.filter(d => !firstIds.includes(d.id));
+    const reordered = [...first, ...rest];
+    for (const d of reordered) {
+      if (d.id === "length") {
+        d.badge = "Do this first";
+      } else if ((d.id === "words" || d.id === "captions" || d.id === "claims") && d.status !== "good") {
+        d.badge = "After you cut";
+      }
+    }
+    return reordered;
+  }
+
   return details;
 }
