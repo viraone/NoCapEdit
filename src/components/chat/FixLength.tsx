@@ -138,6 +138,7 @@ export function FixLength() {
         videoSeconds={videoSeconds}
         min={min}
         max={max}
+        videoChanged={project ? clipsKey(project) !== snapshot : false}
       />
       <div className="mt-3 flex flex-wrap gap-2.5 items-start">
         <div className="flex-1">

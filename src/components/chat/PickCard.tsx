@@ -1,12 +1,21 @@
 "use client";
 
+import { useState, useEffect, useRef } from "react";
 import { BestPart } from "@/lib/chat/chatBridge";
 import { clock, goalLine, pieceHeading, checkGroups } from "@/lib/coach/pickCard";
 import { PICK_RULE_NOTE } from "@/lib/coach/auditRule";
 import { currentBanner } from "@/lib/coach/banner";
 import { useEditor } from "@/store/editorStore";
+import { previewPiece } from "@/lib/coach/previewPiece";
+import { engine } from "@/lib/playback/engine";
 
 const COLORS = ["#8fb8ff", "#5fe0a8", "#c99bff", "#ffc14d"];
+
+// The store's setPlaying only flips a flag: the engine is what really plays.
+const PLAYER = {
+  getState: () => ({ ...useEditor.getState(), setPlaying: (on: boolean) => (on ? engine.play() : engine.pause()) }),
+  subscribe: useEditor.subscribe,
+};
 
 export function LengthNumbers({
   from,
@@ -49,17 +58,54 @@ export function PickCard({
   videoSeconds,
   min,
   max,
+  videoChanged,
 }: {
   pick: BestPart;
   frames: Record<number, string>;
   videoSeconds: number;
   min: number;
   max: number;
+  videoChanged: boolean;
 }) {
   const totalSec = pick.pieces.reduce((sum, p) => sum + (p.end - p.start), 0);
   const groups = checkGroups(pick.checks, max);
   const project = useEditor((s) => s.project);
   const hasTitle = project ? (currentBanner(project)?.text ?? pick.screenWords) !== pick.screenWords : false;
+
+  const [playingIdx, setPlayingIdx] = useState<number | null>(null);
+  const stopRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (stopRef.current) {
+        stopRef.current();
+        stopRef.current = null;
+      }
+    };
+  }, []);
+
+  function handlePlayClick(i: number) {
+    if (videoChanged) return;
+    if (playingIdx === i) {
+      if (stopRef.current) {
+        stopRef.current();
+        stopRef.current = null;
+      }
+      setPlayingIdx(null);
+      return;
+    }
+    if (stopRef.current) {
+      stopRef.current();
+      stopRef.current = null;
+    }
+    const piece = pick.pieces[i];
+    const stop = previewPiece(PLAYER, piece, () => {
+      setPlayingIdx(null);
+      stopRef.current = null;
+    });
+    stopRef.current = stop;
+    setPlayingIdx(i);
+  }
 
   return (
     <div className="flex flex-col gap-2.5">
@@ -96,14 +142,19 @@ export function PickCard({
         const color = COLORS[i % COLORS.length];
         const frame = frames[piece.start];
         const rawWords = piece.words || "";
-        const displayWords = rawWords.length > 90 ? rawWords.slice(0, 90) + "…" : rawWords;
         const heading = pieceHeading(i, piece);
+        const isPlaying = playingIdx === i;
+        const canPlay = !videoChanged;
 
         return (
-          <div
+          <button
             key={i}
+            type="button"
             data-testid="coach-piece"
-            className="rounded-[10px] bg-black/25 p-2.5 flex gap-3"
+            aria-label={`Play section ${i + 1}`}
+            disabled={!canPlay}
+            onClick={() => handlePlayClick(i)}
+            className={`rounded-[10px] bg-black/25 p-2.5 flex gap-3 w-full text-left cursor-pointer hover:bg-black/35 ${isPlaying ? "bg-black/45" : ""}`}
             style={{ borderLeft: `3px solid ${color}` }}
           >
             {frame ? (
@@ -115,15 +166,20 @@ export function PickCard({
             ) : (
               <div className="w-[46px] h-[74px] rounded bg-coach-raise" />
             )}
-            <div className="flex flex-col">
-              <div className="text-[11px]" style={{ color }}>
-                {heading}
+            <div className="flex flex-col flex-1">
+              <div className="flex justify-between items-center">
+                <div className="text-[11px]" style={{ color }}>
+                  {heading}
+                </div>
+                <div className="text-[11px] text-coach-mute">
+                  {isPlaying ? "■ Stop" : "▶ Play"}
+                </div>
               </div>
               <div className="text-[13px]">
-                &ldquo;{displayWords}&rdquo;
+                &ldquo;{rawWords}&rdquo;
               </div>
             </div>
-          </div>
+          </button>
         );
       })}
 
