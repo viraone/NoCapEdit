@@ -75,6 +75,39 @@ describe("parsePiecesReply", () => {
     expect(result!.pieces.length).toBe(2);
   });
 
+  it("keeps words trimmed from clauses out of the video pieces", () => {
+    const w = (text: string, start: number, end: number) => ({ text, start, end });
+    const ask = {
+      lines: [
+        {
+          start: 0,
+          end: 2.3,
+          text: "The litter box smell goes away on this list.",
+          words: [
+            w("The", 0, 0.2), w("litter", 0.25, 0.5), w("box", 0.55, 0.75),
+            w("smell", 0.8, 1), w("goes", 1.05, 1.25), w("away", 1.3, 1.5),
+            w("on", 1.6, 1.8), w("this", 1.85, 2), w("list.", 2.05, 2.25),
+          ],
+        },
+        {
+          start: 2.3,
+          end: 3,
+          text: "It works great.",
+          words: [w("It", 2.3, 2.5), w("works", 2.55, 2.75), w("great.", 2.8, 3)],
+        },
+      ],
+      min: 2,
+      max: 20,
+      about: "About the cat",
+    };
+    const result = parsePiecesReply('{"pieces":[[1,2]],"why":"test"}', ask);
+    expect(result).not.toBeNull();
+    // "on this list" was trimmed from clause 1 but still plays, so the clauses stay two pieces.
+    expect(result!.pieces.length).toBe(2);
+    expect(result!.pieces[0].end).toBeLessThanOrEqual(1.6);
+    expect(result!.pieces[1].start).toBeGreaterThanOrEqual(2.25);
+  });
+
   it("too long drops the last", () => {
     const ask = {
       lines: [
@@ -309,5 +342,13 @@ describe("parsePiecesReply", () => {
     const result = parsePiecesReply(content, ask);
     expect(result).not.toBeNull();
     expect(result!.screenWords).toBe("");
+  });
+
+  it("keeps a sentence with \"but\" in one piece", () => {
+    const text = "I was not sure about the litter box, but the smell went away.";
+    const words = text.split(" ").map((w, i) => ({ text: w, start: i * 0.4, end: i * 0.4 + 0.35 }));
+    const ask = { lines: [{ start: 0, end: words[words.length - 1].end, text, words }], min: 1, max: 30, about: "cat" };
+    const result = parsePiecesReply('{"pieces":[[1,2]],"why":"x"}', ask);
+    expect(result!.pieces).toHaveLength(1);
   });
 });

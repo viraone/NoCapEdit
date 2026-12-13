@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useCoach } from "@/lib/coach/coachStore";
 import { lengthRange } from "@/lib/coach/watchVideo";
 import { listenVideo, clipsKey } from "@/lib/coach/listenVideo";
@@ -13,11 +13,16 @@ import { FixConfirm } from "@/components/chat/FixConfirm";
 import { PickCard, LengthNumbers } from "@/components/chat/PickCard";
 import { videoLength } from "@/lib/coach/projectInput";
 import { currentBanner } from "@/lib/coach/banner";
+import { allWords, type Word } from "@/lib/coach/editPiece";
+import { editedPick } from "@/lib/coach/editedPick";
+import type { Span } from "@/lib/coach/editPiece";
 
 export function FixLength() {
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [answer, setAnswer] = useState<BestPart | null>(null);
+  const [spans, setSpans] = useState<Span[] | null>(null);
+  const [lines, setLines] = useState<{ start: number; end: number; text: string; words?: Word[] }[]>([]);
   const [snapshot, setSnapshot] = useState<string | null>(null);
   const [videoSeconds, setVideoSeconds] = useState(0);
   const [frames, setFrames] = useState<Record<number, string>>({});
@@ -39,18 +44,18 @@ export function FixLength() {
         return;
       }
       setSnapshot(clipsKey(s.project));
-      const lines = (
+      const l = (
         await listenVideo(s.project, {
           signal: undefined,
           onProgress: () => {},
         })
       ).slice(0, 600);
-      if (lines.length === 0) {
+      if (l.length === 0) {
         setError("I found no speech to go by, so trim this one by hand.");
         return;
       }
       const res = await askBestPart({
-        lines,
+        lines: l,
         min,
         max,
         about: about.slice(0, 600),
@@ -61,7 +66,9 @@ export function FixLength() {
       }
       const live = useEditor.getState().project;
       setVideoSeconds(live ? videoLength(live) : 0);
+      setLines(l);
       setAnswer(res.reply);
+      setSpans(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -69,21 +76,27 @@ export function FixLength() {
     }
   }
 
+  const words = useMemo(() => allWords(lines), [lines]);
+  const shown = useMemo(() => {
+    if (!answer) return null;
+    return spans ? editedPick(answer, spans, words, { min, max }) : answer;
+  }, [answer, spans, words, min, max]);
+
   useEffect(() => {
-    if (!answer) return;
+    if (!shown) return;
     const s = useEditor.getState();
     if (!s.project) return;
-    const times = answer.pieces.map((p) => p.start + 0.3);
+    const times = shown.pieces.map((p) => p.start + 0.3);
     grabFrames(s.project, assetUrls, times, undefined, 160)
       .then((stills) => {
         const map: Record<number, string> = {};
         stills.forEach((st, i) => {
-          if (st.jpeg) map[answer.pieces[i].start] = st.jpeg;
+          if (st.jpeg) map[shown.pieces[i].start] = st.jpeg;
         });
         setFrames(map);
       })
       .catch(() => {});
-  }, [answer, assetUrls]);
+  }, [shown, assetUrls]);
 
   function onYes(): string | null {
     const s = useEditor.getState();
@@ -93,15 +106,15 @@ export function FixLength() {
       return "The video changed. Press No, then pick again.";
     let ok = false;
     s.update((draft) => {
-      const words = answer!.screenWords;
+      const words = shown!.screenWords;
       const shouldAddWords = words && words.trim() !== "" && currentBanner(draft) === null;
-      ok = keepPieces(draft, answer!.pieces, shouldAddWords ? words : undefined);
+      ok = keepPieces(draft, shown!.pieces, shouldAddWords ? words : undefined);
     });
     if (ok) s.seek(0);
     return ok ? null : "That part could not be cut.";
   }
 
-  if (!answer) {
+  if (!answer || !shown) {
     return (
       <div>
         {currentSeconds > max && (
@@ -133,12 +146,21 @@ export function FixLength() {
   return (
     <div data-testid="coach-best-part">
       <PickCard
-        pick={answer}
+        pick={shown}
+        original={answer}
+        words={words}
         frames={frames}
         videoSeconds={videoSeconds}
         min={min}
         max={max}
         videoChanged={project ? clipsKey(project) !== snapshot : false}
+        onChangeSpan={(i, span) => {
+          setSpans((prev) => {
+            const next = prev ? [...prev] : answer.pieces.map((p) => ({ ...p }));
+            next[i] = span;
+            return next;
+          });
+        }}
       />
       <div className="mt-3 flex flex-wrap gap-2.5 items-start">
         <div className="flex-1">
@@ -146,13 +168,16 @@ export function FixLength() {
             summary="Cut the video down to these pieces?"
             onYes={onYes}
             doneText="Done. Press Undo to take it back, then press Measure again."
-            onCancel={() => setAnswer(null)}
+            onCancel={() => {
+              setAnswer(null);
+              setSpans(null);
+            }}
             buttonLabel="Use these pieces"
           />
         </div>
         <button
           type="button"
-          onClick={() => useEditor.getState().seek(answer.pieces[0].start)}
+          onClick={() => useEditor.getState().seek(shown.pieces[0].start)}
           className="rounded border border-white/25 bg-coach-raise px-3 py-1.5 text-[14px] font-medium text-white hover:bg-coach-raise/90"
         >
           Show the start

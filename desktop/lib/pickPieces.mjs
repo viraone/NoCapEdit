@@ -11,7 +11,7 @@ function cannotOpen(clause) {
 }
 
 /**
- * @typedef {{ start: number, end: number, text: string }} AskLine
+ * @typedef {{ start: number, end: number, text: string, words?: { text: string, start: number, end: number }[] }} AskLine
  * @typedef {{ lines: AskLine[], min: number, max: number, about: string }} Ask
  * @typedef {{ role: string, content: string }} Message
  * @typedef {{ start: number, end: number, words: string, label?: string }} Piece
@@ -63,6 +63,14 @@ export function parsePiecesReply(content, ask) {
 
   const clauses = clauseLines(ask.lines);
   const flags = clauses.map((c) => lineFlags(c.text));
+
+  // With word times, a trimmed clause is shorter than the words the video still plays.
+  const hasWords = ask.lines.length > 0 && ask.lines.every((l) => l.words && l.words.length > 0);
+  const allWords = hasWords ? ask.lines.flatMap((l) => l.words) : [];
+  const wordMiddle = (w) => (w.start + w.end) / 2;
+  // "but" between the two halves of a sentence is kept on purpose, not trimmed away.
+  const wordsBetween = (from, to, afterBut) =>
+    allWords.some((w) => wordMiddle(w) > from && wordMiddle(w) < to && !(afterBut && /^but\W*$/i.test(w.text.trim())));
 
   // b. chosen = every clause number covered by the pairs, integers within 1..clauses.length, unique, ascending.
   let chosen = new Set();
@@ -162,7 +170,9 @@ export function parsePiecesReply(content, ask) {
     let currentEnd = chosen[0];
     let currentTexts = [clauses[chosen[0] - 1].text];
     for (let i = 1; i < chosen.length; i++) {
-      if (chosen[i] === currentEnd + 1) {
+      const trimmedWordsBetween =
+        hasWords && wordsBetween(clauses[currentEnd - 1].end, clauses[chosen[i] - 1].start, clauses[chosen[i] - 1].afterBut);
+      if (chosen[i] === currentEnd + 1 && !trimmedWordsBetween) {
         currentEnd = chosen[i];
         let text = clauses[chosen[i] - 1].text;
         if (clauses[chosen[i] - 1].afterBut) {
@@ -249,10 +259,25 @@ export function parsePiecesReply(content, ask) {
     const unpaddedStart = pieces[i].start;
     const unpaddedEnd = pieces[i].end;
 
-    const padStart = prevClause ? Math.max(prevClause.end, unpaddedStart - 0.15) : unpaddedStart - 0.15;
+    let padStart = prevClause ? Math.max(prevClause.end, unpaddedStart - 0.15) : unpaddedStart - 0.15;
+    if (hasWords) {
+      // Never pad back into the last word that plays before this piece (a trimmed word).
+      let lastWordEnd = null;
+      for (const w of allWords) {
+        if (wordMiddle(w) < unpaddedStart && (lastWordEnd === null || w.end > lastWordEnd)) {
+          lastWordEnd = w.end;
+        }
+      }
+      if (lastWordEnd !== null && padStart < lastWordEnd) padStart = lastWordEnd;
+    }
     pieces[i].start = Math.min(padStart, unpaddedStart);
 
-    const padEnd = nextClause ? Math.min(nextClause.start, unpaddedEnd + 0.15) : unpaddedEnd + 0.15;
+    let padEnd = nextClause ? Math.min(nextClause.start, unpaddedEnd + 0.15) : unpaddedEnd + 0.15;
+    if (hasWords) {
+      // Never pad forward into the first word that plays after this piece (a trimmed word).
+      const firstWordAfter = allWords.find((w) => wordMiddle(w) > unpaddedEnd);
+      if (firstWordAfter && padEnd > firstWordAfter.start) padEnd = firstWordAfter.start;
+    }
     pieces[i].end = Math.max(padEnd, unpaddedEnd);
   }
 
@@ -280,10 +305,11 @@ export function parsePiecesReply(content, ask) {
     }
   }
 
-  // h. checks
+  // h. checks (the opening is the final first piece's first clause)
   const checks = [];
-  const firstClause = clauses[chosen[0] - 1];
-  const firstFlags = flags[chosen[0] - 1];
+  const firstPieceClause = pieceClauseNums[0].first;
+  const firstClause = clauses[firstPieceClause - 1];
+  const firstFlags = flags[firstPieceClause - 1];
 
   if (cannotOpen(firstClause)) {
     checks.push({ id: "opening", label: "The opening makes sense on its own", state: "fail", note: "It points back to something" });

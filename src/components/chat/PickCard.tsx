@@ -7,15 +7,11 @@ import { PICK_RULE_NOTE } from "@/lib/coach/auditRule";
 import { currentBanner } from "@/lib/coach/banner";
 import { useEditor } from "@/store/editorStore";
 import { previewPiece } from "@/lib/coach/previewPiece";
-import { engine } from "@/lib/playback/engine";
+import { PLAYER } from "@/lib/coach/previewPlayer";
+import { SectionEditor } from "@/components/chat/SectionEditor";
+import { limits, type Word, type Span } from "@/lib/coach/editPiece";
 
 const COLORS = ["#8fb8ff", "#5fe0a8", "#c99bff", "#ffc14d"];
-
-// The store's setPlaying only flips a flag: the engine is what really plays.
-const PLAYER = {
-  getState: () => ({ ...useEditor.getState(), setPlaying: (on: boolean) => (on ? engine.play() : engine.pause()) }),
-  subscribe: useEditor.subscribe,
-};
 
 export function LengthNumbers({
   from,
@@ -54,18 +50,24 @@ export function LengthNumbers({
 
 export function PickCard({
   pick,
+  original,
+  words,
   frames,
   videoSeconds,
   min,
   max,
   videoChanged,
+  onChangeSpan,
 }: {
   pick: BestPart;
+  original: BestPart;
+  words: Word[];
   frames: Record<number, string>;
   videoSeconds: number;
   min: number;
   max: number;
   videoChanged: boolean;
+  onChangeSpan: (index: number, span: Span) => void;
 }) {
   const totalSec = pick.pieces.reduce((sum, p) => sum + (p.end - p.start), 0);
   const groups = checkGroups(pick.checks, max);
@@ -73,6 +75,7 @@ export function PickCard({
   const hasTitle = project ? (currentBanner(project)?.text ?? pick.screenWords) !== pick.screenWords : false;
 
   const [playingIdx, setPlayingIdx] = useState<number | null>(null);
+  const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const stopRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -84,20 +87,21 @@ export function PickCard({
     };
   }, []);
 
-  function handlePlayClick(i: number) {
-    if (videoChanged) return;
-    if (playingIdx === i) {
-      if (stopRef.current) {
-        stopRef.current();
-        stopRef.current = null;
-      }
-      setPlayingIdx(null);
-      return;
-    }
+  function stopPlay() {
     if (stopRef.current) {
       stopRef.current();
       stopRef.current = null;
     }
+    setPlayingIdx(null);
+  }
+
+  function handlePlayClick(i: number) {
+    if (videoChanged) return;
+    if (playingIdx === i) {
+      stopPlay();
+      return;
+    }
+    stopPlay();
     const piece = pick.pieces[i];
     const stop = previewPiece(PLAYER, piece, () => {
       setPlayingIdx(null);
@@ -105,6 +109,12 @@ export function PickCard({
     });
     stopRef.current = stop;
     setPlayingIdx(i);
+  }
+
+  function openEditor(i: number) {
+    if (videoChanged) return;
+    stopPlay();
+    setEditingIdx(i);
   }
 
   return (
@@ -145,17 +155,15 @@ export function PickCard({
         const heading = pieceHeading(i, piece);
         const isPlaying = playingIdx === i;
         const canPlay = !videoChanged;
+        const label = piece.label ? ` · ${piece.label}` : "";
 
         return (
-          <button
+          <div
             key={i}
-            type="button"
             data-testid="coach-piece"
-            aria-label={`Play section ${i + 1}`}
-            disabled={!canPlay}
-            onClick={() => handlePlayClick(i)}
             className={`rounded-[10px] bg-black/25 p-2.5 flex gap-3 w-full text-left cursor-pointer hover:bg-black/35 ${isPlaying ? "bg-black/45" : ""}`}
             style={{ borderLeft: `3px solid ${color}` }}
+            onClick={() => openEditor(i)}
           >
             {frame ? (
               <img
@@ -171,15 +179,38 @@ export function PickCard({
                 <div className="text-[11px]" style={{ color }}>
                   {heading}
                 </div>
-                <div className="text-[11px] text-coach-mute">
-                  {isPlaying ? "■ Stop" : "▶ Play"}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="coach-piece-play"
+                    disabled={!canPlay}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handlePlayClick(i);
+                    }}
+                    className="text-[11px] text-coach-mute hover:text-white"
+                  >
+                    {isPlaying ? "■ Stop" : "▶ Play"}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="coach-piece-edit"
+                    disabled={!canPlay}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openEditor(i);
+                    }}
+                    className="text-[11px] text-coach-mute hover:text-white"
+                  >
+                    Edit
+                  </button>
                 </div>
               </div>
               <div className="text-[13px]">
                 &ldquo;{rawWords}&rdquo;
               </div>
             </div>
-          </button>
+          </div>
         );
       })}
 
@@ -221,6 +252,25 @@ export function PickCard({
           {PICK_RULE_NOTE}
         </p>
       </details>
+
+      {editingIdx !== null && (
+        <SectionEditor
+          title={`Section ${editingIdx + 1}${pick.pieces[editingIdx].label ? ` · ${pick.pieces[editingIdx].label}` : ""}`}
+          originalSpan={original.pieces[editingIdx]}
+          currentSpan={pick.pieces[editingIdx]}
+          lo={limits(pick.pieces, editingIdx, videoSeconds).lo}
+          hi={limits(pick.pieces, editingIdx, videoSeconds).hi}
+          words={words}
+          otherSeconds={pick.pieces.reduce((sum, p, j) => (j === editingIdx ? sum : sum + (p.end - p.start)), 0)}
+          min={min}
+          max={max}
+          onDone={(span) => {
+            onChangeSpan(editingIdx, span);
+            setEditingIdx(null);
+          }}
+          onCancel={() => setEditingIdx(null)}
+        />
+      )}
     </div>
   );
 }
