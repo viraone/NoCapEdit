@@ -273,9 +273,39 @@ export function TrimStrip({ span, viewStart, viewEnd, onDragStart, onDrag, gaps,
           />
         ))}
       </div>
-      <div className="mt-0.5 flex justify-between text-[11px] text-label-3">
+      <div className="mt-0.5 flex items-center justify-between text-[11px] text-label-3">
         <span>{viewStart.toFixed(2)} s</span>
-        <span data-testid="trim-time">at {currentTime.toFixed(2)} s</span>
+        {onScrub ? (
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              data-testid="time-back"
+              title="Back 0.1 s"
+              className="rounded-md bg-sys-gray4 px-2.5 py-0.5 text-[13px] text-white hover:bg-sys-gray3"
+              onClick={() => {
+                const t = Math.round((currentTime - 0.1) * 100) / 100;
+                onScrub(Math.min(viewEnd, Math.max(viewStart, t)));
+              }}
+            >
+              −
+            </button>
+            <span data-testid="trim-time">at {currentTime.toFixed(2)} s</span>
+            <button
+              type="button"
+              data-testid="time-forward"
+              title="Forward 0.1 s"
+              className="rounded-md bg-sys-gray4 px-2.5 py-0.5 text-[13px] text-white hover:bg-sys-gray3"
+              onClick={() => {
+                const t = Math.round((currentTime + 0.1) * 100) / 100;
+                onScrub(Math.min(viewEnd, Math.max(viewStart, t)));
+              }}
+            >
+              +
+            </button>
+          </div>
+        ) : (
+          <span data-testid="trim-time">at {currentTime.toFixed(2)} s</span>
+        )}
         <span>{viewEnd.toFixed(2)} s</span>
       </div>
     </div>
