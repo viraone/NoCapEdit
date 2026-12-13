@@ -28,10 +28,10 @@ export type ShotAnswer = { ok: true; by: string; reply: ShotReply } | { ok: fals
 export interface WatchAsk { duration: number; transcript: string; frames: { time: number; jpeg: string }[] }
 export type WatchAnswer = { ok: true; by: string; reply: Watched } | { ok: false; why: string };
 
-export type BestPartAsk = { lines: { start: number; end: number; text: string }[]; min: number; max: number; about: string };
+export type BestPartAsk = { lines: { start: number; end: number; text: string; words?: { start: number; end: number; text: string }[] }[]; min: number; max: number; about: string };
 export interface CutPieceInfo { start: number; end: number; words: string; label?: string }
 export interface CutCheck { id: string; label: string; state: "pass" | "check" | "fail" | "notChecked"; note: string }
-export type BestPart = { start: number; end: number; why: string; words: string; pieces: CutPieceInfo[]; checks: CutCheck[] };
+export type BestPart = { start: number; end: number; why: string; words: string; pieces: CutPieceInfo[]; checks: CutCheck[]; screenWords?: string };
 export type BestPartAnswer = { ok: true; by: string; reply: BestPart } | { ok: false; why: string };
 
 export interface DesktopChatBridge {

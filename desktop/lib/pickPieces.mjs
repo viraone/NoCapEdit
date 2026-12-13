@@ -1,4 +1,14 @@
 import { clauseLines, lineFlags } from "./cutPieces.mjs";
+import { fitChosen } from "./fitPieces.mjs";
+
+/**
+ * @param {{ text: string, wholeStart?: boolean }} clause
+ * @returns {boolean}
+ */
+function cannotOpen(clause) {
+  const flags = lineFlags(clause.text);
+  return flags.leansBack || flags.noStart || clause.wholeStart === false;
+}
 
 /**
  * @typedef {{ start: number, end: number, text: string }} AskLine
@@ -6,7 +16,7 @@ import { clauseLines, lineFlags } from "./cutPieces.mjs";
  * @typedef {{ role: string, content: string }} Message
  * @typedef {{ start: number, end: number, words: string, label?: string }} Piece
  * @typedef {{ id: string, label: string, state: string, note: string }} Check
- * @typedef {{ start: number, end: number, words: string, why: string, pieces: Piece[], checks: Check[] }} Picked
+ * @typedef {{ start: number, end: number, words: string, why: string, pieces: Piece[], checks: Check[], screenWords: string }} Picked
  */
 
 /**
@@ -22,12 +32,12 @@ export function piecesMessages(ask) {
     let mark = "";
     if (flags.claim || flags.price || flags.listRef) {
       mark = "[NOT ALLOWED] ";
-    } else if (flags.leansBack) {
+    } else if (cannotOpen(c)) {
       mark = "[NO OPENER] ";
     }
     userLines.push(`${i + 1}. [${c.start.toFixed(1)}-${c.end.toFixed(1)}] ${mark}${c.text}`);
   });
-  const system = `You cut one short TikTok about a cat or the litter box smell from a longer talking video. Choose 2 to 5 pieces. A piece is [first,last,"name"] line numbers (first may equal last), where name is one or two short plain words saying what that piece shows (for example Surprise, Proof, Noise test) and never a word like eliminate. Keep the original order. The FIRST piece is the intro; it must make sense to someone who has seen nothing else and be about the cat or the litter box smell. Its first line must itself name the subject (cat, litter box, smell, odor or purifier). Then the best moments where something happens or a result is told. End on a finished thought. Total between ${ask.min} and ${ask.max} seconds. Keep each piece under 10 seconds. Never join lines so the speaker seems to say something they did not mean. Never use a [NOT ALLOWED] line. Never open on a [NO OPENER] line. The video is about the cat or the smell problem, not mainly about the product or a list of things to buy; the product may come in after. Reply ONLY JSON {"pieces":[[first,last,"name"]],"why":"one short plain sentence"}.`;
+  const system = `You cut one short TikTok about a cat or the litter box smell from a longer talking video. Choose 2 to 5 pieces. A piece is [first,last,"name"] line numbers (first may equal last), where name is one or two short plain words saying what that piece shows (for example Surprise, Proof, Noise test) and never a word like eliminate. Keep the original order. The FIRST piece is the intro; it must make sense to someone who has seen nothing else and be about the cat or the litter box smell. Its first line must itself name the subject (cat, litter box, smell, odor, purifier or Purrified Air). A line that introduces the product by name is a good opening. Then the best moments where something happens or a result is told. End on a finished thought. Total between ${ask.min} and ${ask.max} seconds. Keep each piece under 10 seconds. Never join lines so the speaker seems to say something they did not mean. Never use a [NOT ALLOWED] line. Never open on a [NO OPENER] line. The video is about the cat or the smell problem, not mainly about the product or a list of things to buy; the product may come in after. screen is the words shown on the video in the first second: one question of at most 9 words about the cat or the smell problem, with no claim and no price. Reply ONLY JSON {"pieces":[[first,last,"name"]],"screen":"...","why":"one short plain sentence"}.`;
   return [
     { role: "system", content: system },
     { role: "user", content: userLines.join("\n") },
@@ -71,16 +81,16 @@ export function parsePiecesReply(content, ask) {
   chosen = chosen.filter((n) => !flags[n - 1].claim && !flags[n - 1].price && !flags[n - 1].listRef);
   if (chosen.length === 0) return null;
 
-  // d. while more than one chosen and the first leansBack: remove it.
-  while (chosen.length > 1 && flags[chosen[0] - 1].leansBack) {
+  // d. while more than one chosen and the first cannotOpen: remove it.
+  while (chosen.length > 1 && cannotOpen(clauses[chosen[0] - 1])) {
     chosen.shift();
   }
-  // If the first still leansBack, replace it with the nearest EARLIER clause that is not claim, price, leansBack or listRef (keep it if none).
-  if (chosen.length > 0 && flags[chosen[0] - 1].leansBack) {
+  // If the first still cannotOpen, replace it with the nearest EARLIER clause that is not claim, price, cannotOpen or listRef (keep it if none).
+  if (chosen.length > 0 && cannotOpen(clauses[chosen[0] - 1])) {
     const firstNum = chosen[0];
     let replacement = null;
     for (let n = firstNum - 1; n >= 1; n--) {
-      if (!flags[n - 1].claim && !flags[n - 1].price && !flags[n - 1].leansBack && !flags[n - 1].listRef) {
+      if (!flags[n - 1].claim && !flags[n - 1].price && !cannotOpen(clauses[n - 1]) && !flags[n - 1].listRef) {
         replacement = n;
         break;
       }
@@ -90,12 +100,12 @@ export function parsePiecesReply(content, ask) {
       chosen.sort((a, b) => a - b);
     }
   }
-  // If the first chosen clause does not have namesSubject, find the EARLIEST clause, numbered before the first chosen one, that has namesSubject and is not claim, price, leansBack or listRef; if found, ADD it to the front of chosen.
+  // If the first chosen clause does not have namesSubject, find the EARLIEST clause, numbered before the first chosen one, that has namesSubject and is not claim, price, cannotOpen or listRef; if found, ADD it to the front of chosen.
   if (chosen.length > 0 && !flags[chosen[0] - 1].namesSubject) {
     const firstNum = chosen[0];
     let addition = null;
     for (let n = 1; n < firstNum; n++) {
-      if (flags[n - 1].namesSubject && !flags[n - 1].claim && !flags[n - 1].price && !flags[n - 1].leansBack && !flags[n - 1].listRef) {
+      if (flags[n - 1].namesSubject && !flags[n - 1].claim && !flags[n - 1].price && !cannotOpen(clauses[n - 1]) && !flags[n - 1].listRef) {
         addition = n;
         break;
       }
@@ -121,32 +131,17 @@ export function parsePiecesReply(content, ask) {
     }
   }
 
-  // e. total = sum of (end-start).
-  let total = chosen.reduce((sum, n) => sum + (clauses[n - 1].end - clauses[n - 1].start), 0);
-
-  // While total > max - 1 and more than one chosen: remove the last.
-  while (total > ask.max - 1 && chosen.length > 1) {
-    const lastNum = chosen.pop();
-    total -= clauses[lastNum - 1].end - clauses[lastNum - 1].start;
-  }
-
-  // While total < min: add the first not-chosen, not claim, not price, not listRef clause after the last chosen one, only if total stays <= max - 1; else stop.
-  while (total < ask.min) {
-    const lastChosen = chosen[chosen.length - 1];
-    let added = false;
-    for (let n = lastChosen + 1; n <= clauses.length; n++) {
-      if (!chosen.includes(n) && !flags[n - 1].claim && !flags[n - 1].price && !flags[n - 1].listRef) {
-        const dur = clauses[n - 1].end - clauses[n - 1].start;
-        if (total + dur <= ask.max - 1) {
-          chosen.push(n);
-          total += dur;
-          added = true;
-          break;
-        }
-      }
-    }
-    if (!added) break;
-  }
+  // e. Fit whole sentences within [min, max] (fitChosen takes 0-based indexes).
+  const allowed = (i) => !flags[i].claim && !flags[i].price && !flags[i].listRef;
+  const canOpen = (i) => !cannotOpen(clauses[i]);
+  const fitted = fitChosen(chosen.map((n) => n - 1), clauses, {
+    min: ask.min,
+    max: ask.max,
+    allowed,
+    canOpen,
+  });
+  if (fitted.length === 0) return null;
+  chosen = fitted.map((i) => i + 1);
 
   // Rule 3 again after length steps
   for (let i = chosen.length - 1; i >= 1; i--) {
@@ -268,12 +263,29 @@ export function parsePiecesReply(content, ask) {
   let why = typeof obj.why === "string" ? obj.why : "";
   if (why.length > 300) why = why.slice(0, 300);
 
+  // screenWords logic
+  let screenWords = "";
+  if (typeof obj.screen === "string") {
+    const s = obj.screen.trim();
+    const wordCount = s.split(/\s+/).filter(w => w.length > 0).length;
+    const f = lineFlags(s);
+    if (wordCount >= 3 && wordCount <= 9 && s.length <= 60 && s.endsWith("?") && !f.claim && !f.price && !f.listRef) {
+      screenWords = s;
+    }
+  }
+  if (!screenWords) {
+    const hasLitterOrSmell = chosen.some(n => /litter|odou?r|smell/i.test(clauses[n - 1].text));
+    if (hasLitterOrSmell) {
+      screenWords = "Does your house smell like the litter box?";
+    }
+  }
+
   // h. checks
   const checks = [];
   const firstClause = clauses[chosen[0] - 1];
   const firstFlags = flags[chosen[0] - 1];
 
-  if (firstFlags.leansBack) {
+  if (cannotOpen(firstClause)) {
     checks.push({ id: "opening", label: "The opening makes sense on its own", state: "fail", note: "It points back to something" });
   } else if (!firstFlags.namesSubject) {
     checks.push({ id: "opening", label: "The opening makes sense on its own", state: "fail", note: "It does not say what it is about" });
@@ -306,5 +318,5 @@ export function parsePiecesReply(content, ask) {
 
   checks.push({ id: "picture", label: "Cat or problem in the first picture", state: "notChecked", note: "The AI reads only the words" });
 
-  return { start, end, words, why, pieces, checks };
+  return { start, end, words, why, pieces, checks, screenWords };
 }

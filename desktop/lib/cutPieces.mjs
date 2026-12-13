@@ -4,19 +4,147 @@
 import { sentenceLines } from "./bestPart.mjs";
 
 /**
- * @typedef {{ start: number, end: number, text: string }} CutLine
- * @typedef {{ start: number, end: number, text: string, wholeStart: boolean, wholeEnd: boolean }} CutPiece
+ * @typedef {{ start: number, end: number, text: string, words?: { text: string, start: number, end: number }[] }} CutLine
+ * @typedef {{ start: number, end: number, text: string, wholeStart: boolean, wholeEnd: boolean, afterBut?: boolean }} CutPiece
  */
 
-/**
- * Merges caption fragments into sentences via sentenceLines, then splits any sentence containing
- * ", but " (case-insensitive) when both sides have at least 4 words. Returns pieces with
- * wholeStart/wholeEnd flags.
- * @param {CutLine[]} lines
- * @returns {CutPiece[]}
- */
+function normalizeWord(text) {
+  return text.trim().toLowerCase().replace(/[.,!?;:"'()\[\]]/g, "");
+}
+
+function applyWordTimes(clauses, lines) {
+  const allWords = [];
+  for (const line of lines) {
+    if (line.words && line.words.length > 0) {
+      for (const w of line.words) {
+        allWords.push({ text: w.text, start: w.start, end: w.end });
+      }
+    }
+  }
+
+  let wordIdx = 0;
+  const result = [];
+
+  for (const c of clauses) {
+    const clauseWords = c.text.trim().split(/\s+/).filter(Boolean);
+    const normClause = clauseWords.map(normalizeWord);
+
+    let matched = false;
+    let startIdx = wordIdx;
+    let endIdx = -1;
+
+    for (let i = startIdx; normClause.length > 0 && i <= allWords.length - normClause.length; i++) {
+      let ok = true;
+      for (let j = 0; j < normClause.length; j++) {
+        if (normalizeWord(allWords[i + j].text) !== normClause[j]) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) {
+        matched = true;
+        startIdx = i;
+        endIdx = i + normClause.length - 1;
+        break;
+      }
+    }
+
+    if (matched) {
+      wordIdx = endIdx + 1;
+      const matchedWords = allWords.slice(startIdx, endIdx + 1);
+      const trimmed = trimClause(matchedWords);
+      result.push({
+        start: trimmed.start,
+        end: trimmed.end,
+        text: trimmed.start === matchedWords[0].start && trimmed.end === matchedWords[matchedWords.length - 1].end ? c.text : trimmed.text,
+        wholeStart: c.wholeStart,
+        wholeEnd: trimmed.wholeEnd,
+        afterBut: c.afterBut,
+      });
+    } else {
+      result.push({
+        start: c.start,
+        end: c.end,
+        text: c.text,
+        wholeStart: c.wholeStart,
+        wholeEnd: c.wholeEnd,
+        afterBut: c.afterBut,
+      });
+    }
+  }
+  return result;
+}
+
+function trimClause(words) {
+  let startIdx = 0;
+  let endIdx = words.length - 1;
+
+  const fillerRegex = /^(so|okay|ok|well|alright)[,.]?$/i;
+  while (startIdx <= endIdx && fillerRegex.test(words[startIdx].text.trim())) {
+    startIdx++;
+  }
+
+  const tailPhrases = [
+    "from the other ones on this list",
+    "than the others on the list",
+    "compared to the other ones",
+    "on this list",
+    "on my list",
+  ];
+
+  let trimmedEnd = false;
+  for (const phrase of tailPhrases) {
+    const phraseWords = phrase.split(/\s+/);
+    const len = phraseWords.length;
+    if (endIdx - startIdx + 1 >= len) {
+      let match = true;
+      for (let j = 0; j < len; j++) {
+        const w = words[endIdx - len + 1 + j];
+        if (normalizeWord(w.text) !== phraseWords[j]) {
+          match = false;
+          break;
+        }
+      }
+      if (match) {
+        endIdx -= len;
+        trimmedEnd = true;
+        break;
+      }
+    }
+  }
+
+  const remainingCount = endIdx - startIdx + 1;
+  if (remainingCount < 3) {
+    return {
+      start: words[0].start,
+      end: words[words.length - 1].end,
+      text: words.map((w) => w.text.trim()).join(" "),
+      wholeEnd: /[.!?]["')\]]?\s*$/.test(words.map((w) => w.text.trim()).join(" ")),
+    };
+  }
+
+  const keptWords = words.slice(startIdx, endIdx + 1);
+  let text = keptWords.map((w) => w.text.trim()).join(" ");
+  if (text.length > 0) {
+    text = text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  if (trimmedEnd) {
+    text = text.replace(/[.,!?;:]+$/, "") + ".";
+  }
+
+  return {
+    start: keptWords[0].start,
+    end: keptWords[keptWords.length - 1].end,
+    text,
+    wholeEnd: trimmedEnd || /[.!?]["')\]]?\s*$/.test(text),
+  };
+}
+
 export function clauseLines(lines) {
   const sentences = sentenceLines(lines);
+  const hasWords = lines.length > 0 && lines.every((l) => l.words && l.words.length > 0);
+
   const result = [];
   for (const s of sentences) {
     const trimmed = s.text.trim();
@@ -40,13 +168,18 @@ export function clauseLines(lines) {
     }
     result.push({ start: s.start, end: s.end, text: s.text, wholeStart: true, wholeEnd, afterBut: false });
   }
+
+  if (hasWords) {
+    return applyWordTimes(result, lines);
+  }
+
   return result;
 }
 
 /**
  * Flags a text for risky claim, price mention, leaning back, vague reference, naming the subject, or list reference.
  * @param {string} text
- * @returns {{ claim: boolean, price: boolean, leansBack: boolean, vague: boolean, namesSubject: boolean, listRef: boolean }}
+ * @returns {{ claim: boolean, price: boolean, leansBack: boolean, vague: boolean, namesSubject: boolean, listRef: boolean, noStart: boolean }}
  */
 export function lineFlags(text) {
   const claim = /\b100\s*%|\b100\s+percent\b|\bcompletely\s+(?:erase|eliminate|remove)[sd]?\b|\b(?:health|allerg|asthma|medical)\w*|\bbest\b|\beradicat(?:e|es|ed|ing)\b|\beliminat(?:e|es|ed|ing)\b|\bcure[sd]?\b|\bkill(?:s|ed|ing)?\s+(?:germs|bacteria|viruses|virus|mold)\b/i.test(text);
@@ -61,7 +194,7 @@ export function lineFlags(text) {
     /^(?:and|but|so|or|then|because)\b/.test(lower) ||
     /^(?:it|they|these|those|that)\b/i.test(text);
   const vague = /^(?:this|that|it|these|those|they)\b/i.test(text);
-  const namesSubject = /\b(cat|cats|kitten|litter|odor|odors|odour|smell|smells|smelly|purifier|filter)\b/i.test(text);
+  const namesSubject = /\b(cat|cats|kitten|litter|odor|odors|odour|smell|smells|smelly|purifier|filter)\b/i.test(text) || lower.includes("purified air") || lower.includes("purrified");
   const listRef =
     lower.includes("on this list") ||
     lower.includes("other ones") ||
@@ -69,5 +202,6 @@ export function lineFlags(text) {
     lower.includes("next one") ||
     lower.includes("next tip") ||
     lower.includes("next product");
-  return { claim, price, leansBack, vague, namesSubject, listRef };
+  const noStart = /^(?:this|that|these|those|it)\b(?:\s+(?:is|are|was|were|one|ones|will|would|can|could|has|does)|'s)/i.test(text);
+  return { claim, price, leansBack, vague, namesSubject, listRef, noStart };
 }

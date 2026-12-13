@@ -1,8 +1,9 @@
 import type { VideoProject } from "@/lib/models/project";
 import { keepRange } from "@/lib/coach/keepRange";
 import { cutRange } from "@/lib/coach/edits";
+import { putBanner } from "@/lib/coach/banner";
 
-export function keepPieces(draft: VideoProject, pieces: { start: number; end: number }[]): boolean {
+export function keepPieces(draft: VideoProject, pieces: { start: number; end: number }[], screenWords?: string): boolean {
   if (!pieces || pieces.length === 0) return false;
 
   // Validate pieces
@@ -20,25 +21,29 @@ export function keepPieces(draft: VideoProject, pieces: { start: number; end: nu
 
   let changed = keepRange(draft, first.start, last.end);
 
-  if (pieces.length === 1) {
-    return changed;
-  }
-
-  // Cut gaps from last to first
-  // Gap i is between pieces[i-1].end and pieces[i].start
-  // Times are relative to first.start because keepRange shifted everything left by first.start
-  for (let i = pieces.length - 1; i >= 1; i--) {
-    const prevEnd = pieces[i - 1].end;
-    const currStart = pieces[i].start;
-    
-    const gapStart = prevEnd - first.start;
-    const gapEnd = currStart - first.start;
-    
-    if (gapEnd - gapStart >= 0.05) {
-      if (cutRange(draft, gapStart, gapEnd)) {
-        changed = true;
+  if (pieces.length > 1) {
+    // Cut gaps from last to first
+    // Gap i is between pieces[i-1].end and pieces[i].start
+    // Times are relative to first.start because keepRange shifted everything left by first.start
+    for (let i = pieces.length - 1; i >= 1; i--) {
+      const prevEnd = pieces[i - 1].end;
+      const currStart = pieces[i].start;
+      
+      const gapStart = prevEnd - first.start;
+      const gapEnd = currStart - first.start;
+      
+      if (gapEnd - gapStart >= 0.05) {
+        if (cutRange(draft, gapStart, gapEnd)) {
+          changed = true;
+        }
       }
     }
+  }
+
+  if (screenWords && screenWords.trim() !== "") {
+    const newDuration = last.end - first.start;
+    putBanner(draft, screenWords, false, newDuration);
+    changed = true;
   }
 
   return changed;

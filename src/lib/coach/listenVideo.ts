@@ -7,9 +7,9 @@ import type { GenerateCaptionsOptions } from "@/lib/speech/generateCaptions";
 export type Transcribe = (
   project: VideoProject,
   o: { signal?: AbortSignal; onProgress?: (message: string) => void }
-) => Promise<{ start: number; end: number; text: string }[]>;
+) => Promise<{ start: number; end: number; text: string; words?: { start: number; end: number; text: string }[] }[]>;
 
-const cache = new Map<string, { start: number; end: number; text: string }[]>();
+const cache = new Map<string, { start: number; end: number; text: string; words?: { start: number; end: number; text: string }[] }[]>();
 
 export function clipsKey(project: VideoProject): string {
   return project.clips
@@ -28,10 +28,10 @@ export async function listenVideo(
     onProgress?: (message: string) => void;
     transcribe?: Transcribe;
   }
-): Promise<{ start: number; end: number; text: string }[]> {
+): Promise<{ start: number; end: number; text: string; words?: { start: number; end: number; text: string }[] }[]> {
   const existing = project.cues.filter((c) => c.text && c.text.trim() !== "");
   if (existing.length > 0) {
-    return existing.map((c) => ({ start: c.start, end: c.end, text: c.text }));
+    return existing.map((c) => ({ start: c.start, end: c.end, text: c.text, ...(c.words ? { words: c.words } : {}) }));
   }
 
   const key = clipsKey(project);
@@ -72,5 +72,5 @@ const defaultTranscribe: Transcribe = async (project, o) => {
   };
   const g = await generateCaptions(options);
   if (!g) return [];
-  return g.cues.map((c) => ({ start: c.start, end: c.end, text: c.text }));
+  return g.cues.map((c) => ({ start: c.start, end: c.end, text: c.text, ...(c.words ? { words: c.words } : {}) }));
 };

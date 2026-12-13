@@ -102,7 +102,7 @@ describe("parsePiecesReply", () => {
     expect(parsePiecesReply("not json", ask)).toBeNull();
   });
 
-  it("reports half sentence check when piece starts partway through a sentence", () => {
+  it("rejects a piece that starts partway through a sentence when it cannot be completed", () => {
     const ask = {
       lines: [
         { start: 0, end: 10, text: "My next tip is about odor, but this is going to be about litter." },
@@ -112,15 +112,11 @@ describe("parsePiecesReply", () => {
       max: 30,
       about: "About the cat",
     };
-    const content = '{"pieces":[[2,3]],"why":"x"}';
+    const content = '{"pieces":[[1,2]],"why":"x"}';
     const result = parsePiecesReply(content, ask);
-    expect(result).not.toBeNull();
-    const sentencesCheck = result!.checks.find((c) => c.id === "sentences");
-    expect(sentencesCheck).toBeDefined();
-    expect(sentencesCheck!.state).toBe("check");
-    for (const p of result!.pieces) {
-      expect(Object.keys(p).filter((k) => k !== "label").sort()).toEqual(["end", "start", "words"]);
-    }
+    // Line 1 is [NOT ALLOWED] ("next tip"), so only the "but" half is left; it starts
+    // partway through its sentence and cannot be completed, so no whole sentence remains.
+    expect(result).toBeNull();
   });
 
   it("handles afterBut joining and namesSubject opening check", () => {
@@ -136,11 +132,11 @@ describe("parsePiecesReply", () => {
     const content = '{"pieces":[[3,4]],"why":"x"}';
     const result = parsePiecesReply(content, ask);
     expect(result).not.toBeNull();
-    expect(result!.words.startsWith("this is going to be specific to litter box odor.")).toBe(true);
+    expect(result!.words.startsWith("this is going to be specific to litter box odor.")).toBe(false);
     expect(result!.words).toContain("work, but I was");
     const openingCheck = result!.checks.find((c) => c.id === "opening");
     expect(openingCheck).toBeDefined();
-    expect(openingCheck!.state).toBe("check");
+    expect(openingCheck!.state).toBe("fail");
   });
 
   it("length note uses padded pieces sum", () => {
@@ -231,7 +227,87 @@ describe("parsePiecesReply", () => {
     const content = '{"pieces":[[3,4]],"why":"x"}';
     const result = parsePiecesReply(content, ask);
     expect(result).not.toBeNull();
-    expect(result!.words.startsWith("this is going to be specific to litter box odor.")).toBe(true);
+    expect(result!.words.startsWith("this is going to be specific to litter box odor.")).toBe(false);
     expect(result!.words).not.toContain("It looks");
+  });
+
+  it("keeps a good screen", () => {
+    const ask = {
+      lines: [
+        { start: 0, end: 2, text: "The cat is here." },
+        { start: 2, end: 4, text: "It smells bad." },
+      ],
+      min: 2,
+      max: 10,
+      about: "About the cat",
+    };
+    const content = '{"pieces":[[1,2]],"screen":"Does the cat smell?","why":"test"}';
+    const result = parsePiecesReply(content, ask);
+    expect(result).not.toBeNull();
+    expect(result!.screenWords).toBe("Does the cat smell?");
+  });
+
+  it("falls back to default question if screen has banned word", () => {
+    const ask = {
+      lines: [
+        { start: 0, end: 2, text: "The cat is here." },
+        { start: 2, end: 4, text: "It smells bad." },
+      ],
+      min: 2,
+      max: 10,
+      about: "About the cat",
+    };
+    const content = '{"pieces":[[1,2]],"screen":"Eliminate the smell?","why":"test"}';
+    const result = parsePiecesReply(content, ask);
+    expect(result).not.toBeNull();
+    expect(result!.screenWords).toBe("Does your house smell like the litter box?");
+  });
+
+  it("falls back to default question if screen is over 9 words", () => {
+    const ask = {
+      lines: [
+        { start: 0, end: 2, text: "The cat is here." },
+        { start: 2, end: 4, text: "It smells bad." },
+      ],
+      min: 2,
+      max: 10,
+      about: "About the cat",
+    };
+    const content = '{"pieces":[[1,2]],"screen":"Does the cat in the house smell like the litter box?","why":"test"}';
+    const result = parsePiecesReply(content, ask);
+    expect(result).not.toBeNull();
+    expect(result!.screenWords).toBe("Does your house smell like the litter box?");
+  });
+
+  it("falls back to default question if screen is missing but text mentions smell", () => {
+    const ask = {
+      lines: [
+        { start: 0, end: 2, text: "The cat is here." },
+        { start: 2, end: 4, text: "It smells bad." },
+      ],
+      min: 2,
+      max: 10,
+      about: "About the cat",
+    };
+    const content = '{"pieces":[[1,2]],"why":"test"}';
+    const result = parsePiecesReply(content, ask);
+    expect(result).not.toBeNull();
+    expect(result!.screenWords).toBe("Does your house smell like the litter box?");
+  });
+
+  it("gives empty screenWords if no screen and no litter/smell text", () => {
+    const ask = {
+      lines: [
+        { start: 0, end: 2, text: "The cat is here." },
+        { start: 2, end: 4, text: "It is cute." },
+      ],
+      min: 2,
+      max: 10,
+      about: "About the cat",
+    };
+    const content = '{"pieces":[[1,2]],"why":"test"}';
+    const result = parsePiecesReply(content, ask);
+    expect(result).not.toBeNull();
+    expect(result!.screenWords).toBe("");
   });
 });

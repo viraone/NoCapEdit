@@ -3,6 +3,8 @@
 import { BestPart } from "@/lib/chat/chatBridge";
 import { clock, goalLine, pieceHeading, checkGroups } from "@/lib/coach/pickCard";
 import { PICK_RULE_NOTE } from "@/lib/coach/auditRule";
+import { currentBanner } from "@/lib/coach/banner";
+import { useEditor } from "@/store/editorStore";
 
 const COLORS = ["#8fb8ff", "#5fe0a8", "#c99bff", "#ffc14d"];
 
@@ -56,6 +58,8 @@ export function PickCard({
 }) {
   const totalSec = pick.pieces.reduce((sum, p) => sum + (p.end - p.start), 0);
   const groups = checkGroups(pick.checks, max);
+  const project = useEditor((s) => s.project);
+  const hasTitle = project ? (currentBanner(project)?.text ?? pick.screenWords) !== pick.screenWords : false;
 
   return (
     <div className="flex flex-col gap-2.5">
@@ -73,6 +77,20 @@ export function PickCard({
           />
         ))}
       </div>
+
+      {pick.screenWords && pick.screenWords.trim() !== "" && (
+        <div data-testid="coach-screen-words" className="rounded-[10px] bg-black/25 p-2.5">
+          {hasTitle ? (
+            <div className="text-[13px] text-coach-mute">Your title stays.</div>
+          ) : (
+            <>
+              <div className="text-[11px] text-coach-mute">Words on screen</div>
+              <div className="text-[13px]">&ldquo;{pick.screenWords}&rdquo;</div>
+              <div className="text-[11px] text-coach-mute">shown for the first 5 seconds</div>
+            </>
+          )}
+        </div>
+      )}
 
       {pick.pieces.map((piece, i) => {
         const color = COLORS[i % COLORS.length];

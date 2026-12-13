@@ -1,6 +1,15 @@
 import { describe, it, expect } from "vitest";
 import { clauseLines, lineFlags } from "../../desktop/lib/cutPieces.mjs";
 
+function makeWords(text: string, start = 0, dur = 0.3) {
+  const words = text.split(/\s+/).filter(Boolean);
+  return words.map((w, i) => ({
+    text: w,
+    start: start + i * dur,
+    end: start + (i + 1) * dur,
+  }));
+}
+
 describe("clauseLines", () => {
   it("splits a sentence with ', but ' into two pieces", () => {
     const lines = [{ start: 0, end: 10, text: "My next tip is about odor, but this is going to be about litter." }];
@@ -32,6 +41,45 @@ describe("clauseLines", () => {
     const result = clauseLines(lines);
     expect(result.length).toBe(2);
     expect(result[0].text).toBe("Well, I tried it for a week,");
+  });
+
+  it("trims tail phrase and adjusts times when words are present", () => {
+    const text = "So the purified air is a bit different from the other ones on this list.";
+    const words = makeWords(text);
+    const lines = [{ start: 0, end: words[words.length - 1].end, text, words }];
+    const result = clauseLines(lines);
+    expect(result.length).toBe(1);
+    expect(result[0].text).toBe("The purified air is a bit different.");
+    const theWord = words.find(w => w.text.toLowerCase() === "the");
+    const diffWord = words.find(w => w.text.toLowerCase().startsWith("different"));
+    expect(result[0].start).toBe(theWord!.start);
+    expect(result[0].end).toBe(diffWord!.end);
+  });
+
+  it("does not trim when no tail phrase matches", () => {
+    const text = "My next recommendation on this list is a fan.";
+    const words = makeWords(text);
+    const lines = [{ start: 0, end: words[words.length - 1].end, text, words }];
+    const result = clauseLines(lines);
+    expect(result.length).toBe(1);
+    expect(result[0].text).toBe(text);
+  });
+
+  it("splits ', but ' sentence into two clauses with words present", () => {
+    const text = "My next tip is about odor, but this is going to be about litter.";
+    const words = makeWords(text);
+    const lines = [{ start: 0, end: words[words.length - 1].end, text, words }];
+    const result = clauseLines(lines);
+    expect(result.length).toBe(2);
+    expect(result[1].afterBut).toBe(true);
+    expect(result[1].wholeStart).toBe(false);
+    expect(result[0].start).toBe(words[0].start);
+    expect(result[1].start).toBeGreaterThan(result[0].end);
+  });
+
+  it("does not throw on whitespace-only text with word entries", () => {
+    const lines = [{ start: 0, end: 1, text: "   ", words: [{ text: "um", start: 0, end: 1 }] }];
+    expect(() => clauseLines(lines)).not.toThrow();
   });
 });
 
@@ -66,5 +114,15 @@ describe("lineFlags", () => {
     expect(lineFlags("The filter is new").namesSubject).toBe(true);
     expect(lineFlags("The dog is here").namesSubject).toBe(false);
     expect(lineFlags("The house is clean").namesSubject).toBe(false);
+  });
+
+  it("flags noStart true and false", () => {
+    expect(lineFlags("This is going to be specific to litter box odor.").noStart).toBe(true);
+    expect(lineFlags("It's really quiet.").noStart).toBe(true);
+    expect(lineFlags("This litter box smells.").noStart).toBe(false);
+  });
+
+  it("flags namesSubject true for purified air", () => {
+    expect(lineFlags("The purified air is different.").namesSubject).toBe(true);
   });
 });

@@ -12,6 +12,7 @@ import { grabFrames } from "@/lib/coach/grabFrames";
 import { FixConfirm } from "@/components/chat/FixConfirm";
 import { PickCard, LengthNumbers } from "@/components/chat/PickCard";
 import { videoLength } from "@/lib/coach/projectInput";
+import { currentBanner } from "@/lib/coach/banner";
 
 export function FixLength() {
   const [picking, setPicking] = useState(false);
@@ -92,7 +93,9 @@ export function FixLength() {
       return "The video changed. Press No, then pick again.";
     let ok = false;
     s.update((draft) => {
-      ok = keepPieces(draft, answer!.pieces);
+      const words = answer!.screenWords;
+      const shouldAddWords = words && words.trim() !== "" && currentBanner(draft) === null;
+      ok = keepPieces(draft, answer!.pieces, shouldAddWords ? words : undefined);
     });
     if (ok) s.seek(0);
     return ok ? null : "That part could not be cut.";
