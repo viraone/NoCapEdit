@@ -223,7 +223,7 @@ export function PickCard({
                       ? hearing
                         ? "Listening…"
                         : "Not listened to yet"
-                      : sameWords(reference[i]!.written, reference[i]!.heard!)
+                      : sameWords(rawWords, reference[i]!.heard!)
                         ? "Heard: the same words"
                         : (
                           <span className="text-coach-warn">

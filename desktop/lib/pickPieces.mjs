@@ -12,7 +12,7 @@ function cannotOpen(clause) {
 
 /**
  * @typedef {{ start: number, end: number, text: string, words?: { text: string, start: number, end: number }[] }} AskLine
- * @typedef {{ lines: AskLine[], min: number, max: number, about: string }} Ask
+ * @typedef {{ lines: AskLine[], min: number, max: number, about: string, approved?: { label: string, seconds: number, words: string }[] }} Ask
  * @typedef {{ role: string, content: string }} Message
  * @typedef {{ start: number, end: number, words: string, label?: string }} Piece
  * @typedef {{ id: string, label: string, state: string, note: string }} Check
@@ -37,7 +37,28 @@ export function piecesMessages(ask) {
     }
     userLines.push(`${i + 1}. [${c.start.toFixed(1)}-${c.end.toFixed(1)}] ${mark}${c.text}`);
   });
-  const system = `You cut one short TikTok about a cat or the litter box smell from a longer talking video. Choose 2 to 5 pieces. A piece is [first,last,"name"] line numbers (first may equal last), where name is one or two short plain words saying what that piece shows (for example Surprise, Proof, Noise test) and never a word like eliminate. Keep the original order. The FIRST piece is the intro; it must make sense to someone who has seen nothing else and be about the cat or the litter box smell. Its first line must itself name the subject (cat, litter box, smell, odor, purifier or Purrified Air). A line that introduces the product by name is a good opening. Then the best moments where something happens or a result is told. End on a finished thought. Total between ${ask.min} and ${ask.max} seconds. Keep each piece under 10 seconds. Never join lines so the speaker seems to say something they did not mean. Never use a [NOT ALLOWED] line. Never open on a [NO OPENER] line. The video is about the cat or the smell problem, not mainly about the product or a list of things to buy; the product may come in after. screen is the words shown on the video in the first second: one question of at most 9 words about the cat or the smell problem, with no claim and no price. Reply ONLY JSON {"pieces":[[first,last,"name"]],"screen":"...","why":"one short plain sentence"}.`;
+  let system = `You cut one short TikTok about a cat or the litter box smell from a longer talking video. Choose 2 to 5 pieces. A piece is [first,last,"name"] line numbers (first may equal last), where name is one or two short plain words saying what that piece shows (for example Surprise, Proof, Noise test) and never a word like eliminate. Keep the original order. The FIRST piece is the intro; it must make sense to someone who has seen nothing else and be about the cat or the litter box smell. Its first line must itself name the subject (cat, litter box, smell, odor, purifier or Purrified Air). A line that introduces the product by name is a good opening. Then the best moments where something happens or a result is told. End on a finished thought. Total between ${ask.min} and ${ask.max} seconds. Keep each piece under 10 seconds. Never join lines so the speaker seems to say something they did not mean. Never use a [NOT ALLOWED] line. Never open on a [NO OPENER] line. The video is about the cat or the smell problem, not mainly about the product or a list of things to buy; the product may come in after. screen is the words shown on the video in the first second: one question of at most 9 words about the cat or the smell problem, with no claim and no price. Reply ONLY JSON {"pieces":[[first,last,"name"]],"screen":"...","why":"one short plain sentence"}.`;
+
+  if (Array.isArray(ask.approved) && ask.approved.length > 0) {
+    const validItems = [];
+    for (const item of ask.approved) {
+      if (validItems.length >= 8) break;
+      if (!item || typeof item !== "object") continue;
+      if (typeof item.words !== "string" || item.words.trim() === "") continue;
+      if (typeof item.seconds !== "number" || !isFinite(item.seconds) || item.seconds <= 0) continue;
+      validItems.push(item);
+    }
+    if (validItems.length > 0) {
+      system += "\n\nEarlier cuts this creator listened to and approved are listed below. Prefer the same kinds of moment, a similar length for each piece, and endings like these. They only show their taste: never copy their words, and choose only from the numbered lines.";
+      for (const item of validItems) {
+        let label = typeof item.label === "string" ? item.label : "Section";
+        label = label.replace(/[\n\r"]/g, " ").slice(0, 30);
+        let words = item.words.replace(/[\n\r"]/g, " ").slice(0, 200);
+        system += `\n- ${item.seconds.toFixed(1)}s ${label}: "${words}"`;
+      }
+    }
+  }
+
   return [
     { role: "system", content: system },
     { role: "user", content: userLines.join("\n") },

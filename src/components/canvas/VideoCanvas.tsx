@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/Button";
 import { SafeZoneGuide } from "./SafeZoneGuide";
 import { useChatPreview } from "@/lib/chat/previewDraft";
 import { useReelChat } from "@/lib/chat/chatStore";
+import { editCaptionInCoach } from "@/lib/coach/coachCaption";
 
 type DragKind = "move" | "resize" | "pan";
 interface DragState {
@@ -338,6 +339,7 @@ export function VideoCanvas() {
         return;
       }
     }
+    if (hit.kind === "cue" && editCaptionInCoach(hit.id)) return;
     requestEdit({ kind: hit.kind === "cue" ? "cue" : "overlay", id: hit.id });
   };
 

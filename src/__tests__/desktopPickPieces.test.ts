@@ -20,6 +20,89 @@ describe("piecesMessages", () => {
     expect(msgs[1].content).toContain("1. [0.0-2.0] The cat is here.");
     expect(msgs[1].content).toContain("2. [2.0-4.0] [NO OPENER] It smells bad.");
   });
+
+  it("does not contain approved text when approved is missing", () => {
+    const ask = {
+      lines: [{ start: 0, end: 2, text: "The cat is here." }],
+      min: 5,
+      max: 10,
+      about: "About the cat",
+    };
+    const msgs = piecesMessages(ask);
+    expect(msgs[0].content).not.toContain("approved are listed");
+  });
+
+  it("includes approved items when provided", () => {
+    const ask = {
+      lines: [{ start: 0, end: 2, text: "The cat is here." }],
+      min: 5,
+      max: 10,
+      about: "About the cat",
+      approved: [
+        { label: "Opening", seconds: 4.0, words: "So the purified air is a bit different" },
+        { label: "Proof", seconds: 3.5, words: "It works great" },
+      ],
+    };
+    const msgs = piecesMessages(ask);
+    expect(msgs[0].content).toContain("approved are listed");
+    expect(msgs[0].content).toContain('- 4.0s Opening: "So the purified air is a bit different"');
+    expect(msgs[0].content).toContain('- 3.5s Proof: "It works great"');
+  });
+
+  it("skips invalid approved items", () => {
+    const ask = {
+      lines: [{ start: 0, end: 2, text: "The cat is here." }],
+      min: 5,
+      max: 10,
+      about: "About the cat",
+      approved: [
+        { label: "Valid", seconds: 1.0, words: "Good" },
+        null,
+        { label: "Bad Seconds", seconds: -1, words: "Bad" },
+        { label: "No Words", seconds: 2.0, words: "" },
+        { label: "Valid 2", seconds: 2.0, words: "Also Good" },
+      ] as unknown as { label: string; seconds: number; words: string }[],
+    };
+    const msgs = piecesMessages(ask);
+    expect(msgs[0].content).toContain('- 1.0s Valid: "Good"');
+    expect(msgs[0].content).toContain('- 2.0s Valid 2: "Also Good"');
+    expect(msgs[0].content).not.toContain("Bad Seconds");
+    expect(msgs[0].content).not.toContain("No Words");
+  });
+
+  it("limits approved items to 8", () => {
+    const approved = Array.from({ length: 10 }, (_, i) => ({
+      label: `Item ${i}`,
+      seconds: i + 1,
+      words: `Words ${i}`,
+    }));
+    const ask = {
+      lines: [{ start: 0, end: 2, text: "The cat is here." }],
+      min: 5,
+      max: 10,
+      about: "About the cat",
+      approved,
+    };
+    const msgs = piecesMessages(ask);
+    const matches = msgs[0].content.match(/- \d+\.\ds /g);
+    expect(matches).toHaveLength(8);
+  });
+
+  it("user message is the same with and without approved", () => {
+    const baseAsk = {
+      lines: [{ start: 0, end: 2, text: "The cat is here." }],
+      min: 5,
+      max: 10,
+      about: "About the cat",
+    };
+    const askWithApproved = {
+      ...baseAsk,
+      approved: [{ label: "Test", seconds: 1.0, words: "Test words" }],
+    };
+    const msgs1 = piecesMessages(baseAsk);
+    const msgs2 = piecesMessages(askWithApproved);
+    expect(msgs1[1].content).toBe(msgs2[1].content);
+  });
 });
 
 describe("parsePiecesReply", () => {

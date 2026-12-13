@@ -49,7 +49,7 @@ function openingCheck(piece: CutPieceInfo, badStart: boolean): CutCheck {
   return { id: "opening", label, state: "pass", note: "" };
 }
 
-export function editedPick(original: BestPart, spans: Span[], words: Word[], range: { min: number; max: number }): BestPart {
+export function editedPick(original: BestPart, spans: Span[], words: Word[], range: { min: number; max: number }, approved?: boolean[]): BestPart {
   const pieces = original.pieces.map((piece, j) => {
     const span = spans[j];
     if (!span) return piece;
@@ -69,6 +69,7 @@ export function editedPick(original: BestPart, spans: Span[], words: Word[], ran
   for (let j = 0; j < pieces.length; j++) {
     const span = spans[j];
     if (!span) continue;
+    if (approved?.[j] === true) continue;
     if (moved(span.start, original.pieces[j].start) && !startsFine(words, span)) halfSentence = true;
     if (moved(span.end, original.pieces[j].end) && !endsFine(words, span)) halfSentence = true;
   }

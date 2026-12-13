@@ -17,8 +17,9 @@ import { allWords, type Word } from "@/lib/coach/editPiece";
 import { editedPick } from "@/lib/coach/editedPick";
 import type { Span } from "@/lib/coach/editPiece";
 import { loadPick, savePick, forgetPick } from "@/lib/coach/pickMemory";
-import { loadReference, saveReference } from "@/lib/coach/reference";
+import { loadReference, saveReference, approvedSamples } from "@/lib/coach/reference";
 import { useReference } from "@/lib/coach/useReference";
+import { keepHeardWords } from "@/lib/coach/heardWords";
 
 export function FixLength() {
   const [restored] = useState(() => {
@@ -66,6 +67,7 @@ export function FixLength() {
         min,
         max,
         about: about.slice(0, 600),
+        approved: approvedSamples(),
       });
       if (!res.ok) {
         setError(res.why);
@@ -102,6 +104,16 @@ export function FixLength() {
   const enabled = !!(shown && project && snapshot && clipsKey(project) === snapshot);
   const { rows: reference, hearing, toggleOk } = useReference(project, shownPieces, enabled);
 
+  const fixedLines = useMemo(() => {
+    if (!shown) return lines;
+    return shown.pieces.reduce((ls, p, i) => keepHeardWords(ls, p, reference[i]?.heard), lines);
+  }, [shown, reference, lines]);
+
+  const final = useMemo(() => {
+    if (!answer) return null;
+    return spans ? editedPick(answer, spans, allWords(fixedLines), { min, max }, shown?.pieces.map((_, i) => reference[i]?.ok === true)) : answer;
+  }, [answer, spans, fixedLines, min, max, shown, reference]);
+
   useEffect(() => {
     if (!answer || !project) return;
     savePick(project.id, { snapshot: snapshot ?? "", answer, spans, lines, videoSeconds });
@@ -131,15 +143,16 @@ export function FixLength() {
       return "The video changed. Press No, then pick again.";
     let ok = false;
     s.update((draft) => {
-      const words = shown!.screenWords;
+      draft.cues = shown!.pieces.reduce((cs, p, i) => keepHeardWords(cs, p, reference[i]?.heard), draft.cues);
+      const words = final!.screenWords;
       const shouldAddWords = words && words.trim() !== "" && currentBanner(draft) === null;
-      ok = keepPieces(draft, shown!.pieces, shouldAddWords ? words : undefined);
+      ok = keepPieces(draft, final!.pieces, shouldAddWords ? words : undefined);
     });
     if (ok) s.seek(0);
     return ok ? null : "That part could not be cut.";
   }
 
-  if (!answer || !shown) {
+  if (!answer || !shown || !final) {
     return (
       <div>
         {currentSeconds > max && (
@@ -171,9 +184,9 @@ export function FixLength() {
   return (
     <div data-testid="coach-best-part">
       <PickCard
-        pick={shown}
+        pick={final}
         original={answer}
-        words={words}
+        words={allWords(fixedLines)}
         frames={frames}
         videoSeconds={videoSeconds}
         min={min}
@@ -203,7 +216,7 @@ export function FixLength() {
         </div>
         <button
           type="button"
-          onClick={() => useEditor.getState().seek(shown.pieces[0].start)}
+          onClick={() => useEditor.getState().seek(final.pieces[0].start)}
           className="rounded border border-white/25 bg-coach-raise px-3 py-1.5 text-[14px] font-medium text-white hover:bg-coach-raise/90"
         >
           Show the start

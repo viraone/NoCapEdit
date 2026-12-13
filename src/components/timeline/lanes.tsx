@@ -15,6 +15,7 @@ import { CUE_H, RULER_H, visibleWindow } from "./dockLayout";
 import { EDGE, CLICK_SLOP } from "./laneConstants";
 import { StretchGhost, stretchGeometry } from "./ClipBlock";
 import { useChatPreview } from "@/lib/chat/previewDraft";
+import { editCaptionInCoach } from "@/lib/coach/coachCaption";
 
 /** Below this width (px) a caption chip has no room for words: it is drawn as a plain bar. */
 const CUE_LABEL_MIN_W = 30;
@@ -141,6 +142,7 @@ function CueBlock({ cue, pxPerSec, selected, active, showTranslated }: { cue: Ca
       }}
       onDoubleClick={(e) => {
         e.stopPropagation();
+        if (editCaptionInCoach(cue.id)) return;
         setTool("subtitles");
       }}
     >

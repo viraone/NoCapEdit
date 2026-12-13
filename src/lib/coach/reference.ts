@@ -133,3 +133,58 @@ export function sameWords(a: string, b: string): boolean {
       .trim();
   return norm(a) === norm(b);
 }
+
+export interface ApprovedSample {
+  label: string;
+  seconds: number;
+  words: string;
+}
+
+export function approvedSamples(max = 8): ApprovedSample[] {
+  const store = readStore();
+  const projectIds = Object.keys(store);
+  const results: ApprovedSample[] = [];
+  const seenWords = new Set<string>();
+
+  for (let i = projectIds.length - 1; i >= 0; i--) {
+    const projectId = projectIds[i];
+    const sections = store[projectId];
+    if (!Array.isArray(sections)) continue;
+
+    for (const section of sections) {
+      if (!section || typeof section !== "object") continue;
+      if (section.ok !== true) continue;
+
+      const label = section.label ?? "";
+      let seconds = 0;
+      if (Array.isArray(section.parts)) {
+        for (const part of section.parts) {
+          if (!part || typeof part !== "object") continue;
+          const speed = part.speed ?? 1;
+          if (speed === 0) continue;
+          seconds += (part.outPoint - part.inPoint) / speed;
+        }
+      }
+      seconds = Math.round(seconds * 10) / 10;
+
+      let words = "";
+      if (typeof section.heard === "string" && section.heard.length > 0) {
+        words = section.heard;
+      } else if (typeof section.written === "string") {
+        words = section.written;
+      }
+      words = words.slice(0, 200);
+
+      if (seenWords.has(words)) continue;
+      seenWords.add(words);
+
+      results.push({ label, seconds, words });
+
+      if (results.length >= max) {
+        return results;
+      }
+    }
+  }
+
+  return results;
+}
