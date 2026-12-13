@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseCsv, lineupCaption } from "../../desktop/lib/lineupList.mjs";
-import { withAlwaysTagged } from "@/lib/phone/lineup";
+import { ALWAYS_TAGGED_TEXT, lineupNote, withAlwaysTagged, type LineupReply } from "@/lib/phone/lineup";
 
 type CaptionResult = { ok: boolean; caption: string; noHandle: string[]; feature: string | null };
 
@@ -52,6 +52,33 @@ describe("desktop lineup list", () => {
   });
 
   it("appends the always-tagged accounts", () => {
-    expect(withAlwaysTagged("@someone DinoDadComedy")).toBe("@someone DinoDadComedy @seattlegrungecomedy @nickrcody");
+    expect(withAlwaysTagged("@someone DinoDadComedy")).toBe("@someone DinoDadComedy @seattlegrungecomedy @nickrcody ");
+  });
+
+  it("starts the Tag people box ready for the next name", () => {
+    expect(ALWAYS_TAGGED_TEXT).toBe("@dinodadcomedy @seattlegrungecomedy @nickrcody ");
+  });
+
+  const read = (rows: string[][]) => lineupCaption([header(), ...rows], { now: 0, random: () => 0 }) as Extract<LineupReply, { ok: true }>;
+
+  it("spells names the phone can type, without a warning", () => {
+    const result = read([["Søren Łukasz", "5", ""], ["D’Angelo Núñez", "5", ""], ["Groß 🎤", "5", ""]]);
+    expect(result.caption).toContain("Host: Soren Lukasz\nD'Angelo Nunez\nGross\n");
+    expect(result.changed).toEqual([]);
+  });
+
+  it("never drops a name silently, or moves the Host up", () => {
+    const result = read([["김민지", "5", ""], ["Bea Two", "10", "bea"], ["Дима", "5", "dima"], ["Min 민지", "15", ""]]);
+    expect(result.caption).not.toContain("Host:");
+    expect(result.caption).toContain("Feature: Bea Two @bea\n@dima\nHeadliner: Min\n");
+    expect(result.changed).toEqual([{ sheet: "김민지", caption: "" }, { sheet: "Дима", caption: "@dima" }, { sheet: "Min 민지", caption: "Min" }]);
+    expect(lineupNote(result)).toContain("LEFT OUT of the caption");
+    expect(lineupNote(result)).toContain("Дима → @dima");
+  });
+
+  it("never mentions a respelled Instagram name, which would be somebody else", () => {
+    const result = read([["Ann", "5", "@sørenk"], ["Bea", "5", "jöhn"], ["Cid", "5", "cid_3 🎤"]]);
+    expect(result.caption).toContain("Host: Ann\nBea\nCid @cid_3\n");
+    expect(result.noHandle).toEqual(["Ann", "Bea"]);
   });
 });

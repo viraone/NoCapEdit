@@ -1,6 +1,8 @@
 // @ts-check
 // Builds the "here is the list" caption from the sign-up sheet's CSV. It decides who gets
 // @mentioned, so a cell that is not clearly a username is left out and the name stands alone.
+import { typeable } from "./phone.mjs";
+
 const HASHTAGS = ["#SeattleComedy", "#SeattleStandUp", "#SeattleLiveEvents", "#SeattleThingsToDo", "#PNWComedy"];
 
 /** Rows of a CSV export: a quoted cell may hold commas, doubled quotes and line breaks. @param {string} text */
@@ -19,10 +21,21 @@ export function parseCsv(text) {
   return rows;
 }
 
-// The phone types plain keyboard characters only.
-const plain = (/** @type {string | undefined} */ v) => (v ?? "").normalize("NFKD").replace(/[^ -~\n\t]/g, "").replace(/\s+/g, " ").trim();
+// Letters that do not come apart into a plain letter and an accent, spelled the usual way.
+const SPELLED = new Map(Object.entries({ ø: "o", Ø: "O", ł: "l", Ł: "L", đ: "d", Đ: "D", ı: "i", æ: "ae", Æ: "Ae", œ: "oe", Œ: "Oe", ß: "ss", þ: "th", Þ: "Th", ð: "d", Ð: "D", "ʼ": "'" }));
+
+// The phone types plain keyboard characters only. `lost` says a letter had no plain spelling.
+function spell(/** @type {string} */ v) {
+  const whole = [...v.normalize("NFC")].map((c) => SPELLED.get(c) ?? c).join("").normalize("NFKD").replace(/\p{M}/gu, "");
+  const { lines, dropped } = typeable(whole.replace(/\s+/g, " "));
+  return { text: lines.join(" ").replace(/\s+/g, " ").trim(), lost: dropped.some((c) => /\p{L}/u.test(c)) };
+}
+const plain = (/** @type {string | undefined} */ v) => spell(v ?? "").text;
+// An Instagram name has plain letters only: dropping or respelling one would mention somebody else.
 const username = (/** @type {string} */ v) => {
-  const name = v.replace(/^@/, "");
+  const whole = v.normalize("NFKC");
+  if (/(?![A-Za-z])\p{L}/u.test(whole)) return null;
+  const name = plain(whole).replace(/^@/, "");
   return /^[A-Za-z0-9._]{1,30}$/.test(name) && !/^(na|none|no|nil)$/i.test(name) ? name : null;
 };
 
@@ -31,21 +44,29 @@ export function lineupCaption(rows, { now = Date.now(), random = Math.random } =
   const head = (rows[0] ?? []).map((c) => plain(c).toUpperCase());
   if (!head.includes("NAME") || !head.includes("INSTAGRAM")) return { ok: false, reason: "The sheet has no NAME and INSTAGRAM columns." };
   const cell = (/** @type {string[]} */ row, /** @type {string} */ column) => plain(row[head.indexOf(column)]);
-  const comics = rows.slice(1)
-    .map((r) => ({ name: cell(r, "NAME"), handle: username(cell(r, "INSTAGRAM")), set: cell(r, "SET"), sent: Date.parse(cell(r, "TIME SUBMITTED")) || 0 }))
-    .filter((c) => c.name);
+  const raw = (/** @type {string[]} */ row, /** @type {string} */ column) => row[head.indexOf(column)] ?? "";
+  const comics = rows.slice(1).map((r) => {
+    const written = raw(r, "NAME").replace(/\p{Cf}/gu, "").replace(/\s+/g, " ").trim();
+    const { text, lost } = spell(written);
+    const name = lost && !/[A-Za-z0-9]/.test(text) ? "" : text; // only punctuation left is no name
+    return { written, name, unsure: lost || !name, handle: username(raw(r, "INSTAGRAM")), set: cell(r, "SET"), sent: Date.parse(cell(r, "TIME SUBMITTED")) || 0 };
+  }).filter((c) => c.written); // a name the phone cannot type keeps its place, so no role moves up
   if (!comics.length) return { ok: false, reason: "The sheet has no names on it." };
   const [host, ...others] = comics; // the top of the sheet opens the show
   // The long sets name themselves: the only 10 is the feature, the only 15 the headliner.
   const only = (/** @type {string} */ set) => (others.filter((c) => c.set === set).length === 1 ? others.find((c) => c.set === set) : undefined);
   const feature = only("10");
   const headliner = only("15");
-  const line = (/** @type {typeof host} */ c, /** @type {string} */ role) => `${role}${c.name}${c.handle ? ` @${c.handle}` : ""}`;
+  const who = (/** @type {typeof host} */ c) => [c.name, c.handle && `@${c.handle}`].filter(Boolean).join(" ");
+  const line = (/** @type {typeof host} */ c, /** @type {string} */ role) => (who(c) ? `${role}${who(c)}` : "");
   const tags = HASHTAGS.map((tag) => ({ tag, at: random() })).sort((a, b) => a.at - b.at).map((t) => t.tag);
   const list = others.map((c) => line(c, c === feature ? "Feature: " : c === headliner ? "Headliner: " : ""));
-  const caption = ["Here is the list for tomorrow night at The Rickshaw: @rickshawseattle", "", line(host, "Host: "), ...list,
+  const order = [line(host, "Host: "), ...list].filter(Boolean);
+  const caption = ["Here is the list for tomorrow night at The Rickshaw: @rickshawseattle", "", ...order,
     "", "Location: Rickshaw Restaurant & Lounge", "Time: 7-9", "", tags.join(" ")].join("\n");
   const newest = Math.max(...comics.map((c) => c.sent));
-  return { ok: true, caption, count: comics.length, noHandle: comics.filter((c) => !c.handle).map((c) => c.name),
-    feature: feature?.name ?? null, headliner: headliner?.name ?? null, stale: newest > 0 && now - newest > 6 * 86_400_000 };
+  return { ok: true, caption, count: comics.length, noHandle: comics.filter((c) => !c.handle && c.name).map((c) => c.name),
+    changed: comics.filter((c) => c.unsure).map((c) => ({ sheet: c.written, caption: who(c) })),
+    feature: (feature && (feature.name || who(feature))) || null, headliner: (headliner && (headliner.name || who(headliner))) || null,
+    stale: newest > 0 && now - newest > 6 * 86_400_000 };
 }
