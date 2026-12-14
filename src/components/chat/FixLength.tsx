@@ -21,6 +21,7 @@ import { loadReference, saveReference, approvedSamples } from "@/lib/coach/refer
 import { useReference } from "@/lib/coach/useReference";
 import { keepHeardWords } from "@/lib/coach/heardWords";
 import { partsOf } from "@/lib/coach/spanParts";
+import { findFlashes } from "@/lib/coach/findFlashes";
 
 export function FixLength() {
   const [restored] = useState(() => {
@@ -35,6 +36,7 @@ export function FixLength() {
   const [snapshot, setSnapshot] = useState<string | null>(restored?.snapshot ?? null);
   const [videoSeconds, setVideoSeconds] = useState(restored?.videoSeconds ?? 0);
   const [frames, setFrames] = useState<Record<number, string>>({});
+  const [joins, setJoins] = useState<{ key: string; parts: { start: number; end: number }[]; count: number } | null>(null);
 
   const kind = useCoach((s) => s.watched?.kind);
   const about = useCoach((s) => s.watched?.about) ?? "";
@@ -115,6 +117,33 @@ export function FixLength() {
     return spans ? editedPick(answer, spans, allWords(fixedLines), { min, max }, shown?.pieces.map((_, i) => reference[i]?.ok === true)) : answer;
   }, [answer, spans, fixedLines, min, max, shown, reference]);
 
+  const wanted = useMemo(() => {
+    if (!final) return [];
+    return final.pieces.flatMap(partsOf);
+  }, [final]);
+
+  // The effect below works from this string: `wanted` can be a new array on every draw.
+  const wantedParts = wanted.length === 0 ? "" : JSON.stringify(wanted);
+  const wantedKey = wantedParts === "" ? "" : wantedParts + "|" + (snapshot ?? "");
+
+  useEffect(() => {
+    if (wantedParts === "") return;
+    const s = useEditor.getState();
+    const proj = s.project;
+    const urls = s.assetUrls;
+    if (!proj) return;
+    if (clipsKey(proj) !== snapshot) return;
+    const controller = new AbortController();
+    findFlashes(proj, urls, JSON.parse(wantedParts) as { start: number; end: number }[], controller.signal).then((res) => {
+      if (!controller.signal.aborted) {
+        setJoins({ key: wantedKey, parts: res.parts, count: res.count });
+      }
+    });
+    return () => controller.abort();
+  }, [wantedKey, wantedParts, snapshot]);
+
+  const ready = joins?.key === wantedKey;
+
   useEffect(() => {
     if (!answer || !project) return;
     savePick(project.id, { snapshot: snapshot ?? "", answer, spans, lines, videoSeconds });
@@ -142,12 +171,13 @@ export function FixLength() {
     if (!s.project) return "Open a project first.";
     if (clipsKey(s.project) !== snapshot)
       return "The video changed. Press No, then pick again.";
+    if (!ready) return "Still checking the joins. Press again in a moment.";
     let ok = false;
     s.update((draft) => {
       draft.cues = shown!.pieces.reduce((cs, p, i) => keepHeardWords(cs, p, reference[i]?.heard), draft.cues);
       const words = final!.screenWords;
       const shouldAddWords = words && words.trim() !== "" && currentBanner(draft) === null;
-      ok = keepPieces(draft, final!.pieces.flatMap(partsOf), shouldAddWords ? words : undefined);
+      ok = keepPieces(draft, joins!.parts, shouldAddWords ? words : undefined);
     });
     if (ok) s.seek(0);
     return ok ? null : "That part could not be cut.";
@@ -201,7 +231,14 @@ export function FixLength() {
       <div className="mt-3 flex flex-wrap gap-2.5 items-start">
         <div className="flex-1">
           <FixConfirm
-            summary="Cut the video down to these pieces?"
+            summary={
+              "Cut the video down to these pieces?" +
+              (!ready && project && clipsKey(project) === snapshot
+                ? " Checking the joins..."
+                : ready && joins && joins.count > 0
+                  ? ` Also trims ${joins.count} split-second picture flash${joins.count !== 1 ? "es" : ""} at the joins.`
+                  : "")
+            }
             onYes={onYes}
             doneText="Done. Press Undo to take it back, then press Measure again."
             onCancel={() => {
