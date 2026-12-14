@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useCoach } from "@/lib/coach/coachStore";
 
 type Step = "idle" | "asking" | "running" | "done";
 
@@ -49,10 +50,25 @@ export function FixConfirm(props: {
     setError(null);
   };
 
+  const status = useCoach((s) => s.status);
+  const isChecking = status === "measuring" || status === "asking";
+
   if (shown === "done") {
     return (
       <div data-fix-done className="text-[13px] text-coach-good">
-        {props.doneText ?? "Done. Press Undo to take it back, then press Measure again to check the new result."}
+        <div>{props.doneText ?? "Done. Press Undo to take it back, then press Measure again to check the new result."}</div>
+        <div className="mt-2 flex justify-end">
+          <button
+            type="button"
+            data-fix-measure
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => void useCoach.getState().run()}
+            disabled={isChecking}
+            className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-40 disabled:cursor-default"
+          >
+            Measure again
+          </button>
+        </div>
       </div>
     );
   }
