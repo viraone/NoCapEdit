@@ -22,6 +22,7 @@ import { useReference } from "@/lib/coach/useReference";
 import { keepHeardWords } from "@/lib/coach/heardWords";
 import { partsOf } from "@/lib/coach/spanParts";
 import { findFlashes } from "@/lib/coach/findFlashes";
+import { engine } from "@/lib/playback/engine";
 
 export function FixLength() {
   const [restored] = useState(() => {
@@ -264,7 +265,7 @@ export function FixLength() {
             const s = useEditor.getState();
             const cut = s.project && snapshot !== null && clipsKey(s.project) !== snapshot;
             s.seek(cut ? 0 : final.pieces[0].start);
-            s.setPlaying(true);
+            engine.play();
           }}
           className="rounded border border-white/25 bg-coach-raise px-3 py-1.5 text-[14px] font-medium text-white hover:bg-coach-raise/90"
         >
