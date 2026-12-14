@@ -78,7 +78,7 @@ export function PickCard({
   onToggleOk?: (i: number) => void;
 }) {
   const totalSec = pick.pieces.reduce((sum, p) => sum + lengthOf(p), 0);
-  const groups = checkGroups(pick.checks, max);
+  const groups = checkGroups(pick.checks, max, pick.pieces[0]?.words);
   const project = useEditor((s) => s.project);
   const hasTitle = project ? (currentBanner(project)?.text ?? pick.screenWords) !== pick.screenWords : false;
 

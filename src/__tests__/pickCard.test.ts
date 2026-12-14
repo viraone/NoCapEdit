@@ -79,18 +79,146 @@ describe("checkGroups", () => {
     expect(checkGroups(checks, 30).toFix).toEqual(["Length (20)"]);
   });
 
-  it("groups opening check", () => {
+  it("groups opening check Starts with this with opening", () => {
     const checks: CutCheck[] = [
       { id: "opening", label: "Opening", state: "check", note: 'Starts with "this"' },
     ];
-    expect(checkGroups(checks, 30).toFix).toEqual(['The opening starts with "this"']);
+    expect(checkGroups(checks, 30, "This changed everything for us").toFix).toEqual([
+      'The first line, "This changed everything for us", starts with "this", and a new viewer can\'t tell what that means yet. Start on a line that names it.',
+    ]);
   });
 
-  it("groups opening check without Starts prefix", () => {
+  it("groups opening check Starts with this without opening", () => {
+    const checks: CutCheck[] = [
+      { id: "opening", label: "Opening", state: "check", note: 'Starts with "this"' },
+    ];
+    expect(checkGroups(checks, 30).toFix).toEqual([
+      'The first line starts with "this", and a new viewer can\'t tell what that means yet. Start on a line that names it.',
+    ]);
+  });
+
+  it("groups opening check Starts with other word without opening", () => {
+    const checks: CutCheck[] = [
+      { id: "opening", label: "Opening", state: "check", note: 'Starts with "so"' },
+    ];
+    expect(checkGroups(checks, 30).toFix).toEqual([
+      'The first line starts with "so", and a new viewer can\'t tell what that means yet. Start on a line that names it.',
+    ]);
+  });
+
+  it("groups opening check Begins with this with opening", () => {
     const checks: CutCheck[] = [
       { id: "opening", label: "Opening", state: "check", note: 'Begins with "this"' },
     ];
-    expect(checkGroups(checks, 30).toFix).toEqual(['The opening Begins with "this"']);
+    expect(checkGroups(checks, 30, "This is great").toFix).toEqual([
+      'The first line, "This is great", starts with "this", and a new viewer can\'t tell what that means yet. Start on a line that names it.',
+    ]);
+  });
+
+  it("groups opening check Begins with this without opening", () => {
+    const checks: CutCheck[] = [
+      { id: "opening", label: "Opening", state: "check", note: 'Begins with "this"' },
+    ];
+    expect(checkGroups(checks, 30).toFix).toEqual([
+      'The first line starts with "this", and a new viewer can\'t tell what that means yet. Start on a line that names it.',
+    ]);
+  });
+
+  it("groups opening check points back with opening", () => {
+    const checks: CutCheck[] = [
+      { id: "opening", label: "Opening", state: "fail", note: "It points back to something" },
+    ];
+    expect(checkGroups(checks, 30, "It also works on the old sofa").toFix).toEqual([
+      'The first line, "It also works on the old…", carries on from something said before, so a new viewer won\'t follow it. Start on a line that makes sense by itself.',
+    ]);
+  });
+
+  it("groups opening check points back without opening", () => {
+    const checks: CutCheck[] = [
+      { id: "opening", label: "Opening", state: "fail", note: "It points back to something" },
+    ];
+    expect(checkGroups(checks, 30).toFix).toEqual([
+      "The first line carries on from something said before, so a new viewer won't follow it. Start on a line that makes sense by itself.",
+    ]);
+  });
+
+  it("groups opening check does not say what it is about with opening", () => {
+    const checks: CutCheck[] = [
+      { id: "opening", label: "Opening", state: "fail", note: "It does not say what it is about" },
+    ];
+    expect(checkGroups(checks, 30, "You have to see this").toFix).toEqual([
+      'The first line, "You have to see this", doesn\'t say what the video is about. Start on a line that names it.',
+    ]);
+  });
+
+  it("groups opening check does not say what it is about without opening", () => {
+    const checks: CutCheck[] = [
+      { id: "opening", label: "Opening", state: "fail", note: "It does not say what it is about" },
+    ];
+    expect(checkGroups(checks, 30).toFix).toEqual([
+      "The first line doesn't say what the video is about. Start on a line that names it.",
+    ]);
+  });
+
+  it("groups opening check other note unchanged", () => {
+    const checks: CutCheck[] = [
+      { id: "opening", label: "Opening", state: "check", note: "Something else" },
+    ];
+    expect(checkGroups(checks, 30).toFix).toEqual(["The opening Something else"]);
+  });
+
+  it("quotes first 6 words with ellipsis when more than 6", () => {
+    const checks: CutCheck[] = [
+      { id: "opening", label: "Opening", state: "fail", note: "It points back to something" },
+    ];
+    expect(checkGroups(checks, 30, "one two three four five six seven eight").toFix).toEqual([
+      'The first line, "one two three four five six…", carries on from something said before, so a new viewer won\'t follow it. Start on a line that makes sense by itself.',
+    ]);
+  });
+
+  it("quotes 6 words or fewer without ellipsis", () => {
+    const checks: CutCheck[] = [
+      { id: "opening", label: "Opening", state: "fail", note: "It points back to something" },
+    ];
+    expect(checkGroups(checks, 30, "one two three four five six").toFix).toEqual([
+      'The first line, "one two three four five six", carries on from something said before, so a new viewer won\'t follow it. Start on a line that makes sense by itself.',
+    ]);
+  });
+
+  it("strips trailing punctuation before ellipsis", () => {
+    const checks: CutCheck[] = [
+      { id: "opening", label: "Opening", state: "fail", note: "It points back to something" },
+    ];
+    expect(checkGroups(checks, 30, "one two three four five six. seven").toFix).toEqual([
+      'The first line, "one two three four five six…", carries on from something said before, so a new viewer won\'t follow it. Start on a line that makes sense by itself.',
+    ]);
+  });
+
+  it("strips trailing punctuation without ellipsis", () => {
+    const checks: CutCheck[] = [
+      { id: "opening", label: "Opening", state: "fail", note: "It points back to something" },
+    ];
+    expect(checkGroups(checks, 30, "one two three four five six.").toFix).toEqual([
+      'The first line, "one two three four five six", carries on from something said before, so a new viewer won\'t follow it. Start on a line that makes sense by itself.',
+    ]);
+  });
+
+  it("collapses whitespace in opening", () => {
+    const checks: CutCheck[] = [
+      { id: "opening", label: "Opening", state: "fail", note: "It points back to something" },
+    ];
+    expect(checkGroups(checks, 30, "  one   two  three  ").toFix).toEqual([
+      'The first line, "one two three", carries on from something said before, so a new viewer won\'t follow it. Start on a line that makes sense by itself.',
+    ]);
+  });
+
+  it("treats blank opening as missing", () => {
+    const checks: CutCheck[] = [
+      { id: "opening", label: "Opening", state: "fail", note: "It points back to something" },
+    ];
+    expect(checkGroups(checks, 30, "   ").toFix).toEqual([
+      "The first line carries on from something said before, so a new viewer won't follow it. Start on a line that makes sense by itself.",
+    ]);
   });
 
   it("groups sentences check", () => {
@@ -112,6 +240,56 @@ describe("checkGroups", () => {
       { id: "other", label: "Other", state: "check", note: "" },
     ];
     expect(checkGroups(checks, 30).toFix).toEqual(["Other"]);
+  });
+
+  it("groups banned words fail with empty note", () => {
+    const checks: CutCheck[] = [
+      { id: "claims", label: "No banned words said", state: "fail", note: "" },
+    ];
+    expect(checkGroups(checks, 30).toFix).toEqual([
+      "A piece says a word TikTok may not like. Change that piece to leave the word out.",
+    ]);
+  });
+
+  it("groups prices fail with empty note", () => {
+    const checks: CutCheck[] = [
+      { id: "prices", label: "No prices", state: "fail", note: "" },
+    ];
+    expect(checkGroups(checks, 30).toFix).toEqual([
+      "A piece says a price. Change that piece to leave the price out.",
+    ]);
+  });
+
+  it("groups banned words check with empty note", () => {
+    const checks: CutCheck[] = [
+      { id: "claims", label: "No banned words said", state: "check", note: "" },
+    ];
+    expect(checkGroups(checks, 30).toFix).toEqual([
+      "A piece says a word TikTok may not like. Change that piece to leave the word out.",
+    ]);
+  });
+
+  it("groups prices check with empty note", () => {
+    const checks: CutCheck[] = [
+      { id: "prices", label: "No prices", state: "check", note: "" },
+    ];
+    expect(checkGroups(checks, 30).toFix).toEqual([
+      "A piece says a price. Change that piece to leave the price out.",
+    ]);
+  });
+
+  it("groups banned words pass shows label", () => {
+    const checks: CutCheck[] = [
+      { id: "claims", label: "No banned words said", state: "pass", note: "" },
+    ];
+    expect(checkGroups(checks, 30).passed).toEqual(["No banned words said"]);
+  });
+
+  it("groups prices pass shows label", () => {
+    const checks: CutCheck[] = [
+      { id: "prices", label: "No prices", state: "pass", note: "" },
+    ];
+    expect(checkGroups(checks, 30).passed).toEqual(["No prices"]);
   });
 
   it("groups pass", () => {

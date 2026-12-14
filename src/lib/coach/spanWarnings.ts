@@ -36,9 +36,9 @@ export function spanWarnings(
 
   if (isFirst && startMoved) {
     if (flags.leansBack || flags.noStart) {
-      warnings.push("The opening points back to something");
+      warnings.push("The first line carries on from something said before, so a new viewer won't follow it");
     } else if (!flags.namesSubject) {
-      warnings.push("The opening does not say what it is about");
+      warnings.push("The first line doesn't say what the video is about");
     }
   }
 

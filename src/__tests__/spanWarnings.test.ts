@@ -19,4 +19,30 @@ describe("spanWarnings", () => {
     expect(spanWarnings(words, { start: 0, end: 0.5 }, original, false)).toContain("Stops partway through a sentence");
     expect(spanWarnings(words, { start: 0, end: 0.5 }, { start: 0, end: 0.5 }, false)).toEqual([]);
   });
+
+  it("warns when first line leans back", () => {
+    const leanWords: Word[] = [
+      { text: "And", start: 0, end: 0.5 },
+      { text: "then", start: 0.5, end: 1 },
+      { text: "we", start: 1, end: 1.5 },
+      { text: "go.", start: 1.5, end: 2 },
+    ];
+    const span = { start: 0, end: 2 };
+    const original = { start: 0.1, end: 2 };
+    const warnings = spanWarnings(leanWords, span, original, true);
+    expect(warnings).toContain("The first line carries on from something said before, so a new viewer won't follow it");
+  });
+
+  it("warns when first line names no subject", () => {
+    const noSubjectWords: Word[] = [
+      { text: "We", start: 0, end: 0.5 },
+      { text: "are", start: 0.5, end: 1 },
+      { text: "happy", start: 1, end: 1.5 },
+      { text: "here.", start: 1.5, end: 2 },
+    ];
+    const span = { start: 0, end: 2 };
+    const original = { start: 0.1, end: 2 };
+    const warnings = spanWarnings(noSubjectWords, span, original, true);
+    expect(warnings).toContain("The first line doesn't say what the video is about");
+  });
 });

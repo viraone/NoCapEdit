@@ -31,13 +31,30 @@ export function pieceHeading(index: number, piece: CutPieceInfo): string {
   return parts.join(" · ");
 }
 
+function quotedOpening(opening?: string): string | null {
+  if (!opening) return null;
+  const trimmed = opening.trim();
+  if (!trimmed) return null;
+  const collapsed = trimmed.replace(/\s+/g, " ");
+  const words = collapsed.split(" ");
+  const firstSix = words.slice(0, 6);
+  let text = firstSix.join(" ");
+  text = text.replace(/[.,;:!?\s]+$/, "");
+  const more = words.length > 6;
+  return more ? `"${text}…"` : `"${text}"`;
+}
+
 export function checkGroups(
   checks: CutCheck[],
-  max: number
+  max: number,
+  opening?: string
 ): { toFix: string[]; passed: string[]; notChecked: string[] } {
   const toFix: string[] = [];
   const passed: string[] = [];
   const notChecked: string[] = [];
+
+  const quoted = quotedOpening(opening);
+  const prefix = quoted ? `The first line, ${quoted},` : "The first line";
 
   for (const c of checks) {
     if (c.state === "check" || c.state === "fail") {
@@ -50,15 +67,30 @@ export function checkGroups(
           toFix.push(`${c.label} (${c.note})`);
         }
       } else if (c.id === "opening") {
-        let note = c.note;
-        if (note.startsWith("Starts")) {
-          note = "starts" + note.slice(6);
+        const note = c.note;
+        if (note === "It points back to something") {
+          toFix.push(`${prefix} carries on from something said before, so a new viewer won't follow it. Start on a line that makes sense by itself.`);
+        } else if (note === "It does not say what it is about") {
+          toFix.push(`${prefix} doesn't say what the video is about. Start on a line that names it.`);
+        } else if (/^(Starts|Begins) with "(.*)"$/.test(note)) {
+          const match = note.match(/^(Starts|Begins) with "(.*)"$/)
+          const word = match ? match[2] : "this"
+          toFix.push(`${prefix} starts with "${word}", and a new viewer can't tell what that means yet. Start on a line that names it.`);
+        } else {
+          let n = note;
+          if (n.startsWith("Starts")) {
+            n = "starts" + n.slice(6);
+          }
+          toFix.push(`The opening ${n}`);
         }
-        toFix.push(`The opening ${note}`);
       } else if (c.id === "sentences") {
         toFix.push(c.note);
       } else {
-        if (c.note) {
+        if (c.label === "No banned words said" && !c.note) {
+          toFix.push("A piece says a word TikTok may not like. Change that piece to leave the word out.");
+        } else if (c.label === "No prices" && !c.note) {
+          toFix.push("A piece says a price. Change that piece to leave the price out.");
+        } else if (c.note) {
           toFix.push(`${c.label}: ${c.note}`);
         } else {
           toFix.push(c.label);
