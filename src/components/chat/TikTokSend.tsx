@@ -1,0 +1,156 @@
+"use client";
+
+import { useState } from "react";
+import { useEditor } from "@/store/editorStore";
+import { usePackage } from "@/lib/coach/packageStore";
+import { copyCaption } from "@/lib/coach/sendCaption";
+import { phoneBridge, sendToPhone } from "@/lib/phone/phoneBridge";
+import { usePhone } from "@/lib/phone/phoneStore";
+import { exportFits } from "@/lib/phone/exportFits";
+import { exportForPhone } from "@/lib/phone/exportForPhone";
+import { whileBusy } from "@/lib/utils/busy";
+import { friendlyExportError } from "@/lib/export/friendlyError";
+
+const clean = (e: unknown, fallback: string) =>
+  e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : fallback;
+
+type Status = { text: string; kind: "busy" | "ok" | "error" } | null;
+
+/**
+ * The Send step's button in the TikTok coach (desktop app only): hand the open project's finished
+ * export to the Android emulator and open TikTok on it. The caption is copied to the clipboard
+ * first so the user can paste it there; nothing is posted by itself.
+ */
+export function TikTokSend() {
+  const project = useEditor((s) => s.project);
+  const done = usePhone((s) => s.lastExport);
+  const written = usePackage((s) => s.written);
+  const packageProjectId = usePackage((s) => s.projectId);
+  const caption = usePackage((s) => s.caption);
+  const hashtags = usePackage((s) => s.hashtags);
+  const [status, setStatus] = useState<Status>(null);
+  const [making, setMaking] = useState<number | null>(null);
+  const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState(0);
+
+  if (!project) return null;
+
+  const wordsOk = written && packageProjectId === project.id;
+  const busy = running;
+
+  const run = async () => {
+    if (running) return;
+    setRunning(true);
+
+    // a. Copy the caption first, before any await; a failure never stops the send.
+    let copied = false;
+    let hasCaption = false;
+    if (wordsOk) {
+      const text = copyCaption({ caption, hashtags });
+      if (text) {
+        hasCaption = true;
+        try {
+          await navigator.clipboard.writeText(text);
+          copied = true;
+        } catch {
+          copied = false;
+        }
+      }
+    }
+
+    try {
+      await whileBusy(async () => {
+        const api = phoneBridge();
+        if (!api) throw new Error("The phone connection is not available.");
+
+        // b. Get the video exactly as InstagramPanel does for the open project.
+        const current = done && exportFits(done, project) ? done : null;
+        let video: Blob | null = current?.video ?? null;
+        let fileName = current?.fileName ?? "video.mp4";
+        if (!video && current?.loadVideo) {
+          video = await current.loadVideo();
+        }
+        if (!video) {
+          if (usePhone.getState().rendering) {
+            throw new Error("A video is already being made in the Export panel. Wait for it to finish.");
+          }
+          usePhone.getState().setRendering(true);
+          setMaking(0);
+          setStatus({ text: "Making the video", kind: "busy" });
+          try {
+            const made = await exportForPhone((p) => setMaking(Math.round(p.progress * 100)), new AbortController().signal);
+            usePhone.getState().setOwnExport(made);
+            video = made.video;
+            fileName = made.fileName;
+          } finally {
+            usePhone.getState().setRendering(false);
+            setMaking(null);
+          }
+        }
+        if (!video) throw new Error("The video could not be made.");
+        const from = video;
+
+        // c. Push it to the phone.
+        setStatus({ text: "Sending to the phone", kind: "busy" });
+        setProgress(0);
+        const { uri } = await sendToPhone(api, from, fileName, (p) => setProgress(Math.round(p * 100)));
+        usePhone.getState().setSent({ video: from, uri });
+
+        // d. Stop if the open project is no longer the one the video was made from.
+        if (!exportFits(usePhone.getState().lastExport, useEditor.getState().project)) {
+          throw new Error("The video changed while it was being made. Press the button again.");
+        }
+
+        // e. Open TikTok and show the phone panel.
+        setStatus({ text: "Opening TikTok", kind: "busy" });
+        setMaking(null);
+        await api.tiktok(uri);
+        usePhone.getState().setOpen(true);
+
+        // Status line after success.
+        if (!hasCaption) {
+          setStatus({ text: "TikTok is open on the virtual phone. No caption was copied: write it in Post words first.", kind: "ok" });
+        } else if (copied) {
+          setStatus({ text: "TikTok is open on the virtual phone. Paste your caption there, then tap Post yourself.", kind: "ok" });
+        } else {
+          setStatus({ text: "TikTok is open on the virtual phone. The caption was not copied: copy it from Post words.", kind: "ok" });
+        }
+      });
+    } catch (e) {
+      setStatus({ text: clean(e, friendlyExportError(e)), kind: "error" });
+    } finally {
+      setRunning(false);
+      setMaking(null);
+    }
+  };
+
+  const label = running
+    ? making !== null
+      ? `${status?.text ?? "Working"}… ${making}%`
+      : status?.text === "Sending to the phone"
+        ? `${status.text}… ${progress}%`
+        : `${status?.text ?? "Working"}…`
+    : "Export and open TikTok";
+
+  return (
+    <div data-tiktok-send className="space-y-1.5">
+      <button
+        type="button"
+        data-tiktok-go
+        disabled={busy}
+        className="rounded-lg bg-white px-3 py-1.5 text-[13px] font-medium text-black disabled:opacity-50"
+        onClick={() => void run()}
+      >
+        {label}
+      </button>
+      {status && (
+        <p
+          data-tiktok-status
+          className={`text-[11px] ${status.kind === "error" ? "text-sys-red" : status.kind === "ok" ? "text-coach-good" : "text-coach-mute"}`}
+        >
+          {status.text}
+        </p>
+      )}
+    </div>
+  );
+}

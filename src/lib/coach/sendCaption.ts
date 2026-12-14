@@ -39,3 +39,15 @@ export function sendCaption(words: { caption: string; hashtags: string }): strin
 
   return text;
 }
+
+/**
+ * The text to paste into TikTok's caption box: trimmed caption and trimmed hashtags joined by a
+ * blank line, only one of them if the other is empty, "" if both are. Unlike sendCaption it keeps
+ * emoji, accents and curly quotes.
+ */
+export function copyCaption(words: { caption: string; hashtags: string }): string {
+  const caption = words.caption.trim();
+  const hashtags = words.hashtags.trim();
+  if (caption && hashtags) return `${caption}\n\n${hashtags}`;
+  return caption || hashtags;
+}

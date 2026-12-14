@@ -614,6 +614,34 @@ async function openInstagram(/** @type {string} */ serial, /** @type {"reel" | "
   ]);
 }
 
+const TIKTOK = "com.zhiliaoapp.musically";
+
+/**
+ * Hands a video in the phone's gallery to TikTok and stops there. Nothing is tapped in TikTok, so
+ * nothing can be posted from here. TikTok is closed first so an old draft is never shown instead.
+ */
+async function openTikTok(/** @type {string} */ serial, /** @type {string} */ uri) {
+  if (!MEDIA_URI.test(uri)) throw new Error("bad video address");
+  const packages = await sh(serial, ["pm", "list", "packages", TIKTOK], 15_000);
+  if (!packages.includes(`package:${TIKTOK}`)) throw new Error("TikTok is not on the virtual phone. Install it there first.");
+  // Without this permission TikTok takes the video, cannot read it and closes itself. Allowing it is the user's call.
+  const details = await sh(serial, ["dumpsys", "package", TIKTOK], 15_000);
+  if (!/(READ_MEDIA_VIDEO|READ_EXTERNAL_STORAGE): granted=true/.test(details))
+    throw new Error("TikTok is not allowed to see this phone's videos. On the virtual phone: Settings, Apps, TikTok, Permissions, Photos and videos, Allow all. Then press the button again.");
+  await sh(serial, ["am", "force-stop", TIKTOK], 15_000);
+  // Started first, as for Instagram, so the video does not arrive while TikTok is still starting.
+  await sh(serial, ["monkey", "-p", TIKTOK, "-c", "android.intent.category.LAUNCHER", "1"], 30_000);
+  await wait(7000);
+  await sh(serial, [
+    "am", "start", "-a", "android.intent.action.SEND", "-t", "video/mp4", "--eu", "android.intent.extra.STREAM", uri,
+    "--grant-read-uri-permission", "-n", `${TIKTOK}/com.ss.android.ugc.aweme.share.SystemShareActivity`,
+  ], 30_000);
+  await wait(5000);
+  const activities = await sh(serial, ["dumpsys", "activity", "activities"], 15_000);
+  if (!(activities.match(/topResumedActivity=.*/)?.[0] ?? "").includes(`${TIKTOK}/`))
+    throw new Error("TikTok did not open with the video. The video is in the phone's gallery: pick it in TikTok.");
+}
+
 /**
  * Shows Instagram's own home feed, if that can be done without losing anything: Instagram is brought
  * to the front, and its Home tab is tapped when it is on screen. With an editor or a draft open the
@@ -2246,6 +2274,7 @@ export function registerPhone() {
   handle("phone:open", (_event, mode, uri) =>
     gate.run(async () => openInstagram(await requireDevice(), mode === "story" ? "story" : "reel", String(uri))),
   );
+  handle("phone:tiktok", (_event, uri) => gate.run(async () => openTikTok(await requireDevice(), String(uri))));
   handle("phone:instagramHome", () => gate.run(async () => withStillScreen(await requireDevice(), () => instagramHome())));
   handle("phone:reel", (event, uri, options) => gate.run((job) => runReel(event.sender, String(uri), options && typeof options === "object" ? options : {}, job)));
   // Still screen: the Story screen keeps moving since Instagram 455, and Android will not read a moving screen.

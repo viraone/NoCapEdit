@@ -7,6 +7,8 @@ import { usePackage } from "@/lib/coach/packageStore";
 import { useReadyItems } from "@/components/chat/useReadyItems";
 import { phoneBridge } from "@/lib/phone/phoneBridge";
 import { useScheduleWindow } from "@/lib/schedule/scheduleStore";
+import { isTikTok } from "@/lib/coach/audience";
+import { TikTokSend } from "@/components/chat/TikTokSend";
 
 export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
   const project = useEditor((s) => s.project);
@@ -15,10 +17,12 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
   const packageProjectId = usePackage((s) => s.projectId);
   const hashtags = usePackage((s) => s.hashtags);
   const readyItems = useReadyItems();
+  const tiktok = isTikTok(project);
 
   if (!project) return null;
 
   const desktop = phoneBridge() !== null;
+  const showTikTok = desktop && tiktok;
   const coverOk = coverSaved[project.id] === true;
   const wordsOk = written && packageProjectId === project.id;
   const tagCount = wordsOk ? hashtags.split(/\s+/).filter((t) => t.startsWith("#")).length : 0;
@@ -28,7 +32,7 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
   return (
     <div data-send-step className="rounded-xl border border-coach-line p-3 space-y-2">
       <div className="text-[13px] font-medium text-white">
-        {desktop ? "Ready to post as a Reel" : "Ready to export"}
+        {showTikTok ? "Ready to post on TikTok" : desktop ? "Ready to post as a Reel" : "Ready to export"}
       </div>
 
       <div className="space-y-1.5">
@@ -94,7 +98,7 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
       </div>
 
       <div className="flex flex-wrap gap-2 justify-end pt-1">
-        {desktop && (
+        {desktop && !showTikTok && (
           <button
             type="button"
             data-send-schedule
@@ -112,23 +116,29 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
         >
           Export settings
         </button>
-        <button
-          type="button"
-          data-send-go
-          className="rounded-lg bg-white px-3 py-1.5 text-[13px] font-medium text-black"
-          onClick={() => {
-            usePublishProgress.getState().requestSend();
-            useEditor.getState().setTool("export");
-          }}
-        >
-          {desktop ? "Export and open Instagram" : "Export video"}
-        </button>
+        {showTikTok ? (
+          <TikTokSend />
+        ) : (
+          <button
+            type="button"
+            data-send-go
+            className="rounded-lg bg-white px-3 py-1.5 text-[13px] font-medium text-black"
+            onClick={() => {
+              usePublishProgress.getState().requestSend();
+              useEditor.getState().setTool("export");
+            }}
+          >
+            {desktop ? "Export and open Instagram" : "Export video"}
+          </button>
+        )}
       </div>
 
       <p data-send-note className="text-[11px] text-coach-mute">
-        {desktop
-          ? "When the export finishes, the Reel window opens with your caption filled in. Nothing is shared until you confirm."
-          : "Your MP4 downloads when the export finishes. Post it from your phone."}
+        {showTikTok
+          ? "Copies your caption, makes the video, sends it to the virtual phone and opens TikTok with it. Paste the caption there. You tap Post yourself."
+          : desktop
+            ? "When the export finishes, the Reel window opens with your caption filled in. Nothing is shared until you confirm."
+            : "Your MP4 downloads when the export finishes. Post it from your phone."}
       </p>
     </div>
   );

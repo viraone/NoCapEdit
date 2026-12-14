@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sendCaption } from "@/lib/coach/sendCaption";
+import { sendCaption, copyCaption } from "@/lib/coach/sendCaption";
 import { typeableNote } from "@/lib/phone/reelChoices";
 
 describe("sendCaption", () => {
@@ -44,5 +44,32 @@ describe("sendCaption", () => {
       hashtags: "#a #b \u2018tag\u2019",
     });
     expect(typeableNote(result)).toBeNull();
+  });
+});
+
+describe("copyCaption", () => {
+  it("joins caption and hashtags with a blank line", () => {
+    expect(copyCaption({ caption: "Hello", hashtags: "#a #b" })).toBe("Hello\n\n#a #b");
+  });
+
+  it("only caption gives the caption", () => {
+    expect(copyCaption({ caption: "Hello", hashtags: "" })).toBe("Hello");
+  });
+
+  it("only hashtags gives the hashtags", () => {
+    expect(copyCaption({ caption: "", hashtags: "#a #b" })).toBe("#a #b");
+  });
+
+  it("both empty gives empty string", () => {
+    expect(copyCaption({ caption: "", hashtags: "" })).toBe("");
+  });
+
+  it("trims caption and hashtags", () => {
+    expect(copyCaption({ caption: "  Hello  ", hashtags: "  #a #b  " })).toBe("Hello\n\n#a #b");
+  });
+
+  it("keeps emoji, accents and curly quotes", () => {
+    const input = { caption: "\u2018Hi\u2019 \u{1F389} caf\u00E9", hashtags: "#caf\u00E9" };
+    expect(copyCaption(input)).toBe("\u2018Hi\u2019 \u{1F389} caf\u00E9\n\n#caf\u00E9");
   });
 });
