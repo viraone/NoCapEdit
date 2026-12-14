@@ -16,7 +16,8 @@
     "test": "vitest run",
     "test:e2e": "node e2e/smoke.mjs",
     "test:e2e:mobile": "node e2e/mobile.mjs",
-    "youtube": "node server/youtube/server.mjs"
+    "youtube": "node server/youtube/server.mjs",
+    "deploy:vps": "bash scripts/deploy-vps.sh"
   },
   "dependencies": {
     "@ffmpeg/core": "^0.12.10",
