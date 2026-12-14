@@ -138,6 +138,10 @@ export function FixLength() {
       if (!controller.signal.aborted) {
         setJoins({ key: wantedKey, parts: res.parts, count: res.count });
       }
+    }).catch(() => {
+      if (!controller.signal.aborted) {
+        setJoins({ key: wantedKey, parts: JSON.parse(wantedParts) as { start: number; end: number }[], count: 0 });
+      }
     });
     return () => controller.abort();
   }, [wantedKey, wantedParts, snapshot]);
@@ -250,6 +254,8 @@ export function FixLength() {
               setSpans(null);
             }}
             buttonLabel="Use these pieces"
+            yesDisabled={!ready}
+            undone={!!project && snapshot !== null && clipsKey(project) === snapshot}
           />
         </div>
         <button

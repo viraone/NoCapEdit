@@ -106,8 +106,8 @@ export function PostPackage() {
         )}
         <p className="text-[10px] text-label-3">
           {onWebsite()
-            ? `Uses the video&apos;s words, sent to ${aiName()} with your key. Accounts are never written by the AI.`
-            : "Uses the video&apos;s words: the Mac Studio, or DeepSeek if it does not answer. Accounts are never written by the AI."}
+            ? `Uses the video's words, sent to ${aiName()} with your key. Accounts are never written by the AI.`
+            : "Uses the video's words: the Mac Studio, or DeepSeek if it does not answer. Accounts are never written by the AI."}
         </p>
       </div>
 

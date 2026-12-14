@@ -12,9 +12,12 @@ export function FixConfirm(props: {
   progress?: string | null;
   onCancel?: () => void;
   doneText?: string;
+  yesDisabled?: boolean;
+  undone?: boolean;
 }) {
   const [step, setStep] = useState<Step>("idle");
   const [error, setError] = useState<string | null>(null);
+  const shown = step === "done" && props.undone ? "idle" : step;
 
   const handleYes = async () => {
     const result = props.onYes();
@@ -46,7 +49,7 @@ export function FixConfirm(props: {
     setError(null);
   };
 
-  if (step === "done") {
+  if (shown === "done") {
     return (
       <div data-fix-done className="text-[13px] text-coach-good">
         {props.doneText ?? "Done. Press Undo to take it back, then press Measure again to check the new result."}
@@ -76,7 +79,7 @@ export function FixConfirm(props: {
     );
   }
 
-  if (step === "asking") {
+  if (shown === "asking") {
     return (
       <div className="rounded-[10px] border border-coach-line px-3 py-2.5 mt-2">
         {props.children}
@@ -89,7 +92,8 @@ export function FixConfirm(props: {
             type="button"
             data-fix-yes
             onClick={handleYes}
-            className="rounded bg-sys-blue px-3 py-1.5 text-[14px] font-medium text-white hover:bg-sys-blue/90"
+            disabled={props.yesDisabled}
+            className="rounded bg-sys-blue px-3 py-1.5 text-[14px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-40 disabled:cursor-default"
           >
             Yes, make this change
           </button>
