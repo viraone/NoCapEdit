@@ -260,10 +260,15 @@ export function FixLength() {
         </div>
         <button
           type="button"
-          onClick={() => useEditor.getState().seek(final.pieces[0].start)}
+          onClick={() => {
+            const s = useEditor.getState();
+            const cut = s.project && snapshot !== null && clipsKey(s.project) !== snapshot;
+            s.seek(cut ? 0 : final.pieces[0].start);
+            s.setPlaying(true);
+          }}
           className="rounded border border-white/25 bg-coach-raise px-3 py-1.5 text-[14px] font-medium text-white hover:bg-coach-raise/90"
         >
-          Show the start
+          Play from the start
         </button>
       </div>
     </div>
