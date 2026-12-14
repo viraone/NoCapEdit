@@ -266,7 +266,7 @@ export function PostReelDialog({ open, onClose, prepare, onShowPhone, projectSti
           <Card icon={<MessageSquare size={16} />} tone="bg-sys-pink/15 text-sys-pink">
             <Field
               label="Caption"
-              hint={captionNote ?? `Rough notes are fine. AI polish writes the caption; you can edit it.`}
+              hint={captionNote ?? undefined}
               right={
                 ai.available ? (
                   <span className="flex items-center gap-1.5">
