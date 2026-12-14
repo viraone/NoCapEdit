@@ -7,11 +7,13 @@ import { Button } from "@/components/ui/Button";
 import { Field, Input, textareaClass } from "@/components/ui/Field";
 import { afterRun } from "@/lib/phone/afterRun";
 import { parsePeople, phoneBridge, type ReelOptions, type ReelOutcome } from "@/lib/phone/phoneBridge";
-import { tagNames } from "@/lib/phone/postPicture";
+import { tagNames, pictureFrom } from "@/lib/phone/postPicture";
+import { peopleWith } from "@/lib/phone/rickshawPost";
 import { loadReelChoices, saveReelChoices, typeableNote } from "@/lib/phone/reelChoices";
 import { Card, DialogHeader, SwitchRow, dialogClass, goButtonClass, segment, segmentRow } from "./dialogParts";
 import { PostPictureCard, type ChosenPicture } from "./PostPictureCard";
 import { LineupButton } from "./LineupButton";
+import RickshawButton from "./RickshawButton";
 import { ALWAYS_TAGGED_TEXT, SHOW_PLACE, withAlwaysTagged } from "@/lib/phone/lineup";
 import { CHANGED, type Still } from "@/lib/phone/projectStill";
 import { projectMusicName, songFromFileName } from "@/lib/phone/projectSong";
@@ -54,6 +56,7 @@ export function PostReelDialog({ open, onClose, prepare, onShowPhone, projectSti
   const [phase, setPhase] = useState<Phase>({ kind: "form" });
   const [ai, setAi] = useState<{ available: boolean; busy: boolean; error: string | null; before: string | null }>({ available: false, busy: false, error: null, before: null });
   const runRef = useRef<Run | null>(null);
+  const rickshawTags = useRef<string[]>([]);
 
   // The window can be taken away mid-run (another tool opened, the project closed): the steps stop
   // then, and nothing is shared (the countdown's timer goes with the window).
@@ -207,6 +210,23 @@ export function PostReelDialog({ open, onClose, prepare, onShowPhone, projectSti
     if (!location.trim()) setLocation(SHOW_PLACE);
   };
 
+  const fillRickshaw = (text: string, handles: string[]) => {
+    setAi((a) => ({ ...a, before: caption || null }));
+    setCaption(text);
+    setPeople(peopleWith(people, handles, rickshawTags.current));
+    rickshawTags.current = handles;
+    if (!location.trim()) setLocation(SHOW_PLACE);
+  };
+
+  const takePicture = projectStill
+    ? async () => {
+        const still = await projectStill();
+        const next = await pictureFrom(still.file, still.stillFits);
+        setPicture(next);
+        return next;
+      }
+    : null;
+
   if (!open) return null;
   // On the page itself, not inside the Export column, which would show through it and box it in.
   return createPortal(
@@ -270,9 +290,10 @@ export function PostReelDialog({ open, onClose, prepare, onShowPhone, projectSti
                 ) : undefined
               }
             >
-              <textarea className={`${textareaClass} min-h-28 rounded-xl`} value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Nov 28, open mic, 12 comics, packed room" maxLength={2200} data-reel-caption />
+              <textarea className={`${textareaClass} min-h-28 rounded-xl [field-sizing:content] max-h-96`} value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Nov 28, open mic, 12 comics, packed room" maxLength={2200} data-reel-caption />
               {mode === "post" && <LineupButton onFill={fillLineup} />}
             </Field>
+            {mode === "post" && <RickshawButton picture={picture} takePicture={takePicture} onFill={fillRickshaw} />}
             {ai.error && <p className="rf-read-note rf-error">{ai.error}</p>}
           </Card>
           {mode === "post" && (

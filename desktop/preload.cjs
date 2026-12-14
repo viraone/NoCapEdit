@@ -117,6 +117,11 @@ contextBridge.exposeInMainWorld("nocapDesktop", {
   },
   // The sign-up list as a caption (desktop/lineupHost.mjs): the sheet is read in the shell.
   lineup: { caption: () => ipcRenderer.invoke("lineup:caption") },
+  // The rickshaw-ig-post button (desktop/rickshawHost.mjs): the flyer's JPEG bytes go over, never a file path.
+  rickshaw: {
+    read: (data) => ipcRenderer.invoke("rickshaw:read", data),
+    save: (comics) => ipcRenderer.invoke("rickshaw:save", comics),
+  },
   // "AI polish" for a caption (desktop/captionAi.mjs): the key stays in the shell.
   caption: {
     info: () => ipcRenderer.invoke("caption:info"),

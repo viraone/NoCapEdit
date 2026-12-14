@@ -71,8 +71,12 @@ export function pickHashtags(rng: () => number = Math.random): string[] {
   return left.slice(0, HASHTAGS_PER_POST);
 }
 
-/** "A", "A and B", "A, B and C". */
-const joinNames = (names: string[]) => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+/** "A", "A and B", "A, B, and C". */
+const joinNames = (names: string[]) => {
+  if (names.length <= 1) return names[0] ?? "";
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
+};
 
 /** The first line: who headlines and who features. */
 export function lineupSentence(headliner: string, features: string[]): string {

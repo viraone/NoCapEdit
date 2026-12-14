@@ -1,3 +1,5 @@
+import type { ChosenPicture } from "@/components/phone/PostPictureCard";
+
 export function fitPicture(width: number, height: number, max = 2160): { width: number; height: number } {
   const longer = Math.max(width, height);
   if (longer <= max) {
@@ -32,4 +34,23 @@ export function tagNames(text: string): string[] {
     out.push(name);
   }
   return out;
+}
+
+export async function pictureFrom(file: File, stillFits?: () => boolean): Promise<ChosenPicture> {
+  const bitmap = await createImageBitmap(file);
+  const size = fitPicture(bitmap.width, bitmap.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = size.width;
+  canvas.height = size.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("no canvas");
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+  if (!blob) throw new Error("no blob");
+  const data = new Uint8Array(await blob.arrayBuffer());
+  const url = URL.createObjectURL(blob);
+  return { data, name: file.name, width: size.width, height: size.height, url, ...(stillFits ? { stillFits } : {}) };
 }

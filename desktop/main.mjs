@@ -15,6 +15,7 @@ import { registerFfmpegHost } from "./ffmpegHost.mjs";
 import { registerHandles } from "./handlesHost.mjs";
 import { registerLineup } from "./lineupHost.mjs";
 import { registerPhone } from "./phoneHost.mjs";
+import { registerRickshaw } from "./rickshawHost.mjs";
 import { registerSchedule, scheduleKeepsRunning, scheduleQuitStopped } from "./scheduleHost.mjs";
 import { handleStudioRequest, isStudioRequest, registerStudio } from "./studioProxy.mjs";
 import { APP_ORIGIN, APP_SCHEME, contentType, fileCandidates, isAppUrl, isExternalUrl, isolationHeaders } from "./lib/appUrl.mjs";
@@ -199,6 +200,7 @@ if (!app.requestSingleInstanceLock()) {
     registerExportFolder();
     registerHandles();
     registerLineup();
+    registerRickshaw();
     try {
       registerSchedule({ show: showSchedule });
     } catch (error) {
