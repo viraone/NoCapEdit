@@ -5,6 +5,8 @@ import { Check, Sparkles } from "lucide-react";
 import type { CoachReply } from "@/lib/chat/chatBridge";
 import { useReelChat } from "@/lib/chat/chatStore";
 import { useEditor } from "@/store/editorStore";
+import { useProductFix } from "@/components/chat/useProductFix";
+import { ProductFrameRow } from "@/components/chat/ProductFrameRow";
 import { videoPrint } from "@/lib/chat/planChanges";
 import { canFixFromChat } from "@/lib/coach/fixDoable";
 import { fixIsDone } from "@/lib/chat/fixDone";
@@ -35,6 +37,7 @@ interface HookFixesProps {
 export default function HookFixes({ ai, source }: HookFixesProps) {
   const [replyFor, setReplyFor] = useState<string | null>(null);
   const [wasCaptionsLow, setWasCaptionsLow] = useState(false);
+  const productRow = useProductFix();
   const askAbout = useReelChat((s) => s.askAbout);
   const setOpen = useReelChat((s) => s.setOpen);
   const send = useReelChat((s) => s.send);
@@ -100,7 +103,7 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
   const captionsLow = project ? captionsTooLow(project) : false;
   if (captionsLow && !wasCaptionsLow) setWasCaptionsLow(true);
   const showCaptionRow = captionsLow || wasCaptionsLow;
-  const showList = totalShownCount > 0 || showCaptionRow;
+  const showList = totalShownCount > 0 || showCaptionRow || productRow.state !== "hidden";
 
   return (
     <div data-hook-ai className="rounded-xl border border-coach-line bg-coach-card p-3">
@@ -215,7 +218,8 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
               </div>
             );
           })}
-          <CaptionHeightRow number={totalShownCount + 1} />
+          <ProductFrameRow row={productRow} number={totalShownCount + 1} />
+          <CaptionHeightRow number={totalShownCount + (productRow.state !== "hidden" ? 2 : 1)} />
         </>
       )}
 

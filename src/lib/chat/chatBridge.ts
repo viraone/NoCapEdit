@@ -3,6 +3,7 @@ import { useKeyUi } from "@/lib/ai/keyUiStore";
 import { loadKey } from "@/lib/ai/userKey";
 import { companyById } from "@/lib/ai/keyProviders";
 import type { Scene, Watched } from "@/lib/coach/watchVideo";
+import type { ProductSight } from "@/lib/coach/productFix";
 
 export interface ChatTurn {
   role: "you" | "ai";
@@ -29,6 +30,8 @@ export type ShotAnswer = { ok: true; by: string; reply: ShotReply } | { ok: fals
 export interface WatchAsk { duration: number; transcript: string; frames: { time: number; jpeg: string }[] }
 export type WatchAnswer = { ok: true; by: string; reply: Watched } | { ok: false; why: string };
 
+export type ProductAnswer = { ok: true; reply: ProductSight; by: string } | { ok: false; why: string };
+
 export type BestPartAsk = { lines: { start: number; end: number; text: string; words?: { start: number; end: number; text: string }[] }[]; min: number; max: number; about: string; approved?: { label: string; seconds: number; words: string }[]; scenes?: Scene[] };
 export interface CutPieceInfo { start: number; end: number; words: string; label?: string; cuts?: { start: number; end: number }[] }
 export interface CutCheck { id: string; label: string; state: "pass" | "check" | "fail" | "notChecked"; note: string }
@@ -39,6 +42,7 @@ export interface DesktopChatBridge {
   chat?(ask: { facts: string; turns: ChatTurn[] }): Promise<ChatAnswer>;
   coach?(ask: CoachAsk): Promise<CoachAnswer>;
   watch?(ask: WatchAsk): Promise<WatchAnswer>;
+  product?(ask: { frame: { time: number; jpeg: string }; look?: string }): Promise<ProductAnswer>;
   bestPart?(ask: BestPartAsk): Promise<BestPartAnswer>;
   coverPick?(ask: { facts: string; frames: { time: number; jpeg: string }[] }): Promise<CoverAnswer>;
   postPackage?(ask: { facts: string; voice?: { speaker: "me" | "review"; brand?: string }; seen?: string }): Promise<PackageAnswer>;
@@ -91,6 +95,11 @@ export function watchAvailable(): boolean {
   return typeof bridge?.watch === "function";
 }
 
+export function productAvailable(): boolean {
+  const bridge = getBridge();
+  return typeof bridge?.product === "function";
+}
+
 export function bestPartAvailable(): boolean {
   const bridge = getBridge();
   return typeof bridge?.bestPart === "function";
@@ -138,6 +147,18 @@ export async function askWatch(ask: WatchAsk): Promise<WatchAnswer> {
     return await bridge.watch!(ask);
   } catch (e) {
     throw new Error(plainError(e instanceof Error ? e.message : String(e)));
+  }
+}
+
+export async function askProduct(frame: { time: number; jpeg: string }): Promise<ProductSight | null> {
+  if (!productAvailable()) return null;
+  const bridge = getBridge()!;
+  try {
+    const answer = await bridge.product!({ frame });
+    if (answer.ok) return answer.reply;
+    return null;
+  } catch {
+    return null;
   }
 }
 

@@ -139,6 +139,7 @@ contextBridge.exposeInMainWorld("nocapDesktop", {
     coach: (ask) => ipcRenderer.invoke("caption:coach", ask),
     // The TikTok coach's first look: stills and speech from the whole video. Same route as the coach.
     watch: (ask) => ipcRenderer.invoke("caption:watch", ask),
+    product: (ask) => ipcRenderer.invoke("caption:product", ask),
     // "Let the AI pick the best part": the spoken lines with their times. Same route as the coach.
     bestPart: (ask) => ipcRenderer.invoke("caption:bestpart", ask),
     // The cover picker: stills from the whole video, again to the Mac Studio only.
