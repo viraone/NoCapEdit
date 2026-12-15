@@ -1,4 +1,4 @@
-import type { Scene, SceneTag } from "@/lib/coach/watchVideo";
+import type { Scene, SceneTag, Ending } from "@/lib/coach/watchVideo";
 
 export type StoryPart = "opening" | "why" | "proof" | "ending" | "worry";
 export interface StoryRow { part: StoryPart | null; shows: string; tags: SceneTag[] }
@@ -159,4 +159,54 @@ export function storyPlan(
   }
 
   return { rows, checks, missing };
+}
+
+export function storyRows(scenes: Scene[] | undefined, ending?: Ending): string[] {
+  if (!scenes || scenes.length === 0) return [];
+  const rows: string[] = [];
+
+  // 1. Opening
+  const sorted = [...scenes].sort((a, b) => a.time - b.time);
+  const earliestScene = sorted[0];
+  const openingScenes = scenes.filter((s) => s.time <= 3);
+  const openingSet = openingScenes.length > 0 ? openingScenes : [earliestScene];
+  const hasStrongOpen = openingSet.some(
+    (s) => s.tags.includes("product_in_use") || s.tags.includes("problem"),
+  );
+  if (!hasStrongOpen) {
+    const firstOpening = openingSet.reduce((a, b) => (a.time <= b.time ? a : b));
+    let shows = firstOpening.shows;
+    if (shows.endsWith(".")) shows = shows.slice(0, -1);
+    let row = `Story: it opens on a weaker picture (${lower(shows)}).`;
+    const prodEarliest = earliest(scenes, "product_in_use");
+    const probEarliest = earliest(scenes, "problem");
+    if (prodEarliest) {
+      row += ` Open where the product is being handled, at ${fmt(prodEarliest.time)}.`;
+    } else if (probEarliest) {
+      row += ` Open where the problem shows, at ${fmt(probEarliest.time)}.`;
+    } else {
+      row += " The reel never shows the product being handled, so add a piece that does.";
+    }
+    rows.push(row);
+  }
+
+  // 2. Filter
+  const hasFilter = scenes.some((s) => s.tags.includes("filter"));
+  if (!hasFilter) {
+    rows.push("Story: the filter is never on screen. Add the piece of the full video that shows it.");
+  }
+
+  // 3. Ending
+  if (ending === "downside") {
+    rows.push("Story: it ends on a downside. End on the result or on whether you would buy it.");
+  }
+
+  // 4. Price
+  const priceRe = /\$\s?\d|\bprice/i;
+  const priceScene = sorted.find((s) => priceRe.test(s.shows));
+  if (priceScene) {
+    rows.push(`Story: a price is on screen at ${fmt(priceScene.time)}. The brief says no prices in videos.`);
+  }
+
+  return rows.slice(0, 4);
 }

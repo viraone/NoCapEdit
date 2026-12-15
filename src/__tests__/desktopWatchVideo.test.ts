@@ -104,6 +104,11 @@ describe("watchMessages", () => {
     expect(texts).toContain("Picture 1 (at 0:00)");
     expect(texts).toContain("Picture 2 (at 1:15)");
   });
+
+  it("system prompt mentions downside ending", () => {
+    const msgs = watchMessages({ duration: 10, transcript: "hi", frames: [{ time: 0, jpeg: JPEG }] });
+    expect(msgs[0].content).toContain("downside");
+  });
 });
 
 describe("parseWatchReply", () => {
@@ -184,6 +189,21 @@ describe("parseWatchReply", () => {
   it("returns empty scenes when times missing even if scenes present", () => {
     const r = parseWatchReply('{"about":"x","kind":"cat","scenes":[{"n":1,"shows":"a","tags":[]}]}');
     expect(r?.scenes).toEqual([]);
+  });
+
+  it("keeps a valid ending", () => {
+    const r = parseWatchReply('{"about":"x","kind":"review","ending":"Downside"}');
+    expect(r).toEqual({ about: "x", kind: "review", scenes: [], ending: "downside" });
+  });
+
+  it("drops a bad ending", () => {
+    const r = parseWatchReply('{"about":"x","kind":"review","ending":"maybe"}');
+    expect(r).toEqual({ about: "x", kind: "review", scenes: [] });
+  });
+
+  it("omits ending when missing", () => {
+    const r = parseWatchReply('{"about":"x","kind":"cat"}');
+    expect(r).toEqual({ about: "x", kind: "cat", scenes: [] });
   });
 });
 

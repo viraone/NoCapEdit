@@ -1,5 +1,7 @@
 export type VideoKind = "cat" | "review";
 
+export type Ending = "verdict" | "result" | "downside" | "other";
+
 export type SceneTag = "product_in_use" | "product_still" | "filter" | "cat" | "face" | "problem" | "words";
 
 export interface Scene {
@@ -12,6 +14,7 @@ export interface Watched {
   about: string;
   kind: VideoKind;
   scenes?: Scene[];
+  ending?: Ending;
 }
 
 export function spreadTimes(duration: number, count = 14): number[] {

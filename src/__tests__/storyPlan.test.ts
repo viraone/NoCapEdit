@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { partOf, scenesIn, storyPlan } from "@/lib/coach/storyPlan";
+import { partOf, scenesIn, storyPlan, storyRows } from "@/lib/coach/storyPlan";
 import type { Scene } from "@/lib/coach/watchVideo";
 
 const S: Scene[] = [
@@ -139,5 +139,78 @@ describe("storyPlan", () => {
     expect(opensCheck!.ok).toBe(false);
     expect(opensCheck!.note.endsWith("The video never shows the product being handled.")).toBe(true);
     expect(g!.checks.find((c) => c.id === "filter")).toBeUndefined();
+  });
+});
+
+describe("storyRows", () => {
+  const R: Scene[] = [
+    { time: 0.5, shows: "White purifier unit on top of a litter box lid.", tags: ["product_still", "words"] },
+    { time: 2.3, shows: "Close-up side view of the white purifier unit.", tags: ["product_still", "words"] },
+    { time: 5.8, shows: "Purifier unit placed on the edge of a metal litter tray.", tags: ["product_in_use", "words"] },
+    { time: 12.9, shows: "Woman gesturing with her hands while speaking.", tags: ["face", "words"] },
+    { time: 21.6, shows: "Phone screen displaying a decibel meter app reading 56.9 dB.", tags: ["product_in_use", "words"] },
+  ];
+
+  it("A: downside ending with product handled", () => {
+    expect(storyRows(R, "downside")).toEqual([
+      "Story: it opens on a weaker picture (white purifier unit on top of a litter box lid). Open where the product is being handled, at 0:05.",
+      "Story: the filter is never on screen. Add the piece of the full video that shows it.",
+      "Story: it ends on a downside. End on the result or on whether you would buy it.",
+    ]);
+  });
+
+  it("B: verdict ending and no ending give first two rows", () => {
+    const expected = [
+      "Story: it opens on a weaker picture (white purifier unit on top of a litter box lid). Open where the product is being handled, at 0:05.",
+      "Story: the filter is never on screen. Add the piece of the full video that shows it.",
+    ];
+    expect(storyRows(R, "verdict")).toEqual(expected);
+    expect(storyRows(R)).toEqual(expected);
+  });
+
+  it("C: opens on product in use and shows filter", () => {
+    expect(
+      storyRows(
+        [
+          { time: 0.5, shows: "Hands open the purifier", tags: ["product_in_use", "filter"] },
+          { time: 9, shows: "A cat sleeps", tags: ["cat"] },
+        ],
+        "result",
+      ),
+    ).toEqual([]);
+  });
+
+  it("D: undefined and empty scenes", () => {
+    expect(storyRows(undefined)).toEqual([]);
+    expect(storyRows([])).toEqual([]);
+  });
+
+  it("E: no scene in first 3 seconds, nothing handled", () => {
+    expect(
+      storyRows([
+        { time: 4, shows: "Woman talking", tags: ["face"] },
+        { time: 9, shows: "Filter on a table", tags: ["filter"] },
+      ]),
+    ).toEqual([
+      "Story: it opens on a weaker picture (woman talking). The reel never shows the product being handled, so add a piece that does.",
+    ]);
+  });
+
+  it("F: price on screen", () => {
+    expect(
+      storyRows([
+        { time: 0.5, shows: "Hands open the purifier", tags: ["product_in_use", "filter"] },
+        { time: 154.4, shows: "Woman talking with price overlay $139.99", tags: ["face", "words"] },
+      ]),
+    ).toEqual(["Story: a price is on screen at 2:34. The brief says no prices in videos."]);
+  });
+
+  it("G: problem but no handling", () => {
+    expect(
+      storyRows([
+        { time: 1, shows: "Woman talking", tags: ["face"] },
+        { time: 6, shows: "Dirty litter box", tags: ["problem", "filter"] },
+      ]),
+    ).toEqual(["Story: it opens on a weaker picture (woman talking). Open where the problem shows, at 0:06."]);
   });
 });

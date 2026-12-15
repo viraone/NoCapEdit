@@ -5,7 +5,7 @@
  * @typedef {{ time: number, jpeg: string }} WatchFrame
  * @typedef {{ duration: number, transcript: string, frames: WatchFrame[] }} WatchAsk
  * @typedef {{ time: number, shows: string, tags: string[] }} WatchScene
- * @typedef {{ about: string, kind: "cat" | "review", scenes: WatchScene[] }} WatchReply
+ * @typedef {{ about: string, kind: "cat" | "review", scenes: WatchScene[], ending?: "verdict" | "result" | "downside" | "other" }} WatchReply
  */
 
 const JPEG_PREFIX = "data:image/jpeg;base64,";
@@ -18,7 +18,7 @@ const SYSTEM_CONTENT =
   "The pictures are spread across the whole video in time order and the transcript is what is said (it can contain mistakes). " +
   "Say what the video is about: who is in it, what happens, what is said; 1 to 2 plain short sentences, only what you see or hear, never guess. " +
   "Then say the kind: \"cat\" for a funny or cute cat clip, \"review\" for a how-to, demo, review or someone talking to camera. " +
-  "Also list every picture in order as scenes: n is the picture's number, shows is at most 12 plain words on what is on screen in that picture, and tags are any of these that fit, or an empty list: \"product_in_use\" (the purifier or product is being handled, opened, placed, switched on, measured or shown working), \"product_still\" (the product only stands there), \"filter\" (a filter is visible), \"cat\" (a cat is visible), \"face\" (a person talks to the camera), \"problem\" (dirty litter, a mess, or someone reacting to a bad smell), \"words\" (text is laid over the picture). Never use product_in_use and product_still together. Reply with JSON only: {\"about\": \"...\", \"kind\": \"cat\" or \"review\", \"scenes\": [{\"n\": 1, \"shows\": \"...\", \"tags\": [\"...\"]}]}.";
+  "Also list every picture in order as scenes: n is the picture's number, shows is at most 12 plain words on what is on screen in that picture, and tags are any of these that fit, or an empty list: \"product_in_use\" (the purifier or product is being handled, opened, placed, switched on, measured or shown working), \"product_still\" (the product only stands there), \"filter\" (a filter is visible), \"cat\" (a cat is visible), \"face\" (a person talks to the camera), \"problem\" (dirty litter, a mess, or someone reacting to a bad smell), \"words\" (text is laid over the picture). Never use product_in_use and product_still together. Also say how the video ends, going by its last words and last picture: \"downside\" when the last one or two sentences are about a possible problem with the product (noise, cost, size, a pet being bothered), even when the speaker concludes it is fine; \"verdict\" only when the speaker ends by saying whether they recommend the product as a whole; \"result\" when it ends on what changed or what the product did; otherwise \"other\". Reply with JSON only: {\"about\": \"...\", \"kind\": \"cat\" or \"review\", \"ending\": \"verdict\" or \"result\" or \"downside\" or \"other\", \"scenes\": [{\"n\": 1, \"shows\": \"...\", \"tags\": [\"...\"]}]}.";
 
 /**
  * True when `ask` is a usable watch request: an object with `duration` (finite number > 0),
@@ -104,6 +104,11 @@ export function parseWatchReply(content, times) {
 
   const scenes = parseScenes(o.scenes, times);
 
+  const ENDINGS = ["verdict", "result", "downside", "other"];
+  const endingRaw = typeof o.ending === "string" ? o.ending.trim().toLowerCase() : "";
+  if (ENDINGS.includes(endingRaw)) {
+    return { about, kind: kindRaw, scenes, ending: endingRaw };
+  }
   return { about, kind: kindRaw, scenes };
 }
 

@@ -23,6 +23,8 @@ import { CaptionHeightRow } from "@/components/chat/CaptionHeightRow";
 import { useCoach } from "@/lib/coach/coachStore";
 import { agreeFixes } from "@/lib/coach/agreeFixes";
 import { isTikTok } from "@/lib/coach/audience";
+import { storyRows } from "@/lib/coach/storyPlan";
+import { clipsKey } from "@/lib/coach/listenVideo";
 
 interface HookFixesProps {
   ai: CoachReply;
@@ -42,6 +44,8 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
   const now = project ? videoPrint(project) : "";
   const byProject = usePromise((s) => s.byProject);
   const tooLong = useCoach((s) => s.verdict?.bad[0]?.startsWith("Cut it down first") ?? false);
+  const watched = useCoach((s) => s.watched);
+  const watchedClips = useCoach((s) => s.watchedClips);
 
   const saved = project ? byProject[project.id] : undefined;
   const locked = !!saved?.openingKey && !!project && saved.openingKey === openingKey(project);
@@ -86,7 +90,10 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
 
   const hiddenCount = agreedFixes.length - visibleFixes.length; // the note below is about start trims only
   const cutFirstText = "Cut it down first: use Length, at the top of Why each check.";
-  const aiShownCount = shown.length;
+  const storyOk = !!project && isTikTok(project) && !tooLong && !!watched && watched.kind === "review" && watchedClips === clipsKey(project);
+  const storyRowTexts = storyOk && watched ? storyRows(watched.scenes, watched.ending) : [];
+  const allRowTexts = [...shown, ...storyRowTexts.filter((r) => !shown.includes(r))];
+  const aiShownCount = allRowTexts.length;
   const totalShownCount = tooLong ? aiShownCount + 1 : aiShownCount;
 
   const captionsLow = project ? captionsTooLow(project) : false;
@@ -115,7 +122,8 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
               </div>
             </div>
           )}
-          {shown.map((fix, i) => {
+          {allRowTexts.map((fix, i) => {
+            const isStory = fix.startsWith("Story: ");
             const isOpen = replyFor === fix;
             const replies = replyThread(
               thread.map((t) => ({
@@ -144,7 +152,7 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
             };
 
             return (
-              <div key={i} className="mt-2">
+              <div key={i} className="mt-2" data-story-row={isStory ? "" : undefined}>
                 <div className="flex items-center gap-2.5 rounded-[10px] bg-coach-raise px-2.5 py-2">
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1c2c4d] text-[#8fb8ff] text-[11px]">
                     {displayNum}
@@ -171,7 +179,7 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
                       <Check size={12} />
                       Done. Already on your video.
                     </span>
-                  ) : canFixFromChat(shownText) ? (
+                  ) : !isStory && canFixFromChat(shownText) ? (
                     <button
                       data-hook-fix
                       type="button"
