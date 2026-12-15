@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { keepHookFirst } from "@/lib/coach/keepHookFirst";
 import { keepPieces } from "@/lib/coach/keepPieces";
+import { BANNER_ID } from "@/lib/coach/banner";
 import { createClip, createProject, createTextOverlay } from "@/lib/models/project";
 import { layoutClips } from "@/lib/models/timeline";
 
@@ -130,5 +131,35 @@ describe("keepHookFirst", () => {
       expect(clips[3][0]).toBeCloseTo(80.1, 1);
       expect(clips[3][1]).toBeCloseTo(85.6, 1);
     }
+  });
+
+  it("I: screenWords adds one banner overlay at start 0 with end 2-4", () => {
+    const draft = makeProject();
+    const result = keepHookFirst(draft, { start: 25, end: 32 }, [{ start: 10, end: 20 }, { start: 40, end: 48 }], "Does your house smell like the litter box?");
+    expect(result).toBe(true);
+    const bannerOverlays = draft.overlays.filter((o) => o.id.startsWith(BANNER_ID));
+    expect(bannerOverlays.length).toBe(1);
+    expect(bannerOverlays[0].start).toBe(0);
+    expect(bannerOverlays[0].end).toBeGreaterThanOrEqual(2);
+    expect(bannerOverlays[0].end).toBeLessThanOrEqual(4);
+  });
+
+  it("J: hook already earliest with screenWords adds one banner overlay", () => {
+    const draft = makeProject();
+    const result = keepHookFirst(draft, { start: 10, end: 18 }, [{ start: 25, end: 32 }, { start: 40, end: 48 }], "Does your house smell like the litter box?");
+    expect(result).toBe(true);
+    const bannerOverlays = draft.overlays.filter((o) => o.id.startsWith(BANNER_ID));
+    expect(bannerOverlays.length).toBe(1);
+    expect(bannerOverlays[0].start).toBe(0);
+    expect(bannerOverlays[0].end).toBeGreaterThanOrEqual(2);
+    expect(bannerOverlays[0].end).toBeLessThanOrEqual(4);
+  });
+
+  it("K: first cut without screenWords leaves no banner overlay", () => {
+    const draft = makeProject();
+    const result = keepHookFirst(draft, { start: 25, end: 32 }, [{ start: 10, end: 20 }, { start: 40, end: 48 }]);
+    expect(result).toBe(true);
+    const bannerOverlays = draft.overlays.filter((o) => o.id.startsWith(BANNER_ID));
+    expect(bannerOverlays.length).toBe(0);
   });
 });

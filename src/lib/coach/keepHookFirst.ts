@@ -2,6 +2,7 @@ import type { VideoProject } from "@/lib/models/project";
 import { keepPieces } from "@/lib/coach/keepPieces";
 import { moveRangeToFront } from "@/lib/coach/moveToFront";
 import { layoutClips } from "@/lib/models/timeline";
+import { fitBanner } from "@/lib/coach/bannerFit";
 
 export function keepHookFirst(
   draft: VideoProject,
@@ -44,5 +45,6 @@ export function keepHookFirst(
   const a = startItem.start + Math.max(0, hook.start - startItem.clip.inPoint) / speedOf(startItem.clip);
   const b = endItem.start + Math.min(endItem.clip.outPoint - endItem.clip.inPoint, hook.end - endItem.clip.inPoint) / speedOf(endItem.clip);
   if (b - a < 0.5 || !moveRangeToFront(draft, a, b)) { Object.assign(draft, snap); return false; }
+  fitBanner(draft); // the move may have shifted the banner; put it back on the first frame
   return true;
 }

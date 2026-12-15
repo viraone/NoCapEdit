@@ -11,6 +11,26 @@ function cannotOpen(clause) {
 }
 
 /**
+ * Checks if a screen string is valid according to the rules.
+ * @param {unknown} s
+ * @returns {boolean}
+ */
+export function goodScreen(s) {
+  if (typeof s !== "string") return false;
+  const trimmed = s.trim();
+  if (trimmed.length > 60) return false;
+  const words = trimmed.split(/\s+/).filter((w) => w.length > 0);
+  if (words.length < 3 || words.length > 8) return false;
+  if (!trimmed.endsWith("?")) return false;
+  const f = lineFlags(trimmed);
+  if (f.claim || f.price || f.listRef) return false;
+  if (!/\b(smell|smells|smelly|odou?rs?|stink|stinks|stinky|litter)\b/i.test(trimmed)) return false;
+  if (/\b(purifier|purifiers|filter|filters|air\s+purifier)\b/i.test(trimmed)) return false;
+  if (/purified\s+air/i.test(trimmed)) return false;
+  return true;
+}
+
+/**
  * The numbered lines exactly as piecesMessages prints them, with their marks.
  * @param {{ start: number, end: number, text: string }[]} lines   // ask.lines
  * @returns {{ n: number, start: number, end: number, text: string, allowed: boolean, canOpen: boolean }[]}
@@ -129,7 +149,7 @@ export function piecesMessages(ask) {
     }
   }
 
-  let system = `You cut one short TikTok about a cat or the litter box smell from a longer talking video. Choose 2 to 5 pieces. A piece is [first,last,"name"] line numbers (first may equal last), where name is one or two short plain words saying what that piece shows (for example Surprise, Proof, Noise test) and never a word like eliminate. Keep the original order. The FIRST piece is the intro; it must make sense to someone who has seen nothing else and be about the cat or the litter box smell. Its first line must itself name the subject (cat, litter box, smell, odor, purifier or Purrified Air). A line that introduces the product by name is a good opening. Then the best moments where something happens or a result is told. End on a finished thought. Total between ${ask.min} and ${ask.max} seconds. Keep each piece under 10 seconds. Never join lines so the speaker seems to say something they did not mean. Never use a [NOT ALLOWED] line. Never open on a [NO OPENER] line. The video is about the cat or the smell problem, not mainly about the product or a list of things to buy; the product may come in after. screen is the words shown on the video in the first second: one question of at most 9 words about the cat or the smell problem, with no claim and no price. `;
+  let system = `You cut one short TikTok about a cat or the litter box smell from a longer talking video. Choose 2 to 5 pieces. A piece is [first,last,"name"] line numbers (first may equal last), where name is one or two short plain words saying what that piece shows (for example Surprise, Proof, Noise test) and never a word like eliminate. Keep the original order. The FIRST piece is the intro; it must make sense to someone who has seen nothing else and be about the cat or the litter box smell. Its first line must itself name the subject (cat, litter box, smell, odor, purifier or Purrified Air). A line that introduces the product by name is a good opening. Then the best moments where something happens or a result is told. End on a finished thought. Total between ${ask.min} and ${ask.max} seconds. Keep each piece under 10 seconds. Never join lines so the speaker seems to say something they did not mean. Never use a [NOT ALLOWED] line. Never open on a [NO OPENER] line. The video is about the cat or the smell problem, not mainly about the product or a list of things to buy; the product may come in after. screen is the words shown on the video in the first second: one question of at most 8 words that names the smell problem (litter box, smell or odor) and not the product, with no claim and no price. `;
 
   if (hasScenes) {
     system += `Many lines end with {on screen: ...}: what the picture shows while that line is said, then its tags. Use the pictures to make the pieces a short story, still in time order. Open on a line whose picture shows the product being handled or working (tag product_in_use) or shows the problem (tag problem) whenever such a line may open; a line where the product only stands there or someone only talks is a weaker opening. Include a piece that says what the product is or does, best over a picture tagged filter. Include a piece that states the result. End on the verdict or the result, never on a doubt or a downside such as noise. Name each piece by its part of the story, exactly one of: "Opening", "Why", "Proof", "Ending"; use "Worry" only for a piece about a downside. `;
@@ -411,9 +431,7 @@ export function parsePiecesReply(content, ask) {
   let screenWords = "";
   if (typeof obj.screen === "string") {
     const s = obj.screen.trim();
-    const wordCount = s.split(/\s+/).filter(w => w.length > 0).length;
-    const f = lineFlags(s);
-    if (wordCount >= 3 && wordCount <= 9 && s.length <= 60 && s.endsWith("?") && !f.claim && !f.price && !f.listRef) {
+    if (goodScreen(s)) {
       screenWords = s;
     }
   }

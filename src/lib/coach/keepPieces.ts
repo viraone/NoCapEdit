@@ -2,6 +2,7 @@ import type { VideoProject } from "@/lib/models/project";
 import { keepRange } from "@/lib/coach/keepRange";
 import { cutRange } from "@/lib/coach/edits";
 import { putBanner } from "@/lib/coach/banner";
+import { fitBanner } from "@/lib/coach/bannerFit";
 
 export function keepPieces(draft: VideoProject, pieces: { start: number; end: number }[], screenWords?: string): boolean {
   if (!pieces || pieces.length === 0) return false;
@@ -43,6 +44,7 @@ export function keepPieces(draft: VideoProject, pieces: { start: number; end: nu
   if (screenWords && screenWords.trim() !== "") {
     const newDuration = last.end - first.start;
     putBanner(draft, screenWords, false, newDuration);
+    fitBanner(draft);
     changed = true;
   }
 
