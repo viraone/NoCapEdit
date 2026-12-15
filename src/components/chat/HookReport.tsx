@@ -3,6 +3,7 @@ import ProblemLogButton from "@/components/errors/ProblemLogButton";
 import { useEffect, useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import { useCoach } from "@/lib/coach/coachStore";
+import { measureAgain } from "@/lib/coach/measureWindow";
 import { watchedLine } from "@/lib/coach/watchVideo";
 import { coachPrint } from "@/lib/coach/banner";
 import { measureLines } from "@/lib/coach/hookVerdict";
@@ -129,7 +130,7 @@ export function HookReport({ card }: { card?: ReactNode }) {
                 title={unfinishedTitle}
                 verdict={verdict}
                 pending={pending}
-                onAgain={() => useCoach.getState().run()}
+                onAgain={() => measureAgain()}
               />
               {card}
               {stills.length > 0 && <HookSeconds stills={stills} measures={measures} />}
@@ -141,7 +142,7 @@ export function HookReport({ card }: { card?: ReactNode }) {
 
           {phase === "final" && lines.length > 0 && verdict && (
             <>
-              <HookHero verdict={verdict} onAgain={() => useCoach.getState().run()} by={ai ? (aiBy ?? "") : ""} />
+              <HookHero verdict={verdict} onAgain={() => measureAgain()} by={ai ? (aiBy ?? "") : ""} />
               {card}
               {stills.length > 0 && <HookSeconds stills={stills} measures={measures!} />}
               <HookNumbers lines={lines} measures={measures!} toFix={verdict.bad.length} />
@@ -171,7 +172,7 @@ export function HookReport({ card }: { card?: ReactNode }) {
                 type="button"
                 data-hook-stale-again
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => useCoach.getState().run()}
+                onClick={() => measureAgain()}
                 className="rounded bg-sys-blue px-2 py-1 text-[13px] font-medium text-white hover:bg-sys-blue/90"
               >
                 Measure again
@@ -184,7 +185,7 @@ export function HookReport({ card }: { card?: ReactNode }) {
               type="button"
               data-hook-again
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => useCoach.getState().run()}
+              onClick={() => measureAgain()}
               className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90"
             >
               Measure again

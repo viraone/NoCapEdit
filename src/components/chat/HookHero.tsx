@@ -7,7 +7,7 @@ import { hookSummary, lineTone } from "@/lib/coach/hookSummary";
 
 type Level = HookVerdict["level"];
 
-const LEVEL_STYLES: Record<Level, { border: string; bg: string; accent: string }> = {
+export const LEVEL_STYLES: Record<Level, { border: string; bg: string; accent: string }> = {
   weak: { border: "border-[#5a2a31]", bg: "bg-[#1e1417]", accent: "#ff6b6b" },
   okay: { border: "border-[#5a4a22]", bg: "bg-[#1d1912]", accent: "#ffc14d" },
   strong: { border: "border-[#1f5a41]", bg: "bg-[#121d18]", accent: "#5fe0a8" },

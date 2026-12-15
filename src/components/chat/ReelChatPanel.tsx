@@ -1,5 +1,6 @@
 "use client";
 import { CaptionEditBox } from "./CaptionEditBox";
+import { MeasureWindow } from "./MeasureWindow";
 import ProblemLogButton from "@/components/errors/ProblemLogButton";
 import { useEffect, useRef, useState } from "react";
 import { Bot, ArrowLeft, LayoutGrid, Quote, Hash, Zap, Flag } from "lucide-react";
@@ -157,6 +158,7 @@ export function ReelChatPanel() {
       </div>
 
       <CaptionEditBox />
+      <MeasureWindow />
 
       <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3 text-[13px]" aria-live="polite">
         <CoachArea />

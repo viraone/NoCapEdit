@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useCoach } from "@/lib/coach/coachStore";
+import { measureAgain } from "@/lib/coach/measureWindow";
 
 type Step = "idle" | "asking" | "running" | "done";
 
@@ -62,7 +63,7 @@ export function FixConfirm(props: {
             type="button"
             data-fix-measure
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => void useCoach.getState().run()}
+            onClick={() => measureAgain()}
             disabled={isChecking}
             className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-40 disabled:cursor-default"
           >
