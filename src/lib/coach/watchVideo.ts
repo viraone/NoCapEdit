@@ -1,8 +1,17 @@
 export type VideoKind = "cat" | "review";
 
+export type SceneTag = "product_in_use" | "product_still" | "filter" | "cat" | "face" | "problem" | "words";
+
+export interface Scene {
+  time: number;
+  shows: string;
+  tags: SceneTag[];
+}
+
 export interface Watched {
   about: string;
   kind: VideoKind;
+  scenes?: Scene[];
 }
 
 export function spreadTimes(duration: number, count = 14): number[] {
@@ -14,6 +23,35 @@ export function spreadTimes(duration: number, count = 14): number[] {
     times.add(Math.round(t * 10) / 10);
   }
   return Array.from(times);
+}
+
+export function betweenTimes(duration: number, count = 14): number[] {
+  if (duration < 60) return [];
+  const t = spreadTimes(duration, count);
+  const result: number[] = [];
+  for (let i = 0; i < t.length - 1; i++) {
+    const mid = (t[i] + t[i + 1]) / 2;
+    result.push(Math.round(mid * 10) / 10);
+  }
+  return result;
+}
+
+export function mergeScenes(a: Scene[], b: Scene[]): Scene[] {
+  const result = [...a];
+  for (const sceneB of b) {
+    let found = false;
+    for (let i = 0; i < result.length; i++) {
+      if (Math.abs(result[i].time - sceneB.time) < 0.05) {
+        found = true;
+        break;
+      }
+    }
+    if (!found) {
+      result.push(sceneB);
+    }
+  }
+  result.sort((x, y) => x.time - y.time);
+  return result;
 }
 
 export function transcriptText(cues: { start: number; text: string }[], max = 14000): string {

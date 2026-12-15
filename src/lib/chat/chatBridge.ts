@@ -2,7 +2,7 @@ import { webBridge } from "@/lib/ai/webBridge";
 import { useKeyUi } from "@/lib/ai/keyUiStore";
 import { loadKey } from "@/lib/ai/userKey";
 import { companyById } from "@/lib/ai/keyProviders";
-import type { Watched } from "@/lib/coach/watchVideo";
+import type { Scene, Watched } from "@/lib/coach/watchVideo";
 
 export interface ChatTurn {
   role: "you" | "ai";
@@ -29,7 +29,7 @@ export type ShotAnswer = { ok: true; by: string; reply: ShotReply } | { ok: fals
 export interface WatchAsk { duration: number; transcript: string; frames: { time: number; jpeg: string }[] }
 export type WatchAnswer = { ok: true; by: string; reply: Watched } | { ok: false; why: string };
 
-export type BestPartAsk = { lines: { start: number; end: number; text: string; words?: { start: number; end: number; text: string }[] }[]; min: number; max: number; about: string; approved?: { label: string; seconds: number; words: string }[] };
+export type BestPartAsk = { lines: { start: number; end: number; text: string; words?: { start: number; end: number; text: string }[] }[]; min: number; max: number; about: string; approved?: { label: string; seconds: number; words: string }[]; scenes?: Scene[] };
 export interface CutPieceInfo { start: number; end: number; words: string; label?: string; cuts?: { start: number; end: number }[] }
 export interface CutCheck { id: string; label: string; state: "pass" | "check" | "fail" | "notChecked"; note: string }
 export type BestPart = { start: number; end: number; why: string; words: string; pieces: CutPieceInfo[]; checks: CutCheck[]; screenWords?: string };

@@ -7,8 +7,8 @@ import { measureHook, type HookMeasures } from "@/lib/coach/hookMeasures";
 import { hookVerdict, measureLines, type HookVerdict } from "@/lib/coach/hookVerdict";
 import { grabFrames, type Still } from "@/lib/coach/grabFrames";
 import { askCoach, coachAvailable, askWatch, watchAvailable, type CoachReply } from "@/lib/chat/chatBridge";
-import { spreadTimes, transcriptText, type Watched } from "@/lib/coach/watchVideo";
-import { listenVideo } from "@/lib/coach/listenVideo";
+import { spreadTimes, transcriptText, betweenTimes, mergeScenes, type Watched } from "@/lib/coach/watchVideo";
+import { listenVideo, clipsKey } from "@/lib/coach/listenVideo";
 import { ensurePeaks } from "@/lib/media/peaksBackfill";
 import { getPeaks } from "@/lib/storage/db";
 import { findLaughs } from "@/lib/recap/findLaughs";
@@ -43,6 +43,7 @@ interface CoachState {
   startedAt: number;
   watched: Watched | null;
   watchedPrint: string;
+  watchedClips: string;
   watchStep: string | null;
   watchNote: string | null;
   run(): Promise<void>;
@@ -68,6 +69,7 @@ export const useCoach = create<CoachState>((set, get) => ({
   startedAt: 0,
   watched: null,
   watchedPrint: "",
+  watchedClips: "",
   watchStep: null,
   watchNote: null,
 
@@ -100,6 +102,7 @@ export const useCoach = create<CoachState>((set, get) => ({
       startedAt: Date.now(),
       watched: null,
       watchedPrint: "",
+      watchedClips: "",
       watchStep: null,
       watchNote: null,
     });
@@ -183,6 +186,24 @@ export const useCoach = create<CoachState>((set, get) => ({
             const res = await askWatch({ duration, transcript: transcriptText(cues), frames: watchFrames });
             if (res.ok) {
               watched = res.reply;
+              const more = betweenTimes(duration);
+              if (more.length > 0) {
+                try {
+                  set({ watchStep: "Looking closer at the pictures…" });
+                  const moreFrames = await grabFrames(project, assetUrls, more, undefined, 384);
+                  if (!checkAlive()) return;
+                  const res2 = await askWatch({ duration, transcript: transcriptText(cues), frames: moreFrames });
+                  if (!checkAlive()) return;
+                  if (res2.ok) {
+                    watched = { ...res.reply, scenes: mergeScenes(res.reply.scenes ?? [], res2.reply.scenes ?? []) };
+                  }
+                } catch (e) {
+                  if (e instanceof DOMException && e.name === "AbortError") {
+                    if (!checkAlive()) return;
+                    return;
+                  }
+                }
+              }
             } else {
               watchNote = "Could not work out what the video is about.";
             }
@@ -195,7 +216,7 @@ export const useCoach = create<CoachState>((set, get) => ({
             watchNote = "Could not work out what the video is about.";
           }
           if (!checkAlive()) return;
-          set({ watchStep: null, watched, watchedPrint: watched ? print : "", watchNote });
+          set({ watchStep: null, watched, watchedPrint: watched ? print : "", watchedClips: watched ? clipsKey(project) : "", watchNote });
         } catch {
           set({ watchStep: null });
         }

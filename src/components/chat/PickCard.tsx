@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { BestPart } from "@/lib/chat/chatBridge";
 import { clock, goalLine, pieceHeading, checkGroups } from "@/lib/coach/pickCard";
 import { PICK_RULE_NOTE } from "@/lib/coach/auditRule";
@@ -10,8 +10,11 @@ import { playParts } from "@/lib/coach/playParts";
 import { lengthOf, partsOf } from "@/lib/coach/spanParts";
 import { PLAYER } from "@/lib/coach/previewPlayer";
 import { SectionWindow } from "@/components/chat/section/SectionWindow";
+import { StoryPlanBox } from "@/components/chat/StoryPlanBox";
+import { storyPlan } from "@/lib/coach/storyPlan";
 import { type Word, type Span } from "@/lib/coach/editPiece";
 import { type Section, sameWords } from "@/lib/coach/reference";
+import type { Scene } from "@/lib/coach/watchVideo";
 
 const COLORS = ["#8fb8ff", "#5fe0a8", "#c99bff", "#ffc14d"];
 
@@ -63,6 +66,7 @@ export function PickCard({
   reference,
   hearing,
   onToggleOk,
+  scenes,
 }: {
   pick: BestPart;
   original: BestPart;
@@ -76,6 +80,7 @@ export function PickCard({
   reference?: (Section | undefined)[];
   hearing?: boolean;
   onToggleOk?: (i: number) => void;
+  scenes?: Scene[];
 }) {
   const totalSec = pick.pieces.reduce((sum, p) => sum + lengthOf(p), 0);
   const groups = checkGroups(pick.checks, max, pick.pieces[0]?.words);
@@ -85,6 +90,8 @@ export function PickCard({
   const [playingIdx, setPlayingIdx] = useState<number | null>(null);
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const stopRef = useRef<(() => void) | null>(null);
+
+  const story = useMemo(() => storyPlan(pick.pieces, scenes), [pick.pieces, scenes]);
 
   useEffect(() => {
     return () => {
@@ -155,6 +162,8 @@ export function PickCard({
           )}
         </div>
       )}
+
+      {story && <StoryPlanBox plan={story} />}
 
       {pick.pieces.map((piece, i) => {
         const color = COLORS[i % COLORS.length];

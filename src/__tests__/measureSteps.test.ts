@@ -32,6 +32,9 @@ describe("stepAt", () => {
   it("returns -1 for error (tiktok)", () => {
     expect(stepAt({ status: "error", watchStep: null, tiktok: true })).toBe(-1);
   });
+  it("returns 3 for measuring with Looking closer watchStep (tiktok)", () => {
+    expect(stepAt({ status: "measuring", watchStep: "Looking closer at the pictures\u2026", tiktok: true })).toBe(3);
+  });
 });
 
 describe("measureSteps", () => {

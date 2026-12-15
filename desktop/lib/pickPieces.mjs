@@ -12,12 +12,48 @@ function cannotOpen(clause) {
 
 /**
  * @typedef {{ start: number, end: number, text: string, words?: { text: string, start: number, end: number }[] }} AskLine
- * @typedef {{ lines: AskLine[], min: number, max: number, about: string, approved?: { label: string, seconds: number, words: string }[] }} Ask
+ * @typedef {{ time: number, shows: string, tags: string[] }} Scene
+ * @typedef {{ lines: AskLine[], min: number, max: number, about: string, approved?: { label: string, seconds: number, words: string }[], scenes?: Scene[] }} Ask
  * @typedef {{ role: string, content: string }} Message
  * @typedef {{ start: number, end: number, words: string, label?: string }} Piece
  * @typedef {{ id: string, label: string, state: string, note: string }} Check
  * @typedef {{ start: number, end: number, words: string, why: string, pieces: Piece[], checks: Check[], screenWords: string }} Picked
  */
+
+/**
+ * Finds the scene on screen for a line spoken from start to end.
+ * @param {Scene[] | undefined | null} scenes
+ * @param {number} start
+ * @param {number} end
+ * @returns {Scene | null}
+ */
+export function sceneFor(scenes, start, end) {
+  if (!Array.isArray(scenes) || scenes.length === 0) return null;
+  const middle = (start + end) / 2;
+  let bestInside = null;
+  let bestInsideDist = Infinity;
+  let bestOutside = null;
+  let bestOutsideDist = Infinity;
+
+  for (const scene of scenes) {
+    const dist = Math.abs(scene.time - middle);
+    if (scene.time >= start && scene.time <= end) {
+      if (dist < bestInsideDist) {
+        bestInside = scene;
+        bestInsideDist = dist;
+      }
+    } else {
+      if (dist < bestOutsideDist) {
+        bestOutside = scene;
+        bestOutsideDist = dist;
+      }
+    }
+  }
+
+  if (bestInside) return bestInside;
+  if (bestOutside && bestOutsideDist <= 8) return bestOutside;
+  return null;
+}
 
 /**
  * Builds the system and user messages for asking an LLM to pick pieces.
@@ -26,6 +62,7 @@ function cannotOpen(clause) {
  */
 export function piecesMessages(ask) {
   const clauses = clauseLines(ask.lines);
+  const hasScenes = Array.isArray(ask.scenes) && ask.scenes.length > 0;
   const userLines = [ask.about];
   clauses.forEach((c, i) => {
     const flags = lineFlags(c.text);
@@ -35,9 +72,24 @@ export function piecesMessages(ask) {
     } else if (cannotOpen(c)) {
       mark = "[NO OPENER] ";
     }
-    userLines.push(`${i + 1}. [${c.start.toFixed(1)}-${c.end.toFixed(1)}] ${mark}${c.text}`);
+    let lineText = `${i + 1}. [${c.start.toFixed(1)}-${c.end.toFixed(1)}] ${mark}${c.text}`;
+    if (hasScenes) {
+      const scene = sceneFor(ask.scenes, c.start, c.end);
+      if (scene) {
+        const tagsStr = scene.tags && scene.tags.length > 0 ? `; ${scene.tags.join(", ")}` : "";
+        lineText += ` {on screen: ${scene.shows}${tagsStr}}`;
+      }
+    }
+    userLines.push(lineText);
   });
-  let system = `You cut one short TikTok about a cat or the litter box smell from a longer talking video. Choose 2 to 5 pieces. A piece is [first,last,"name"] line numbers (first may equal last), where name is one or two short plain words saying what that piece shows (for example Surprise, Proof, Noise test) and never a word like eliminate. Keep the original order. The FIRST piece is the intro; it must make sense to someone who has seen nothing else and be about the cat or the litter box smell. Its first line must itself name the subject (cat, litter box, smell, odor, purifier or Purrified Air). A line that introduces the product by name is a good opening. Then the best moments where something happens or a result is told. End on a finished thought. Total between ${ask.min} and ${ask.max} seconds. Keep each piece under 10 seconds. Never join lines so the speaker seems to say something they did not mean. Never use a [NOT ALLOWED] line. Never open on a [NO OPENER] line. The video is about the cat or the smell problem, not mainly about the product or a list of things to buy; the product may come in after. screen is the words shown on the video in the first second: one question of at most 9 words about the cat or the smell problem, with no claim and no price. Reply ONLY JSON {"pieces":[[first,last,"name"]],"screen":"...","why":"one short plain sentence"}.`;
+  
+  let system = `You cut one short TikTok about a cat or the litter box smell from a longer talking video. Choose 2 to 5 pieces. A piece is [first,last,"name"] line numbers (first may equal last), where name is one or two short plain words saying what that piece shows (for example Surprise, Proof, Noise test) and never a word like eliminate. Keep the original order. The FIRST piece is the intro; it must make sense to someone who has seen nothing else and be about the cat or the litter box smell. Its first line must itself name the subject (cat, litter box, smell, odor, purifier or Purrified Air). A line that introduces the product by name is a good opening. Then the best moments where something happens or a result is told. End on a finished thought. Total between ${ask.min} and ${ask.max} seconds. Keep each piece under 10 seconds. Never join lines so the speaker seems to say something they did not mean. Never use a [NOT ALLOWED] line. Never open on a [NO OPENER] line. The video is about the cat or the smell problem, not mainly about the product or a list of things to buy; the product may come in after. screen is the words shown on the video in the first second: one question of at most 9 words about the cat or the smell problem, with no claim and no price. `;
+
+  if (hasScenes) {
+    system += `Many lines end with {on screen: ...}: what the picture shows while that line is said, then its tags. Use the pictures to make the pieces a short story, still in time order. Open on a line whose picture shows the product being handled or working (tag product_in_use) or shows the problem (tag problem) whenever such a line may open; a line where the product only stands there or someone only talks is a weaker opening. Include a piece that says what the product is or does, best over a picture tagged filter. Include a piece that states the result. End on the verdict or the result, never on a doubt or a downside such as noise. Name each piece by its part of the story, exactly one of: "Opening", "Why", "Proof", "Ending"; use "Worry" only for a piece about a downside. `;
+  }
+
+  system += `Reply ONLY JSON {"pieces":[[first,last,"name"]],"screen":"...","why":"one short plain sentence"}.`;
 
   if (Array.isArray(ask.approved) && ask.approved.length > 0) {
     const validItems = [];

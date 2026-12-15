@@ -42,6 +42,31 @@ describe("validBestPartAsk", () => {
   it("rejects about too long", () => {
     expect(validBestPartAsk({ lines: LINES, min: 1, max: 10, about: "x".repeat(601) })).toBe(false);
   });
+
+  it("accepts a valid ask with scenes", () => {
+    expect(validBestPartAsk({ ...ASK, scenes: [{ time: 12, shows: "Hands open the purifier", tags: ["product_in_use", "filter"] }] })).toBe(true);
+  });
+
+  it("rejects scenes that is not an array", () => {
+    expect(validBestPartAsk({ ...ASK, scenes: "x" })).toBe(false);
+  });
+
+  it("rejects a scene with negative time", () => {
+    expect(validBestPartAsk({ ...ASK, scenes: [{ time: -1, shows: "a", tags: [] }] })).toBe(false);
+  });
+
+  it("rejects a scene without tags", () => {
+    expect(validBestPartAsk({ ...ASK, scenes: [{ time: 1, shows: "a" }] })).toBe(false);
+  });
+
+  it("rejects more than 40 scenes", () => {
+    const scenes = Array.from({ length: 41 }, (_, i) => ({ time: i, shows: "a", tags: [] }));
+    expect(validBestPartAsk({ ...ASK, scenes })).toBe(false);
+  });
+
+  it("accepts an empty scenes array", () => {
+    expect(validBestPartAsk({ ...ASK, scenes: [] })).toBe(true);
+  });
 });
 
 describe("sentenceLines", () => {

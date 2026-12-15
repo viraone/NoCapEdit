@@ -417,8 +417,8 @@ export function registerCaptionAi() {
     if (!validWatchAsk(ask)) throw new Error("That could not be sent.");
     return studioThenSpare(watchMessages(/** @type {any} */ (ask)), {
       temperature: 0.3,
-      maxTokens: 400,
-      parse: (content) => parseWatchReply(content),
+      maxTokens: 1500,
+      parse: (content) => parseWatchReply(content, /** @type {any} */ (ask).frames.map((/** @type {any} */ f) => f.time)),
       tag: "watch",
     });
   });

@@ -4,18 +4,21 @@
 /**
  * @typedef {{ time: number, jpeg: string }} WatchFrame
  * @typedef {{ duration: number, transcript: string, frames: WatchFrame[] }} WatchAsk
- * @typedef {{ about: string, kind: "cat" | "review" }} WatchReply
+ * @typedef {{ time: number, shows: string, tags: string[] }} WatchScene
+ * @typedef {{ about: string, kind: "cat" | "review", scenes: WatchScene[] }} WatchReply
  */
 
 const JPEG_PREFIX = "data:image/jpeg;base64,";
 const BASE64_RE = /^[A-Za-z0-9+/=]+$/;
+
+export const SCENE_TAGS = ["product_in_use", "product_still", "filter", "cat", "face", "problem", "words"];
 
 const SYSTEM_CONTENT =
   "You are watching a video before coaching it for TikTok, for a small store that sells litter box air purifiers to cat owners. " +
   "The pictures are spread across the whole video in time order and the transcript is what is said (it can contain mistakes). " +
   "Say what the video is about: who is in it, what happens, what is said; 1 to 2 plain short sentences, only what you see or hear, never guess. " +
   "Then say the kind: \"cat\" for a funny or cute cat clip, \"review\" for a how-to, demo, review or someone talking to camera. " +
-  "Reply with JSON only: {\"about\": \"...\", \"kind\": \"cat\" or \"review\"}.";
+  "Also list every picture in order as scenes: n is the picture's number, shows is at most 12 plain words on what is on screen in that picture, and tags are any of these that fit, or an empty list: \"product_in_use\" (the purifier or product is being handled, opened, placed, switched on, measured or shown working), \"product_still\" (the product only stands there), \"filter\" (a filter is visible), \"cat\" (a cat is visible), \"face\" (a person talks to the camera), \"problem\" (dirty litter, a mess, or someone reacting to a bad smell), \"words\" (text is laid over the picture). Never use product_in_use and product_still together. Reply with JSON only: {\"about\": \"...\", \"kind\": \"cat\" or \"review\", \"scenes\": [{\"n\": 1, \"shows\": \"...\", \"tags\": [\"...\"]}]}.";
 
 /**
  * True when `ask` is a usable watch request: an object with `duration` (finite number > 0),
@@ -58,10 +61,14 @@ export function watchMessages(ask) {
   const content = [
     { type: "text", text: "Video length: " + ask.duration.toFixed(1) + " seconds.\nTranscript:\n" + transcriptText },
   ];
-  for (const frame of ask.frames) {
-    content.push({ type: "text", text: "Picture at " + frame.time.toFixed(1) + " s:" });
+  ask.frames.forEach((frame, i) => {
+    const total = Math.floor(frame.time);
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    const label = "Picture " + (i + 1) + " (at " + m + ":" + String(s).padStart(2, "0") + ")";
+    content.push({ type: "text", text: label });
     content.push({ type: "image_url", image_url: { url: frame.jpeg } });
-  }
+  });
   return [system, { role: "user", content }];
 }
 
@@ -70,9 +77,10 @@ export function watchMessages(ask) {
  * Takes the text from the first "{" to the last "}", parses it, and drops bad entries. Returns null
  * when about is empty or kind is not "cat" or "review" (case-insensitive).
  * @param {unknown} content
+ * @param {number[]} [times]
  * @returns {WatchReply | null}
  */
-export function parseWatchReply(content) {
+export function parseWatchReply(content, times) {
   if (typeof content !== "string") return null;
   const first = content.indexOf("{");
   const last = content.lastIndexOf("}");
@@ -94,5 +102,55 @@ export function parseWatchReply(content) {
   const kindRaw = typeof o.kind === "string" ? o.kind.toLowerCase() : "";
   if (kindRaw !== "cat" && kindRaw !== "review") return null;
 
-  return { about, kind: kindRaw };
+  const scenes = parseScenes(o.scenes, times);
+
+  return { about, kind: kindRaw, scenes };
+}
+
+/**
+ * @param {unknown} raw
+ * @param {number[] | undefined} times
+ * @returns {WatchScene[]}
+ */
+function parseScenes(raw, times) {
+  if (!Array.isArray(times) || !Array.isArray(raw)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const e = /** @type {Record<string, unknown>} */ (entry);
+    const n = e.n;
+    if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > times.length) continue;
+    if (seen.has(n)) continue;
+    if (typeof e.shows !== "string") continue;
+    const shows = e.shows.trim().replace(/\s+/g, " ").slice(0, 90);
+    if (!shows) continue;
+    seen.add(n);
+    const tags = parseTags(e.tags);
+    out.push({ time: times[n - 1], shows, tags });
+  }
+  out.sort((a, b) => a.time - b.time);
+  return out;
+}
+
+/**
+ * @param {unknown} raw
+ * @returns {string[]}
+ */
+function parseTags(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const t of raw) {
+    if (typeof t !== "string") continue;
+    const v = t.toLowerCase().trim();
+    if (!SCENE_TAGS.includes(v)) continue;
+    if (seen.has(v)) continue;
+    seen.add(v);
+    out.push(v);
+  }
+  if (seen.has("product_in_use") && seen.has("product_still")) {
+    return out.filter((t) => t !== "product_still");
+  }
+  return out;
 }

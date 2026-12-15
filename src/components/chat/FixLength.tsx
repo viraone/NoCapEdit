@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { useCoach } from "@/lib/coach/coachStore";
-import { lengthRange } from "@/lib/coach/watchVideo";
+import { lengthRange, type Scene } from "@/lib/coach/watchVideo";
 import { listenVideo, clipsKey } from "@/lib/coach/listenVideo";
 import { askBestPart, type BestPart } from "@/lib/chat/chatBridge";
 import { useEditor } from "@/store/editorStore";
@@ -46,6 +46,15 @@ export function FixLength() {
   const project = useEditor((s) => s.project);
   const currentSeconds = project ? videoLength(project) : 0;
 
+  const watched = useCoach((s) => s.watched);
+  const watchedClips = useCoach((s) => s.watchedClips);
+  const scenes = useMemo<Scene[] | undefined>(() => {
+    if (!watched || watched.kind !== "review") return undefined;
+    if (!project || watchedClips !== clipsKey(project)) return undefined;
+    const s = watched.scenes?.slice(0, 40);
+    return s && s.length > 0 ? s : undefined;
+  }, [watched, watchedClips, project]);
+
   async function onPick() {
     setError(null);
     setPicking(true);
@@ -72,6 +81,7 @@ export function FixLength() {
         max,
         about: about.slice(0, 600),
         approved: approvedSamples(),
+        scenes,
       });
       if (!res.ok) {
         setError(res.why);
@@ -232,6 +242,7 @@ export function FixLength() {
         reference={reference}
         hearing={hearing}
         onToggleOk={toggleOk}
+        scenes={scenes}
       />
       <div className="mt-3 flex flex-wrap gap-2.5 items-start">
         <div className="flex-1">

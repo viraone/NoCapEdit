@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { validWatchAsk, watchMessages, parseWatchReply } from "../../desktop/lib/watchVideo.mjs";
+import { validWatchAsk, watchMessages, parseWatchReply, SCENE_TAGS } from "../../desktop/lib/watchVideo.mjs";
 
 const JPEG = "data:image/jpeg;base64," + "A".repeat(100);
 
@@ -93,25 +93,33 @@ describe("watchMessages", () => {
   it("labels each picture with its time", () => {
     const msgs = watchMessages({ duration: 10, transcript: "hi", frames: [{ time: 12.5, jpeg: JPEG }] });
     const content = msgs[1].content as { type: string; text?: string; image_url?: { url: string } }[];
-    const label = content.find((c) => c.type === "text" && c.text?.includes("Picture at"));
-    expect(label?.text).toContain("12.5");
+    const label = content.find((c) => c.type === "text" && c.text?.includes("Picture 1"));
+    expect(label?.text).toContain("0:12");
+  });
+
+  it("labels pictures with Picture N (at M:SS)", () => {
+    const msgs = watchMessages({ duration: 100, transcript: "hi", frames: [{ time: 0.5, jpeg: JPEG }, { time: 75.4, jpeg: JPEG }] });
+    const content = msgs[1].content as { type: string; text?: string; image_url?: { url: string } }[];
+    const texts = content.filter((c) => c.type === "text").map((c) => c.text);
+    expect(texts).toContain("Picture 1 (at 0:00)");
+    expect(texts).toContain("Picture 2 (at 1:15)");
   });
 });
 
 describe("parseWatchReply", () => {
   it("parses plain JSON", () => {
     const r = parseWatchReply('{"about":"A cat plays","kind":"cat"}');
-    expect(r).toEqual({ about: "A cat plays", kind: "cat" });
+    expect(r).toEqual({ about: "A cat plays", kind: "cat", scenes: [] });
   });
 
   it("parses fenced JSON", () => {
     const r = parseWatchReply('```json\n{"about":"A review","kind":"review"}\n```');
-    expect(r).toEqual({ about: "A review", kind: "review" });
+    expect(r).toEqual({ about: "A review", kind: "review", scenes: [] });
   });
 
   it("parses JSON with surrounding text", () => {
     const r = parseWatchReply('Here is the result: {"about":"X","kind":"cat"} done');
-    expect(r).toEqual({ about: "X", kind: "cat" });
+    expect(r).toEqual({ about: "X", kind: "cat", scenes: [] });
   });
 
   it("accepts any case for kind", () => {
@@ -144,5 +152,43 @@ describe("parseWatchReply", () => {
     const long = "a".repeat(400);
     const r = parseWatchReply(JSON.stringify({ about: long, kind: "cat" }));
     expect(r?.about.length).toBe(300);
+  });
+
+  it("parses scenes example", () => {
+    const r = parseWatchReply('{"about":"A woman reviews a purifier.","kind":"review","scenes":[{"n":2,"shows":"Hands  open the purifier","tags":["Product_In_Use","product_still","filter","dog"]},{"n":1,"shows":"A woman talks","tags":["face"]},{"n":9,"shows":"x","tags":[]},{"n":2,"shows":"again","tags":[]}]}', [0.5, 12, 30]);
+    expect(r).toEqual({
+      about: "A woman reviews a purifier.",
+      kind: "review",
+      scenes: [
+        { time: 0.5, shows: "A woman talks", tags: ["face"] },
+        { time: 12, shows: "Hands open the purifier", tags: ["product_in_use", "filter"] },
+      ],
+    });
+  });
+
+  it("returns empty scenes when times missing", () => {
+    const r = parseWatchReply('{"about":"x y","kind":"cat"}');
+    expect(r).toEqual({ about: "x y", kind: "cat", scenes: [] });
+  });
+
+  it("returns empty scenes when scenes is a string", () => {
+    const r = parseWatchReply('{"about":"x","kind":"cat","scenes":"nope"}', [0]);
+    expect(r?.scenes).toEqual([]);
+  });
+
+  it("skips bad scene entries", () => {
+    const r = parseWatchReply('{"about":"x","kind":"cat","scenes":[{"n":0,"shows":"a","tags":[]},{"n":1.5,"shows":"b","tags":[]},{"n":1,"shows":"   ","tags":[]}]}', [0]);
+    expect(r?.scenes).toEqual([]);
+  });
+
+  it("returns empty scenes when times missing even if scenes present", () => {
+    const r = parseWatchReply('{"about":"x","kind":"cat","scenes":[{"n":1,"shows":"a","tags":[]}]}');
+    expect(r?.scenes).toEqual([]);
+  });
+});
+
+describe("SCENE_TAGS", () => {
+  it("has exactly the seven names", () => {
+    expect(SCENE_TAGS).toEqual(["product_in_use", "product_still", "filter", "cat", "face", "problem", "words"]);
   });
 });

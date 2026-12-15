@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { piecesMessages, parsePiecesReply } from "../../desktop/lib/pickPieces.mjs";
+import { piecesMessages, parsePiecesReply, sceneFor } from "../../desktop/lib/pickPieces.mjs";
 
 describe("piecesMessages", () => {
   it("builds system and user messages", () => {
@@ -102,6 +102,58 @@ describe("piecesMessages", () => {
     const msgs1 = piecesMessages(baseAsk);
     const msgs2 = piecesMessages(askWithApproved);
     expect(msgs1[1].content).toBe(msgs2[1].content);
+  });
+
+  it("sceneFor returns correct scenes", () => {
+    const scenes = [
+      { time: 10, shows: "A", tags: [] },
+      { time: 20, shows: "B", tags: [] },
+      { time: 40, shows: "C", tags: [] },
+    ];
+    expect(sceneFor(scenes, 18, 23)).toBe(scenes[1]);
+    expect(sceneFor(scenes, 12, 14)).toBe(scenes[0]);
+    expect(sceneFor(scenes, 28, 30)).toBeNull();
+    expect(sceneFor([], 0, 5)).toBeNull();
+  });
+
+  it("piecesMessages with scenes adds on screen info", () => {
+    const ask = {
+      lines: [
+        { start: 0, end: 2, text: "The cat is here." },
+        { start: 2, end: 4, text: "It smells bad." },
+      ],
+      min: 5,
+      max: 10,
+      about: "About the cat",
+      scenes: [
+        { time: 1, shows: "Cat face", tags: ["cat"] },
+        { time: 3, shows: "Litter box", tags: ["problem"] },
+      ],
+    };
+    const msgs = piecesMessages(ask);
+    expect(msgs[1].content).toContain("{on screen: Cat face; cat}");
+    expect(msgs[1].content).toContain("{on screen: Litter box; problem}");
+    expect(msgs[0].content).toContain("Opening");
+    expect(msgs[0].content).toContain("product_in_use");
+  });
+
+  it("piecesMessages without scenes matches no scenes field", () => {
+    const askBase = {
+      lines: [{ start: 0, end: 2, text: "The cat is here." }],
+      min: 5,
+      max: 10,
+      about: "About the cat",
+    };
+    const askEmpty = { ...askBase, scenes: [] };
+    const msgsBase = piecesMessages(askBase);
+    const msgsEmpty = piecesMessages(askEmpty);
+    
+    expect(msgsBase[0].content).not.toContain("on screen");
+    expect(msgsBase[1].content).not.toContain("on screen");
+    expect(msgsEmpty[0].content).not.toContain("on screen");
+    expect(msgsEmpty[1].content).not.toContain("on screen");
+    
+    expect(msgsEmpty).toEqual(msgsBase);
   });
 });
 

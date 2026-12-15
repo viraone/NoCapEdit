@@ -4,6 +4,9 @@ import {
   transcriptText,
   lengthRange,
   watchedLine,
+  betweenTimes,
+  mergeScenes,
+  Scene,
 } from "@/lib/coach/watchVideo";
 
 describe("spreadTimes", () => {
@@ -61,5 +64,54 @@ describe("watchedLine", () => {
   it("formats review video line", () => {
     const result = watchedLine({ about: "A demo.", kind: "review" });
     expect(result).toBe("This video: A demo. Kind: review or demo, so aim for 15 to 30 seconds.");
+  });
+});
+
+describe("betweenTimes", () => {
+  it("returns [] for duration under 60", () => {
+    expect(betweenTimes(59.9)).toEqual([]);
+    expect(betweenTimes(0)).toEqual([]);
+  });
+  it("returns midpoints for duration >= 60", () => {
+    const result = betweenTimes(131);
+    expect(result[0]).toBe(5.5);
+    expect(result[1]).toBe(15.5);
+  });
+  it("returns one fewer than spreadTimes", () => {
+    const duration = 131;
+    const spread = spreadTimes(duration);
+    const between = betweenTimes(duration);
+    expect(between.length).toBe(spread.length - 1);
+  });
+});
+
+describe("mergeScenes", () => {
+  it("merges and sorts scenes, keeping a on conflict", () => {
+    const a: Scene[] = [
+      { time: 10, shows: "x", tags: [] },
+      { time: 0.5, shows: "y", tags: ["cat"] },
+    ];
+    const b: Scene[] = [
+      { time: 5, shows: "z", tags: [] },
+      { time: 10, shows: "dup", tags: [] },
+    ];
+    const result = mergeScenes(a, b);
+    expect(result).toEqual([
+      { time: 0.5, shows: "y", tags: ["cat"] },
+      { time: 5, shows: "z", tags: [] },
+      { time: 10, shows: "x", tags: [] },
+    ]);
+  });
+  it("does not change its inputs", () => {
+    const a: Scene[] = [{ time: 1, shows: "a", tags: [] }];
+    const b: Scene[] = [{ time: 2, shows: "b", tags: [] }];
+    const aCopy = JSON.parse(JSON.stringify(a));
+    const bCopy = JSON.parse(JSON.stringify(b));
+    mergeScenes(a, b);
+    expect(a).toEqual(aCopy);
+    expect(b).toEqual(bCopy);
+  });
+  it("empty lists give []", () => {
+    expect(mergeScenes([], [])).toEqual([]);
   });
 });

@@ -26,7 +26,7 @@ export function stepAt(s: { status: string; watchStep: string | null; tiktok: bo
   if (s.tiktok && s.watchStep) {
     if (s.watchStep.startsWith("Watching")) return keys.indexOf("watch");
     if (s.watchStep.startsWith("Listening")) return keys.indexOf("listen");
-    if (s.watchStep.startsWith("Working")) return keys.indexOf("about");
+    if (s.watchStep.startsWith("Working") || s.watchStep.startsWith("Looking closer")) return keys.indexOf("about");
   }
   return 0; // "opening"
 }

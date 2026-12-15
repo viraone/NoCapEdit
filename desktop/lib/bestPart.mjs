@@ -3,7 +3,7 @@
 
 /**
  * @typedef {{ start: number, end: number, text: string }} BestPartLine
- * @typedef {{ lines: BestPartLine[], min: number, max: number, about: string }} BestPartAsk
+ * @typedef {{ lines: BestPartLine[], min: number, max: number, about: string, scenes?: { time: number, shows: string, tags: string[] }[] }} BestPartAsk
  * @typedef {{ start: number, end: number, why: string, words: string }} BestPartResult
  */
 
@@ -32,6 +32,21 @@ export function validBestPartAsk(ask) {
   if (a.min > a.max) return false;
   if (typeof a.about !== "string") return false;
   if (a.about.length > 600) return false;
+  if (a.scenes !== undefined) {
+    if (!Array.isArray(a.scenes)) return false;
+    if (a.scenes.length > 40) return false;
+    for (const scene of a.scenes) {
+      if (!scene || typeof scene !== "object") return false;
+      const s = /** @type {{ time?: unknown, shows?: unknown, tags?: unknown }} */ (scene);
+      if (typeof s.time !== "number" || !Number.isFinite(s.time) || s.time < 0) return false;
+      if (typeof s.shows !== "string" || s.shows.length > 120) return false;
+      if (!Array.isArray(s.tags)) return false;
+      if (s.tags.length > 8) return false;
+      for (const tag of s.tags) {
+        if (typeof tag !== "string" || tag.length > 30) return false;
+      }
+    }
+  }
   return true;
 }
 
