@@ -2,6 +2,7 @@
 // merely has the artist among others, so "Bring Em Out" by T.I. matched the one by "T.I., Paul Wall"
 // too: three matches, none picked, and a scheduled Story was not shared (2026-12-02).
 import { baseTrack, findTrack, sameTrack } from "./phone.mjs";
+import { pickVersion, versionTrack } from "./songVersion.mjs";
 
 /** @typedef {import("./phone.mjs").UiNode} UiNode */
 
@@ -23,7 +24,11 @@ export const byThemAlone = (desc, title, artist) => plain(sameTrack(desc, title,
 export function pickTrack(nodes, title, artist, lastResort = false) {
   const all = findTrack(nodes, title, artist, lastResort);
   const alone = findTrack(nodes.filter((n) => byThemAlone(n.desc, title, artist)), title, artist);
-  return alone.count > 0 ? { ...alone, seen: all.seen } : all;
+  if (alone.count > 0) return { ...alone, seen: all.seen };
+  // Stories only, and only when nothing is the song otherwise: the artist's own labelled version
+  // ("[Re-Recorded]", "(2013 Remaster)"), see songVersion.mjs.
+  const version = all.count === 0 && lastResort ? pickVersion(nodes, title, artist) : null;
+  return version ? { row: version, count: 1, seen: all.seen } : all;
 }
 
 /**
@@ -35,6 +40,12 @@ export function pickTrack(nodes, title, artist, lastResort = false) {
  */
 export function barNames(rowDesc, barDesc, title, artist) {
   if (sameTrack(rowDesc, title, artist)) return sameTrack(barDesc, title, artist);
+  // A labelled version: the bar must name that very row, title and artist as written.
+  const version = versionTrack(rowDesc, title, artist);
+  if (version && !baseTrack(rowDesc, title, artist)) {
+    const shown = versionTrack(barDesc, title, artist);
+    return shown && plain(shown.title) === plain(version.title) && plain(shown.artist) === plain(version.artist) ? shown : null;
+  }
   const row = baseTrack(rowDesc, title, artist);
   const bar = baseTrack(barDesc, title, artist);
   return row && bar && plain(row.title) === plain(bar.title) && plain(row.artist) === plain(bar.artist) ? bar : null;
