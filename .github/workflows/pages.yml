@@ -100,3 +100,33 @@ jobs:
           rsync -az --delete-after --delay-updates \
             -e "ssh -i ~/.ssh/deploy -o BatchMode=yes -o IdentitiesOnly=yes" \
             out/ nocapdeploy@66.42.75.7:./
+
+  # nocapedit.tapandlaunch.com (the mobile address) is a separate build on the same server:
+  # the hosted YouTube helper only answers nocapedit.com, so this one is built without it,
+  # as it was on Vercel. Its key can only write into that address's folder.
+  server-tapandlaunch:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+      - run: npm run build
+      - run: test -f out/index.html && test -f out/m/index.html
+      - name: Copy to the server
+        env:
+          VPS_DEPLOY_KEY: ${{ secrets.VPS_DEPLOY_KEY_TAPANDLAUNCH }}
+          VPS_KNOWN_HOSTS: ${{ vars.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_DEPLOY_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          rsync -az --delete-after --delay-updates \
+            -e "ssh -i ~/.ssh/deploy -o BatchMode=yes -o IdentitiesOnly=yes" \
+            out/ nocapdeploy@66.42.75.7:./
