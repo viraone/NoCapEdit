@@ -293,7 +293,7 @@ export function PickCard({
         </div>
       )}
 
-      {groups.notChecked.map((item, i) => (
+      {groups.notChecked.filter((item) => !(story && item === "Pictures not checked")).map((item, i) => (
         <div key={i} data-testid="coach-check" className="text-coach-mute">
           {item}
         </div>

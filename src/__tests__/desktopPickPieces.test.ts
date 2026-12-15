@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { piecesMessages, parsePiecesReply, sceneFor } from "../../desktop/lib/pickPieces.mjs";
+import { piecesMessages, parsePiecesReply, sceneFor, markedClauses, openerNumbers } from "../../desktop/lib/pickPieces.mjs";
 
 describe("piecesMessages", () => {
   it("builds system and user messages", () => {
@@ -154,6 +154,120 @@ describe("piecesMessages", () => {
     expect(msgsEmpty[1].content).not.toContain("on screen");
     
     expect(msgsEmpty).toEqual(msgsBase);
+  });
+});
+
+describe("markedClauses", () => {
+  it("has the same length as the numbered lines in piecesMessages user message", () => {
+    const lines = [
+      { start: 0, end: 2, text: "The cat is here." },
+      { start: 2, end: 4, text: "It smells bad." },
+    ];
+    const ask = { lines, min: 15, max: 30, about: "x" };
+    const msgs = piecesMessages(ask);
+    const userContent = msgs[1].content;
+    const rows = userContent.match(/^\d+\. \[/gm) || [];
+    const marked = markedClauses(lines);
+    expect(marked.length).toBe(rows.length);
+  });
+
+  it("agrees with the printed marks for every row", () => {
+    const lines = [
+      { start: 0, end: 2, text: "The cat is here." },
+      { start: 2, end: 4, text: "It smells bad." },
+      { start: 4, end: 6, text: "This purifier costs $139.99 and it works." },
+    ];
+    const ask = { lines, min: 15, max: 30, about: "x" };
+    const msgs = piecesMessages(ask);
+    const userContent = msgs[1].content;
+    const rows = userContent.split("\n").filter((r) => /^\d+\. \[/.test(r));
+    const marked = markedClauses(lines);
+    expect(marked.length).toBe(rows.length);
+    for (let k = 0; k < rows.length; k++) {
+      const row = rows[k];
+      const m = marked[k];
+      expect(row.includes("[NOT ALLOWED]")).toBe(m.allowed === false);
+      expect(row.includes("[NO OPENER]")).toBe(m.allowed === true && m.canOpen === false);
+    }
+  });
+
+  it("n is 1, 2, 3, ... and start/end/text equal the clause's own values", () => {
+    const lines = [
+      { start: 0, end: 2, text: "The cat is here." },
+      { start: 2, end: 4, text: "It smells bad." },
+    ];
+    const ask = { lines, min: 15, max: 30, about: "x" };
+    const msgs = piecesMessages(ask);
+    const userContent = msgs[1].content;
+    const rows = userContent.split("\n").filter((r) => /^\d+\. \[/.test(r));
+    const marked = markedClauses(lines);
+    for (let k = 0; k < marked.length; k++) {
+      const m = marked[k];
+      expect(m.n).toBe(k + 1);
+      const prefix = `${m.n}. [${m.start.toFixed(1)}-${m.end.toFixed(1)}]`;
+      expect(rows[k].startsWith(prefix)).toBe(true);
+    }
+  });
+
+  it("a line that says a price has allowed === false and canOpen === false", () => {
+    const lines = [
+      { start: 0, end: 2, text: "This purifier costs $139.99 and it works." },
+    ];
+    const marked = markedClauses(lines);
+    expect(marked.length).toBe(1);
+    expect(marked[0].allowed).toBe(false);
+    expect(marked[0].canOpen).toBe(false);
+  });
+
+  it("markedClauses([]) equals []", () => {
+    expect(markedClauses([])).toEqual([]);
+  });
+});
+
+describe("openerNumbers", () => {
+  const lines = [
+    { start: 5, end: 9, text: "The purified air is a bit different." },
+    { start: 26, end: 33, text: "The purifier has a little fan inside." },
+    { start: 34, end: 43, text: "The litter box filter is a bag of carbon." },
+    { start: 65, end: 71, text: "The smell was gone within a day." },
+  ];
+  const scenes = [
+    { time: 7, shows: "Purifier on a litter box", tags: ["product_still"] },
+    { time: 29, shows: "Hand on the vent", tags: ["product_in_use"] },
+    { time: 38, shows: "Hand holding the filter", tags: ["product_in_use", "filter"] },
+    { time: 68, shows: "Woman talking", tags: ["face"] },
+  ];
+
+  it("fixture is one clause per line and matches expected", () => {
+    expect(markedClauses(lines).length).toBe(4);
+    const expected = markedClauses(lines)
+      .filter((c) => c.canOpen && c.allowed && [2, 3].includes(c.n))
+      .map((c) => c.n);
+    expect(openerNumbers(lines, scenes)).toEqual(expected);
+    expect(expected.length).toBeGreaterThan(0);
+  });
+
+  it("returns [] for undefined or empty scenes", () => {
+    expect(openerNumbers(lines, undefined)).toEqual([]);
+    expect(openerNumbers(lines, [])).toEqual([]);
+  });
+
+  it("returns [] when no scene has product_in_use or problem, and message lacks hint", () => {
+    const thoseScenes = [{ time: 7, shows: "x", tags: ["product_still"] }];
+    expect(openerNumbers(lines, thoseScenes)).toEqual([]);
+    const msgs = piecesMessages({ lines, min: 15, max: 30, about: "x", scenes: thoseScenes });
+    expect(msgs[1].content).not.toContain("Lines that may open");
+  });
+
+  it("appends the hint line when scenes qualify", () => {
+    const msgs = piecesMessages({ lines, min: 15, max: 30, about: "x", scenes });
+    const nums = openerNumbers(lines, scenes);
+    expect(msgs[1].content.endsWith(`Lines that may open and show the product being handled or the problem: ${nums.join(", ")}. Open on one of them. Count the seconds: all pieces together must stay under 30 seconds, so use a single line for each later piece, and always keep a piece that tells the result.`)).toBe(true);
+  });
+
+  it("excludes lines longer than 10 seconds", () => {
+    const lines2 = lines.map((l, i) => (i === 1 ? { ...l, start: 20, end: 33.9 } : l));
+    expect(openerNumbers(lines2, scenes)).not.toContain(2);
   });
 });
 

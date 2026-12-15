@@ -31,7 +31,8 @@ import { validPackageAsk, packageMessages, parsePackageReply } from "./lib/postP
 import { checkMessages, applyCheck, ownWordsProblems } from "./lib/postCheck.mjs";
 import { validWatchAsk, watchMessages, parseWatchReply } from "./lib/watchVideo.mjs";
 import { validBestPartAsk } from "./lib/bestPart.mjs";
-import { piecesMessages, parsePiecesReply } from "./lib/pickPieces.mjs";
+import { piecesMessages, parsePiecesReply, markedClauses } from "./lib/pickPieces.mjs";
+import { storyGaps, againMessages, betterPick } from "./lib/storyGaps.mjs";
 import { studioChat } from "./studioProxy.mjs";
 import { asGeminiReply, keyFromFile, parseDeepseekConfig, toDeepseekRequest } from "./lib/deepseek.mjs";
 import { spareVisionRequest } from "./lib/spareVision.mjs";
@@ -422,14 +423,23 @@ export function registerCaptionAi() {
       tag: "watch",
     });
   });
-  handle("caption:bestpart", (ask) => {
+  handle("caption:bestpart", async (ask) => {
     if (!validBestPartAsk(ask)) throw new Error("That could not be sent.");
-    return studioThenSpare(piecesMessages(/** @type {any} */ (ask)), {
-      temperature: 0.3,
-      maxTokens: 300,
-      parse: (content) => parsePiecesReply(content, /** @type {any} */ (ask)),
-      tag: "bestpart",
-    });
+    const a = /** @type {any} */ (ask);
+    const messages = piecesMessages(a);
+    const how = { temperature: 0.3, maxTokens: 300, parse: (/** @type {string} */ content) => parsePiecesReply(content, a), tag: "bestpart" };
+    const first = await studioThenSpare(messages, how);
+    if (!first.ok || !a.scenes?.length) return first;
+    // The pictures: when the pick opens on a still product or leaves the filter out, ask once more.
+    const marked = markedClauses(a.lines);
+    const gaps = storyGaps(first.reply.pieces, marked, a.scenes);
+    if (gaps.length === 0) return first;
+    console.error("[bestpart] asking again:", gaps.map((g) => g.id).join(", "));
+    for (let i = 0; i < 2; i++) {
+      const again = await studioThenSpare(againMessages(messages, gaps, first.reply.pieces, marked), how);
+      if (again.ok && betterPick(first.reply, again.reply, marked, a.scenes)) return again;
+    }
+    return first;
   });
   handle("caption:coverpick", (ask) => {
     if (!validCoverAsk(ask)) throw new Error("That could not be sent.");

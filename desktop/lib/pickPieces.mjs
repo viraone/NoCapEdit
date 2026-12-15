@@ -11,6 +11,45 @@ function cannotOpen(clause) {
 }
 
 /**
+ * The numbered lines exactly as piecesMessages prints them, with their marks.
+ * @param {{ start: number, end: number, text: string }[]} lines   // ask.lines
+ * @returns {{ n: number, start: number, end: number, text: string, allowed: boolean, canOpen: boolean }[]}
+ */
+export function markedClauses(lines) {
+  const clauses = clauseLines(lines);
+  return clauses.map((c, i) => {
+    const flags = lineFlags(c.text);
+    const allowed = !(flags.claim || flags.price || flags.listRef);
+    const canOpen = allowed && !cannotOpen(c);
+    return { n: i + 1, start: c.start, end: c.end, text: c.text, allowed, canOpen };
+  });
+}
+
+/**
+ * Numbers of the lines that may open the cut and whose picture shows the product being handled or the problem.
+ * @param {{ start: number, end: number, text: string }[]} lines   // ask.lines
+ * @param {{ time: number, shows: string, tags: string[] }[] | undefined} scenes
+ * @returns {number[]}
+ */
+export function openerNumbers(lines, scenes) {
+  if (!Array.isArray(scenes) || scenes.length === 0) return [];
+  const marked = markedClauses(lines);
+  const result = [];
+  for (const c of marked) {
+    if (!c.canOpen || !c.allowed) continue;
+    if (c.end - c.start > 10) continue;
+    const scene = sceneFor(scenes, c.start, c.end);
+    if (!scene) continue;
+    const tags = scene.tags || [];
+    if (tags.includes("product_in_use") || tags.includes("problem")) {
+      result.push(c.n);
+      if (result.length >= 6) break;
+    }
+  }
+  return result;
+}
+
+/**
  * @typedef {{ start: number, end: number, text: string, words?: { text: string, start: number, end: number }[] }} AskLine
  * @typedef {{ time: number, shows: string, tags: string[] }} Scene
  * @typedef {{ lines: AskLine[], min: number, max: number, about: string, approved?: { label: string, seconds: number, words: string }[], scenes?: Scene[] }} Ask
@@ -82,7 +121,14 @@ export function piecesMessages(ask) {
     }
     userLines.push(lineText);
   });
-  
+
+  if (hasScenes) {
+    const nums = openerNumbers(ask.lines, ask.scenes);
+    if (nums.length > 0) {
+      userLines.push(`Lines that may open and show the product being handled or the problem: ${nums.join(", ")}. Open on one of them. Count the seconds: all pieces together must stay under ${ask.max} seconds, so use a single line for each later piece, and always keep a piece that tells the result.`);
+    }
+  }
+
   let system = `You cut one short TikTok about a cat or the litter box smell from a longer talking video. Choose 2 to 5 pieces. A piece is [first,last,"name"] line numbers (first may equal last), where name is one or two short plain words saying what that piece shows (for example Surprise, Proof, Noise test) and never a word like eliminate. Keep the original order. The FIRST piece is the intro; it must make sense to someone who has seen nothing else and be about the cat or the litter box smell. Its first line must itself name the subject (cat, litter box, smell, odor, purifier or Purrified Air). A line that introduces the product by name is a good opening. Then the best moments where something happens or a result is told. End on a finished thought. Total between ${ask.min} and ${ask.max} seconds. Keep each piece under 10 seconds. Never join lines so the speaker seems to say something they did not mean. Never use a [NOT ALLOWED] line. Never open on a [NO OPENER] line. The video is about the cat or the smell problem, not mainly about the product or a list of things to buy; the product may come in after. screen is the words shown on the video in the first second: one question of at most 9 words about the cat or the smell problem, with no claim and no price. `;
 
   if (hasScenes) {
