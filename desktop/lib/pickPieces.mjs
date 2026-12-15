@@ -41,7 +41,7 @@ export function openerNumbers(lines, scenes) {
     const scene = sceneFor(scenes, c.start, c.end);
     if (!scene) continue;
     const tags = scene.tags || [];
-    if (tags.includes("product_in_use") || tags.includes("problem")) {
+    if (tags.includes("product_in_use") || tags.includes("problem") || (tags.includes("product_still") && /litter\s*box/i.test(c.text))) {
       result.push(c.n);
       if (result.length >= 6) break;
     }

@@ -25,6 +25,7 @@ import { agreeFixes } from "@/lib/coach/agreeFixes";
 import { isTikTok } from "@/lib/coach/audience";
 import { storyRows } from "@/lib/coach/storyPlan";
 import { clipsKey } from "@/lib/coach/listenVideo";
+import { opensOnLaterFootage } from "@/lib/coach/hookView";
 
 interface HookFixesProps {
   ai: CoachReply;
@@ -91,7 +92,7 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
   const hiddenCount = agreedFixes.length - visibleFixes.length; // the note below is about start trims only
   const cutFirstText = "Cut it down first: use Length, at the top of Why each check.";
   const storyOk = !!project && isTikTok(project) && !tooLong && !!watched && watched.kind === "review" && watchedClips === clipsKey(project);
-  const storyRowTexts = storyOk && watched ? storyRows(watched.scenes, watched.ending) : [];
+  const storyRowTexts = storyOk && watched ? storyRows(watched.scenes, watched.ending, !!project && opensOnLaterFootage(project.clips)) : [];
   const allRowTexts = [...shown, ...storyRowTexts.filter((r) => !shown.includes(r))];
   const aiShownCount = allRowTexts.length;
   const totalShownCount = tooLong ? aiShownCount + 1 : aiShownCount;

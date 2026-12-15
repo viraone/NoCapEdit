@@ -108,3 +108,18 @@ export function splitHook(
   }
   return result;
 }
+
+/**
+ * True when there are at least 2 clips and the first clip's inPoint is greater than
+ * the inPoint of some later clip by more than 1 second (first.inPoint - later.inPoint > 1).
+ * Otherwise false (also for an empty array, one clip, clips in time order, or clips that
+ * are only out of order by 1 second or less).
+ */
+export function opensOnLaterFootage(clips: { inPoint: number }[]): boolean {
+  if (clips.length < 2) return false;
+  const first = clips[0].inPoint;
+  for (let i = 1; i < clips.length; i++) {
+    if (first - clips[i].inPoint > 1) return true;
+  }
+  return false;
+}

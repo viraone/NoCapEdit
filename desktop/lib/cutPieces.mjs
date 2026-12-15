@@ -166,6 +166,16 @@ export function clauseLines(lines) {
         continue;
       }
     }
+    const split = standaloneSplit(s.text);
+    if (split) {
+      const duration = s.end - s.start;
+      const textLen = s.text.length;
+      const firstEnd = s.start + (split.commaIdx + 1) / textLen * duration;
+      const secondStart = s.start + split.afterIdx / textLen * duration;
+      result.push({ start: s.start, end: firstEnd, text: s.text.slice(0, split.commaIdx + 1), wholeStart: true, wholeEnd: false, afterBut: false });
+      result.push({ start: secondStart, end: s.end, text: s.text.slice(split.afterIdx), wholeStart: true, wholeEnd, afterBut: false });
+      continue;
+    }
     result.push({ start: s.start, end: s.end, text: s.text, wholeStart: true, wholeEnd, afterBut: false });
   }
 
@@ -174,6 +184,27 @@ export function clauseLines(lines) {
   }
 
   return result;
+}
+
+function standaloneSplit(text) {
+  const forbidden = /^(?:which|who|where|when|while|and|but|so|or|then|because|that|if|since|as)\b/i;
+  for (const match of text.matchAll(/,/g)) {
+    const idx = match.index;
+    const before = text.slice(0, idx + 1);
+    const afterRaw = text.slice(idx + 1);
+    const afterIdx = idx + 1 + (afterRaw.length - afterRaw.trimStart().length);
+    const after = afterRaw.trimStart();
+    const beforeWords = before.trim().split(/\s+/).filter(Boolean).length;
+    const afterWords = after.trim().split(/\s+/).filter(Boolean).length;
+    if (beforeWords >= 3 && afterWords >= 4) {
+      const beforeFlags = lineFlags(before);
+      const afterFlags = lineFlags(after);
+      if (beforeFlags.leansBack && !afterFlags.leansBack && !afterFlags.noStart && !forbidden.test(after) && !/^\s*(?:and|but|so|or|then|because|it|they|these|those|that)\b/i.test(before)) {
+        return { commaIdx: idx, afterIdx };
+      }
+    }
+  }
+  return null;
 }
 
 /**

@@ -33,7 +33,7 @@ import { validWatchAsk, watchMessages, parseWatchReply } from "./lib/watchVideo.
 import { validBestPartAsk } from "./lib/bestPart.mjs";
 import { piecesMessages, parsePiecesReply, markedClauses } from "./lib/pickPieces.mjs";
 import { storyGaps, againMessages, betterPick } from "./lib/storyGaps.mjs";
-import { hookMessages as hookPickMessages, parseHookReply as parseHookPick, applyHook } from "./lib/hookPick.mjs";
+import { hookMessages as hookPickMessages, parseHookReply as parseHookPick, applyHook, findSetup, setupMessages as hookSetupMessages, parseSetupReply as parseHookSetup, extendHook } from "./lib/hookPick.mjs";
 import { studioChat } from "./studioProxy.mjs";
 import { asGeminiReply, keyFromFile, parseDeepseekConfig, toDeepseekRequest } from "./lib/deepseek.mjs";
 import { spareVisionRequest } from "./lib/spareVision.mjs";
@@ -189,7 +189,22 @@ async function withHook(result, a, marked) {
     const reply = applyHook(result.reply, asked.reply.n, marked);
     if (reply === result.reply) return result;
     console.error("[bestpart] hook: piece", asked.reply.n);
-    return { ...result, reply };
+    let final = reply;
+    const setup = findSetup(reply, asked.reply.n, marked);
+    if (setup) {
+      const hookText = reply.pieces[asked.reply.n - 1].words;
+      const heard = await studioThenSpare(hookSetupMessages(setup.text, hookText), {
+        temperature: 0.1,
+        maxTokens: 20,
+        parse: (content) => ({ yes: parseHookSetup(content) }),
+        tag: "hooksetup",
+      });
+      if (heard.ok && heard.reply.yes) {
+        final = extendHook(reply, asked.reply.n, setup);
+        console.error("[bestpart] hook starts on its setup line");
+      }
+    }
+    return { ...result, reply: final };
   } catch {
     return result;
   }

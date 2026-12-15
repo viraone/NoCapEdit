@@ -28,6 +28,11 @@ function earliest(scenes: Scene[], tag: SceneTag): Scene | undefined {
   return best;
 }
 
+export function strongOpening(tags: SceneTag[], hookOpening = false): boolean {
+  if (tags.includes("product_in_use") || tags.includes("problem")) return true;
+  return hookOpening && tags.includes("product_still");
+}
+
 export function partOf(label: string | undefined): StoryPart | null {
   if (!label) return null;
   const t = label.trim().toLowerCase();
@@ -54,7 +59,7 @@ export function scenesIn(scenes: Scene[], start: number, end: number): Scene[] {
 }
 
 export function storyPlan(
-  pieces: { start: number; end: number; label?: string }[],
+  pieces: { start: number; end: number; label?: string; words?: string }[],
   scenes: Scene[] | undefined,
 ): StoryPlan | null {
   if (!scenes || scenes.length === 0) return null;
@@ -94,6 +99,8 @@ export function storyPlan(
     checks.push({ id: "opens", ok: true, note: "Opens on the product doing something." });
   } else if (firstRow.tags.includes("problem")) {
     checks.push({ id: "opens", ok: true, note: "Opens on the problem." });
+  } else if (firstRow.tags.includes("product_still") && /litter\s*box/i.test(pieces[0].words ?? "")) {
+    checks.push({ id: "opens", ok: true, note: "Opens on the product in place on the litter box, named in the opening line." });
   } else {
     let note: string;
     if (firstRow.shows === "") {
@@ -166,7 +173,7 @@ export function storyPlan(
   return { rows, checks, missing };
 }
 
-export function storyRows(scenes: Scene[] | undefined, ending?: Ending): string[] {
+export function storyRows(scenes: Scene[] | undefined, ending?: Ending, hookOpening = false): string[] {
   if (!scenes || scenes.length === 0) return [];
   const rows: string[] = [];
 
@@ -175,9 +182,7 @@ export function storyRows(scenes: Scene[] | undefined, ending?: Ending): string[
   const earliestScene = sorted[0];
   const openingScenes = scenes.filter((s) => s.time <= 3);
   const openingSet = openingScenes.length > 0 ? openingScenes : [earliestScene];
-  const hasStrongOpen = openingSet.some(
-    (s) => s.tags.includes("product_in_use") || s.tags.includes("problem"),
-  );
+  const hasStrongOpen = openingSet.some((s) => strongOpening(s.tags, hookOpening));
   if (!hasStrongOpen) {
     const firstOpening = openingSet.reduce((a, b) => (a.time <= b.time ? a : b));
     let shows = firstOpening.shows;

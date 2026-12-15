@@ -114,3 +114,100 @@ export function applyHook(pick, n, marked) {
 
   return { ...pick, pieces: newPieces, checks };
 }
+
+/**
+ * Finds the marked clause that sets up the hook piece.
+ * @param {{ pieces: Piece[], checks?: { id: string, label?: string, state?: string, note?: string }[] }} pick
+ * @param {number} n - 1-based hook piece number
+ * @param {Marked[] | undefined | null} marked
+ * @returns {Marked | null}
+ */
+export function findSetup(pick, n, marked) {
+  const pieces = pick.pieces;
+  if (!Array.isArray(pieces) || pieces.length === 0) return null;
+  if (!Number.isInteger(n) || n < 1 || n > pieces.length) return null;
+  if (!Array.isArray(marked) || marked.length === 0) return null;
+
+  const piece = pieces[n - 1];
+  let best = null;
+  let bestEnd = -Infinity;
+
+  for (const m of marked) {
+    if (m.end <= piece.start + 0.05 && piece.start - m.end <= 0.6) {
+      if (m.end > bestEnd) {
+        bestEnd = m.end;
+        best = m;
+      }
+    }
+  }
+
+  if (!best) return null;
+  if (!best.allowed || !best.canOpen) return null;
+  if (best.end - best.start > 6) return null;
+  if (piece.end - best.start > 10) return null;
+
+  for (let i = 0; i < pieces.length; i++) {
+    if (i === n - 1) continue;
+    const p = pieces[i];
+    if (p.start < best.end && p.end > best.start) return null;
+  }
+
+  return best;
+}
+
+/**
+ * Builds the system and user messages for asking the model whether A sets up B.
+ * @param {string} setup
+ * @param {string} hook
+ * @returns {{ role: string, content: string }[]}
+ */
+export function setupMessages(setup, hook) {
+  const system = `You decide whether line A is the setup of line B in a short TikTok: A says what the speaker did or where they put the product, so that B (the result) is clearer and stronger when A comes first. Answer false when A is about something else, only lists parts or specs, or B already stands completely on its own. Reply ONLY JSON {"setup": true} or {"setup": false}.`;
+  const user = `A: ${setup}\nB: ${hook}\nDoes A set up B?`;
+  return [
+    { role: "system", content: system },
+    { role: "user", content: user },
+  ];
+}
+
+/**
+ * Parses the model reply to determine if A sets up B.
+ * @param {string | undefined} content
+ * @returns {boolean}
+ */
+export function parseSetupReply(content) {
+  if (!content || typeof content !== "string") return false;
+  const match = content.match(/\{[^{}]*\}/);
+  if (!match) return false;
+  try {
+    const obj = JSON.parse(match[0]);
+    const s = obj.setup;
+    if (s === true || s === "true") return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Extends the hook piece to include the setup clause.
+ * @param {{ pieces: Piece[], checks?: { id: string, label?: string, state?: string, note?: string }[] }} pick
+ * @param {number} n - 1-based hook piece number
+ * @param {Marked | null | undefined} setup
+ * @returns {{ pieces: Piece[], checks?: { id: string, label?: string, state?: string, note?: string }[] }}
+ */
+export function extendHook(pick, n, setup) {
+  if (!setup) return pick;
+  const pieces = pick.pieces;
+  if (!Array.isArray(pieces) || pieces.length === 0) return pick;
+  if (!Number.isInteger(n) || n < 1 || n > pieces.length) return pick;
+
+  const newPieces = pieces.map((p, i) => {
+    if (i === n - 1) {
+      return { ...p, start: setup.start, words: `${setup.text.trim()} ${p.words}` };
+    }
+    return { ...p };
+  });
+
+  return { ...pick, pieces: newPieces };
+}

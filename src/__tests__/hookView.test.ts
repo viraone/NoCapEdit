@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hookIndex, playOrder, viewPieces, splitHook } from "@/lib/coach/hookView";
+import { hookIndex, playOrder, viewPieces, splitHook, opensOnLaterFootage } from "@/lib/coach/hookView";
 import type { Piece } from "@/lib/coach/hookView";
 
 const pieces: Piece[] = [
@@ -129,5 +129,31 @@ describe("splitHook", () => {
     const result = splitHook(parts, hook);
     expect(result).toEqual([{ start: 25, end: 35 }]);
     expect(result[0]).not.toBe(parts[0]);
+  });
+});
+
+describe("opensOnLaterFootage", () => {
+  it("returns false for an empty array", () => {
+    expect(opensOnLaterFootage([])).toBe(false);
+  });
+
+  it("returns false for one clip", () => {
+    expect(opensOnLaterFootage([{ inPoint: 10 }])).toBe(false);
+  });
+
+  it("returns false for clips in time order", () => {
+    expect(opensOnLaterFootage([{ inPoint: 25.98 }, { inPoint: 42.89 }, { inPoint: 91.23 }])).toBe(false);
+  });
+
+  it("returns true when hook first", () => {
+    expect(opensOnLaterFootage([{ inPoint: 64.92 }, { inPoint: 25.98 }, { inPoint: 42.89 }])).toBe(true);
+  });
+
+  it("returns false when out of order by half a second", () => {
+    expect(opensOnLaterFootage([{ inPoint: 10.5 }, { inPoint: 10 }])).toBe(false);
+  });
+
+  it("returns true when out of order by more than 1 second", () => {
+    expect(opensOnLaterFootage([{ inPoint: 12 }, { inPoint: 10 }])).toBe(true);
   });
 });
