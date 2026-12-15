@@ -42,7 +42,7 @@ export function MeasureWindow() {
         : "Measured again";
 
   return (
-    <Modal open={open} onClose={hide} title={title} width="max-w-md">
+    <Modal open={open} onClose={hide} title={title} width="max-w-xl">
       <MeasureBody />
     </Modal>
   );
@@ -84,19 +84,19 @@ function MeasureBody() {
   const rows = measureSteps({ tiktok, reached, ai: aiName(), hasAi: ai !== null });
 
   return (
-    <div data-measure-window className="space-y-3 text-[13px]">
-      <div className="space-y-1">
+    <div data-measure-window className="space-y-4 text-[15px]">
+      <div className="space-y-1.5">
         {rows.map((row) => (
           <div key={row.key} data-measure-step={row.key} data-state={row.state} className="flex items-center gap-2">
-            {row.state === "done" && <Check size={14} className="shrink-0 text-coach-good" />}
+            {row.state === "done" && <Check size={16} className="shrink-0 text-coach-good" />}
             {row.state === "now" &&
               (status === "error" ? (
-                <X size={14} className="shrink-0" style={{ color: "#ff6b6b" }} />
+                <X size={16} className="shrink-0" style={{ color: "#ff6b6b" }} />
               ) : (
-                <Loader2 size={14} className="shrink-0 animate-spin" />
+                <Loader2 size={16} className="shrink-0 animate-spin" />
               ))}
-            {row.state === "todo" && <span className="w-[14px] shrink-0 text-center text-coach-mute">·</span>}
-            {row.state === "skipped" && <X size={14} className="shrink-0 text-coach-mute" />}
+            {row.state === "todo" && <span className="w-[16px] shrink-0 text-center text-coach-mute">·</span>}
+            {row.state === "skipped" && <X size={16} className="shrink-0 text-coach-mute" />}
 
             <span
               className={
@@ -135,8 +135,8 @@ function MeasureBody() {
 
       {status === "done" && verdict !== null && (
         <>
-          <div data-measure-result className="space-y-1 border-t border-coach-line pt-3">
-            <div className="text-[14px]" style={{ color: LEVEL_STYLES[verdict.level].accent }}>
+          <div data-measure-result className="space-y-1.5 border-t border-coach-line pt-4">
+            <div className="text-[17px]" style={{ color: LEVEL_STYLES[verdict.level].accent }}>
               {(() => {
                 const sum = hookSummary(verdict);
                 const base = `${sum.title} · ${sum.passed} of ${sum.total} checks pass`;
@@ -147,14 +147,14 @@ function MeasureBody() {
               <div className="text-coach-mute">Before: {passLine(before.good, before.bad)}</div>
             )}
             {verdict.bad.map((line, i) => (
-              <div key={`bad-${i}`} className="flex items-start gap-2">
-                <X size={14} className="shrink-0" style={{ color: "#ff6b6b" }} />
+              <div key={`bad-${i}`} className="flex items-center gap-2">
+                <X size={16} className="shrink-0" style={{ color: "#ff6b6b" }} />
                 <span className="text-coach-mute">{line}</span>
               </div>
             ))}
             {verdict.good.map((line, i) => (
-              <div key={`good-${i}`} className="flex items-start gap-2">
-                <Check size={14} className="shrink-0 text-coach-good" />
+              <div key={`good-${i}`} className="flex items-center gap-2">
+                <Check size={16} className="shrink-0 text-coach-good" />
                 <span className="text-coach-good">{line}</span>
               </div>
             ))}
