@@ -76,3 +76,27 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Copies the same build to the Vultr server, where nocapedit.com is moving (2026-12-15).
+  # The key is a repository secret and can only write into that one folder on the server.
+  # Only from main, so a manual run from another branch cannot overwrite the live site.
+  server:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+      - run: mkdir out && tar -xf artifact.tar -C out && test -f out/index.html && test -f out/m/index.html
+      - name: Copy to the server
+        env:
+          VPS_DEPLOY_KEY: ${{ secrets.VPS_DEPLOY_KEY }}
+          VPS_KNOWN_HOSTS: ${{ vars.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_DEPLOY_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          rsync -az --delete-after --delay-updates \
+            -e "ssh -i ~/.ssh/deploy -o BatchMode=yes -o IdentitiesOnly=yes" \
+            out/ nocapdeploy@66.42.75.7:./
