@@ -61,7 +61,8 @@ export function storyPlan(
   if (pieces.length === 0) return null;
 
   const rows: StoryRow[] = pieces.map((piece) => {
-    const part = partOf(piece.label);
+    const isHook = piece.label?.trim().toLowerCase() === "hook";
+    const part = isHook ? "opening" : partOf(piece.label);
     const found = scenesIn(scenes, piece.start, piece.end);
     const shows = found.length > 0 ? found[0].shows : "";
     const tags: SceneTag[] = [];
@@ -76,8 +77,9 @@ export function storyPlan(
   const hasPart = rows.some((r) => r.part !== null);
   const missing: StoryPart[] = [];
   if (hasPart) {
+    const hasHook = pieces.some((p) => p.label?.trim().toLowerCase() === "hook");
     for (const p of ["opening", "why", "proof", "ending"] as StoryPart[]) {
-      if (!rows.some((r) => r.part === p)) missing.push(p);
+      if (!rows.some((r) => r.part === p) && !(p === "proof" && hasHook)) missing.push(p);
     }
   }
 
@@ -85,7 +87,10 @@ export function storyPlan(
 
   // 1. opens
   const firstRow = rows[0];
-  if (firstRow.tags.includes("product_in_use")) {
+  if (pieces[0].label?.trim().toLowerCase() === "hook") {
+    // The hook opens on the result said in the person's own words, so the picture is not held against it.
+    checks.push({ id: "opens", ok: true, note: "Opens on the result line (the hook)." });
+  } else if (firstRow.tags.includes("product_in_use")) {
     checks.push({ id: "opens", ok: true, note: "Opens on the product doing something." });
   } else if (firstRow.tags.includes("problem")) {
     checks.push({ id: "opens", ok: true, note: "Opens on the problem." });

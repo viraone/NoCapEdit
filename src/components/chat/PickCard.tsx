@@ -15,6 +15,7 @@ import { storyPlan } from "@/lib/coach/storyPlan";
 import { type Word, type Span } from "@/lib/coach/editPiece";
 import { type Section, sameWords } from "@/lib/coach/reference";
 import type { Scene } from "@/lib/coach/watchVideo";
+import { hookIndex, playOrder, viewPieces } from "@/lib/coach/hookView";
 
 const COLORS = ["#8fb8ff", "#5fe0a8", "#c99bff", "#ffc14d"];
 
@@ -67,6 +68,8 @@ export function PickCard({
   hearing,
   onToggleOk,
   scenes,
+  hookFirst,
+  onHookFirst,
 }: {
   pick: BestPart;
   original: BestPart;
@@ -81,9 +84,14 @@ export function PickCard({
   hearing?: boolean;
   onToggleOk?: (i: number) => void;
   scenes?: Scene[];
+  hookFirst?: boolean;
+  onHookFirst?: (on: boolean) => void;
 }) {
   const totalSec = pick.pieces.reduce((sum, p) => sum + lengthOf(p), 0);
-  const groups = checkGroups(pick.checks, max, pick.pieces[0]?.words);
+  const hookAt = hookIndex(pick.pieces);
+  const hookOn = hookAt >= 1 && (hookFirst ?? true);
+  const order = playOrder(pick.pieces, hookOn);
+  const groups = checkGroups(pick.checks, max, pick.pieces[order[0]]?.words);
   const project = useEditor((s) => s.project);
   const hasTitle = project ? (currentBanner(project)?.text ?? pick.screenWords) !== pick.screenWords : false;
 
@@ -91,7 +99,7 @@ export function PickCard({
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const stopRef = useRef<(() => void) | null>(null);
 
-  const story = useMemo(() => storyPlan(pick.pieces, scenes), [pick.pieces, scenes]);
+  const story = useMemo(() => storyPlan(viewPieces(pick.pieces, hookOn), scenes), [pick.pieces, scenes, hookOn]);
 
   useEffect(() => {
     return () => {
@@ -136,17 +144,51 @@ export function PickCard({
     <div className="flex flex-col gap-2.5">
       <LengthNumbers from={videoSeconds} to={totalSec} min={min} max={max} />
 
+      {hookAt >= 1 && onHookFirst && (
+        <div data-testid="coach-hook-switch" className="flex items-center gap-2 text-[12px]">
+          <span className="text-coach-mute">Opening line:</span>
+          <button
+            type="button"
+            aria-pressed={hookOn}
+            data-testid="coach-hook-first"
+            onClick={() => onHookFirst(true)}
+            disabled={videoChanged}
+            className={hookOn ? "rounded bg-sys-blue px-2 py-0.5 text-white" : "rounded border border-white/25 px-2 py-0.5 text-coach-mute hover:text-white"}
+          >
+            Hook first
+          </button>
+          <button
+            type="button"
+            aria-pressed={!hookOn}
+            data-testid="coach-time-order"
+            onClick={() => onHookFirst(false)}
+            disabled={videoChanged}
+            className={!hookOn ? "rounded bg-sys-blue px-2 py-0.5 text-white" : "rounded border border-white/25 px-2 py-0.5 text-coach-mute hover:text-white"}
+          >
+            Time order
+          </button>
+          {hookOn && (
+            <div data-testid="coach-hook-note" className="text-[11px] text-coach-mute">
+              The hook is moved to the front. The other pieces stay in the order they were said.
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="flex gap-[3px] h-[10px]">
-        {pick.pieces.map((p, i) => (
-          <div
-            key={i}
-            className="rounded"
-            style={{
-              flexGrow: lengthOf(p),
-              backgroundColor: COLORS[i % COLORS.length],
-            }}
-          />
-        ))}
+        {order.map((i, pos) => {
+          const p = pick.pieces[i];
+          return (
+            <div
+              key={i}
+              className="rounded"
+              style={{
+                flexGrow: lengthOf(p),
+                backgroundColor: COLORS[pos % COLORS.length],
+              }}
+            />
+          );
+        })}
       </div>
 
       {pick.screenWords && pick.screenWords.trim() !== "" && (
@@ -165,11 +207,13 @@ export function PickCard({
 
       {story && <StoryPlanBox plan={story} />}
 
-      {pick.pieces.map((piece, i) => {
-        const color = COLORS[i % COLORS.length];
+      {order.map((i, pos) => {
+        const piece = pick.pieces[i];
+        const color = COLORS[pos % COLORS.length];
         const frame = frames[piece.start];
         const rawWords = piece.words || "";
-        const heading = pieceHeading(i, piece);
+        const heading = pieceHeading(pos, viewPieces(pick.pieces, hookOn)[pos] ?? piece);
+        const movedFirst = hookOn && pos === 0;
         const isPlaying = playingIdx === i;
         const canPlay = !videoChanged;
         const label = piece.label ? ` · ${piece.label}` : "";
@@ -194,7 +238,7 @@ export function PickCard({
             <div className="flex flex-col flex-1">
               <div className="flex justify-between items-center">
                 <div className="text-[11px]" style={{ color }}>
-                  {heading}
+                  {heading}{movedFirst ? " · moved first" : ""}
                 </div>
                 <div className="flex items-center gap-2">
                   <button

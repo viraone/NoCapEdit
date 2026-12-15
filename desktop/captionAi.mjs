@@ -33,6 +33,7 @@ import { validWatchAsk, watchMessages, parseWatchReply } from "./lib/watchVideo.
 import { validBestPartAsk } from "./lib/bestPart.mjs";
 import { piecesMessages, parsePiecesReply, markedClauses } from "./lib/pickPieces.mjs";
 import { storyGaps, againMessages, betterPick } from "./lib/storyGaps.mjs";
+import { hookMessages as hookPickMessages, parseHookReply as parseHookPick, applyHook } from "./lib/hookPick.mjs";
 import { studioChat } from "./studioProxy.mjs";
 import { asGeminiReply, keyFromFile, parseDeepseekConfig, toDeepseekRequest } from "./lib/deepseek.mjs";
 import { spareVisionRequest } from "./lib/spareVision.mjs";
@@ -169,6 +170,29 @@ async function studioThenSpare(messages, { temperature, maxTokens, parse, tag })
     console.error(`[${tag}]`, e instanceof Error ? e.message : e);
   }
   return { ok: false, why: `${why} DeepSeek did not help.` };
+}
+
+/**
+ * Asks the model which piece is the hook and labels it. Any failure leaves the result as it was.
+ * @param {{ ok: boolean, reply?: { pieces: any[] } }} result
+ * @param {any} a
+ * @param {any[]} marked
+ */
+async function withHook(result, a, marked) {
+  try {
+    if (!result.ok || result.reply.pieces.length < 3) return result;
+    const count = result.reply.pieces.length;
+    const asked = await studioThenSpare(hookPickMessages(result.reply.pieces, typeof a.about === "string" ? a.about : ""), {
+      temperature: 0.2, maxTokens: 40, parse: (content) => ({ n: parseHookPick(content, count) }), tag: "hook",
+    });
+    if (!asked.ok || !asked.reply.n) return result;
+    const reply = applyHook(result.reply, asked.reply.n, marked);
+    if (reply === result.reply) return result;
+    console.error("[bestpart] hook: piece", asked.reply.n);
+    return { ...result, reply };
+  } catch {
+    return result;
+  }
 }
 
 /**
@@ -433,13 +457,13 @@ export function registerCaptionAi() {
     // The pictures: when the pick opens on a still product or leaves the filter out, ask once more.
     const marked = markedClauses(a.lines);
     const gaps = storyGaps(first.reply.pieces, marked, a.scenes);
-    if (gaps.length === 0) return first;
+    if (gaps.length === 0) return withHook(first, a, marked);
     console.error("[bestpart] asking again:", gaps.map((g) => g.id).join(", "));
     for (let i = 0; i < 2; i++) {
       const again = await studioThenSpare(againMessages(messages, gaps, first.reply.pieces, marked), how);
-      if (again.ok && betterPick(first.reply, again.reply, marked, a.scenes)) return again;
+      if (again.ok && betterPick(first.reply, again.reply, marked, a.scenes)) return withHook(again, a, marked);
     }
-    return first;
+    return withHook(first, a, marked);
   });
   handle("caption:coverpick", (ask) => {
     if (!validCoverAsk(ask)) throw new Error("That could not be sent.");

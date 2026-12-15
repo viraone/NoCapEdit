@@ -23,6 +23,10 @@ import { keepHeardWords } from "@/lib/coach/heardWords";
 import { partsOf } from "@/lib/coach/spanParts";
 import { findFlashes } from "@/lib/coach/findFlashes";
 import { engine } from "@/lib/playback/engine";
+import { keepHookFirst } from "@/lib/coach/keepHookFirst";
+import { hookIndex, playOrder, splitHook } from "@/lib/coach/hookView";
+import { playParts } from "@/lib/coach/playParts";
+import { PLAYER } from "@/lib/coach/previewPlayer";
 
 export function FixLength() {
   const [restored] = useState(() => {
@@ -38,6 +42,7 @@ export function FixLength() {
   const [videoSeconds, setVideoSeconds] = useState(restored?.videoSeconds ?? 0);
   const [frames, setFrames] = useState<Record<number, string>>({});
   const [joins, setJoins] = useState<{ key: string; parts: { start: number; end: number }[]; count: number } | null>(null);
+  const [hookFirst, setHookFirst] = useState(true);
 
   const kind = useCoach((s) => s.watched?.kind);
   const about = useCoach((s) => s.watched?.about) ?? "";
@@ -133,6 +138,8 @@ export function FixLength() {
     return final.pieces.flatMap(partsOf);
   }, [final]);
 
+  const hookOn = !!final && hookFirst && hookIndex(final.pieces) >= 1;
+
   // The effect below works from this string: `wanted` can be a new array on every draw.
   const wantedParts = wanted.length === 0 ? "" : JSON.stringify(wanted);
   const wantedKey = wantedParts === "" ? "" : wantedParts + "|" + (snapshot ?? "");
@@ -188,11 +195,15 @@ export function FixLength() {
       return "The video changed. Press No, then pick again.";
     if (!ready) return "Still checking the joins. Press again in a moment.";
     let ok = false;
+    const at = hookOn ? hookIndex(final!.pieces) : -1;
+    const hookParts = at >= 1 ? partsOf(final!.pieces[at]) : [];
+    const hook = hookParts.length === 1 ? hookParts[0] : null;
+    const rest = hook ? splitHook(joins!.parts, hook) : [];
     s.update((draft) => {
       draft.cues = shown!.pieces.reduce((cs, p, i) => keepHeardWords(cs, p, reference[i]?.heard), draft.cues);
       const words = final!.screenWords;
       const shouldAddWords = words && words.trim() !== "" && currentBanner(draft) === null;
-      ok = keepPieces(draft, joins!.parts, shouldAddWords ? words : undefined);
+      ok = hook && rest.length > 0 ? keepHookFirst(draft, hook, rest, shouldAddWords ? words : undefined) : keepPieces(draft, joins!.parts, shouldAddWords ? words : undefined);
     });
     if (ok) s.seek(0);
     return ok ? null : "That part could not be cut.";
@@ -243,12 +254,15 @@ export function FixLength() {
         hearing={hearing}
         onToggleOk={toggleOk}
         scenes={scenes}
+        hookFirst={hookFirst}
+        onHookFirst={setHookFirst}
       />
       <div className="mt-3 flex flex-wrap gap-2.5 items-start">
         <div className="flex-1">
           <FixConfirm
             summary={
               "Cut the video down to these pieces?" +
+              (hookOn ? " The hook line plays first." : "") +
               (!ready && project && clipsKey(project) === snapshot
                 ? " Checking the joins..."
                 : ready && joins && joins.count > 0
@@ -275,6 +289,7 @@ export function FixLength() {
           onClick={() => {
             const s = useEditor.getState();
             const cut = s.project && snapshot !== null && clipsKey(s.project) !== snapshot;
+            if (!cut && hookOn) { playParts(PLAYER, playOrder(final.pieces, true).flatMap((i) => partsOf(final.pieces[i])), () => {}); return; }
             s.seek(cut ? 0 : final.pieces[0].start);
             engine.play();
           }}
