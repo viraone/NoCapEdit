@@ -30,6 +30,7 @@ import { validShotAsk, shotMessages, parseShotReply } from "./lib/insightsShot.m
 import { validPackageAsk, packageMessages, parsePackageReply } from "./lib/postPackage.mjs";
 import { checkMessages, applyCheck, ownWordsProblems } from "./lib/postCheck.mjs";
 import { validWatchAsk, watchMessages, parseWatchReply } from "./lib/watchVideo.mjs";
+import { productMessages, parseProductBox } from "./lib/productBox.mjs";
 import { validBestPartAsk } from "./lib/bestPart.mjs";
 import { piecesMessages, parsePiecesReply, markedClauses } from "./lib/pickPieces.mjs";
 import { storyGaps, againMessages, betterPick } from "./lib/storyGaps.mjs";
@@ -461,6 +462,15 @@ export function registerCaptionAi() {
       parse: (content) => parseWatchReply(content, /** @type {any} */ (ask).frames.map((/** @type {any} */ f) => f.time)),
       tag: "watch",
     });
+  });
+  handle("caption:product", (ask) => {
+    const frame = /** @type {any} */ (ask)?.frame;
+    const look = /** @type {any} */ (ask)?.look;
+    if (!frame || typeof frame.time !== "number" || typeof frame.jpeg !== "string" || !frame.jpeg.startsWith("data:image/")) {
+      throw new Error("That could not be sent.");
+    }
+    if (look !== undefined && (typeof look !== "string" || look.length > 300)) throw new Error("That could not be sent.");
+    return studioThenSpare(productMessages(frame, look), { temperature: 0, maxTokens: 150, parse: parseProductBox, tag: "product" });
   });
   handle("caption:bestpart", async (ask) => {
     if (!validBestPartAsk(ask)) throw new Error("That could not be sent.");
