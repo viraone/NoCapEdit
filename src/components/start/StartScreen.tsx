@@ -35,7 +35,6 @@ import { uid } from "@/lib/utils/id";
 import { ensureCrossOriginIsolation } from "@/lib/coi";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { Field, Input } from "@/components/ui/Field";
 import { FileDrop } from "@/components/ui/FileDrop";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { cx } from "@/lib/utils/cx";
@@ -64,9 +63,6 @@ export function StartScreen() {
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [storage, setStorage] = useState<{ usage: number; quota: number; persisted: boolean } | null>(null);
   const [caps, setCaps] = useState<Capabilities | null>(null);
-  const [newOpen, setNewOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [formatId, setFormatId] = useState(FRAME_FORMATS[0].id);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -204,14 +200,12 @@ export function StartScreen() {
     const project = createProject({ name: projectName.trim() || "Untitled reel", formatId: projectFormatId });
     await saveProject(project);
     await requestPersistentStorage();
-    setNewOpen(false);
     openProject(project.id);
   };
 
-  const createNew = () => createWith(name, formatId);
-
   const createDefault = () => {
-    const preset = FRAME_FORMATS.find((f) => f.name === "YouTube 1080p") ?? FRAME_FORMATS[0];
+    const presetId = inDesktopApp() ? "tiktok" : "yt-landscape";
+    const preset = FRAME_FORMATS.find((f) => f.id === presetId) ?? FRAME_FORMATS[0];
     return createWith("Untitled reel", preset.id);
   };
 
@@ -329,7 +323,7 @@ export function StartScreen() {
               <Video size={18} /> Record
             </Button>
           )}
-          <Button variant="primary" size="lg" onClick={() => requireKey(() => { if (inDesktopApp()) setNewOpen(true); else void createDefault(); })} disabled={preparing}>
+          <Button variant="primary" size="lg" onClick={() => requireKey(() => void createDefault())} disabled={preparing}>
             <Plus size={18} /> New project
           </Button>
         </div>
@@ -511,45 +505,6 @@ export function StartScreen() {
           )}
         </div>
       )}
-
-      <Modal open={newOpen} onClose={() => setNewOpen(false)} title="New project">
-        <div className="space-y-4">
-          <Field label="Name">
-            <Input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && void createNew()} placeholder="Untitled reel" />
-          </Field>
-          <Field label="Frame format">
-            <div className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto pr-1">
-              {FRAME_FORMATS.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setFormatId(f.id)}
-                  className="tile flex-row justify-start gap-3 px-3 py-2 text-left"
-                  data-active={formatId === f.id ? "true" : "false"}
-                >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center">
-                    <span className="block rounded-sm border border-sys-gray2 bg-sys-gray4" style={{ width: f.width >= f.height ? 32 : (32 * f.width) / f.height, height: f.height >= f.width ? 32 : (32 * f.height) / f.width }} />
-                  </span>
-                  <span>
-                    <span className="block text-[15px]">{f.name}</span>
-                    <span className="block text-xs text-label-3">
-                      {f.width}×{f.height} · {f.ratio}
-                    </span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </Field>
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setNewOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="primary" onClick={createNew}>
-              Create
-            </Button>
-          </div>
-        </div>
-      </Modal>
 
       <Recorder open={recording} onClose={() => setRecording(false)} onRecorded={(file) => {
         setRecording(false);
