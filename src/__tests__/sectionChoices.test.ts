@@ -1,0 +1,97 @@
+import { describe, it, expect } from "vitest";
+import { sectionChoices, swapPiece, Choice } from "@/lib/coach/sectionChoices";
+import { Word } from "@/lib/coach/editPiece";
+
+function makeWords(start: number, end: number, sentence: string): Word[] {
+  const texts = sentence.split(" ");
+  const duration = end - start;
+  const wordDuration = duration / texts.length;
+  return texts.map((text, i) => ({
+    start: start + i * wordDuration,
+    end: start + (i + 1) * wordDuration,
+    text,
+  }));
+}
+
+describe("sectionChoices", () => {
+  const s0 = makeWords(0.2, 5.6, "My next recommendation is also focused on odor, but this is going to be specific to litter box odor.");
+  const s1 = makeWords(34.4, 43.0, "So this is a 2 .2 pound bag of activated carbon, zeolite and negative ion balls.");
+  const s2 = makeWords(65.1, 72.0, "I wasn't sure how well it would work, but within the first day, I was very surprised by the results.");
+  const s3 = makeWords(72.0, 77.2, "This little air purifier really works to eliminate the litter box odor.");
+  const s4 = makeWords(77.2, 91.7, "So at the time I was using another litter, it really doesn't work all that well, but the purified air completely eradicated the odor in the litter box.");
+  const s5 = makeWords(137.7, 153.6, "Overall, if you want an air purifier for the litter box area, then the purified air doesn't seem to have any equal.");
+  const s6 = makeWords(153.9, 161.0, "This purifier costs $139 .99 and you have a lifetime guarantee on the fan.");
+  const s7 = makeWords(161.0, 165.8, "So if anything goes wrong with the fan, you can contact the company and get it sorted out for free.");
+
+  const allWords = [...s0, ...s1, ...s2, ...s3, ...s4, ...s5, ...s6, ...s7];
+
+  it("Opening (used 72.0-77.2) gives the 65.1 then the 0.2 sentence", () => {
+    const used = [{ start: 72.0, end: 77.2 }];
+    const choices = sectionChoices(allWords, "Opening", used, 2);
+    
+    expect(choices.length).toBe(2);
+    expect(choices[0].start).toBeCloseTo(65.1);
+    expect(choices[0].words).toContain("surprised");
+    expect(choices[0].note).toContain("doesn't name the product");
+    
+    expect(choices[1].start).toBeCloseTo(0.2);
+    expect(choices[1].words).toContain("recommendation");
+    expect(choices[1].note).toContain("doesn't say it works");
+  });
+
+  it("Proof includes a tail beginning 'the purified air completely eradicated'", () => {
+    const choices = sectionChoices(allWords, "Proof", [], 5);
+    const eradicated = choices.find(c => c.words.includes("eradicated"));
+    expect(eradicated).toBeDefined();
+    expect(eradicated!.words.startsWith("the purified air completely eradicated")).toBe(true);
+    expect(eradicated!.note).toContain("starts mid-sentence");
+    expect(eradicated!.note).toContain("claim: promises total removal");
+  });
+
+  it("Ending gives a tail containing 'any equal' then the 'goes wrong' one and never '$139'", () => {
+    const choices = sectionChoices(allWords, "Ending", [], 2);
+    expect(choices.length).toBe(2);
+    
+    expect(choices[0].words).toContain("any equal");
+    expect(choices[0].note).toContain("starts mid-sentence");
+    expect(choices[0].note).toContain("claim: compares with every other purifier");
+    
+    expect(choices[1].words).toContain("goes wrong");
+    expect(choices[1].note).toContain("not a verdict");
+    
+    expect(choices[0].words).not.toContain("$139");
+    expect(choices[1].words).not.toContain("$139");
+  });
+});
+
+describe("swapPiece", () => {
+  it("keeps the label and sorts", () => {
+    const pieces = [
+      { start: 10, end: 20, words: "first", label: "A" },
+      { start: 30, end: 40, words: "second", label: "B" },
+    ];
+    const choice: Choice = { start: 5, end: 15, words: "new", note: "" };
+    
+    const result = swapPiece(pieces, 1, choice, false);
+    
+    expect(result.length).toBe(2);
+    expect(result[0].start).toBe(5);
+    expect(result[0].words).toBe("new");
+    expect(result[0].label).toBe("B"); // Label preserved
+    
+    expect(result[1].start).toBe(10);
+    expect(result[1].words).toBe("first");
+    expect(result[1].label).toBe("A");
+  });
+
+  it("sets label to Hook when isOpening", () => {
+    const pieces = [
+      { start: 10, end: 20, words: "first", label: "A" },
+    ];
+    const choice: Choice = { start: 5, end: 15, words: "new", note: "" };
+    
+    const result = swapPiece(pieces, 0, choice, true);
+    
+    expect(result[0].label).toBe("Hook");
+  });
+});

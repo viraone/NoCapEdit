@@ -1,0 +1,201 @@
+import { Word } from "./editPiece";
+
+export interface Choice {
+  start: number;
+  end: number;
+  words: string;
+  note: string;
+}
+
+const CLAIM = /eradicat|any equal/i;
+const PRICE = /\$|\bdollars?\b|\bcosts?\b[^.]*\d/i;
+const HEALTH = /antimicrobial|allerg|asthma|\bcure|\bgerms?\b/i;
+
+export function sectionChoices(
+  words: Word[],
+  name: string,
+  used: { start: number; end: number }[],
+  limit = 2
+): Choice[] {
+  if (words.length === 0) return [];
+
+  // 1. Group words into sentences
+  const sentences: { start: number; end: number; words: Word[] }[] = [];
+  let current: Word[] = [];
+  
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    current.push(w);
+    
+    const isEnd = /[.!?]$/.test(w.text);
+    const nextGap = i < words.length - 1 ? words[i + 1].start - w.end : Infinity;
+    
+    if (isEnd || nextGap >= 1.0) {
+      if (current.length > 0) {
+        sentences.push({
+          start: current[0].start,
+          end: current[current.length - 1].end,
+          words: current,
+        });
+      }
+      current = [];
+    }
+  }
+  if (current.length > 0) {
+    sentences.push({
+      start: current[0].start,
+      end: current[current.length - 1].end,
+      words: current,
+    });
+  }
+
+  // 2. Generate candidates
+  const candidates: { start: number; end: number; words: string; note: string }[] = [];
+  
+  for (const sent of sentences) {
+    const duration = sent.end - sent.start;
+    const text = sent.words.map(w => w.text).join(" ");
+    
+    // Whole sentence candidate (max 10s)
+    if (duration <= 10.0) {
+      candidates.push({ start: sent.start, end: sent.end, words: text, note: "" });
+    }
+    
+    // Tail candidate if it matches CLAIM
+    if (CLAIM.test(text)) {
+      // Find last "but" or "then" before the claim
+      let lastButThenIdx = -1;
+      for (let i = 0; i < sent.words.length; i++) {
+        const t = sent.words[i].text.toLowerCase();
+        if (t === "but" || t === "then") {
+          lastButThenIdx = i;
+        }
+      }
+      
+      if (lastButThenIdx !== -1 && lastButThenIdx < sent.words.length - 1) {
+        const tailWords = sent.words.slice(lastButThenIdx + 1);
+        const tailStart = tailWords[0].start;
+        const tailEnd = tailWords[tailWords.length - 1].end;
+        const tailText = tailWords.map(w => w.text).join(" ");
+        
+        if (tailEnd - tailStart <= 10.0) {
+          candidates.push({ start: tailStart, end: tailEnd, words: tailText, note: "starts mid-sentence" });
+        }
+      }
+    }
+  }
+
+  // 3. Filter candidates
+  const filtered = candidates.filter(c => {
+    if (PRICE.test(c.words)) return false;
+    if (HEALTH.test(c.words)) return false;
+    
+    for (const u of used) {
+      const overlap = Math.min(c.end, u.end) - Math.max(c.start, u.start);
+      if (overlap > 0.6) return false;
+    }
+    return true;
+  });
+
+  // 4. Score candidates
+  const scored = filtered.map(c => {
+    let score = 0;
+    const notes: string[] = [];
+    if (c.note) notes.push(c.note);
+    
+    const text = c.words;
+    const P = /purifier|purified air|purrified air/i.test(text);
+    
+    if (name === "Opening") {
+      if (P && /\b(works|eliminate\w*|removes|stops)\b/i.test(text)) {
+        score = 3;
+      } else if (/\b(surprised|results)\b/i.test(text)) {
+        score = 2;
+        if (!P) notes.push("doesn't name the product");
+      } else if (/\b(recommendation|odou?r)\b/i.test(text)) {
+        score = 1;
+        notes.push("doesn't say it works");
+      }
+    } else if (name === "How it works") {
+      const matches = text.match(/\b(fan|filter|pre ?-?filter|filtration|media|carbon|zeolite|sack|plugs?)\b/gi);
+      score = matches ? matches.length : 0;
+    } else if (name === "Proof") {
+      if (/\b(noticeable|noticed)\b/i.test(text) && !/\bnot\b/i.test(text)) {
+        score = 3;
+      } else if (/eradicat/i.test(text)) {
+        score = 3;
+        notes.push("claim: promises total removal");
+      } else if (/\b(surprised|results|difference)\b/i.test(text)) {
+        score = 2;
+      } else if (/\bcats?\b/i.test(text) && /\b(okay|fine|bothered)\b/i.test(text)) {
+        score = 1;
+        notes.push("not about the smell");
+      }
+    } else if (name === "Ending") {
+      if (/\boverall\b/i.test(text) && /\b(impressed|recommend)\b/i.test(text)) {
+        score = 3;
+      } else if (/any equal/i.test(text)) {
+        score = 2;
+        notes.push("claim: compares with every other purifier");
+      } else if (/\b(guarantee|goes wrong|very simple)\b/i.test(text)) {
+        score = 1;
+        notes.push("not a verdict");
+      }
+    }
+    
+    return { ...c, score, note: notes.join(", ") };
+  });
+
+  // 5. Sort and select
+  scored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return a.start - b.start;
+  });
+
+  const result: Choice[] = [];
+  for (const c of scored) {
+    if (result.length >= limit) break;
+    
+    let overlaps = false;
+    for (const r of result) {
+      if (Math.min(c.end, r.end) - Math.max(c.start, r.start) > 0) {
+        overlaps = true;
+        break;
+      }
+    }
+    
+    if (!overlaps) {
+      result.push({ start: c.start, end: c.end, words: c.words, note: c.note });
+    }
+  }
+  
+  return result;
+}
+
+export function swapPiece<T extends { start: number; end: number; words: string; label?: string }>(
+  pieces: T[],
+  index: number,
+  choice: Choice,
+  isOpening: boolean
+): T[] {
+  const newPieces = [...pieces];
+  const old = newPieces[index];
+  
+  const updated: T = {
+    ...old,
+    start: choice.start,
+    end: choice.end,
+    words: choice.words,
+    cuts: undefined, // Remove cuts
+  };
+  
+  if (isOpening) {
+    updated.label = "Hook";
+  }
+  
+  newPieces[index] = updated;
+  
+  newPieces.sort((a, b) => a.start - b.start);
+  
+  return newPieces;
+}

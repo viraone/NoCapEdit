@@ -15,6 +15,7 @@ import { videoLength } from "@/lib/coach/projectInput";
 import { currentBanner } from "@/lib/coach/banner";
 import { allWords, type Word } from "@/lib/coach/editPiece";
 import { editedPick } from "@/lib/coach/editedPick";
+import { swapPiece } from "@/lib/coach/sectionChoices";
 import type { Span } from "@/lib/coach/editPiece";
 import { loadPick, savePick, forgetPick } from "@/lib/coach/pickMemory";
 import { loadReference, saveReference, approvedSamples } from "@/lib/coach/reference";
@@ -256,6 +257,14 @@ export function FixLength() {
         scenes={scenes}
         hookFirst={hookFirst}
         onHookFirst={setHookFirst}
+        onUseChoice={(index, choice, isOpening) => {
+          if (!final) return;
+          const pieces = swapPiece(final.pieces, index, choice, isOpening);
+          // editedPick only recomputes words and checks for a piece whose edges differ, so give the new one a different end first
+          const base = { ...final, pieces: pieces.map((p) => (p.start === choice.start ? { ...p, end: p.end + 1 } : p)) };
+          setAnswer(editedPick(base, pieces.map((p) => ({ start: p.start, end: p.end, cuts: p.cuts })), allWords(fixedLines), { min, max }));
+          setSpans(null);
+        }}
       />
       <div className="mt-3 flex flex-wrap gap-2.5 items-start">
         <div className="flex-1">

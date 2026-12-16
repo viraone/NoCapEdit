@@ -17,6 +17,8 @@ import { type Section, sameWords } from "@/lib/coach/reference";
 import type { Scene } from "@/lib/coach/watchVideo";
 import { hookIndex, playOrder, viewPieces } from "@/lib/coach/hookView";
 import { pieceNames } from "@/lib/coach/pieceNames";
+import { sectionChoices, type Choice } from "@/lib/coach/sectionChoices";
+import { OtherChoices } from "@/components/chat/OtherChoices";
 
 const COLORS = ["#8fb8ff", "#5fe0a8", "#c99bff", "#ffc14d"];
 
@@ -71,6 +73,7 @@ export function PickCard({
   scenes,
   hookFirst,
   onHookFirst,
+  onUseChoice,
 }: {
   pick: BestPart;
   original: BestPart;
@@ -87,6 +90,7 @@ export function PickCard({
   scenes?: Scene[];
   hookFirst?: boolean;
   onHookFirst?: (on: boolean) => void;
+  onUseChoice?: (index: number, choice: Choice, isOpening: boolean) => void;
 }) {
   const totalSec = pick.pieces.reduce((sum, p) => sum + lengthOf(p), 0);
   const hookAt = hookIndex(pick.pieces);
@@ -100,6 +104,7 @@ export function PickCard({
   const [playingIdx, setPlayingIdx] = useState<number | null>(null);
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const [doneIdxs, setDoneIdxs] = useState<Set<number>>(new Set());
+  const [playingChoice, setPlayingChoice] = useState<string | null>(null);
   const stopRef = useRef<(() => void) | null>(null);
 
   const story = useMemo(() => storyPlan(viewPieces(pick.pieces, hookOn), scenes), [pick.pieces, scenes, hookOn]);
@@ -119,6 +124,7 @@ export function PickCard({
       stopRef.current = null;
     }
     setPlayingIdx(null);
+    setPlayingChoice(null);
   }
 
   function handlePlayClick(i: number) {
@@ -135,6 +141,20 @@ export function PickCard({
     });
     stopRef.current = stop;
     setPlayingIdx(i);
+  }
+
+  function handlePlayChoice(key: string, choice: Choice) {
+    if (videoChanged) return;
+    if (playingChoice === key) {
+      stopPlay();
+      return;
+    }
+    stopPlay();
+    stopRef.current = playParts(PLAYER, partsOf(choice), () => {
+      setPlayingChoice(null);
+      stopRef.current = null;
+    });
+    setPlayingChoice(key);
   }
 
   function openEditor(i: number) {
@@ -220,6 +240,7 @@ export function PickCard({
         const isPlaying = playingIdx === i;
         const canPlay = !videoChanged;
         const label = piece.label ? ` · ${piece.label}` : "";
+        const choices = onUseChoice ? sectionChoices(words, names[i], pick.pieces) : [];
 
         return (
           <div
@@ -318,6 +339,16 @@ export function PickCard({
                   {isPlaying ? "■ Stop" : "▶ Preview"}
                 </button>
               )}
+              <OtherChoices
+                choices={choices}
+                disabled={videoChanged}
+                playing={playingChoice?.startsWith(`${i}:`) ? Number(playingChoice.split(":")[1]) : null}
+                onPlay={(c) => handlePlayChoice(`${i}:${c}`, choices[c])}
+                onUse={(c) => {
+                  stopPlay();
+                  onUseChoice?.(i, choices[c], pos === 0);
+                }}
+              />
             </div>
           </div>
         );
