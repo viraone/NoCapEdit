@@ -23,6 +23,7 @@ import { clearlyNoSong, hasStickers } from "./lib/storyDraft.mjs";
 import { cleanLinkPos, stickerTarget } from "./lib/stickerPos.mjs";
 import { clearingKeys, guardedSteps } from "./lib/guardedType.mjs";
 import { runPost } from "./lib/postRun.mjs";
+import { walkTikTok } from "./lib/tiktokWalk.mjs";
 import { keepingShape, preparePost, shapeChoice, sharePrepared, windowPostWanted } from "./lib/windowPost.mjs";
 import { highlightNames, highlightsInView, onProfile } from "./lib/highlights.mjs";
 import { AFTER_MS, BEFORE_MS, insightDate, insightNumbers, oldestInView, rowKey, rowsAged } from "./lib/results.mjs";
@@ -2274,7 +2275,15 @@ export function registerPhone() {
   handle("phone:open", (_event, mode, uri) =>
     gate.run(async () => openInstagram(await requireDevice(), mode === "story" ? "story" : "reel", String(uri))),
   );
-  handle("phone:tiktok", (_event, uri) => gate.run(async () => openTikTok(await requireDevice(), String(uri))));
+  // With a caption, it also goes to TikTok's Post screen and types it (lib/tiktokWalk.mjs). Never taps Post.
+  handle("phone:tiktok", (_event, uri, caption) => gate.run(async (job) => withStillScreen(await requireDevice(), async () => {
+    const serial = await requireDevice();
+    await openTikTok(serial, String(uri));
+    if (typeof caption !== "string" || !caption.trim()) return { problems: [] };
+    const hands = { look: () => look(serial), tap: (n) => tap(serial, n), type: (text) => typeText(serial, text, true), space: () => sh(serial, ["input", "keyevent", "62"]), wait, cancelled: () => job.cancelled };
+    // The video is already in TikTok, so a failure from here on is a note, not an error.
+    return { problems: await walkTikTok(hands, caption).catch(() => ["The caption could not be typed. Paste it yourself."]) };
+  })));
   handle("phone:instagramHome", () => gate.run(async () => withStillScreen(await requireDevice(), () => instagramHome())));
   handle("phone:reel", (event, uri, options) => gate.run((job) => runReel(event.sender, String(uri), options && typeof options === "object" ? options : {}, job)));
   // Still screen: the Story screen keeps moving since Instagram 455, and Android will not read a moving screen.

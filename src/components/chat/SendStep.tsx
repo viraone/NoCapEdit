@@ -135,7 +135,7 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
 
       <p data-send-note className="text-[11px] text-coach-mute">
         {showTikTok
-          ? "Copies your caption, makes the video, sends it to the virtual phone and opens TikTok with it. Paste the caption there. You tap Post yourself."
+          ? "Makes the video, sends it to the virtual phone, opens TikTok and types your caption. You tap Post yourself."
           : desktop
             ? "When the export finishes, the Reel window opens with your caption filled in. Nothing is shared until you confirm."
             : "Your MP4 downloads when the export finishes. Post it from your phone."}

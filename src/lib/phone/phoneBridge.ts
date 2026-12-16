@@ -83,8 +83,8 @@ export interface DesktopPhoneBridge {
   onVideo(fn: ((chunk: Uint8Array | null) => void) | null): void;
   input(action: PhoneInput): Promise<{ dropped?: string[] }>;
   open(mode: "reel" | "story", uri: string): Promise<void>;
-  /** Hands a pushed video to TikTok on the virtual phone; the app never taps anything there. */
-  tiktok(uri: string): Promise<void>;
+  /** Hands a pushed video to TikTok on the virtual phone. With a caption it types it on TikTok's Post screen; it never taps Post. */
+  tiktok(uri: string, caption?: string): Promise<{ problems: string[] } | undefined>;
   /** Opens Instagram's home feed. "busy": Instagram has an editor or a draft open, and nothing was pressed. */
   instagramHome(): Promise<{ state: "home" | "busy" }>;
   reel(uri: string, options: ReelOptions): Promise<ReelOutcome>;

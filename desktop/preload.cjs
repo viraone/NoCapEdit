@@ -100,7 +100,7 @@ contextBridge.exposeInMainWorld("nocapDesktop", {
     input: (action) => ipcRenderer.invoke("phone:input", action),
     open: (mode, uri) => ipcRenderer.invoke("phone:open", mode, uri),
     instagramHome: () => ipcRenderer.invoke("phone:instagramHome"),
-    tiktok: (uri) => ipcRenderer.invoke("phone:tiktok", uri),
+    tiktok: (uri, caption) => ipcRenderer.invoke("phone:tiktok", uri, caption),
     reel: (uri, options) => ipcRenderer.invoke("phone:reel", uri, options),
     story: (uri, options) => ipcRenderer.invoke("phone:story", uri, options),
     shareStory: (audience) => ipcRenderer.invoke("phone:shareStory", audience),

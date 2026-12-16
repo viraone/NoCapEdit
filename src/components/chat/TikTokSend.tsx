@@ -45,8 +45,9 @@ export function TikTokSend() {
     // a. Copy the caption first, before any await; a failure never stops the send.
     let copied = false;
     let hasCaption = false;
+    let text = "";
     if (wordsOk) {
-      const text = copyCaption({ caption, hashtags });
+      text = copyCaption({ caption, hashtags });
       if (text) {
         hasCaption = true;
         try {
@@ -102,14 +103,18 @@ export function TikTokSend() {
         }
 
         // e. Open TikTok and show the phone panel.
-        setStatus({ text: "Opening TikTok", kind: "busy" });
+        setStatus({ text: text ? "Opening TikTok and typing your caption" : "Opening TikTok", kind: "busy" });
         setMaking(null);
-        await api.tiktok(uri);
+        const res = await api.tiktok(uri, text);
         usePhone.getState().setOpen(true);
 
         // Status line after success.
         if (!hasCaption) {
           setStatus({ text: "TikTok is open on the virtual phone. No caption was copied: write it in Post words first.", kind: "ok" });
+        } else if (res && res.problems.length === 0) {
+          setStatus({ text: "Your caption is typed in TikTok. Check it, then tap Post yourself.", kind: "ok" });
+        } else if (res) {
+          setStatus({ text: res.problems.join(" ") + (copied ? " Your caption is also copied." : ""), kind: "error" });
         } else if (copied) {
           setStatus({ text: "TikTok is open on the virtual phone. Paste your caption there, then tap Post yourself.", kind: "ok" });
         } else {
