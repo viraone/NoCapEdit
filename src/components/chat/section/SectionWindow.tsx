@@ -34,6 +34,7 @@ interface Props {
   videoSeconds: number;
   min: number;
   max: number;
+  names?: string[];
   onDone: (spans: Span[]) => void;
   onCancel: () => void;
 }
@@ -53,7 +54,7 @@ function outside(span: Span, view: View): boolean {
 
 const BTN = "rounded-lg bg-sys-gray4 px-3 py-2 text-[13px] text-white hover:bg-sys-gray4/80 disabled:opacity-40 disabled:cursor-not-allowed";
 
-export function SectionWindow({ originals, pieces, startIndex, words, videoSeconds, min, max, onDone, onCancel }: Props) {
+export function SectionWindow({ originals, pieces, startIndex, words, videoSeconds, min, max, names, onDone, onCancel }: Props) {
   const [draft, setDraft] = useState<Draft>(() => newDraft(pieces));
   const [index, setIndex] = useState(startIndex);
   const [view, setView] = useState<View>(() => {
@@ -305,7 +306,7 @@ export function SectionWindow({ originals, pieces, startIndex, words, videoSecon
       <div className="max-h-[92vh] w-[780px] max-w-[95vw] overflow-y-auto rounded-xl border border-sys-gray4 bg-sys-gray5 p-4 shadow-2xl">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <SectionTabs pieces={pieces} spans={draft.spans} index={index} onSelect={selectTab} />
+            <SectionTabs pieces={pieces} spans={draft.spans} index={index} onSelect={selectTab} names={names} />
           </div>
           <button
             type="button"

@@ -1,0 +1,42 @@
+import { describe, it, expect } from "vitest";
+import { displayName, pieceNames } from "@/lib/coach/pieceNames";
+
+describe("displayName", () => {
+  it("first is always Opening even with label Hook", () => {
+    expect(displayName("Hook", "Some words", true, false)).toBe("Opening");
+  });
+
+  it("Why maps to How it works", () => {
+    expect(displayName("Why", "Some words", false, false)).toBe("How it works");
+  });
+
+  it("unnamed fan/pre-filter piece maps to How it works", () => {
+    expect(displayName(undefined, "So this Purifier has a little fan and then it has a pre-filter.", false, false)).toBe("How it works");
+  });
+
+  it("unnamed noticeable piece maps to Proof", () => {
+    expect(displayName(undefined, "it was extremely noticeable to everyone in the house.", false, false)).toBe("Proof");
+  });
+
+  it("unnamed last overall/impressed piece maps to Ending", () => {
+    expect(displayName(undefined, "And overall, I was just very impressed by this product.", false, true)).toBe("Ending");
+  });
+
+  it("label Hook not first with works maps to Proof", () => {
+    expect(displayName("Hook", "This little air purifier really works.", false, false)).toBe("Proof");
+  });
+});
+
+describe("pieceNames", () => {
+  it("returns names indexed like pieces, with first in order being Opening", () => {
+    const pieces = [
+      { words: "This little air purifier really works." },
+      { words: "So this Purifier has a little fan and then it has a pre-filter." },
+      { words: "And overall, I was just very impressed by this product." },
+    ];
+    const order = [2, 0, 1];
+    const names = pieceNames(pieces, order);
+    expect(names[2]).toBe("Opening");
+    expect(names[0]).not.toBe("Opening");
+  });
+});

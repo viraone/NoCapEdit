@@ -6,7 +6,7 @@ function cap(part: StoryPart): string {
   return part.charAt(0).toUpperCase() + part.slice(1);
 }
 
-export function StoryPlanBox({ plan }: { plan: StoryPlan }) {
+export function StoryPlanBox({ plan, pieceNames }: { plan: StoryPlan; pieceNames?: string[] }) {
   return (
     <div data-testid="story-plan" className="rounded-[10px] bg-black/25 p-2.5 flex flex-col gap-1.5">
       <div className="text-[11px] text-coach-mute">Story plan</div>
@@ -16,7 +16,7 @@ export function StoryPlanBox({ plan }: { plan: StoryPlan }) {
 
       {plan.rows.map((row, i) => (
         <div key={i} data-testid="story-row" className="text-[13px]">
-          {row.part ? cap(row.part) : `Piece ${i + 1}`}
+          {pieceNames?.[i] ?? (row.part ? cap(row.part) : `Piece ${i + 1}`)}
           <span className="text-[11px] text-coach-mute">
             {" "}
             {row.shows === "" ? "No picture seen here" : `On screen: ${row.shows}`}
@@ -24,11 +24,17 @@ export function StoryPlanBox({ plan }: { plan: StoryPlan }) {
         </div>
       ))}
 
-      {plan.missing.length > 0 && (
-        <div className="text-coach-warn">
-          Missing: {plan.missing.map(cap).join(", ")}
-        </div>
-      )}
+      {(() => {
+        const missingLabels = plan.missing
+          .map((p) => (p === "why" ? "How it works" : cap(p)))
+          .filter((l) => !pieceNames?.includes(l));
+        if (missingLabels.length === 0) return null;
+        return (
+          <div className="text-coach-warn">
+            Missing: {missingLabels.join(", ")}
+          </div>
+        );
+      })()}
 
       {plan.checks.map((check, i) => (
         <div

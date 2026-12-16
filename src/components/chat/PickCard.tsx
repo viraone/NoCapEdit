@@ -16,6 +16,7 @@ import { type Word, type Span } from "@/lib/coach/editPiece";
 import { type Section, sameWords } from "@/lib/coach/reference";
 import type { Scene } from "@/lib/coach/watchVideo";
 import { hookIndex, playOrder, viewPieces } from "@/lib/coach/hookView";
+import { pieceNames } from "@/lib/coach/pieceNames";
 
 const COLORS = ["#8fb8ff", "#5fe0a8", "#c99bff", "#ffc14d"];
 
@@ -91,6 +92,7 @@ export function PickCard({
   const hookAt = hookIndex(pick.pieces);
   const hookOn = hookAt >= 1 && (hookFirst ?? true);
   const order = playOrder(pick.pieces, hookOn);
+  const names = pieceNames(pick.pieces, order);
   const groups = checkGroups(pick.checks, max, pick.pieces[order[0]]?.words);
   const project = useEditor((s) => s.project);
   const hasTitle = project ? (currentBanner(project)?.text ?? pick.screenWords) !== pick.screenWords : false;
@@ -156,7 +158,7 @@ export function PickCard({
             disabled={videoChanged}
             className={hookOn ? "rounded bg-sys-blue px-2 py-0.5 text-white" : "rounded border border-white/25 px-2 py-0.5 text-coach-mute hover:text-white"}
           >
-            Hook first
+            Opening first
           </button>
           <button
             type="button"
@@ -170,7 +172,7 @@ export function PickCard({
           </button>
           {hookOn && (
             <div data-testid="coach-hook-note" className="text-[11px] text-coach-mute">
-              The hook is moved to the front. The other pieces stay in the order they were said.
+              The opening line is moved to the front. The other pieces stay in the order they were said.
             </div>
           )}
         </div>
@@ -206,14 +208,14 @@ export function PickCard({
         </div>
       )}
 
-      {story && <StoryPlanBox plan={story} />}
+      {story && <StoryPlanBox plan={story} pieceNames={order.map((i) => names[i])} />}
 
       {order.map((i, pos) => {
         const piece = pick.pieces[i];
         const color = COLORS[pos % COLORS.length];
         const frame = frames[piece.start];
         const rawWords = piece.words || "";
-        const heading = pieceHeading(pos, viewPieces(pick.pieces, hookOn)[pos] ?? piece);
+        const heading = pieceHeading(pos, { ...piece, label: names[i] });
         const movedFirst = hookOn && pos === 0;
         const isPlaying = playingIdx === i;
         const canPlay = !videoChanged;
@@ -375,6 +377,7 @@ export function PickCard({
           videoSeconds={videoSeconds}
           min={min}
           max={max}
+          names={names}
           onDone={(spans) => {
             onChangeSpans(spans);
             if (editingIdx !== null) {

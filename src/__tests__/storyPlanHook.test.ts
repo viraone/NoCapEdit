@@ -63,6 +63,6 @@ describe("storyPlan Hook handling", () => {
     if (!opensCheck) return;
 
     expect(opensCheck.ok).toBe(true);
-    expect(opensCheck.note).toBe("Opens on the result line (the hook).");
+    expect(opensCheck.note).toBe("Opens on the result line.");
   });
 });

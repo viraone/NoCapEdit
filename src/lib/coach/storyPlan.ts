@@ -94,7 +94,7 @@ export function storyPlan(
   const firstRow = rows[0];
   if (pieces[0].label?.trim().toLowerCase() === "hook") {
     // The hook opens on the result said in the person's own words, so the picture is not held against it.
-    checks.push({ id: "opens", ok: true, note: "Opens on the result line (the hook)." });
+    checks.push({ id: "opens", ok: true, note: "Opens on the result line." });
   } else if (firstRow.tags.includes("product_in_use")) {
     checks.push({ id: "opens", ok: true, note: "Opens on the product doing something." });
   } else if (firstRow.tags.includes("problem")) {

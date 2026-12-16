@@ -10,17 +10,19 @@ export function SectionTabs({
   spans,
   index,
   onSelect,
+  names,
 }: {
   pieces: { label?: string }[];
   spans: Span[];
   index: number;
   onSelect: (i: number) => void;
+  names?: string[];
 }) {
   return (
     <div className="flex flex-wrap gap-2">
       {spans.map((span, i) => {
         const len = Math.round(lengthOf(span));
-        const label = pieces[i]?.label;
+        const label = names?.[i] ?? pieces[i]?.label;
         const selected = i === index;
         return (
           <button
