@@ -12,7 +12,7 @@ import { lineFlags } from "./cutPieces.mjs";
  * @returns {{ role: string, content: string }[]}
  */
 export function hookMessages(pieces, about) {
-  const system = `You choose the opening hook of a short TikTok that is cut from a longer video. You get the kept pieces in time order. Choose the ONE piece, other than piece 1, that works best as the very first thing a viewer hears: a piece where the speaker states the result or makes the promise in their own words (for example that the smell was gone, or that they were surprised by the results), clear to someone who has seen nothing else. A piece that only describes parts, steps or settings is not a hook. If no piece qualifies, answer 0. Reply ONLY JSON {"hook": N} where N is the piece number or 0.`;
+  const system = `You choose the opening hook of a short TikTok that is cut from a longer video. You get the kept pieces in time order. Choose the ONE piece, other than piece 1, that works best as the very first thing a viewer hears: a piece where the speaker states the result or makes the promise in their own words (for example that the smell was gone, or that they were surprised by the results), clear to someone who has seen nothing else. A sentence that names the product and says it works is the best choice, even if the speaker is only talking. A piece that only describes parts, steps or settings is not a hook. If no piece qualifies, answer 0. Reply ONLY JSON {"hook": N} where N is the piece number or 0.`;
 
   const aboutLine = about && about.trim() !== "" ? `About the video: ${about}\n` : "";
   const pieceLines = pieces.map((p, i) => `${i + 1}. (${Math.round(p.end - p.start)} s) ${p.words}`).join("\n");

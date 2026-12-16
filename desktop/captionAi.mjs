@@ -35,6 +35,7 @@ import { validBestPartAsk } from "./lib/bestPart.mjs";
 import { piecesMessages, parsePiecesReply, markedClauses } from "./lib/pickPieces.mjs";
 import { storyGaps, againMessages, betterPick } from "./lib/storyGaps.mjs";
 import { hookMessages as hookPickMessages, parseHookReply as parseHookPick, applyHook, findSetup, setupMessages as hookSetupMessages, parseSetupReply as parseHookSetup, extendHook } from "./lib/hookPick.mjs";
+import { openOnWorksLine } from "./lib/openingLine.mjs";
 import { studioChat } from "./studioProxy.mjs";
 import { asGeminiReply, keyFromFile, parseDeepseekConfig, toDeepseekRequest } from "./lib/deepseek.mjs";
 import { spareVisionRequest } from "./lib/spareVision.mjs";
@@ -181,7 +182,11 @@ async function studioThenSpare(messages, { temperature, maxTokens, parse, tag })
  */
 async function withHook(result, a, marked) {
   try {
-    if (!result.ok || result.reply.pieces.length < 3) return result;
+    if (!result.ok) return result;
+    // A whole sentence that names the product and says it works always opens, even when she is only talking.
+    const opened = openOnWorksLine(result.reply, marked?.length ? marked : markedClauses(a.lines), a.max);
+    if (opened !== result.reply) return { ...result, reply: opened };
+    if (result.reply.pieces.length < 3) return result;
     const count = result.reply.pieces.length;
     const asked = await studioThenSpare(hookPickMessages(result.reply.pieces, typeof a.about === "string" ? a.about : ""), {
       temperature: 0.2, maxTokens: 40, parse: (content) => ({ n: parseHookPick(content, count) }), tag: "hook",
