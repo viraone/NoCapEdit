@@ -97,6 +97,7 @@ export function PickCard({
 
   const [playingIdx, setPlayingIdx] = useState<number | null>(null);
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
+  const [doneIdxs, setDoneIdxs] = useState<Set<number>>(new Set());
   const stopRef = useRef<(() => void) | null>(null);
 
   const story = useMemo(() => storyPlan(viewPieces(pick.pieces, hookOn), scenes), [pick.pieces, scenes, hookOn]);
@@ -301,6 +302,20 @@ export function PickCard({
                   </button>
                 </>
               )}
+              {doneIdxs.has(i) && (
+                <button
+                  type="button"
+                  data-testid="coach-piece-preview"
+                  disabled={!canPlay}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handlePlayClick(i);
+                  }}
+                  className="self-end mt-1 rounded-md border border-white/20 px-2.5 py-1 text-[11px] text-white hover:bg-white/10 disabled:opacity-40"
+                >
+                  {isPlaying ? "■ Stop" : "▶ Preview"}
+                </button>
+              )}
             </div>
           </div>
         );
@@ -362,6 +377,13 @@ export function PickCard({
           max={max}
           onDone={(spans) => {
             onChangeSpans(spans);
+            if (editingIdx !== null) {
+              setDoneIdxs((prev) => {
+                const next = new Set(prev);
+                next.add(editingIdx);
+                return next;
+              });
+            }
             setEditingIdx(null);
           }}
           onCancel={() => setEditingIdx(null)}
