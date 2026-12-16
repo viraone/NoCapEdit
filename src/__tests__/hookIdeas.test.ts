@@ -20,9 +20,9 @@ describe("hookIdeas", () => {
   });
 
   it("drops risky claim when tiktok is true and keeps when false", () => {
-    const banners = [{ text: "We eliminate litter smell" }];
+    const banners = [{ text: "We completely eliminate litter smell" }];
     expect(hookIdeas(banners, true)).toEqual([]);
-    expect(hookIdeas(banners, false)).toEqual(["We eliminate litter smell"]);
+    expect(hookIdeas(banners, false)).toEqual(["We completely eliminate litter smell"]);
   });
 
   it("deduplicates case-insensitively, keeping the first", () => {

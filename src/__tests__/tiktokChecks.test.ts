@@ -81,8 +81,8 @@ describe("riskyWords", () => {
   it("matches eradicated", () => {
     expect(riskyWords(["It completely eradicated the odor"])).toContain("eradicated");
   });
-  it("matches eliminates standalone", () => {
-    expect(riskyWords(["Eliminates litter smell"])).toContain("eliminates");
+  it("does not match eliminates standalone", () => {
+    expect(riskyWords(["Eliminates litter smell"])).toEqual([]);
   });
   it("matches kills bacteria", () => {
     expect(riskyWords(["kills bacteria fast"])).toContain("kills bacteria");
@@ -101,6 +101,18 @@ describe("riskyWords", () => {
   });
   it("does not match guarantee", () => {
     expect(riskyWords(["Lifetime fan guarantee"])).toEqual([]);
+  });
+});
+
+describe("eliminate rule", () => {
+  it("plain eliminate is not flagged", () => {
+    expect(riskyWords(["This little air purifier really works to eliminate the litter box odor."])).toEqual([]);
+  });
+  it("completely eliminates is still flagged", () => {
+    expect(riskyWords(["It completely eliminates the odor."])).toContain("completely eliminates");
+  });
+  it("completely eradicated is still flagged", () => {
+    expect(riskyWords(["It completely eradicated the odor."])).toContain("eradicated");
   });
 });
 

@@ -126,3 +126,15 @@ describe("lineFlags", () => {
     expect(lineFlags("The purified air is different.").namesSubject).toBe(true);
   });
 });
+
+describe("eliminate rule", () => {
+  it("plain eliminate is not flagged as claim", () => {
+    expect(lineFlags("This little air purifier really works to eliminate the litter box odor.").claim).toBe(false);
+  });
+  it("completely eliminates is still flagged as claim", () => {
+    expect(lineFlags("It completely eliminates the odor.").claim).toBe(true);
+  });
+  it("completely eradicated is still flagged as claim", () => {
+    expect(lineFlags("It completely eradicated the odor.").claim).toBe(true);
+  });
+});

@@ -539,7 +539,7 @@ describe("parsePiecesReply", () => {
       max: 10,
       about: "About the cat",
     };
-    const content = '{"pieces":[[1,2]],"screen":"Eliminate the smell?","why":"test"}';
+    const content = '{"pieces":[[1,2]],"screen":"Completely eliminate the smell?","why":"test"}';
     const result = parsePiecesReply(content, ask);
     expect(result).not.toBeNull();
     expect(result!.screenWords).toBe("Does your house smell like the litter box?");

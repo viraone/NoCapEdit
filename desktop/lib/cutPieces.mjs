@@ -213,7 +213,7 @@ function standaloneSplit(text) {
  * @returns {{ claim: boolean, price: boolean, leansBack: boolean, vague: boolean, namesSubject: boolean, listRef: boolean, noStart: boolean }}
  */
 export function lineFlags(text) {
-  const claim = /\b100\s*%|\b100\s+percent\b|\bcompletely\s+(?:erase|eliminate|remove)[sd]?\b|\b(?:health|allerg|asthma|medical)\w*|\bbest\b|\beradicat(?:e|es|ed|ing)\b|\beliminat(?:e|es|ed|ing)\b|\bcure[sd]?\b|\bkill(?:s|ed|ing)?\s+(?:germs|bacteria|viruses|virus|mold)\b/i.test(text);
+  const claim = /\b100\s*%|\b100\s+percent\b|\bcompletely\s+(?:erase|eliminate|remove)[sd]?\b|\b(?:health|allerg|asthma|medical)\w*|\bbest\b|\beradicat(?:e|es|ed|ing)\b|\bcure[sd]?\b|\bkill(?:s|ed|ing)?\s+(?:germs|bacteria|viruses|virus|mold)\b/i.test(text);
   const price = /\$\s*\d/.test(text) || /\d+\s*(?:dollars|bucks)/i.test(text);
   const lower = text.toLowerCase();
   const leansBack =
