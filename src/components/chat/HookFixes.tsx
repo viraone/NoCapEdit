@@ -103,7 +103,7 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
   const captionsLow = project ? captionsTooLow(project) : false;
   if (captionsLow && !wasCaptionsLow) setWasCaptionsLow(true);
   const showCaptionRow = captionsLow || wasCaptionsLow;
-  const showList = totalShownCount > 0 || showCaptionRow || productRow.state !== "hidden";
+  const showList = totalShownCount > 0 || showCaptionRow || productRow.frame.state !== "hidden" || productRow.words.state !== "hidden";
 
   return (
     <div data-hook-ai className="rounded-xl border border-coach-line bg-coach-card p-3">
@@ -218,8 +218,9 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
               </div>
             );
           })}
-          <ProductFrameRow row={productRow} number={totalShownCount + 1} />
-          <CaptionHeightRow number={totalShownCount + (productRow.state !== "hidden" ? 2 : 1)} />
+          <ProductFrameRow row={productRow.frame} number={totalShownCount + 1} />
+          <ProductFrameRow row={productRow.words} number={totalShownCount + 1 + (productRow.frame.state !== "hidden" ? 1 : 0)} testId="coach-product-words" />
+          <CaptionHeightRow number={totalShownCount + 1 + (productRow.frame.state !== "hidden" ? 1 : 0) + (productRow.words.state !== "hidden" ? 1 : 0)} />
         </>
       )}
 

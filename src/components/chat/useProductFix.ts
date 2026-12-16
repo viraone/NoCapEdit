@@ -8,13 +8,16 @@ import { askProduct, productAvailable } from "@/lib/chat/chatBridge";
 import { grabSourceFrame } from "@/lib/media/grabSourceFrame";
 import { getFormat } from "@/lib/models/formats";
 import { setManualPan } from "@/lib/models/project";
+import { productInFrame, wordsFix } from "@/lib/coach/wordsSpot";
+import { titleBox } from "@/lib/coach/titleCoverCheck";
+import { BANNER_ID } from "@/lib/coach/banner";
 
 export type ProductRow =
   | { state: "hidden" }
-  | { state: "done" }
-  | { state: "cut"; text: string; apply: () => void };
+  | { state: "done"; text: string }
+  | { state: "cut"; text: string; button: string; apply: () => void };
 
-export function useProductFix(): ProductRow {
+export function useProductFix(): { frame: ProductRow; words: ProductRow } {
   const project = useEditor((s) => s.project);
   const assetUrls = useEditor((s) => s.assetUrls);
 
@@ -29,6 +32,7 @@ export function useProductFix(): ProductRow {
 
   const [sight, setSight] = useState<{ key: string; value: ProductSight | null } | null>(null);
   const [appliedKey, setAppliedKey] = useState("");
+  const [movedKey, setMovedKey] = useState("");
 
   useEffect(() => {
     if (!eligible || !first || !url || sight?.key === key) return;
@@ -70,8 +74,43 @@ export function useProductFix(): ProductRow {
     setAppliedKey(key);
   };
 
-  if (fix.kind === "cut") return { state: "cut", text: fix.text, apply };
-  if (fix.kind === "ok" && appliedKey === key) return { state: "done" };
-  return { state: "hidden" };
+  let frame: ProductRow = { state: "hidden" };
+  if (fix.kind === "cut") frame = { state: "cut", text: fix.text, button: "Slide the picture", apply };
+  else if (fix.kind === "ok" && appliedKey === key) frame = { state: "done", text: "The product now fits inside the 9:16 frame." };
+
+  let words: ProductRow = { state: "hidden" };
+  if (eligible && sight && sight.key === key && project && first && fix.kind === "ok" && sight.value && sight.value.seen) {
+    const banner = project.overlays.find(
+      (o) => o.kind === "text" && o.id.startsWith(BANNER_ID) && o.start <= 0.5,
+    );
+    if (banner && banner.kind === "text") {
+      const framing = {
+        sourceAspect: first.width / first.height,
+        frameAspect: getFormat(project.formatId).width / getFormat(project.formatId).height,
+        zoom: first.zoom,
+        pan: first.pan,
+      };
+      const product = productInFrame(
+        { left: sight.value.left, right: sight.value.right, top: sight.value.top, bottom: sight.value.bottom },
+        framing,
+      );
+      const rectAt = (y: number) => titleBox(project, { ...banner, y }, banner.start);
+      const wFix = wordsFix(rectAt, banner.y, product);
+      if (wFix.kind === "covered") {
+        const applyWords = () => {
+          useEditor.getState().update((draft) => {
+            const o = draft.overlays.find((x) => x.id === banner.id);
+            if (o && o.kind === "text") o.y = wFix.y;
+          });
+          setMovedKey(key);
+        };
+        words = { state: "cut", text: wFix.text, button: "Move the words", apply: applyWords };
+      } else if (wFix.kind === "ok" && movedKey === key) {
+        words = { state: "done", text: "The typed words are clear of the product." };
+      }
+    }
+  }
+
+  return { frame, words };
 }
 
