@@ -13,7 +13,7 @@ import { FixConfirm } from "@/components/chat/FixConfirm";
 import { PickCard, LengthNumbers } from "@/components/chat/PickCard";
 import { videoLength } from "@/lib/coach/projectInput";
 import { currentBanner } from "@/lib/coach/banner";
-import { allWords, type Word } from "@/lib/coach/editPiece";
+import { allWords, textOf, type Word } from "@/lib/coach/editPiece";
 import { editedPick } from "@/lib/coach/editedPick";
 import { swapPiece } from "@/lib/coach/sectionChoices";
 import type { Span } from "@/lib/coach/editPiece";
@@ -25,9 +25,14 @@ import { partsOf } from "@/lib/coach/spanParts";
 import { findFlashes } from "@/lib/coach/findFlashes";
 import { engine } from "@/lib/playback/engine";
 import { keepHookFirst } from "@/lib/coach/keepHookFirst";
+import { keepInOrder } from "@/lib/coach/keepInOrder";
 import { hookIndex, playOrder, splitHook } from "@/lib/coach/hookView";
 import { playParts } from "@/lib/coach/playParts";
 import { PLAYER } from "@/lib/coach/previewPlayer";
+import { useReelChoices } from "@/components/chat/useReelChoices";
+import { reelItems, reelPlan, reelSeconds } from "@/lib/coach/reelOrder";
+import { pieceNames } from "@/lib/coach/pieceNames";
+import { ReelOrderList } from "@/components/chat/ReelOrderList";
 
 export function FixLength() {
   const [restored] = useState(() => {
@@ -51,6 +56,8 @@ export function FixLength() {
   const assetUrls = useEditor((s) => s.assetUrls);
   const project = useEditor((s) => s.project);
   const currentSeconds = project ? videoLength(project) : 0;
+
+  const reel = useReelChoices(project?.id ?? "", snapshot ?? "");
 
   const watched = useCoach((s) => s.watched);
   const watchedClips = useCoach((s) => s.watchedClips);
@@ -98,6 +105,7 @@ export function FixLength() {
       setLines(l);
       setAnswer(res.reply);
       setSpans(null);
+      reel.clear();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -141,8 +149,42 @@ export function FixLength() {
 
   const hookOn = !!final && hookFirst && hookIndex(final.pieces) >= 1;
 
+  const names = useMemo(() => {
+    if (!shown) return [];
+    return pieceNames(shown.pieces, playOrder(shown.pieces, hookOn));
+  }, [shown, hookOn]);
+
+  const extras = useMemo(() => {
+    return reel.added.map((a) => {
+      const e = reel.edits[a.key];
+      const s = e ?? a.choice;
+      return {
+        key: a.key,
+        after: a.after,
+        start: s.start,
+        end: s.end,
+        cuts: s.cuts,
+        words: e ? textOf(words, e) : a.choice.words,
+      };
+    });
+  }, [reel.added, reel.edits, words]);
+
+  const items = useMemo(() => {
+    if (!shown) return [];
+    const sections = shown.pieces.map((p) => ({
+      start: p.start,
+      end: p.end,
+      cuts: p.cuts,
+      words: p.words ?? "",
+    }));
+    return reelItems(sections, names, playOrder(shown.pieces, hookOn), extras, reel.order);
+  }, [shown, names, hookOn, extras, reel.order]);
+
+  const custom = reel.order !== null || items.some((i) => i.added);
+  const plan = custom ? reelPlan(items) : null;
+
   // The effect below works from this string: `wanted` can be a new array on every draw.
-  const wantedParts = wanted.length === 0 ? "" : JSON.stringify(wanted);
+  const wantedParts = plan ? JSON.stringify(plan.parts) : (wanted.length === 0 ? "" : JSON.stringify(wanted));
   const wantedKey = wantedParts === "" ? "" : wantedParts + "|" + (snapshot ?? "");
 
   useEffect(() => {
@@ -196,16 +238,46 @@ export function FixLength() {
       return "The video changed. Press No, then pick again.";
     if (!ready) return "Still checking the joins. Press again in a moment.";
     let ok = false;
-    const at = hookOn ? hookIndex(final!.pieces) : -1;
-    const hookParts = at >= 1 ? partsOf(final!.pieces[at]) : [];
-    const hook = hookParts.length === 1 ? hookParts[0] : null;
-    const rest = hook ? splitHook(joins!.parts, hook) : [];
-    s.update((draft) => {
-      draft.cues = shown!.pieces.reduce((cs, p, i) => keepHeardWords(cs, p, reference[i]?.heard), draft.cues);
-      const words = final!.screenWords;
-      const shouldAddWords = words && words.trim() !== "" && currentBanner(draft) === null;
-      ok = hook && rest.length > 0 ? keepHookFirst(draft, hook, rest, shouldAddWords ? words : undefined) : keepPieces(draft, joins!.parts, shouldAddWords ? words : undefined);
-    });
+    const screenWords = final!.screenWords;
+    const shouldAddWords = screenWords && screenWords.trim() !== "" && currentBanner(s.project) === null;
+    const wordsArg = shouldAddWords ? screenWords : undefined;
+    if (plan) {
+      const sequence = plan.sequence.map((idx) => {
+        const target = plan.parts[idx];
+        let bestIdx = -1;
+        let bestOverlap = 0;
+        for (let j = 0; j < joins!.parts.length; j++) {
+          const jp = joins!.parts[j];
+          const s = Math.max(target.start, jp.start);
+          const e = Math.min(target.end, jp.end);
+          const overlap = Math.max(0, e - s);
+          if (overlap > bestOverlap) {
+            bestOverlap = overlap;
+            bestIdx = j;
+          }
+        }
+        return bestIdx;
+      }).filter((idx) => idx >= 0);
+      const seen = new Set<number>();
+      const deduped = sequence.filter((idx) => {
+        if (seen.has(idx)) return false;
+        seen.add(idx);
+        return true;
+      });
+      s.update((draft) => {
+        draft.cues = shown!.pieces.reduce((cs, p, i) => keepHeardWords(cs, p, reference[i]?.heard), draft.cues);
+        ok = keepInOrder(draft, joins!.parts, deduped, wordsArg);
+      });
+    } else {
+      const at = hookOn ? hookIndex(final!.pieces) : -1;
+      const hookParts = at >= 1 ? partsOf(final!.pieces[at]) : [];
+      const hook = hookParts.length === 1 ? hookParts[0] : null;
+      const rest = hook ? splitHook(joins!.parts, hook) : [];
+      s.update((draft) => {
+        draft.cues = shown!.pieces.reduce((cs, p, i) => keepHeardWords(cs, p, reference[i]?.heard), draft.cues);
+        ok = hook && rest.length > 0 ? keepHookFirst(draft, hook, rest, wordsArg) : keepPieces(draft, joins!.parts, wordsArg);
+      });
+    }
     if (ok) s.seek(0);
     return ok ? null : "That part could not be cut.";
   }
@@ -256,7 +328,8 @@ export function FixLength() {
         onToggleOk={toggleOk}
         scenes={scenes}
         hookFirst={hookFirst}
-        onHookFirst={setHookFirst}
+        onHookFirst={(on) => { setHookFirst(on); reel.setOrder(null); }}
+        reel={reel}
         onUseChoice={(index, choice, isOpening) => {
           if (!final) return;
           const pieces = swapPiece(final.pieces, index, choice, isOpening);
@@ -266,12 +339,16 @@ export function FixLength() {
           setSpans(null);
         }}
       />
+      {project && clipsKey(project) === snapshot && (
+        <ReelOrderList items={items} min={min} max={max} onOrder={reel.setOrder} onRemove={reel.remove} />
+      )}
       <div className="mt-3 flex flex-wrap gap-2.5 items-start">
         <div className="flex-1">
           <FixConfirm
             summary={
               "Cut the video down to these pieces?" +
-              (hookOn ? " The hook line plays first." : "") +
+              (custom ? ` ${Math.round(reelSeconds(items))} s, ${items.length} pieces.` : "") +
+              (hookOn && !custom ? " The hook line plays first." : "") +
               (!ready && project && clipsKey(project) === snapshot
                 ? " Checking the joins..."
                 : ready && joins && joins.count > 0
@@ -287,6 +364,7 @@ export function FixLength() {
               }
               setAnswer(null);
               setSpans(null);
+              reel.clear();
             }}
             buttonLabel="Use these pieces"
             yesDisabled={!ready}
@@ -298,6 +376,7 @@ export function FixLength() {
           onClick={() => {
             const s = useEditor.getState();
             const cut = s.project && snapshot !== null && clipsKey(s.project) !== snapshot;
+            if (!cut && plan) { playParts(PLAYER, plan.sequence.map((i) => plan.parts[i]), () => {}); return; }
             if (!cut && hookOn) { playParts(PLAYER, playOrder(final.pieces, true).flatMap((i) => partsOf(final.pieces[i])), () => {}); return; }
             s.seek(cut ? 0 : final.pieces[0].start);
             engine.play();

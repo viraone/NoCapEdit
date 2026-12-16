@@ -22,8 +22,27 @@ export function allWords(lines: { start: number; end: number; text: string; word
 }
 
 export function limits(pieces: Span[], i: number, duration: number): { lo: number; hi: number } {
-  const lo = i > 0 ? pieces[i - 1].end : 0;
-  const hi = i < pieces.length - 1 ? pieces[i + 1].start : duration;
+  const mid = (p: Span) => (p.start + p.end) / 2;
+  const currentMid = mid(pieces[i]);
+
+  let lo = 0;
+  for (let j = 0; j < pieces.length; j++) {
+    if (j === i) continue;
+    if (mid(pieces[j]) < currentMid) {
+      lo = Math.max(lo, pieces[j].end);
+    }
+  }
+  lo = Math.min(lo, pieces[i].start);
+
+  let hi = duration;
+  for (let j = 0; j < pieces.length; j++) {
+    if (j === i) continue;
+    if (mid(pieces[j]) >= currentMid) {
+      hi = Math.min(hi, pieces[j].start);
+    }
+  }
+  hi = Math.max(hi, pieces[i].end);
+
   return { lo, hi };
 }
 

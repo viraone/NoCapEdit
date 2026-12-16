@@ -2,7 +2,7 @@
 
 import type { Choice } from "@/lib/coach/sectionChoices";
 
-export function OtherChoices({ choices, playing, disabled, onPlay, onUse, onEdit }: { choices: Choice[]; playing: number | null; disabled: boolean; onPlay: (i: number) => void; onUse: (i: number) => void; onEdit: (i: number) => void }) {
+export function OtherChoices({ choices, playing, disabled, onPlay, onUse, onEdit, added, onToggle }: { choices: Choice[]; playing: number | null; disabled: boolean; onPlay: (i: number) => void; onUse: (i: number) => void; onEdit: (i: number) => void; added?: boolean[]; onToggle?: (i: number) => void }) {
   if (choices.length === 0) return null;
 
   return (
@@ -10,6 +10,20 @@ export function OtherChoices({ choices, playing, disabled, onPlay, onUse, onEdit
       <div className="text-[11px] text-coach-mute">Other choices</div>
       {choices.map((choice, i) => (
         <div key={i} data-testid="coach-choice" onClick={() => !disabled && onEdit(i)} className="flex items-start gap-2 text-[13px] cursor-pointer hover:bg-white/5">
+          {onToggle && (
+            <button
+              type="button"
+              data-testid="coach-choice-add"
+              disabled={disabled}
+              aria-pressed={!!added?.[i]}
+              title={added?.[i] ? "Take it out of your reel" : "Add this clip to your reel"}
+              aria-label={added?.[i] ? "Take it out of your reel" : "Add this clip to your reel"}
+              onClick={(e) => { e.stopPropagation(); onToggle(i); }}
+              className="w-4 h-4 rounded-full border-2 border-red-500 shrink-0 mt-0.5 flex items-center justify-center"
+            >
+              {added?.[i] && <div className="w-2 h-2 rounded-full bg-red-500" />}
+            </button>
+          )}
           <div className="flex-1">
             <div className="text-[13px]">&quot;{choice.words}&quot;</div>
             {choice.note !== "" && (

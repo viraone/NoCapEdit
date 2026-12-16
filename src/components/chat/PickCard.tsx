@@ -20,6 +20,7 @@ import { pieceNames } from "@/lib/coach/pieceNames";
 import { sectionChoices, applyChoiceEdits, type Choice } from "@/lib/coach/sectionChoices";
 import { OtherChoices } from "@/components/chat/OtherChoices";
 import { textOf } from "@/lib/coach/editPiece";
+import { useReelChoices } from "@/components/chat/useReelChoices";
 
 const COLORS = ["#8fb8ff", "#5fe0a8", "#c99bff", "#ffc14d"];
 
@@ -75,6 +76,7 @@ export function PickCard({
   hookFirst,
   onHookFirst,
   onUseChoice,
+  reel,
 }: {
   pick: BestPart;
   original: BestPart;
@@ -92,6 +94,7 @@ export function PickCard({
   hookFirst?: boolean;
   onHookFirst?: (on: boolean) => void;
   onUseChoice?: (index: number, choice: Choice, isOpening: boolean) => void;
+  reel?: ReturnType<typeof useReelChoices>;
 }) {
   const totalSec = pick.pieces.reduce((sum, p) => sum + lengthOf(p), 0);
   const hookAt = hookIndex(pick.pieces);
@@ -107,15 +110,6 @@ export function PickCard({
   const [doneIdxs, setDoneIdxs] = useState<Set<number>>(new Set());
   const [playingChoice, setPlayingChoice] = useState<string | null>(null);
   const [editingChoice, setEditingChoice] = useState<{ index: number; key: string; start: number; end: number; cuts?: Span["cuts"] } | null>(null);
-  const [edits, setEdits] = useState<Record<string, Span>>(() => {
-    try {
-      if (typeof window === "undefined") return {};
-      const raw = localStorage.getItem(`reelflow.choiceEdits.${project?.id ?? ""}`);
-      return raw ? JSON.parse(raw) : {};
-    } catch {
-      return {};
-    }
-  });
   const stopRef = useRef<(() => void) | null>(null);
 
   const story = useMemo(() => storyPlan(viewPieces(pick.pieces, hookOn), scenes), [pick.pieces, scenes, hookOn]);
@@ -128,12 +122,6 @@ export function PickCard({
       }
     };
   }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(`reelflow.choiceEdits.${project?.id ?? ""}`, JSON.stringify(edits));
-    } catch {}
-  }, [edits, project?.id]);
 
   function stopPlay() {
     if (stopRef.current) {
@@ -257,7 +245,7 @@ export function PickCard({
         const isPlaying = playingIdx === i;
         const canPlay = !videoChanged;
         const label = piece.label ? ` · ${piece.label}` : "";
-        const choices = onUseChoice ? applyChoiceEdits(sectionChoices(words, names[i], pick.pieces), edits, words) : [];
+        const choices = onUseChoice ? applyChoiceEdits(sectionChoices(words, names[i], pick.pieces), reel?.edits ?? {}, words) : [];
 
         return (
           <div
@@ -364,6 +352,9 @@ export function PickCard({
                 onUse={(c) => {
                   stopPlay();
                   onUseChoice?.(i, choices[c], pos === 0);
+                  if (reel && reel.added.some(a => a.key === choices[c].key)) {
+                    reel.remove(choices[c].key);
+                  }
                 }}
                 onEdit={(c) => {
                   if (videoChanged) return;
@@ -373,6 +364,10 @@ export function PickCard({
                     setEditingChoice({ index: i, key: ch.key, start: ch.start, end: ch.end, cuts: ch.cuts });
                   }
                 }}
+                {...(reel ? {
+                  added: choices.map(c => reel.added.some(a => a.key === c.key)),
+                  onToggle: (c: number) => reel.toggle(choices[c].key, i, choices[c]),
+                } : {})}
               />
             </div>
           </div>
@@ -470,8 +465,7 @@ export function PickCard({
           onDone={(spans) => {
             const idx = editingChoice.index;
             const currentPiece = pick.pieces[idx];
-            const newEdits = { ...edits, [editingChoice.key]: spans[idx] };
-            setEdits(newEdits);
+            reel?.setEdit(editingChoice.key, spans[idx]);
 
             const otherSpans = spans.map((s, i) => (i === idx ? currentPiece : s));
             const hasChange = otherSpans.some((s, i) => {
