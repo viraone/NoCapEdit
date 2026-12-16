@@ -17,8 +17,9 @@ import { type Section, sameWords } from "@/lib/coach/reference";
 import type { Scene } from "@/lib/coach/watchVideo";
 import { hookIndex, playOrder, viewPieces } from "@/lib/coach/hookView";
 import { pieceNames } from "@/lib/coach/pieceNames";
-import { sectionChoices, type Choice } from "@/lib/coach/sectionChoices";
+import { sectionChoices, applyChoiceEdits, type Choice } from "@/lib/coach/sectionChoices";
 import { OtherChoices } from "@/components/chat/OtherChoices";
+import { textOf } from "@/lib/coach/editPiece";
 
 const COLORS = ["#8fb8ff", "#5fe0a8", "#c99bff", "#ffc14d"];
 
@@ -105,6 +106,16 @@ export function PickCard({
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const [doneIdxs, setDoneIdxs] = useState<Set<number>>(new Set());
   const [playingChoice, setPlayingChoice] = useState<string | null>(null);
+  const [editingChoice, setEditingChoice] = useState<{ index: number; key: string; start: number; end: number; cuts?: Span["cuts"] } | null>(null);
+  const [edits, setEdits] = useState<Record<string, Span>>(() => {
+    try {
+      if (typeof window === "undefined") return {};
+      const raw = localStorage.getItem(`reelflow.choiceEdits.${project?.id ?? ""}`);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
   const stopRef = useRef<(() => void) | null>(null);
 
   const story = useMemo(() => storyPlan(viewPieces(pick.pieces, hookOn), scenes), [pick.pieces, scenes, hookOn]);
@@ -117,6 +128,12 @@ export function PickCard({
       }
     };
   }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(`reelflow.choiceEdits.${project?.id ?? ""}`, JSON.stringify(edits));
+    } catch {}
+  }, [edits, project?.id]);
 
   function stopPlay() {
     if (stopRef.current) {
@@ -240,7 +257,7 @@ export function PickCard({
         const isPlaying = playingIdx === i;
         const canPlay = !videoChanged;
         const label = piece.label ? ` · ${piece.label}` : "";
-        const choices = onUseChoice ? sectionChoices(words, names[i], pick.pieces) : [];
+        const choices = onUseChoice ? applyChoiceEdits(sectionChoices(words, names[i], pick.pieces), edits, words) : [];
 
         return (
           <div
@@ -348,6 +365,14 @@ export function PickCard({
                   stopPlay();
                   onUseChoice?.(i, choices[c], pos === 0);
                 }}
+                onEdit={(c) => {
+                  if (videoChanged) return;
+                  stopPlay();
+                  const ch = choices[c];
+                  if (ch) {
+                    setEditingChoice({ index: i, key: ch.key, start: ch.start, end: ch.end, cuts: ch.cuts });
+                  }
+                }}
               />
             </div>
           </div>
@@ -421,6 +446,46 @@ export function PickCard({
             setEditingIdx(null);
           }}
           onCancel={() => setEditingIdx(null)}
+        />
+      )}
+
+      {editingChoice && (
+        <SectionWindow
+          originals={original.pieces.map((p, idx) =>
+            idx === editingChoice.index
+              ? { ...p, start: editingChoice.start, end: editingChoice.end, cuts: editingChoice.cuts, words: textOf(words, editingChoice) }
+              : p
+          )}
+          pieces={pick.pieces.map((p, idx) =>
+            idx === editingChoice.index
+              ? { ...p, start: editingChoice.start, end: editingChoice.end, cuts: editingChoice.cuts, words: textOf(words, editingChoice) }
+              : p
+          )}
+          startIndex={editingChoice.index}
+          words={words}
+          videoSeconds={videoSeconds}
+          min={min}
+          max={max}
+          names={names}
+          onDone={(spans) => {
+            const idx = editingChoice.index;
+            const currentPiece = pick.pieces[idx];
+            const newEdits = { ...edits, [editingChoice.key]: spans[idx] };
+            setEdits(newEdits);
+
+            const otherSpans = spans.map((s, i) => (i === idx ? currentPiece : s));
+            const hasChange = otherSpans.some((s, i) => {
+              if (i === idx) return false;
+              const p = pick.pieces[i];
+              return s.start !== p.start || s.end !== p.end || JSON.stringify(s.cuts) !== JSON.stringify(p.cuts);
+            });
+
+            if (hasChange) {
+              onChangeSpans(otherSpans);
+            }
+            setEditingChoice(null);
+          }}
+          onCancel={() => setEditingChoice(null)}
         />
       )}
     </div>

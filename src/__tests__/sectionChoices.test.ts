@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { sectionChoices, swapPiece, Choice } from "@/lib/coach/sectionChoices";
-import { Word } from "@/lib/coach/editPiece";
+import { sectionChoices, swapPiece, Choice, applyChoiceEdits, choiceKey } from "@/lib/coach/sectionChoices";
+import { Word, Span } from "@/lib/coach/editPiece";
 
 function makeWords(start: number, end: number, sentence: string): Word[] {
   const texts = sentence.split(" ");
@@ -93,5 +93,55 @@ describe("swapPiece", () => {
     const result = swapPiece(pieces, 0, choice, true);
     
     expect(result[0].label).toBe("Hook");
+  });
+
+  it("keeps cuts from choice", () => {
+    const pieces = [
+      { start: 10, end: 20, words: "first", label: "A", cuts: [{ start: 12, end: 14 }] },
+    ];
+    const choice: Choice = { start: 5, end: 15, words: "new", note: "", cuts: [{ start: 6, end: 8 }] };
+    
+    const result = swapPiece(pieces, 0, choice, false);
+    
+    expect(result[0].cuts).toEqual([{ start: 6, end: 8 }]);
+  });
+});
+
+describe("applyChoiceEdits", () => {
+  it("applies edits to matching keys and keeps others unchanged", () => {
+    const words: Word[] = [
+      { start: 0, end: 1, text: "hello" },
+      { start: 1, end: 2, text: "world" },
+      { start: 2, end: 3, text: "foo" },
+      { start: 3, end: 4, text: "bar" },
+    ];
+    const choices: Choice[] = [
+      { start: 0, end: 2, words: "hello world", note: "n1" },
+      { start: 2, end: 4, words: "foo bar", note: "n2" },
+    ];
+    const key1 = choiceKey(choices[0]);
+    const edits: Record<string, Span> = {
+      [key1]: { start: 0.5, end: 1.5, cuts: [{ start: 1.0, end: 1.2 }] },
+    };
+    
+    const result = applyChoiceEdits(choices, edits, words);
+    
+    expect(result.length).toBe(2);
+    
+    // First choice edited
+    expect(result[0].key).toBe(key1);
+    expect(result[0].start).toBe(0.5);
+    expect(result[0].end).toBe(1.5);
+    expect(result[0].cuts).toEqual([{ start: 1.0, end: 1.2 }]);
+    expect(result[0].words).toBe("hello world");
+    expect(result[0].note).toBe("n1");
+    
+    // Second choice unchanged
+    expect(result[1].key).toBe(choiceKey(choices[1]));
+    expect(result[1].start).toBe(2);
+    expect(result[1].end).toBe(4);
+    expect(result[1].words).toBe("foo bar");
+    expect(result[1].note).toBe("n2");
+    expect(result[1].cuts).toBeUndefined();
   });
 });

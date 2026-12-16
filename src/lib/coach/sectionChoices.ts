@@ -1,10 +1,11 @@
-import { Word } from "./editPiece";
+import { Word, Span, textOf } from "./editPiece";
 
 export interface Choice {
   start: number;
   end: number;
   words: string;
   note: string;
+  cuts?: { start: number; end: number }[];
 }
 
 const CLAIM = /eradicat|any equal/i;
@@ -172,6 +173,26 @@ export function sectionChoices(
   return result;
 }
 
+export const choiceKey = (c: { start: number; end: number }) => `${c.start.toFixed(2)}-${c.end.toFixed(2)}`;
+
+export function applyChoiceEdits(choices: Choice[], edits: Record<string, Span>, words: Word[]): (Choice & { key: string })[] {
+  return choices.map(c => {
+    const key = choiceKey(c);
+    const edit = edits[key];
+    if (edit) {
+      return {
+        ...c,
+        key,
+        start: edit.start,
+        end: edit.end,
+        cuts: edit.cuts,
+        words: textOf(words, edit),
+      };
+    }
+    return { ...c, key };
+  });
+}
+
 export function swapPiece<T extends { start: number; end: number; words: string; label?: string }>(
   pieces: T[],
   index: number,
@@ -186,7 +207,7 @@ export function swapPiece<T extends { start: number; end: number; words: string;
     start: choice.start,
     end: choice.end,
     words: choice.words,
-    cuts: undefined, // Remove cuts
+    cuts: choice.cuts,
   };
   
   if (isOpening) {
