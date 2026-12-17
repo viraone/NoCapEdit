@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Wand2, Undo2 } from "lucide-react";
-import type { Clip } from "@/lib/models/project";
+import type { VideoProject } from "@/lib/models/project";
+import { ClipInfoSection } from "./ClipInfoPanel";
 import { clipPair } from "@/lib/audio/clipPair";
 import { planCleanup, restoreOriginalAudio } from "@/lib/audio/cleanClips";
 import { useEditor } from "@/store/editorStore";
@@ -15,7 +16,7 @@ interface MenuState {
   nearStart: boolean;
 }
 
-export function useClipAudioMenu(project: { id: string; clips: Clip[] }): {
+export function useClipAudioMenu(project: VideoProject): {
   open: (e: React.MouseEvent<HTMLElement>, clipId: string) => void;
   element: React.ReactNode;
 } {
@@ -49,7 +50,10 @@ export function useClipAudioMenu(project: { id: string; clips: Clip[] }): {
     };
     const onBlur = () => close();
     const onResize = () => close();
-    const onWheel = () => close();
+    const onWheel = (e: WheelEvent) => {
+      if (menuRef.current?.contains(e.target as Node)) return;
+      close();
+    };
     const onScroll = () => close();
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onPointerDown);
@@ -85,12 +89,13 @@ export function useClipAudioMenu(project: { id: string; clips: Clip[] }): {
                 <div
                   ref={menuRef}
                   role="menu"
-                  className="fixed z-50 rounded-lg border border-white/20 bg-black/90 py-1 text-[13px] text-white shadow-xl min-w-[260px]"
-                  style={{ left: Math.max(4, Math.min(menu.x, window.innerWidth - 280)), top: Math.max(4, Math.min(menu.y, window.innerHeight - 170)) }}
+                  className="fixed z-50 rounded-lg border border-white/20 bg-black/90 py-1 text-[13px] text-white shadow-xl w-[380px] max-h-[calc(100vh-16px)] overflow-y-auto"
+                  style={{ left: Math.max(4, Math.min(menu.x, window.innerWidth - 400)), top: Math.max(4, Math.min(menu.y, window.innerHeight - 560)) }}
                   onPointerDown={(e) => e.stopPropagation()}
                   onContextMenu={(e) => e.preventDefault()}
                 >
-                  <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-white/50">
+                  <ClipInfoSection project={project} clipId={menu.clipId} onDone={close} />
+                  <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-white/50 border-t border-white/10 mt-1">
                     Audio
                   </div>
                   {pair.other !== null && (

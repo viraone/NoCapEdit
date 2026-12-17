@@ -242,4 +242,37 @@ describe("listenVideo", () => {
     expect(result).toEqual([{ start: 0, end: 1, text: "hello" }]);
     expect(transcribe).toHaveBeenCalledTimes(1);
   });
+
+  it("with ignoreCues, a project with cues calls transcribe instead of returning the cues", async () => {
+    const transcribe = vi.fn<Transcribe>().mockResolvedValue([{ start: 0, end: 1, text: "transcribed" }]);
+    const project = makeProject({
+      id: "p1",
+      clips: [{ assetId: "a", inPoint: 0, outPoint: 10, speed: 1 }],
+      cues: [{ start: 1, end: 1.5, text: "hello" }],
+    });
+
+    const result = await listenVideo(project, { transcribe, ignoreCues: true });
+    expect(result).toEqual([{ start: 0, end: 1, text: "transcribed" }]);
+    expect(transcribe).toHaveBeenCalledTimes(1);
+  });
+
+  it("with ignoreCues, a matching saved record is returned without transcribing", async () => {
+    const store = makeFakeStore();
+    const transcribe = vi.fn<Transcribe>().mockResolvedValue([{ start: 0, end: 1, text: "transcribed" }]);
+    const project = makeProject({
+      id: "p1",
+      clips: [{ assetId: "a", inPoint: 0, outPoint: 10, speed: 1 }],
+      cues: [{ start: 1, end: 1.5, text: "hello" }],
+    });
+    await store.put({
+      projectId: "p1",
+      key: transcriptKey(project),
+      cues: [{ start: 0, end: 1, text: "saved" }],
+      savedAt: 0,
+    });
+
+    const result = await listenVideo(project, { transcribe, store, ignoreCues: true });
+    expect(result).toEqual([{ start: 0, end: 1, text: "saved" }]);
+    expect(transcribe).not.toHaveBeenCalled();
+  });
 });

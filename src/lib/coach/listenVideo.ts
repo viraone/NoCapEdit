@@ -59,11 +59,14 @@ export async function listenVideo(
     onProgress?: (message: string) => void;
     transcribe?: Transcribe;
     store?: TranscriptStore;
+    ignoreCues?: boolean;
   }
 ): Promise<{ start: number; end: number; text: string; words?: { start: number; end: number; text: string }[] }[]> {
-  const existing = project.cues.filter((c) => c.text && c.text.trim() !== "");
-  if (existing.length > 0) {
-    return existing.map((c) => ({ start: c.start, end: c.end, text: c.text, ...(c.words ? { words: c.words } : {}) }));
+  if (!opts.ignoreCues) {
+    const existing = project.cues.filter((c) => c.text && c.text.trim() !== "");
+    if (existing.length > 0) {
+      return existing.map((c) => ({ start: c.start, end: c.end, text: c.text, ...(c.words ? { words: c.words } : {}) }));
+    }
   }
 
   const key = transcriptKey(project);
