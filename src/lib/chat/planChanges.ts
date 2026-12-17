@@ -428,7 +428,7 @@ function planOnce(project: VideoProject, raw: unknown[], opts: { promise?: strin
         continue;
       }
       if (must && Math.min(match.to, must.end) - Math.max(match.from, must.start) > 0.05) {
-        refused.push(`That would cut the line your reel is about (said at ${fmtTime(must.start)}). Change the promise card first if you want that.`);
+        refused.push(`That would cut the line your reel is about (said from ${fmtTime(must.start)} to ${fmtTime(must.end)}). Change the promise card first if you want that.`);
         continue;
       }
       const len = filtered[0].to - filtered[0].from;
@@ -476,7 +476,11 @@ function planOnce(project: VideoProject, raw: unknown[], opts: { promise?: strin
         continue;
       }
       if (must && Math.min(to, must.end) - Math.max(from, must.start) > 0.05) {
-        refused.push(`That would cut the line your reel is about (said at ${fmtTime(must.start)}). Change the promise card first if you want that.`);
+        let msg = `That would cut the line your reel is about (said from ${fmtTime(must.start)} to ${fmtTime(must.end)}). Change the promise card first if you want that.`;
+        if (from < must.end && to - must.end >= 0.2) {
+          msg += ` You can cut what comes after it instead: ${fmtTime(must.end)} to ${fmtTime(to)}.`;
+        }
+        refused.push(msg);
         continue;
       }
       const len = filtered[0].to - filtered[0].from;

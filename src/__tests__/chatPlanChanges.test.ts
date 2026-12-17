@@ -830,6 +830,22 @@ describe("planChanges", () => {
     expect(plan4.changes[0].type).toBe("cut_words");
     expect(plan4.refused).toHaveLength(0);
   });
+
+  it("refuses cut_time that overlaps the promise line and suggests cutting after it", () => {
+    const p = makeProject({
+      clips: [makeClip("long", 0, 45)],
+      cues: [
+        { id: "c1", start: 4.6, end: 6.1, text: "I am a mom to a 14 year old Asian boy" },
+      ],
+    });
+    const opts = { promise: "I am a mom to a 14 year old Asian boy" };
+    const plan = planChanges(p, [{ type: "cut_time", from: 5.5, to: 21.1 }], opts);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toContain("said from 0:4.6 to 0:6.1");
+    expect(plan.refused[0]).toContain("0:6.1 to 0:21.1");
+    expect(plan.refused[0]).toContain("Change the promise card first if you want that.");
+  });
 });
 
 describe("videoPrint", () => {
