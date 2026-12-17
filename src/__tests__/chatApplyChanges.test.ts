@@ -346,4 +346,31 @@ describe("applyChanges", () => {
     const totalLength = layouts.length ? layouts[layouts.length - 1].end : 0;
     expect(totalLength).toBeCloseTo(23, 0);
   });
+
+  it("cut_words inside fade returns 1 and leaves clips unchanged", () => {
+    const clipA = makeClip("A", 0, 10);
+    clipA.transition = { type: "fade", duration: 0.45 };
+    const clipB = makeClip("B", 0, 3);
+    const p = createProject({ clips: [clipA, clipB], cues: [], overlays: [] });
+    const before = structuredClone(p);
+    const skipped = applyChanges(p, [
+      { type: "cut_words", summary: "", ranges: [{ from: 9.6, to: 9.9 }] }
+    ]);
+    expect(skipped).toBe(1);
+    expect(p.clips).toEqual(before.clips);
+  });
+
+  it("cut_words outside fade returns 0 and shrinks length", () => {
+    const clipA = makeClip("A", 0, 10);
+    clipA.transition = { type: "fade", duration: 0.45 };
+    const clipB = makeClip("B", 0, 3);
+    const p = createProject({ clips: [clipA, clipB], cues: [], overlays: [] });
+    const skipped = applyChanges(p, [
+      { type: "cut_words", summary: "", ranges: [{ from: 8, to: 8.6 }] }
+    ]);
+    expect(skipped).toBe(0);
+    const layouts = layoutClips(p.clips);
+    const totalLength = layouts.length ? layouts[layouts.length - 1].end : 0;
+    expect(totalLength).toBeCloseTo(11.95, 1);
+  });
 });

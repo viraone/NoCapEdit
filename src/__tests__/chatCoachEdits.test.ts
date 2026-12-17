@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createClip, createProject, createTextOverlay, type CaptionCue, type VideoProject } from "@/lib/models/project";
 import { cutRange, teaserToFront } from "@/lib/coach/edits";
-import { layoutClips } from "@/lib/models/timeline";
+import { layoutClips, projectDuration } from "@/lib/models/timeline";
 
 const clip = (id: string, duration: number, extra: Partial<ReturnType<typeof createClip>> = {}) => ({
   ...createClip({ assetId: extra.assetId ?? "a", name: id, duration, width: 1920, height: 1080, hasAudio: true }),
@@ -94,7 +94,7 @@ describe("cutRange", () => {
     expect(layouts[layouts.length - 1].end).toBe(16);
   });
 
-  it("cut inside a transition overlap is all or nothing", () => {
+  it("a cut that starts inside a fade is made smaller, never larger", () => {
     const p = project();
     // Set a 1s crossfade transition on clip A (into B)
     p.clips[0].transition = { type: "fade", duration: 1 };
@@ -109,14 +109,51 @@ describe("cutRange", () => {
     
     // Cut from 9.5 to 10.5 (inside the overlap 9-10 and into B)
     // Expected removal: 1s. Expected new length: 18s.
-    const before = structuredClone(p);
     const changed = cutRange(p, 9.5, 10.5);
     
-    if (changed) {
-      const newLength = layoutClips(p.clips)[layoutClips(p.clips).length - 1].end;
-      expect(Math.abs(newLength - (initialLength - 1))).toBeLessThanOrEqual(0.3);
-    } else {
-      expect(p).toEqual(before);
+    expect(changed).toBe(true);
+    const layoutsAfter = layoutClips(p.clips);
+    const newLength = layoutsAfter[layoutsAfter.length - 1].end;
+    expect(newLength).toBeLessThanOrEqual(initialLength);
+    expect(newLength).toBeGreaterThanOrEqual(initialLength - 2);
+  });
+
+  it("start inside a fade", () => {
+    const p = createProject({ name: "t" });
+    p.clips = [clip("A", 10, { transition: { type: "fade", duration: 0.45 } }), clip("B", 3, { assetId: "b" })];
+    expect(cutRange(p, 9.8, 10.4)).toBe(true);
+    expect(projectDuration(p.clips)).toBeLessThan(12.55);
+    expect(p.clips.length).toBe(3);
+    expect(p.clips[0].id).toBe("A");
+    expect(p.clips[0].outPoint).toBe(10);
+  });
+
+  it("end inside a fade", () => {
+    const p = createProject({ name: "t" });
+    p.clips = [clip("A", 10, { transition: { type: "fade", duration: 0.45 } }), clip("B", 3, { assetId: "b" })];
+    expect(cutRange(p, 8.0, 9.8)).toBe(true);
+    expect(projectDuration(p.clips)).toBeLessThan(11.55);
+    expect(p.clips[0].id).toBe("A");
+    expect(p.clips[0].outPoint).toBe(8);
+  });
+
+  it("a cut entirely inside a fade does nothing", () => {
+    const p = createProject({ name: "t" });
+    p.clips = [clip("A", 10, { transition: { type: "fade", duration: 0.45 } }), clip("B", 3, { assetId: "b" })];
+    const before = structuredClone(p.clips);
+    expect(cutRange(p, 9.6, 9.9)).toBe(false);
+    expect(p.clips).toEqual(before);
+  });
+
+  it("real case: a short clip that starts inside the fade and ends 0.085 s before its end", () => {
+    const p = createProject({ name: "t" });
+    p.clips = [clip("A", 20, { transition: { type: "fade", duration: 0.45 } }), clip("B", 1.105, { assetId: "b" }), clip("C", 0.81, { assetId: "c" })];
+    expect(cutRange(p, 19.97, 20.57)).toBe(true);
+    expect(projectDuration(p.clips)).toBeGreaterThan(20.5);
+    expect(projectDuration(p.clips)).toBeLessThan(21.465);
+    const layouts = layoutClips(p.clips);
+    for (const l of layouts) {
+      expect(l.duration).toBeGreaterThan(0);
     }
   });
 });

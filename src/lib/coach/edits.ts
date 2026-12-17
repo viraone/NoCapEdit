@@ -13,14 +13,35 @@ export function cutRange(draft: VideoProject, from: number, to: number): boolean
   if (!layouts.length) return false;
   const oldLength = layouts[layouts.length - 1].end;
   
-  const start = Math.max(0, Math.min(from, oldLength));
-  const end = Math.max(0, Math.min(to, oldLength));
-  
+  let start = Math.max(0, Math.min(from, oldLength));
+  let end = Math.max(0, Math.min(to, oldLength));
+  for (const l of layouts) {
+    if (l.transitionIn > 0) {
+      const os = l.start;
+      const oe = l.start + l.transitionIn;
+      if (start > os && start < oe) start = oe + 0.001;
+      if (end > os && end < oe) end = os - 0.001;
+    }
+  }
+
+  const holder = (t: number) => layouts.filter((l) => l.start <= t).pop();
+  const startClip = holder(start);
+  const endClip = holder(end);
+  if (!startClip || !endClip) return false;
+
+  if (startClip && start > startClip.start && start - startClip.start < 0.1 && startClip.transitionIn === 0) {
+    start = startClip.start;
+  }
+  if (endClip && end < endClip.end && endClip.end - end < 0.1 && endClip.transitionOut === 0) {
+    end = endClip.end;
+  }
+
   if (end - start < 0.2) return false;
   if (oldLength - (end - start) < 0.5) return false;
 
   const base = structuredClone(draft);
   const work = structuredClone(draft);
+  const sameClip = startClip.clip.id === endClip.clip.id;
   
   // Helper to check if a split is needed (not within 0.05s of an edge)
   const needsSplit = (time: number) => {
@@ -31,28 +52,25 @@ export function cutRange(draft: VideoProject, from: number, to: number): boolean
     return true;
   };
 
-  if (needsSplit(end)) {
-    splitClipAt(work, end);
-  }
-  if (needsSplit(start)) {
-    splitClipAt(work, start);
+  const endSplit = needsSplit(end);
+  if (endSplit && splitClipAt(work, end) === null) return false;
+  let startPieceId: string | null = null;
+  const startSplit = needsSplit(start);
+  if (startSplit) {
+    startPieceId = splitClipAt(work, start);
+    if (startPieceId === null) return false;
   }
 
-  // Identify clips to remove
-  const finalLayouts = layoutClips(work.clips);
-  const idsToRemove = new Set<string>();
-  
-  for (const l of finalLayouts) {
+  const toRemove = new Set<string>();
+  for (const l of layouts) {
     if (l.start >= start - 0.06 && l.end <= end + 0.06) {
-      idsToRemove.add(l.clip.id);
+      toRemove.add(l.clip.id);
     }
   }
-  
-  if (idsToRemove.size === 0) return false;
-
-  for (const id of idsToRemove) {
-    removeClip(work, id);
-  }
+  if (startPieceId) toRemove.add(startPieceId);
+  if (endSplit && (!sameClip || !startSplit)) toRemove.add(endClip.clip.id);
+  if (toRemove.size === 0) return false;
+  for (const id of toRemove) removeClip(work, id);
   
   rippleTimeline(base, work);
 
@@ -60,9 +78,8 @@ export function cutRange(draft: VideoProject, from: number, to: number): boolean
   const newLength = newLayouts.length ? newLayouts[newLayouts.length - 1].end : 0;
   const expectedLength = oldLength - (end - start);
 
-  if (Math.abs(newLength - expectedLength) > 0.3) {
-    return false;
-  }
+  const maxFade = Math.max(0, ...draft.clips.map((c) => c.transition?.duration ?? 0));
+  if (Math.abs(newLength - expectedLength) > 0.3 + maxFade) return false;
 
   draft.clips = work.clips;
   draft.cues = work.cues;

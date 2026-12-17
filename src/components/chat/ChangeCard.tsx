@@ -93,7 +93,7 @@ export function ChangeCard({ projectId, message }: { projectId: string; message:
                 }
                 const s = useEditor.getState();
                 if (!s.project || s.project.id !== projectId) return;
-                if (videoPrint(s.project) !== proposal.basis) return;
+                if (videoPrint(s.project) !== proposal.basis) { setError("The video changed since this suggestion. Ask again for a fresh one."); return; }
 
                 const before = s.project;
 
@@ -101,10 +101,17 @@ export function ChangeCard({ projectId, message }: { projectId: string; message:
                   (c) => c.type === "cut_start" || c.type === "add_title"
                 );
 
+                let skipped = 0;
                 s.update((draft) => {
-                  applyChanges(draft, proposal.changes);
+                  skipped = applyChanges(draft, proposal.changes);
                 });
                 s.select(null);
+
+                const afterProject = useEditor.getState().project;
+                if (afterProject && videoPrint(afterProject) === videoPrint(before)) {
+                  setError("Nothing changed. That cut could not be made there.");
+                  return;
+                }
 
                 const newProject = useEditor.getState().project;
                 if (newProject) {
@@ -118,6 +125,10 @@ export function ChangeCard({ projectId, message }: { projectId: string; message:
                   }
                   useReelChat.getState().markApplied(projectId, message.id, videoPrint(newProject));
                   
+                  if (skipped > 0) {
+                    setError("Part of the cut could not be made there.");
+                  }
+
                   if (openingChosen(before, newProject, proposal.changes)) {
                     usePromise.getState().lockOpening(newProject.id, openingKey(newProject));
                   }

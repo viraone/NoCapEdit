@@ -27,7 +27,8 @@ export function overlaysInside(project: VideoProject, clipId: string): TextOverl
   }) as TextOverlay[];
 }
 
-export function applyChanges(draft: VideoProject, changes: PlannedChange[]): void {
+export function applyChanges(draft: VideoProject, changes: PlannedChange[]): number {
+  let skippedCuts = 0;
   const before = structuredClone(draft);
   const byType = (t: PlannedChange["type"]) => changes.filter((c) => c.type === t);
 
@@ -144,7 +145,7 @@ export function applyChanges(draft: VideoProject, changes: PlannedChange[]): voi
     mergedCuts = merged;
     const sorted = [...merged].sort((a, b) => b.from - a.from);
     for (const r of sorted) {
-      cutRange(draft, r.from, r.to);
+      if (!cutRange(draft, r.from, r.to)) skippedCuts++;
     }
   }
 
@@ -180,4 +181,6 @@ export function applyChanges(draft: VideoProject, changes: PlannedChange[]): voi
       putBanner(draft, c.words, false, duration, "chest");
     }
   }
+
+  return skippedCuts;
 }
