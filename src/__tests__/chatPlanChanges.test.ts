@@ -716,6 +716,85 @@ describe("planChanges", () => {
     expect(plan.refused).toHaveLength(0);
   });
 
+  it("accepts cut_time with numbers", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "cut_time", from: 2.2, to: 2.8 }]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("cut_words");
+    expect((plan.changes[0] as { ranges: unknown[] }).ranges).toEqual([{ from: 2.2, to: 2.8 }]);
+    expect(plan.changes[0].summary).toContain("Cut 0:02.20 to 0:02.80");
+    expect(plan.refused).toHaveLength(0);
+  });
+
+  it("accepts cut_time with M:S.F strings", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "cut_time", from: "0:02.20", to: "0:02.80" }]);
+    expect(plan.changes).toHaveLength(1);
+    expect((plan.changes[0] as { ranges: unknown[] }).ranges).toEqual([{ from: 2.2, to: 2.8 }]);
+    expect(plan.refused).toHaveLength(0);
+  });
+
+  it("accepts cut_time with plain-number strings", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "cut_time", from: "2.2", to: "2.8" }]);
+    expect(plan.changes).toHaveLength(1);
+    expect((plan.changes[0] as { ranges: unknown[] }).ranges).toEqual([{ from: 2.2, to: 2.8 }]);
+    expect(plan.refused).toHaveLength(0);
+  });
+
+  it("refuses cut_time that is too short", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "cut_time", from: 2.2, to: 2.3 }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toContain("too short");
+  });
+
+  it("refuses cut_time when end is not after start", () => {
+    const p = makeProject();
+    const plan1 = planChanges(p, [{ type: "cut_time", from: 5, to: 5 }]);
+    expect(plan1.changes).toHaveLength(0);
+    expect(plan1.refused[0]).toContain("must be after");
+    const plan2 = planChanges(p, [{ type: "cut_time", from: 6, to: 4 }]);
+    expect(plan2.changes).toHaveLength(0);
+    expect(plan2.refused[0]).toContain("must be after");
+  });
+
+  it("refuses cut_time after the end of the video", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "cut_time", from: 30, to: 31 }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toContain("after the end");
+  });
+
+  it("clamps cut_time to the end of the video", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "cut_time", from: 20, to: 40 }]);
+    expect(plan.changes).toHaveLength(1);
+    expect((plan.changes[0] as { ranges: unknown[] }).ranges).toEqual([{ from: 20, to: 23 }]);
+  });
+
+  it("refuses cut_time with non-time values", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "cut_time", from: "soon", to: "later" }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toContain("two times");
+  });
+
+  it("cut_time + remove_piece keeps only the cut and refuses the piece change", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [
+      { type: "cut_time", from: 2.2, to: 2.8 },
+      { type: "remove_piece", piece: 2 },
+    ]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("cut_words");
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toContain("Piece changes wait");
+  });
+
   it("refuses cut_words that overlaps the promise line", () => {
     const p = makeProject({
       clips: [makeClip("long", 0, 45)],

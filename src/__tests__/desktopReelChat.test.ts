@@ -160,6 +160,19 @@ describe("chatMessages", () => {
     expect(msgs[0].content).toContain("never paraphrase");
   });
 
+  it("includes the cut_time rules", () => {
+    const msgs = chatMessages({ facts: "facts", turns: [{ role: "you", text: "hi" }] });
+    expect(msgs[0].content).toContain("cut_time");
+    expect(msgs[0].content).toContain("never say timecodes cannot be used");
+  });
+
+  it("includes the cut_time rules in the TikTok prompt", () => {
+    const msgs = chatMessages({ facts: "AUDIENCE: TikTok\nfacts", turns: [{ role: "you", text: "hi" }] });
+    expect(msgs[0].content).toContain("A TikTok caption is one short line");
+    expect(msgs[0].content).toContain("cut_time");
+    expect(msgs[0].content).toContain("never say timecodes cannot be used");
+  });
+
   it("includes the schedule rules", () => {
     const msgs = chatMessages({ facts: "facts", turns: [{ role: "you", text: "hi" }] });
     expect(msgs[0].content).toContain("```schedule");

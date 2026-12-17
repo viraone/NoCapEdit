@@ -45,6 +45,12 @@ function fmtTime(s: number): string {
   return `${min}:${sec.toFixed(1)}`;
 }
 
+function clock(s: number): string {
+  const m = Math.floor(s / 60);
+  const sec = s - m * 60;
+  return `${m}:${sec.toFixed(2).padStart(5, "0")}`;
+}
+
 function planOnce(project: VideoProject, raw: unknown[], opts: { promise?: string; laughs?: LaughSpan[] | null; laughter?: { start: number; end: number }[] | null } = {}): Plan {
   const changes: PlannedChange[] = [];
   const refused: string[] = [];
@@ -431,6 +437,55 @@ function planOnce(project: VideoProject, raw: unknown[], opts: { promise?: strin
         type: "cut_words",
         ranges: filtered,
         summary: `Cut "${trimmedWords}" (${fromStr}, ${len.toFixed(1)} s)`,
+      });
+    } else if (type === "cut_time") {
+      const toSec = (v: unknown): number | null => {
+        if (typeof v === "number") return Number.isFinite(v) ? v : null;
+        if (typeof v === "string") {
+          const t = parseTime(v);
+          if (t !== null) return t;
+          if (v.trim().length > 0) {
+            const n = Number(v);
+            if (Number.isFinite(n)) return n;
+          }
+        }
+        return null;
+      };
+      let from = toSec(e.from);
+      let to = toSec(e.to);
+      if (from === null || to === null) {
+        refused.push("Give the cut as two times, for example from 0:52.2 to 0:52.8.");
+        continue;
+      }
+      from = Math.round(from * 100) / 100;
+      to = Math.round(to * 100) / 100;
+      if (from < 0) from = 0;
+      if (to <= from) {
+        refused.push("The end of the cut must be after its start.");
+        continue;
+      }
+      const total = layouts.length ? Math.max(...layouts.map((l) => l.end)) : 0;
+      if (from >= total) {
+        refused.push(`That is after the end of the video (${clock(total)}).`);
+        continue;
+      }
+      if (to > total) to = total;
+      const filtered = filterShortRanges([{ from, to }]);
+      if (filtered.length === 0) {
+        refused.push("Those cuts are too short to make (under 0.2 seconds each).");
+        continue;
+      }
+      if (must && Math.min(to, must.end) - Math.max(from, must.start) > 0.05) {
+        refused.push(`That would cut the line your reel is about (said at ${fmtTime(must.start)}). Change the promise card first if you want that.`);
+        continue;
+      }
+      const len = filtered[0].to - filtered[0].from;
+      const baseSummary = `Cut ${clock(from)} to ${clock(to)} (${len.toFixed(1)} s). Everything after it moves earlier`;
+      const summary = project.music ? `${baseSummary}; music does not move with the cut` : baseSummary;
+      changes.push({
+        type: "cut_words",
+        ranges: filtered,
+        summary,
       });
     } else if (type === "cut_fillers") {
       if (project.cues.length === 0) {
