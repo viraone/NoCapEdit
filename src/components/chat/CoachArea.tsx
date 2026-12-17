@@ -188,13 +188,13 @@ export function CoachArea() {
               data-coach-stage={stage.id}
               onClick={() => handleStageClick(stage.id)}
               className={
-                "flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[12px] font-medium transition-colors " +
+                "flex items-center justify-center gap-2 rounded-xl py-3 text-[15px] font-medium transition-colors " +
                 (isActive
                   ? "bg-white text-coach-bg"
                   : "text-coach-mute hover:text-white")
               }
             >
-              <Icon size={14} />
+              <Icon size={18} />
               {stage.label}
             </button>
           );
@@ -216,7 +216,7 @@ export function CoachArea() {
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => handleTabClick(t.id)}
                 className={
-                  "rounded-full border px-3 py-1 text-[12px] font-medium transition-colors " +
+                  "rounded-full border px-4 py-2.5 text-[14px] font-medium transition-colors " +
                   (isActive
                     ? "border-coach-blue bg-[#1c2c4d] text-[#cfe0ff]"
                     : "border-coach-edge bg-coach-raise text-white")

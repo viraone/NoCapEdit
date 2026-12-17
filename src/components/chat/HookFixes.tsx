@@ -30,6 +30,7 @@ import { isTikTok } from "@/lib/coach/audience";
 import { storyRows } from "@/lib/coach/storyPlan";
 import { clipsKey } from "@/lib/coach/listenVideo";
 import { opensOnLaterFootage } from "@/lib/coach/hookView";
+import { parseCutFirst } from "@/lib/coach/cutFirstFacts";
 
 interface HookFixesProps {
   ai: CoachReply;
@@ -97,6 +98,7 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
 
   const hiddenCount = agreedFixes.length - visibleFixes.length; // the note below is about start trims only
   const cutFirstText = "Cut it down first: use Length, at the top of Why each check.";
+  const cutFirstFacts = parseCutFirst(useCoach((s) => s.verdict?.bad[0] ?? ""));
   const storyOk = !!project && isTikTok(project) && !tooLong && !!watched && watched.kind === "review" && watchedClips === clipsKey(project);
   const storyRowTexts = storyOk && watched ? storyRows(watched.scenes, watched.ending, !!project && opensOnLaterFootage(project.clips)) : [];
   const allRowTexts = [...shown, ...storyRowTexts.filter((r) => !shown.includes(r))];
@@ -120,14 +122,39 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
       ) : (
         <>
           {tooLong && (
-            <div data-testid="coach-cut-first" className="mt-2">
-              <div className="flex items-center gap-2.5 rounded-[10px] bg-coach-raise px-2.5 py-2">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#1c2c4d] text-[#8fb8ff] text-[13px]">
-                  1
-                </span>
-                <span className="flex-1 text-[14px] text-white">{cutFirstText}</span>
+            cutFirstFacts === null ? (
+              <div data-testid="coach-cut-first" className="mt-2">
+                <div className="flex items-center gap-2.5 rounded-[10px] bg-coach-raise px-2.5 py-2">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#1c2c4d] text-[#8fb8ff] text-[13px]">
+                    1
+                  </span>
+                  <span className="flex-1 text-[14px] text-white">{cutFirstText}</span>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div data-testid="coach-cut-first" className="mt-3 rounded-xl border border-[#3b82f6] bg-[#172744] p-4">
+                <div className="text-[13px] font-medium text-[#7db0ff]">Do this first</div>
+                <div className="mt-1 flex items-baseline gap-2">
+                  <span className="text-[32px] font-medium leading-none text-white">{Math.round(cutFirstFacts.seconds)} s</span>
+                  <span className="text-[16px] text-coach-mute">aim for {cutFirstFacts.min} to {cutFirstFacts.max} s</span>
+                </div>
+                <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-amber-300/80">
+                  <div className="h-full rounded-full bg-sys-green" style={{ width: `${Math.max(0, Math.min(100, (cutFirstFacts.max / cutFirstFacts.seconds) * 100))}%` }} />
+                </div>
+                <div className="mt-1.5 flex justify-between text-[13px] text-coach-mute">
+                  <span>Keep up to {cutFirstFacts.max} s</span>
+                  <span>Cut about {Math.max(0, Math.round(cutFirstFacts.seconds - cutFirstFacts.max))} s</span>
+                </div>
+                <p className="mt-3 text-[14px] text-white">{cutFirstText}</p>
+                <button
+                  type="button"
+                  onClick={() => document.querySelector('[data-hook-check="length"]')?.scrollIntoView({ behavior: "smooth", block: "center" })}
+                  className="mt-3 w-full rounded-xl bg-sys-blue px-4 py-3 text-[15px] font-medium text-white hover:bg-sys-blue/90"
+                >
+                  Show me where to cut
+                </button>
+              </div>
+            )
           )}
           {allRowTexts.map((fix, i) => {
             const isStory = fix.startsWith("Story: ");

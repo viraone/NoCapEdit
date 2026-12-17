@@ -53,7 +53,7 @@ export function HookChecks({ measures }: { measures: HookMeasures }) {
       <div
         key={detail.id}
         data-hook-check={detail.id}
-        className="rounded-[10px] bg-coach-raise px-3 py-3"
+        className="rounded-xl bg-coach-raise px-4 py-4"
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -126,9 +126,9 @@ export function HookChecks({ measures }: { measures: HookMeasures }) {
   };
 
   return (
-    <div className="rounded-xl border border-coach-line bg-coach-card p-3">
+    <div className="rounded-xl border border-coach-line bg-coach-card p-4">
       <div className="text-[17px] text-white">Why each check</div>
-      <div className="mt-2 space-y-3">
+      <div className="mt-3 space-y-4">
         {otherDetails.map(renderRow)}
       </div>
       {goodDetails.length > 0 && (
@@ -151,7 +151,7 @@ export function HookChecks({ measures }: { measures: HookMeasures }) {
             )}
           </button>
           {passOpen && (
-            <div className="mt-3 space-y-3">
+            <div className="mt-3 space-y-4">
               {goodDetails.map(renderRow)}
             </div>
           )}

@@ -11,7 +11,7 @@ export function PlaybookLine() {
     <p
       data-testid="playbook-line"
       title={state.problems.join("\n") || undefined}
-      className={"mt-1.5 text-[12px] leading-normal " + (warn ? "text-[#f5c26b]" : "text-[#9fb6dc]")}
+      className={"mt-1.5 text-[13px] leading-normal " + (warn ? "text-[#f5c26b]" : "text-[#9fb6dc]")}
     >
       {line}
     </p>

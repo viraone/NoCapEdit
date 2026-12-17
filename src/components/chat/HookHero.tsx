@@ -32,9 +32,9 @@ export function HookHero({
   const { passed, total, title, headline, rest, good } = hookSummary(verdict);
   const style = LEVEL_STYLES[verdict.level];
 
-  const r = 26;
-  const stroke = 7;
-  const size = 62;
+  const r = 37;
+  const stroke = 10;
+  const size = 88;
   const center = size / 2;
   const circumference = 2 * Math.PI * r;
   const fraction = total > 0 ? passed / total : 0;
@@ -78,15 +78,19 @@ export function HookHero({
           textAnchor="middle"
           dominantBaseline="central"
           fill="#ffffff"
-          fontSize={14}
+          className="text-[22px] font-medium"
+          fontSize={22}
         >
           {passed}/{total}
         </text>
       </svg>
 
       <div className="flex-1">
-        <div className="text-[14px]" style={{ color: style.accent }}>
-          {by ? `${title} · ${passed} of ${total} checks pass · checked by ${by}` : `${title} · ${passed} of ${total} checks pass`}
+        <div className="text-[22px] font-medium" style={{ color: style.accent }}>
+          {title}
+        </div>
+        <div className="text-[14px] text-coach-mute">
+          {by ? `${passed} of ${total} checks pass · checked by ${by}` : `${passed} of ${total} checks pass`}
         </div>
         <div className="text-[20px] text-white">{headline}</div>
         {rest.map((line, i) => (
@@ -94,11 +98,18 @@ export function HookHero({
             {line}
           </div>
         ))}
-        {good.map((line, i) => (
-          <div key={`good-${i}`} className="text-[14px] leading-relaxed text-coach-good">
-            {line}
-          </div>
-        ))}
+        {good.length > 0 && (
+          <details>
+            <summary className="cursor-pointer text-[14px] text-coach-good py-1">
+              {good.length === 1 ? "1 check passes" : `${good.length} checks pass`}
+            </summary>
+            {good.map((line, i) => (
+              <div key={`good-${i}`} className="text-[14px] leading-relaxed text-coach-good">
+                {line}
+              </div>
+            ))}
+          </details>
+        )}
       </div>
 
       <div className="self-start">
@@ -107,7 +118,7 @@ export function HookHero({
           data-hook-again
           onMouseDown={(e) => e.preventDefault()}
           onClick={onAgain}
-          className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-raise px-2.5 py-1.5 text-[13px] text-white"
+          className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-raise px-4 py-2.5 text-[14px] text-white"
         >
           <RefreshCw size={12} />
           Measure again

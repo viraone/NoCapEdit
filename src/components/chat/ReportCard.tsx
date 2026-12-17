@@ -65,19 +65,19 @@ export function ReportCard({ onOpen }: { onOpen?: (key: GradeKey) => void }) {
   const summary = reportSummary(grades);
 
   return (
-    <div data-report-card className="rounded-xl border border-coach-line p-3">
+    <div data-report-card className="rounded-xl border border-coach-line p-4">
       <div className="flex justify-between">
         <span className="text-[15px] font-medium text-white">Report card</span>
         <span data-report-summary className="text-[14px] text-coach-mute">{summary}</span>
       </div>
-      <div className="grid grid-cols-4 gap-2 mt-2">
+      <div className="grid grid-cols-4 gap-3 mt-2">
         {grades.map((g) => (
           <button
             key={g.key}
             type="button"
             data-report-grade={g.key}
             onClick={() => onOpen?.(g.key)}
-            className="rounded-lg bg-white/5 p-3 text-left"
+            className="rounded-xl bg-white/5 p-3.5 text-center"
           >
             <div className="text-[14px] text-coach-mute">{g.label}</div>
             <div
