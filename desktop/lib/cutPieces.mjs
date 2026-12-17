@@ -53,23 +53,27 @@ function applyWordTimes(clauses, lines) {
       wordIdx = endIdx + 1;
       const matchedWords = allWords.slice(startIdx, endIdx + 1);
       const trimmed = trimClause(matchedWords);
-      result.push({
+      const copy = {
         start: trimmed.start,
         end: trimmed.end,
         text: trimmed.start === matchedWords[0].start && trimmed.end === matchedWords[matchedWords.length - 1].end ? c.text : trimmed.text,
         wholeStart: c.wholeStart,
         wholeEnd: trimmed.wholeEnd,
         afterBut: c.afterBut,
-      });
+      };
+      if (c.blocked === true) copy.blocked = true;
+      result.push(copy);
     } else {
-      result.push({
+      const copy = {
         start: c.start,
         end: c.end,
         text: c.text,
         wholeStart: c.wholeStart,
         wholeEnd: c.wholeEnd,
         afterBut: c.afterBut,
-      });
+      };
+      if (c.blocked === true) copy.blocked = true;
+      result.push(copy);
     }
   }
   return result;
@@ -141,7 +145,32 @@ function trimClause(words) {
   };
 }
 
-export function clauseLines(lines) {
+function normalizeNoOpen(noOpen) {
+  if (!Array.isArray(noOpen)) return [];
+  const out = [];
+  for (const p of noOpen) {
+    if (out.length >= 20) break;
+    if (typeof p !== "string") continue;
+    const t = plainWords(p.slice(0, 80));
+    if (t === "") continue;
+    out.push(t);
+  }
+  return out;
+}
+
+/** Lower-case words only: punctuation and extra spaces are gone, so "Honestly, I just..." matches "honestly i just...". */
+function plainWords(text) {
+  return String(text).toLowerCase().replace(/[^a-z0-9'\s]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function isBlocked(text, phrases) {
+  if (phrases.length === 0) return false;
+  const norm = plainWords(text);
+  return phrases.some((p) => norm === p || norm.startsWith(p + " "));
+}
+
+export function clauseLines(lines, noOpen = []) {
+  const phrases = normalizeNoOpen(noOpen);
   const sentences = sentenceLines(lines);
   const hasWords = lines.length > 0 && lines.every((l) => l.words && l.words.length > 0);
 
@@ -149,6 +178,7 @@ export function clauseLines(lines) {
   for (const s of sentences) {
     const trimmed = s.text.trim();
     const wholeEnd = /[.!?]["')\]]?\s*$/.test(trimmed);
+    const blocked = isBlocked(s.text, phrases);
     const butMatch = s.text.match(/,\s*but\s+/i);
     if (butMatch) {
       const commaIdx = butMatch.index;
@@ -161,12 +191,18 @@ export function clauseLines(lines) {
         const textLen = s.text.length;
         const firstEnd = s.start + (commaIdx + 1) / textLen * duration;
         const secondStart = s.start + (butMatch.index + butMatch[0].length) / textLen * duration;
-        result.push({ start: s.start, end: firstEnd, text: before, wholeStart: true, wholeEnd: false, afterBut: false });
-        result.push({ start: secondStart, end: s.end, text: after, wholeStart: false, wholeEnd, afterBut: true });
+        const first = { start: s.start, end: firstEnd, text: before, wholeStart: true, wholeEnd: false, afterBut: false };
+        const second = { start: secondStart, end: s.end, text: after, wholeStart: false, wholeEnd, afterBut: true };
+        if (isBlocked(before, phrases)) first.blocked = true;
+        if (isBlocked(after, phrases)) second.blocked = true;
+        result.push(first);
+        result.push(second);
         continue;
       }
     }
-    result.push({ start: s.start, end: s.end, text: s.text, wholeStart: true, wholeEnd, afterBut: false });
+    const clause = { start: s.start, end: s.end, text: s.text, wholeStart: true, wholeEnd, afterBut: false };
+    if (blocked) clause.blocked = true;
+    result.push(clause);
   }
 
   if (hasWords) {

@@ -6,6 +6,7 @@ import { fitChosen } from "./fitPieces.mjs";
  * @returns {boolean}
  */
 function cannotOpen(clause) {
+  if (clause.blocked === true) return true;
   const flags = lineFlags(clause.text);
   return flags.leansBack || flags.noStart || clause.wholeStart === false;
 }
@@ -35,8 +36,8 @@ export function goodScreen(s) {
  * @param {{ start: number, end: number, text: string }[]} lines   // ask.lines
  * @returns {{ n: number, start: number, end: number, text: string, allowed: boolean, canOpen: boolean }[]}
  */
-export function markedClauses(lines) {
-  const clauses = clauseLines(lines);
+export function markedClauses(lines, noOpen = []) {
+  const clauses = clauseLines(lines, noOpen);
   return clauses.map((c, i) => {
     const flags = lineFlags(c.text);
     const allowed = !(flags.claim || flags.price || flags.listRef);
@@ -51,9 +52,9 @@ export function markedClauses(lines) {
  * @param {{ time: number, shows: string, tags: string[] }[] | undefined} scenes
  * @returns {number[]}
  */
-export function openerNumbers(lines, scenes) {
+export function openerNumbers(lines, scenes, noOpen = []) {
   if (!Array.isArray(scenes) || scenes.length === 0) return [];
-  const marked = markedClauses(lines);
+  const marked = markedClauses(lines, noOpen);
   const result = [];
   for (const c of marked) {
     if (!c.canOpen || !c.allowed) continue;
@@ -120,7 +121,7 @@ export function sceneFor(scenes, start, end) {
  * @returns {Message[]}
  */
 export function piecesMessages(ask) {
-  const clauses = clauseLines(ask.lines);
+  const clauses = clauseLines(ask.lines, ask.noOpen);
   const hasScenes = Array.isArray(ask.scenes) && ask.scenes.length > 0;
   const userLines = [ask.about];
   clauses.forEach((c, i) => {
@@ -143,13 +144,13 @@ export function piecesMessages(ask) {
   });
 
   if (hasScenes) {
-    const nums = openerNumbers(ask.lines, ask.scenes);
+    const nums = openerNumbers(ask.lines, ask.scenes, ask.noOpen);
     if (nums.length > 0) {
       userLines.push(`Lines that may open and show the product being handled or the problem: ${nums.join(", ")}. Open on one of them. Count the seconds: all pieces together must stay under ${ask.max} seconds, so use a single line for each later piece, and always keep a piece that tells the result.`);
     }
   }
 
-  let system = `You cut one short TikTok about a cat or the litter box smell from a longer talking video. Choose 2 to 5 pieces. A piece is [first,last,"name"] line numbers (first may equal last), where name is one or two short plain words saying what that piece shows (for example Surprise, Proof, Noise test) and never a word like eradicate. Keep the original order. The FIRST piece is the intro; it must make sense to someone who has seen nothing else and be about the cat or the litter box smell. Its first line must itself name the subject (cat, litter box, smell, odor, purifier or Purrified Air). The best opening is one whole sentence that names the product and says it works, even if the speaker is only talking to the camera. Then the best moments where something happens or a result is told. End on a finished thought. Total between ${ask.min} and ${ask.max} seconds. Keep each piece under 10 seconds. Never join lines so the speaker seems to say something they did not mean. Never use a [NOT ALLOWED] line. Never open on a [NO OPENER] line. The video is about the cat or the smell problem, not mainly about the product or a list of things to buy; the product may come in after. screen is the words shown on the video in the first second: one question of at most 8 words that names the smell problem (litter box, smell or odor) and not the product, with no claim and no price. `;
+  let system = `You cut one short TikTok about a cat or the litter box smell from a longer talking video. Choose 2 to 5 pieces. A piece is [first,last,"name"] line numbers (first may equal last), where name is one or two short plain words saying what that piece shows (for example Surprise, Proof, Noise test) and never a word like eradicate. Keep the original order. The FIRST piece is the intro; it must make sense to someone who has seen nothing else and be about the cat or the litter box smell. Its first line must itself name the subject (cat, litter box, smell, odor, purifier or Purrified Air). The best opening is one whole sentence that names the product and says it works, even if the speaker is only talking to the camera. Then the best moments where something happens or a result is told. End on the verdict or the result, never on a doubt or a downside such as noise. Total between ${ask.min} and ${ask.max} seconds. Keep each piece under 10 seconds. Never join lines so the speaker seems to say something they did not mean. Never use a [NOT ALLOWED] line. Never open on a [NO OPENER] line. The video is about the cat or the smell problem, not mainly about the product or a list of things to buy; the product may come in after. screen is the words shown on the video in the first second: one question of at most 8 words that names the smell problem (litter box, smell or odor) and not the product, with no claim and no price. `;
 
   if (hasScenes) {
     system += `Many lines end with {on screen: ...}: what the picture shows while that line is said, then its tags. Use the pictures to make the pieces a short story, still in time order. Open on a line whose picture shows the product being handled or working (tag product_in_use) or shows the problem (tag problem) whenever such a line may open; a line where the product only stands there or someone only talks is a weaker opening, except a sentence that names the product and says it works. Include a piece that says what the product is or does, best over a picture tagged filter. Include a piece that states the result. End on the verdict or the result, never on a doubt or a downside such as noise. Name each piece by its part of the story, exactly one of: "Opening", "Why", "Proof", "Ending"; use "Worry" only for a piece about a downside. `;
@@ -200,7 +201,7 @@ export function parsePiecesReply(content, ask) {
   }
   if (!obj || !Array.isArray(obj.pieces)) return null;
 
-  const clauses = clauseLines(ask.lines);
+  const clauses = clauseLines(ask.lines, ask.noOpen);
   const flags = clauses.map((c) => lineFlags(c.text));
 
   // With word times, a trimmed clause is shorter than the words the video still plays.

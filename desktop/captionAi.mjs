@@ -188,7 +188,7 @@ async function withHook(result, a, marked) {
   try {
     if (!result.ok) return result;
     // A whole sentence that names the product and says it works always opens, even when she is only talking.
-    const clauses = marked?.length ? marked : markedClauses(a.lines);
+    const clauses = marked?.length ? marked : markedClauses(a.lines, a.noOpen);
     if (worksLine(clauses)) {
       return { ...result, reply: ensureStory(openOnWorksLine(result.reply, clauses, a.max), clauses, a.max) };
     }
@@ -439,6 +439,13 @@ async function withPlaybook(ask) {
   return note ? { ...ask, facts: ask.facts + note } : ask;
 }
 
+/** The same playbook text added to the system message of an opening-pick style prompt (TikTok reel flows only). */
+function withPlaybookMessages(messages, pb) {
+  const note = playbookNote(pb);
+  if (!note || !messages.length || messages[0].role !== "system") return messages;
+  return [{ ...messages[0], content: messages[0].content + note }, ...messages.slice(1)];
+}
+
 export function registerCaptionAi() {
   /** @param {string} channel @param {(...args: any[]) => unknown} fn */
   const handle = (channel, fn) =>
@@ -497,7 +504,7 @@ export function registerCaptionAi() {
     const reply = parseShot(content);
     return reply ? { ok: true, reply } : { ok: false, why: "The Mac Studio could not read that picture." };
   });
-  handle("caption:suggest", (arg) => {
+  handle("caption:suggest", async (arg) => {
     const reel = /** @type {any} */ (arg)?.reel;
     const shots = /** @type {any} */ (arg)?.shots;
     if (!Array.isArray(reel) || !Array.isArray(shots) || reel.length > 20 || shots.length > 60) {
@@ -505,7 +512,7 @@ export function registerCaptionAi() {
     }
     const cleanReel = reel.map((item) => ({ ...item, text: String(item?.text ?? "").slice(0, 400) }));
     const cleanShots = shots.map((item) => ({ ...item, text: String(item?.text ?? "").slice(0, 400), what: String(item?.what ?? "").slice(0, 400) }));
-    return studioThenSpare(suggestMessages({ reel: cleanReel, shots: cleanShots }), {
+    return studioThenSpare(withPlaybookMessages(suggestMessages({ reel: cleanReel, shots: cleanShots }), await readPlaybook()), {
       temperature: 0.3,
       maxTokens: 900,
       parse: (content) => parseSuggestions(content, cleanShots.length, cleanReel.length),
@@ -523,13 +530,15 @@ export function registerCaptionAi() {
   });
   handle("caption:bestpart", async (ask) => {
     if (!validBestPartAsk(ask)) throw new Error("That could not be sent.");
-    const a = /** @type {any} */ (ask);
-    const messages = piecesMessages(a);
+    const pb = await readPlaybook();
+    // noOpen is filled here, never taken from the page: the playbook's "never open on" phrases.
+    const a = /** @type {any} */ ({ ...ask, noOpen: pb.values.neverOpenOn });
+    const messages = withPlaybookMessages(piecesMessages(a), pb);
     const how = { temperature: 0.3, maxTokens: 300, parse: (/** @type {string} */ content) => parsePiecesReply(content, a), tag: "bestpart" };
     const first = await studioThenSpare(messages, how);
     if (!first.ok || !a.scenes?.length) return first;
     // The pictures: when the pick opens on a still product or leaves the filter out, ask once more.
-    const marked = markedClauses(a.lines);
+    const marked = markedClauses(a.lines, a.noOpen);
     const gaps = storyGaps(first.reply.pieces, marked, a.scenes);
     if (gaps.length === 0) return withHook(first, a, marked);
     console.error("[bestpart] asking again:", gaps.map((g) => g.id).join(", "));

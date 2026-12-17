@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { piecesMessages, parsePiecesReply, sceneFor, markedClauses, openerNumbers } from "../../desktop/lib/pickPieces.mjs";
+import { clauseLines } from "../../desktop/lib/cutPieces.mjs";
 
 describe("piecesMessages", () => {
   it("builds system and user messages", () => {
@@ -599,5 +600,96 @@ describe("parsePiecesReply", () => {
     const ask = { lines: [{ start: 0, end: words[words.length - 1].end, text, words }], min: 1, max: 30, about: "cat" };
     const result = parsePiecesReply('{"pieces":[[1,2]],"why":"x"}', ask);
     expect(result!.pieces).toHaveLength(1);
+  });
+});
+
+describe("noOpen", () => {
+  it("marks a blocked clause with [NO OPENER] in piecesMessages", () => {
+    const lines = [
+      { start: 0, end: 2, text: "The cat is here." },
+      { start: 2, end: 4, text: "Honestly, I just propped it on the box." },
+    ];
+    const ask = {
+      lines,
+      min: 5,
+      max: 10,
+      about: "x",
+      noOpen: ["honestly i just propped it"],
+    };
+    const msgs = piecesMessages(ask);
+    expect(msgs[1].content).toContain("[NO OPENER] Honestly, I just propped it on the box.");
+
+    const askNoNoOpen = { ...ask, noOpen: undefined };
+    const msgsNoNoOpen = piecesMessages(askNoNoOpen);
+    expect(msgsNoNoOpen[1].content).not.toContain("[NO OPENER] Honestly, I just propped it on the box.");
+  });
+
+  it("markedClauses respects noOpen phrases", () => {
+    const lines = [
+      { start: 0, end: 2, text: "Honestly, I just propped it on the box." },
+      { start: 2, end: 4, text: "I just propped it on the box." },
+    ];
+    const marked = markedClauses(lines, ["honestly i just propped it"]);
+    expect(marked[0].canOpen).toBe(false);
+    expect(marked[1].canOpen).toBe(true);
+
+    const linesNoComma = [
+      { start: 0, end: 2, text: "Honestly I just propped it on the box." },
+    ];
+    const markedNoComma = markedClauses(linesNoComma, ["honestly i just propped it"]);
+    expect(markedNoComma[0].canOpen).toBe(false);
+
+    const linesNotBlocked = [
+      { start: 0, end: 2, text: "Honestly, I really like this box." },
+    ];
+    const markedNotBlocked = markedClauses(linesNotBlocked, ["honestly i just propped it"]);
+    expect(markedNotBlocked[0].canOpen).toBe(true);
+  });
+
+  it("handles leading quotes in blocked clauses", () => {
+    const lines = [
+      { start: 0, end: 2, text: "\"Honestly, I just propped it on the box." },
+    ];
+    const marked = markedClauses(lines, ["honestly i just propped it"]);
+    expect(marked[0].canOpen).toBe(false);
+  });
+
+  it("clauseLines adds blocked key only when matched", () => {
+    const lines = [
+      { start: 0, end: 2, text: "Honestly, I just propped it on the box." },
+      { start: 2, end: 4, text: "The cat is here." },
+    ];
+    const clausesNoOpen = clauseLines(lines, []);
+    expect("blocked" in clausesNoOpen[0]).toBe(false);
+
+    const clausesWithOpen = clauseLines(lines, ["honestly i just propped it"]);
+    expect((clausesWithOpen[0] as { blocked?: boolean }).blocked).toBe(true);
+    expect("blocked" in clausesWithOpen[1]).toBe(false);
+  });
+
+  it("ignores invalid noOpen types", () => {
+    const lines = [
+      { start: 0, end: 2, text: "Honestly, I just propped it on the box." },
+    ];
+    const marked = markedClauses(lines, "x" as unknown as string[]);
+    expect(marked[0].canOpen).toBe(true);
+  });
+
+  it("removes a leaning-back opener", () => {
+    const ask = {
+      lines: [
+        { start: 0, end: 2, text: "Honestly, I just propped it on the box." },
+        { start: 2, end: 4, text: "The cat is here." },
+        { start: 4, end: 6, text: "It smells bad." },
+      ],
+      min: 2,
+      max: 10,
+      about: "About the cat",
+      noOpen: ["honestly i just propped it"],
+    };
+    const content = '{"pieces":[[1,3]],"why":"test"}';
+    const result = parsePiecesReply(content, ask);
+    expect(result).not.toBeNull();
+    expect(result!.words).not.toContain("Honestly");
   });
 });
