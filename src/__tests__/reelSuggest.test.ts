@@ -86,4 +86,34 @@ describe("parseSuggestions", () => {
   it("allowed line in different case -> canonical spelling kept", () => {
     expect(parseSuggestions("{\"add\":[],\"words\":{\"text\":\"DOES YOUR HOUSE SMELL LIKE THE LITTER BOX?\",\"why\":\"w\"}}", 3, 2)?.words?.text).toBe(FALLBACK_WORDS);
   });
+  it("why with two sentences keeps the first", () => {
+    const r = parseSuggestions("{\"add\":[{\"ids\":[1],\"after\":0,\"title\":\"t\",\"why\":\"Shows the purifier working. It removes odor fast.\"}]}", 3, 2);
+    expect(r?.add[0].why).toBe("Shows the purifier working.");
+  });
+  it("200-character single sentence is cut with ellipsis", () => {
+    const words = [];
+    let len = 0;
+    while (len < 200) {
+      const w = "word";
+      if (len + w.length + 1 > 200) break;
+      words.push(w);
+      len += w.length + 1;
+    }
+    const why = words.join(" ") + ".";
+    expect(why.length).toBeGreaterThan(160);
+    const r = parseSuggestions(`{"add":[{"ids":[1],"after":0,"title":"t","why":"${why}"}]}`, 3, 2);
+    expect(r?.add[0].why.endsWith("…")).toBe(true);
+    expect(r?.add[0].why.length).toBeLessThanOrEqual(161);
+  });
+  it("title over 60 chars is cut at last space before 60", () => {
+    const title = "Purifier mounted on the litter box beside the sleeping cat in the quiet room";
+    expect(title.length).toBeGreaterThan(60);
+    const r = parseSuggestions(`{"add":[{"ids":[1],"after":0,"title":"${title}","why":"w"}]}`, 3, 2);
+    expect(r?.add[0].title.length).toBeLessThanOrEqual(60);
+    expect(r?.add[0].title.endsWith(" ")).toBe(false);
+  });
+  it("normal short why is unchanged", () => {
+    const r = parseSuggestions("{\"add\":[{\"ids\":[1],\"after\":0,\"title\":\"t\",\"why\":\"Shows the purifier working.\"}]}", 3, 2);
+    expect(r?.add[0].why).toBe("Shows the purifier working.");
+  });
 });

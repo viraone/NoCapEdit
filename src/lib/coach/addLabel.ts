@@ -1,7 +1,7 @@
 import type { AddPlan, ReelPiece } from "@/lib/coach/addPlan";
 import type { SourceWord } from "@/lib/coach/findQuote";
 
-export type AddLabel = { what: string; where: string; between: string; total: string };
+export type AddLabel = { goes: string; result: string; from: string };
 
 function mmss(t: number): string {
   const total = Math.floor(t);
@@ -10,12 +10,12 @@ function mmss(t: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-function startsWithText(piece: ReelPiece, words: SourceWord[]): string {
+function firstWords(piece: ReelPiece, words: SourceWord[]): string {
   const pieceWords = words
     .filter((w) => w.start >= piece.inPoint - 0.05 && w.start < piece.outPoint)
     .slice(0, 4);
   if (pieceWords.length === 0) return "";
-  return ` (starts “${pieceWords.map((w) => w.text).join(" ")}”)`;
+  return pieceWords.map((w) => w.text).join(" ");
 }
 
 export function describeAdd(
@@ -26,26 +26,32 @@ export function describeAdd(
   const len = plan.end - plan.start;
   const reelEnd = pieces.length > 0 ? pieces[pieces.length - 1].end : 0;
 
-  const what = `Adds about ${Math.round(len)} s from your original video, ${mmss(plan.start)} to ${mmss(plan.end)}.`;
-  const where = `It goes in at ${mmss(plan.at)} of your reel.`;
-  const total = `Your reel grows from ${mmss(reelEnd)} to ${mmss(reelEnd + len)}.`;
+  const from = `From ${mmss(plan.start)} in your full video.`;
+  const result = `Your reel goes from ${mmss(reelEnd)} to about ${mmss(reelEnd + len)}.`;
 
-  const endsWith = plan.after ? ` (ends “${plan.after}”)` : "";
-
-  let between: string;
+  let goes: string;
   const k = pieces.findIndex((p) => Math.abs(p.end - plan.at) <= 0.1);
   if (k !== -1) {
+    const afterPart = plan.after ? `“${plan.after.replace(/[.!?,…]+$/, "")}”` : `clip ${k + 1}`;
     if (k < pieces.length - 1) {
-      between = `Between scene ${k + 1}${endsWith} and scene ${k + 2}${startsWithText(pieces[k + 1], words)}.`;
+      const nextPiece = pieces[k + 1];
+      const fw = firstWords(nextPiece, words);
+      const beforePart = fw ? `“${fw}”` : `clip ${k + 2}`;
+      goes = `Goes in at ${mmss(plan.at)} of your reel, after ${afterPart} and before ${beforePart}.`;
     } else {
-      between = `At the very end, after scene ${k + 1}${endsWith}.`;
+      goes = `Goes in at the very end of your reel (${mmss(plan.at)}), after ${afterPart}.`;
     }
   } else if (Math.abs(plan.at) <= 0.1 || pieces.length === 0) {
-    between = `At the very start, before scene 1${pieces.length > 0 ? startsWithText(pieces[0], words) : ""}.`;
+    let beforePart = "everything";
+    if (pieces.length > 0) {
+      const fw = firstWords(pieces[0], words);
+      if (fw) beforePart = `“${fw}”`;
+    }
+    goes = `Goes in at the very start of your reel, before ${beforePart}.`;
   } else {
     const i = pieces.findIndex((p) => p.start <= plan.at && plan.at < p.end);
-    between = `Inside scene ${i + 1}, at ${mmss(plan.at)}.`;
+    goes = `Goes in at ${mmss(plan.at)} of your reel, in the middle of clip ${i + 1}.`;
   }
 
-  return { what, where, between, total };
+  return { goes, result, from };
 }

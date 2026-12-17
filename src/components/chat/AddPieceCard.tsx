@@ -23,20 +23,8 @@ export function AddPieceCard(props: {
     }
   }, [a.phase, a.segments, props.auto, a]);
 
-  const totalSec = Math.floor(plan.at);
-  const m = Math.floor(totalSec / 60);
-  const ss = String(totalSec % 60).padStart(2, "0");
-
-  const heading = `Add ${Math.round(a.seconds)} s at ${m}:${ss}${
-    plan.after ? `, after “${plan.after}”` : ""
-  }`;
-
   return (
     <div className="mt-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2" data-testid="coach-add-card">
-      <p className="text-[12px] font-semibold text-white">{heading}</p>
-      <p className="text-[12px] text-label-1">
-        {plan.text ? `“${plan.text}”` : "No words in this piece."}
-      </p>
       {plan.price && (
         <p className="text-[12px] text-amber-500">This piece says a price.</p>
       )}
@@ -75,23 +63,7 @@ export function AddPieceCard(props: {
               disabled={a.segments === null}
               className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90"
             >
-              Add it
-            </button>
-            <button
-              type="button"
-              data-testid="coach-add-cancel"
-              onClick={props.onClose}
-              className="rounded bg-sys-gray4 px-2 py-1 text-[12px] font-medium text-label-1 hover:bg-sys-gray4/80"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              data-testid="coach-add-ask"
-              onClick={props.onAsk}
-              className="text-[11px] text-label-3 underline"
-            >
-              Ask the coach instead
+              Add to my reel
             </button>
           </>
         )}
@@ -129,6 +101,18 @@ export function AddPieceCard(props: {
           </>
         )}
       </div>
+      {(plan.missing.length > 0 || (a.phase === "ready" && a.segments === null)) && (
+        <div className="mt-2">
+          <button
+            type="button"
+            data-testid="coach-add-ask"
+            onClick={props.onAsk}
+            className="text-[11px] text-label-3 underline"
+          >
+            Ask the coach about this
+          </button>
+        </div>
+      )}
     </div>
   );
 }

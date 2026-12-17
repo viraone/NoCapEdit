@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import { AddPieceCard } from "@/components/chat/AddPieceCard";
+import { ClipPicture } from "@/components/chat/ClipPicture";
+import { ReelBar } from "@/components/chat/ReelBar";
 import { planFor, alreadyIn } from "@/lib/coach/suggestItems";
 import { sourceWords } from "@/lib/coach/pickMemory";
 import { clipsKey } from "@/lib/coach/listenVideo";
@@ -21,12 +23,13 @@ const NO_ITEMS: never[] = [];
 export function SuggestReply(props: { onAsk: () => void }) {
   const state = useSuggest();
   const project = useEditor((s) => s.project);
+  const assetUrls = useEditor((s) => s.assetUrls);
   const clips = project?.clips ?? [];
   const [open, setOpen] = useState<{ key: string; plan: Extract<AddPlan, { ok: true }>; snapshot: string; auto: "preview" | "add" } | null>(null);
 
   const items = state.phase === "ready" ? state.items : NO_ITEMS;
   const labels = useMemo(() => {
-    const result: Record<string, { plan: Extract<AddPlan, { ok: true }>; label: AddLabel }> = {};
+    const result: Record<string, { plan: Extract<AddPlan, { ok: true }>; label: AddLabel; pieces: { start: number; end: number }[] }> = {};
     if (!project) return result;
     const src = sourceWords(project);
     if (!src) return result;
@@ -40,11 +43,14 @@ export function SuggestReply(props: { onAsk: () => void }) {
       if (alreadyIn(item, project.clips)) continue;
       const plan = planFor(item, pieces, src.words);
       if (plan.ok) {
-        result[item.key] = { plan, label: describeAdd(plan, pieces, src.words) };
+        result[item.key] = { plan, label: describeAdd(plan, pieces, src.words), pieces };
       }
     }
     return result;
   }, [items, project]);
+
+  const src = project ? sourceWords(project) : null;
+  const url = src ? assetUrls[src.assetId] : undefined;
 
   const close = () => setOpen(null);
   const box = useRef<HTMLDivElement>(null);
@@ -68,27 +74,39 @@ export function SuggestReply(props: { onAsk: () => void }) {
       {state.phase === "ready" && (
         <>
           <p>{state.items.length === 0 ? "I would not add anything from the rest of your video." : state.intro}</p>
-          {state.items.map((item, i) => (
+          {state.items.map((item, i) => {
+            const entry = labels[item.key];
+            return (
             <div key={item.key} className="mt-2">
               <p className="font-bold">{i + 1}. {item.title}</p>
-              <p className="text-[11px] text-label-3">from {fmt(item.start)} to {fmt(item.end)} of your video</p>
-              <p>{item.text ? `“${item.text}”` : "No words, picture only."}</p>
               <p>{item.why}</p>
               {alreadyIn(item, clips) ? (
-                <p className="text-[11px] text-label-3">In your reel ✓</p>
-              ) : labels[item.key] ? (
                 <>
+                  <p>{item.text ? `“${item.text}”` : "No words, picture only."}</p>
+                  <p className="text-[11px] text-label-3">In your reel ✓</p>
+                </>
+              ) : entry ? (
+                <>
+                  <div className="mt-1 flex gap-2">
+                    {url && <ClipPicture url={url} time={(item.start + item.end) / 2} />}
+                    <div>
+                      <p>{item.text ? `“${item.text}”` : "No words, picture only."}</p>
+                      {entry.label.from && <p className="text-[11px] text-label-3">{entry.label.from}</p>}
+                    </div>
+                  </div>
                   <div className="mt-1 text-[12px] text-label-2">
-                    <p>{`${labels[item.key].label.what} ${labels[item.key].label.where}`}</p>
-                    <p>{labels[item.key].label.between}</p>
-                    <p>{labels[item.key].label.total}</p>
+                    <p>{entry.label.goes}</p>
+                    <p>{entry.label.result}</p>
+                  </div>
+                  <div className="mt-1">
+                    <ReelBar pieces={entry.pieces} at={entry.plan.at} seconds={entry.plan.end - entry.plan.start} />
                   </div>
                   {open?.key !== item.key && (
                     <div className="mt-2 flex gap-2">
                       <button
                         type="button"
                         data-testid="coach-suggest-preview"
-                        onClick={() => setOpen({ key: item.key, plan: labels[item.key].plan, snapshot: clipsKey(project!), auto: "preview" })}
+                        onClick={() => setOpen({ key: item.key, plan: entry.plan, snapshot: clipsKey(project!), auto: "preview" })}
                         className="rounded bg-sys-gray4 px-2 py-1 text-[12px] font-medium text-label-1 hover:bg-sys-gray4/80"
                       >
                         Preview whole video
@@ -96,7 +114,7 @@ export function SuggestReply(props: { onAsk: () => void }) {
                       <button
                         type="button"
                         data-testid="coach-suggest-add"
-                        onClick={() => setOpen({ key: item.key, plan: labels[item.key].plan, snapshot: clipsKey(project!), auto: "add" })}
+                        onClick={() => setOpen({ key: item.key, plan: entry.plan, snapshot: clipsKey(project!), auto: "add" })}
                         className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90"
                       >
                         Add to my reel
@@ -109,7 +127,8 @@ export function SuggestReply(props: { onAsk: () => void }) {
                 <AddPieceCard key={open.key} plan={open.plan} snapshot={open.snapshot} onClose={close} onAsk={close} auto={open.auto} />
               )}
             </div>
-          ))}
+            );
+          })}
           {state.words && (
             <div className="mt-2">
               <p>Words on screen in the first 3 seconds: “{state.words.text}”</p>

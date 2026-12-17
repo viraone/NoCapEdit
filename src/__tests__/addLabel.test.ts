@@ -36,31 +36,28 @@ function plan(over: Partial<Extract<AddPlan, { ok: true }>>): Extract<AddPlan, {
 describe("describeAdd", () => {
   it("between two scenes", () => {
     const r = describeAdd(plan({}), pieces, words);
-    expect(r.what).toBe("Adds about 14 s from your original video, 0:57 to 1:11.");
-    expect(r.where).toBe("It goes in at 0:21 of your reel.");
-    expect(r.total).toBe("Your reel grows from 0:26 to 0:39.");
-    expect(r.between).toBe(
-      "Between scene 3 (ends “your cat's litter box.”) and scene 4 (starts “Overall, if you are”)."
-    );
+    expect(r.goes).toBe("Goes in at 0:21 of your reel, after “your cat's litter box” and before “Overall, if you are”.");
+    expect(r.result).toBe("Your reel goes from 0:26 to about 0:39.");
+    expect(r.from).toBe("From 0:57 in your full video.");
   });
 
   it("after the last piece", () => {
     const r = describeAdd(plan({ at: 26.22 }), pieces, words);
-    expect(r.between).toBe("At the very end, after scene 4 (ends “your cat's litter box.”).");
+    expect(r.goes).toBe("Goes in at the very end of your reel (0:26), after “your cat's litter box”.");
   });
 
   it("at the very start", () => {
     const r = describeAdd(plan({ at: 0, after: "" }), pieces, words);
-    expect(r.between).toBe("At the very start, before scene 1.");
+    expect(r.goes).toBe("Goes in at the very start of your reel, before everything.");
   });
 
   it("inside a piece", () => {
     const r = describeAdd(plan({ at: 10, after: "" }), pieces, words);
-    expect(r.between).toBe("Inside scene 2, at 0:10.");
+    expect(r.goes).toBe("Goes in at 0:10 of your reel, in the middle of clip 2.");
   });
 
   it("next scene with no words", () => {
     const r = describeAdd(plan({ at: 5.46, after: "" }), pieces, words);
-    expect(r.between).toBe("Between scene 1 and scene 2.");
+    expect(r.goes).toBe("Goes in at 0:05 of your reel, after clip 1 and before clip 2.");
   });
 });

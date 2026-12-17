@@ -5,6 +5,17 @@ export const SHOT_KINDS = ["product in use", "product", "cat", "person talking",
 
 export const FALLBACK_WORDS = "Does your house smell like the litter box?";
 
+function firstSentence(text) {
+  const re = /[.!?](?=\s[A-Z]|$)/;
+  const m = re.exec(text);
+  let out = m ? text.slice(0, m.index + 1) : text;
+  if (out.length > 160) {
+    const cut = out.lastIndexOf(" ", 160);
+    out = (cut > 0 ? out.slice(0, cut) : out.slice(0, 160)) + "…";
+  }
+  return out;
+}
+
 /**
  * Builds the two chat messages (system + user) that ask the model to classify one still frame.
  * @param {string} jpegBase64 the still as base64 (with or without the data: prefix)
@@ -79,7 +90,7 @@ export function suggestMessages({ reel, shots }) {
     "\"words\" must be exactly one of these two lines, or null if the reel already opens with words " +
     "about the smell problem: \"Litter box smell: does this work?\" or \"Does your house smell like " +
     "the litter box?\". " +
-    "In intro and why, speak to the person making the video in plain words, at most 25 words each, and never mention shot numbers, ids, piece numbers or these rules. " +
+    "Write for a person who is not technical. intro: ONE plain sentence, at most 20 words, about what the reel is missing; never say where anything goes and never say start, open or begin. title: at most 8 words, says what the viewer will SEE in the new clip (like Purifier on the litter box, or Sleeping cat), never the words spoken. why: ONE plain sentence, at most 20 words, why this clip helps the viewer; no words like shot, proves, id or number; never mention numbers of shots or pieces or these rules. " +
     "Answer ONLY JSON: {\"intro\": one short sentence, " +
     '"add": [{"ids": [shot ids], "after": reel piece number it goes after, or 0 for the start, ' +
     '"title": at most 8 words, "why": one or two plain sentences}], "words": {"text": words for ' +
@@ -113,7 +124,7 @@ export function parseSuggestions(replyText, shotCount, reelCount) {
     return null;
   }
   if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.add)) return null;
-  const intro = typeof parsed.intro === "string" ? parsed.intro : "";
+  const intro = firstSentence(typeof parsed.intro === "string" ? parsed.intro.trim() : "");
   const used = new Set();
   const add = [];
   for (const entry of parsed.add) {
@@ -133,9 +144,12 @@ export function parseSuggestions(replyText, shotCount, reelCount) {
     let after = Number.isInteger(entry.after) ? entry.after : reelCount;
     if (after < 0) after = 0;
     if (after > reelCount) after = reelCount;
-    let title = typeof entry.title === "string" ? entry.title : "";
-    if (title.length > 60) title = title.slice(0, 60);
-    let why = typeof entry.why === "string" ? entry.why : "";
+    let title = typeof entry.title === "string" ? entry.title.trim() : "";
+    if (title.length > 60) {
+      const cut = title.lastIndexOf(" ", 60);
+      title = cut > 0 ? title.slice(0, cut) : title.slice(0, 60);
+    }
+    let why = firstSentence(typeof entry.why === "string" ? entry.why.trim() : "");
     if (why.length > 240) why = why.slice(0, 240);
     add.push({ ids: ids.slice(), after, title, why });
   }
