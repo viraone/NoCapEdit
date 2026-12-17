@@ -22,6 +22,8 @@ import { updatedFix } from "@/lib/coach/updatedFix";
 import { plainFix } from "@/lib/coach/plainFix";
 import { captionsTooLow } from "@/lib/coach/captionHeight";
 import { CaptionHeightRow } from "@/components/chat/CaptionHeightRow";
+import { useSmoothJoins } from "@/components/chat/useSmoothJoins";
+import { JoinsRow } from "@/components/chat/JoinsRow";
 import { useCoach } from "@/lib/coach/coachStore";
 import { agreeFixes } from "@/lib/coach/agreeFixes";
 import { isTikTok } from "@/lib/coach/audience";
@@ -38,6 +40,7 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
   const [replyFor, setReplyFor] = useState<string | null>(null);
   const [wasCaptionsLow, setWasCaptionsLow] = useState(false);
   const productRow = useProductFix();
+  const joinsRow = useSmoothJoins();
   const askAbout = useReelChat((s) => s.askAbout);
   const setOpen = useReelChat((s) => s.setOpen);
   const send = useReelChat((s) => s.send);
@@ -103,7 +106,7 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
   const captionsLow = project ? captionsTooLow(project) : false;
   if (captionsLow && !wasCaptionsLow) setWasCaptionsLow(true);
   const showCaptionRow = captionsLow || wasCaptionsLow;
-  const showList = totalShownCount > 0 || showCaptionRow || productRow.frame.state !== "hidden" || productRow.words.state !== "hidden";
+  const showList = totalShownCount > 0 || showCaptionRow || productRow.frame.state !== "hidden" || productRow.words.state !== "hidden" || !!joinsRow;
 
   return (
     <div data-hook-ai className="rounded-xl border border-coach-line bg-coach-card p-3">
@@ -221,6 +224,18 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
           <ProductFrameRow row={productRow.frame} number={totalShownCount + 1} />
           <ProductFrameRow row={productRow.words} number={totalShownCount + 1 + (productRow.frame.state !== "hidden" ? 1 : 0)} testId="coach-product-words" />
           <CaptionHeightRow number={totalShownCount + 1 + (productRow.frame.state !== "hidden" ? 1 : 0) + (productRow.words.state !== "hidden" ? 1 : 0)} />
+          {joinsRow && (
+            <JoinsRow
+              row={joinsRow}
+              number={
+                totalShownCount +
+                1 +
+                (productRow.frame.state !== "hidden" ? 1 : 0) +
+                (productRow.words.state !== "hidden" ? 1 : 0) +
+                (showCaptionRow ? 1 : 0)
+              }
+            />
+          )}
         </>
       )}
 
