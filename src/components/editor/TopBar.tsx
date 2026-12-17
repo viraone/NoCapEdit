@@ -4,7 +4,7 @@ import { CHAT_BUTTON_SLOT } from "@/components/chat/ReelChatButton";
 import { TitlePanelButton } from "@/components/chat/TitlePanel";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ChevronDown, Undo2, Redo2, Upload, Share, Pencil, RefreshCw, Clapperboard, ArrowLeft, Check, Loader2, History, AlertTriangle, Mic, MessageSquare } from "lucide-react";
+import { ChevronDown, Undo2, Redo2, Upload, Share, Pencil, RefreshCw, Clapperboard, ArrowLeft, Check, Loader2, History, AlertTriangle, Mic, MessageSquare, PanelBottom } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
 import { useMomentActive } from "@/components/timeline/useActiveMoment";
 import { useImportClips } from "@/components/panels/useImportClips";
@@ -49,6 +49,8 @@ export function TopBar() {
   const composerOpen = useReelChat((s) => s.composerOpen);
   const toggleComposer = useReelChat((s) => s.toggleComposer);
   const available = useSyncExternalStore(() => () => {}, chatAvailable, () => false);
+  const timelineCollapsed = useEditor((s) => s.timelineCollapsed);
+  const setTimelineCollapsed = useEditor((s) => s.setTimelineCollapsed);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -258,6 +260,17 @@ export function TopBar() {
         <Button variant="primary" size="bar" onClick={() => setTool("export")}>
           <Share size={17} /> Export video
         </Button>
+        <button
+          type="button"
+          onClick={() => setTimelineCollapsed(!timelineCollapsed)}
+          aria-pressed={!timelineCollapsed}
+          aria-label={timelineCollapsed ? "Show the timeline" : "Hide the timeline"}
+          title={timelineCollapsed ? "Show timeline" : "Hide timeline"}
+          data-timeline-toggle
+          className={`card flex h-[38px] w-[38px] shrink-0 items-center justify-center text-label-2 hover:text-white ${timelineCollapsed ? "" : "ring-2 ring-sys-blue"}`}
+        >
+          <PanelBottom size={18} />
+        </button>
         <TitlePanelButton />
         {/* The phone button, in the desktop app (PhonePanel puts it here). */}
         <div id={PHONE_BUTTON_SLOT} className="contents" />

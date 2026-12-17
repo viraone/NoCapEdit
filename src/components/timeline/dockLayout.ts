@@ -101,9 +101,9 @@ export function storeDockHeight(h: number): void {
 
 const COLLAPSED_KEY = "reelflow.timelineCollapsed";
 
-/** The dock's height for a collapsed/expanded state: chrome only when collapsed. */
+/** The dock's height for a collapsed/expanded state: zero when collapsed: the whole dock is hidden. */
 export function dockHeightFor(collapsed: boolean, expandedH: number): number {
-  return collapsed ? DOCK_CHROME_H : expandedH;
+  return collapsed ? 0 : expandedH;
 }
 
 /** True when the user last collapsed the timeline dock; reads are guarded because storage may be unavailable. */

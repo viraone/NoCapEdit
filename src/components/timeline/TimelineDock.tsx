@@ -185,7 +185,7 @@ export function TimelineDock() {
 
 
   return (
-    <div className="card flex shrink-0 flex-col overflow-hidden" style={{ height: dockHeightFor(collapsed, DOCK_CHROME_H + lanesH) }}>
+    <div className={collapsed ? "card flex shrink-0 flex-col overflow-hidden invisible border-0" : "card flex shrink-0 flex-col overflow-hidden"} style={{ height: dockHeightFor(collapsed, DOCK_CHROME_H + lanesH) }} inert={collapsed} aria-hidden={collapsed}>
       <TransportBar />
       <div className="flex h-[30px] items-center gap-2 border-b border-sys-gray5 px-3 text-[13px] text-white/70">
         <span className="font-semibold text-white">Timeline</span>
@@ -233,7 +233,7 @@ export function TimelineDock() {
           </Button>
         </div>
       </div>
-      <div className={collapsed ? "invisible flex min-h-0 flex-1" : "flex min-h-0 flex-1"}>
+      <div className="flex min-h-0 flex-1">
         <div className="flex w-24 shrink-0 flex-col border-r border-sys-gray5 text-[12px] font-semibold uppercase tracking-wide text-label-2">
           <div style={{ height: RULER_H }} />
           <div className="flex items-center gap-1 px-2" style={{ height: CUE_H }}>
@@ -252,8 +252,6 @@ export function TimelineDock() {
         <div
           ref={scrollRef}
           className="relative flex-1 overflow-x-auto overflow-y-hidden"
-          inert={collapsed}
-          aria-hidden={collapsed}
           onScroll={onScroll}
           onPointerDown={onBackgroundDown}
           onPointerMove={(e) => {

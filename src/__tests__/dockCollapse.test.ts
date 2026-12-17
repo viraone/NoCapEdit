@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-  DOCK_CHROME_H,
   dockHeightFor,
   readStoredDockCollapsed,
   storeDockCollapsed,
@@ -81,8 +80,8 @@ describe("dock collapse persistence", () => {
     expect(() => storeDockCollapsed(true)).not.toThrow();
   });
 
-  it("dockHeightFor returns chrome height when collapsed", () => {
-    expect(dockHeightFor(true, 400)).toBe(DOCK_CHROME_H);
+  it("dockHeightFor is 0 when collapsed", () => {
+    expect(dockHeightFor(true, 400)).toBe(0);
   });
 
   it("dockHeightFor returns expanded height when not collapsed", () => {
