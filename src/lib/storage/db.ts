@@ -44,6 +44,20 @@ export interface ProjectThumbRecord {
   blob: Blob;
 }
 
+export interface TranscriptCue {
+  start: number;
+  end: number;
+  text: string;
+  words?: { start: number; end: number; text: string }[];
+}
+export interface TranscriptRecord {
+  projectId: string;
+  /** What the words were made from (clips, language, model, caption rules). A different key means the words are out of date. */
+  key: string;
+  cues: TranscriptCue[];
+  savedAt: number;
+}
+
 /** A named snapshot of a project the visitor saved on purpose ("Before the reshoot"). */
 export interface VersionRecord {
   id: string;
@@ -61,10 +75,11 @@ interface ReelFlowDB extends DBSchema {
   peaks: { key: string; value: PeaksRecord };
   thumbs: { key: string; value: ThumbsRecord };
   projectThumbs: { key: string; value: ProjectThumbRecord };
+  transcripts: { key: string; value: TranscriptRecord };
 }
 
 const DB_NAME = "reelflow";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 let dbPromise: Promise<IDBPDatabase<ReelFlowDB>> | null = null;
 
@@ -87,6 +102,9 @@ function getDb() {
         if (oldVersion < 2) {
           const versions = db.createObjectStore("versions", { keyPath: "id" });
           versions.createIndex("by-project", "projectId");
+        }
+        if (oldVersion < 3) {
+          db.createObjectStore("transcripts", { keyPath: "projectId" });
         }
       },
       // Another tab running a newer build wants to upgrade: let go so it is not stuck waiting for this one.
@@ -130,10 +148,11 @@ export async function deleteProject(id: string): Promise<void> {
   for (const r of reels) await deleteProject(r.id);
   const assets = await db.getAllKeysFromIndex("assets", "by-project", id);
   const versions = await db.getAllKeysFromIndex("versions", "by-project", id);
-  const tx = db.transaction(["projects", "assets", "peaks", "thumbs", "projectThumbs", "versions"], "readwrite");
+  const tx = db.transaction(["projects", "assets", "peaks", "thumbs", "projectThumbs", "versions", "transcripts"], "readwrite");
   await Promise.all([
     tx.objectStore("projects").delete(id),
     tx.objectStore("projectThumbs").delete(id),
+    tx.objectStore("transcripts").delete(id),
     ...versions.map((v) => tx.objectStore("versions").delete(v)),
     ...assets.flatMap((a) => [
       tx.objectStore("assets").delete(a),
@@ -247,6 +266,12 @@ export async function getPeaks(assetId: string) {
 }
 export async function putPeaks(record: PeaksRecord) {
   await (await getDb()).put("peaks", record);
+}
+export async function getTranscript(projectId: string) {
+  return (await getDb()).get("transcripts", projectId);
+}
+export async function putTranscript(record: TranscriptRecord) {
+  await (await getDb()).put("transcripts", record);
 }
 export async function getThumbs(assetId: string) {
   return (await getDb()).get("thumbs", assetId);
