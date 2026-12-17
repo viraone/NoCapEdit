@@ -101,6 +101,7 @@ function StillLengthStrip() {
 
 export function EditorShell() {
   const tool = useEditor((s) => s.tool);
+  const timelineCollapsed = useEditor((s) => s.timelineCollapsed);
   const panelOpen = useEditor((s) => s.panelOpen);
   const setPanelOpen = useEditor((s) => s.setPanelOpen);
   const project = useEditor((s) => s.project);
@@ -250,6 +251,7 @@ export function EditorShell() {
           engine.toggle();
           break;
         case "split-at-playhead":
+          if (s.timelineCollapsed) { e.preventDefault(); s.setNotice("Expand the timeline to split clips."); break; }
           // Same action as the "Split at playhead" button (Clips / Trim panels).
           e.preventDefault();
           {
@@ -269,6 +271,7 @@ export function EditorShell() {
         case "remove-selection": {
           const sel = s.selection;
           if (!sel) break;
+          if (s.timelineCollapsed && sel.kind !== "overlay") { e.preventDefault(); s.setNotice("Expand the timeline to remove this."); break; }
           e.preventDefault();
           let cleared = 0;
           let music = null as "piece" | "song" | null;
@@ -302,6 +305,7 @@ export function EditorShell() {
           break;
         case "zoom-in":
         case "zoom-out":
+          if (s.timelineCollapsed) break;
           // The same 1.4× step the timeline's Zoom buttons use.
           e.preventDefault();
           s.setTimelineZoom(s.timelineZoom * (action === "zoom-in" ? 1.4 : 1 / 1.4));
@@ -371,7 +375,7 @@ export function EditorShell() {
             </div>
           </div>
           <div className={tilesShown ? "hidden" : "contents"}>
-            <TimelineResizeHandle />
+            {!timelineCollapsed && <TimelineResizeHandle />}
             <TimelineDock />
           </div>
         </div>

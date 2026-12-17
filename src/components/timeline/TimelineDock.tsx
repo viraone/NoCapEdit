@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { ZoomIn, ZoomOut, Maximize2, Music, Captions, Film, AudioLines } from "lucide-react";
+import { ZoomIn, ZoomOut, Maximize2, ChevronDown, ChevronUp, Music, Captions, Film, AudioLines } from "lucide-react";
 import { TransportBar } from "@/components/canvas/TransportBar";
 import { useEditor } from "@/store/editorStore";
 import { layoutClips, type ClipLayout } from "@/lib/models/timeline";
@@ -12,7 +12,7 @@ import { musicLoops, musicSpan } from "@/lib/models/musicTrim";
 import { Button } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { useReelStretch } from "./useReelStretch";
-import { RULER_H, CUE_H, DOCK_CHROME_H, STRIP_OVERSCAN, drawRange, videoLaneHeight } from "./dockLayout";
+import { RULER_H, CUE_H, DOCK_CHROME_H, STRIP_OVERSCAN, drawRange, videoLaneHeight, dockHeightFor } from "./dockLayout";
 import { ClipBlock } from "./ClipBlock";
 import { useClipAudioMenu } from "./ClipAudioMenu";
 import { CueLane, AudioLane, MusicRow, Ruler, Playhead, HoverPreview } from "./lanes";
@@ -35,6 +35,8 @@ export function TimelineDock() {
   const zoom = useEditor((s) => s.timelineZoom);
   const setZoom = useEditor((s) => s.setTimelineZoom);
   const videoH = useEditor((s) => videoLaneHeight(s.timelineHeight));
+  const collapsed = useEditor((s) => s.timelineCollapsed);
+  const setCollapsed = useEditor((s) => s.setTimelineCollapsed);
   const selection = useEditor((s) => s.selection);
   const seek = useEditor((s) => s.seek);
   const select = useEditor((s) => s.select);
@@ -183,7 +185,7 @@ export function TimelineDock() {
 
 
   return (
-    <div className="card flex shrink-0 flex-col overflow-hidden" style={{ height: DOCK_CHROME_H + lanesH }}>
+    <div className="card flex shrink-0 flex-col overflow-hidden" style={{ height: dockHeightFor(collapsed, DOCK_CHROME_H + lanesH) }}>
       <TransportBar />
       <div className="flex h-[30px] items-center gap-2 border-b border-sys-gray5 px-3 text-[13px] text-white/70">
         <span className="font-semibold text-white">Timeline</span>
@@ -205,18 +207,33 @@ export function TimelineDock() {
           </span>
         )}
         <div className="ml-auto flex items-center gap-1">
-          <Button variant="ghost" size="iconSm" onClick={() => setZoom(zoom / 1.4)} title="Zoom out (−)" aria-label="Zoom out timeline">
-            <ZoomOut size={14} />
-          </Button>
-          <Button variant="ghost" size="iconSm" onClick={() => setZoom(zoom * 1.4)} title="Zoom in (+)" aria-label="Zoom in timeline">
-            <ZoomIn size={14} />
-          </Button>
-          <Button variant="ghost" size="iconSm" onClick={fit} title="Fit timeline" aria-label="Fit timeline to view">
-            <Maximize2 size={14} />
+          {!collapsed && (
+            <>
+              <Button variant="ghost" size="iconSm" onClick={() => setZoom(zoom / 1.4)} title="Zoom out (−)" aria-label="Zoom out timeline">
+                <ZoomOut size={14} />
+              </Button>
+              <Button variant="ghost" size="iconSm" onClick={() => setZoom(zoom * 1.4)} title="Zoom in (+)" aria-label="Zoom in timeline">
+                <ZoomIn size={14} />
+              </Button>
+              <Button variant="ghost" size="iconSm" onClick={fit} title="Fit timeline" aria-label="Fit timeline to view">
+                <Maximize2 size={14} />
+              </Button>
+            </>
+          )}
+          <Button
+            variant="ghost"
+            size="iconSm"
+            onClick={() => setCollapsed(!collapsed)}
+            title={collapsed ? "Expand timeline" : "Collapse timeline"}
+            aria-label={collapsed ? "Expand timeline" : "Collapse timeline"}
+            aria-expanded={!collapsed}
+            data-timeline-collapse
+          >
+            {collapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
           </Button>
         </div>
       </div>
-      <div className="flex min-h-0 flex-1">
+      <div className={collapsed ? "invisible flex min-h-0 flex-1" : "flex min-h-0 flex-1"}>
         <div className="flex w-24 shrink-0 flex-col border-r border-sys-gray5 text-[12px] font-semibold uppercase tracking-wide text-label-2">
           <div style={{ height: RULER_H }} />
           <div className="flex items-center gap-1 px-2" style={{ height: CUE_H }}>
@@ -235,6 +252,8 @@ export function TimelineDock() {
         <div
           ref={scrollRef}
           className="relative flex-1 overflow-x-auto overflow-y-hidden"
+          inert={collapsed}
+          aria-hidden={collapsed}
           onScroll={onScroll}
           onPointerDown={onBackgroundDown}
           onPointerMove={(e) => {

@@ -8,7 +8,7 @@ import { adoptProject, changedElsewhere, isMarkKey } from "@/lib/storage/tabMark
 import { engine } from "@/lib/playback/engine";
 import { sameProject } from "@/lib/utils/same";
 import { nextRetryDelay } from "@/lib/saveRetry";
-import { clampDockHeight, readStoredDockHeight, storeDockHeight } from "@/components/timeline/dockLayout";
+import { clampDockHeight, readStoredDockCollapsed, readStoredDockHeight, storeDockCollapsed, storeDockHeight } from "@/components/timeline/dockLayout";
 import type { AssetOffline } from "@/lib/storage/assetHandle";
 
 export type ToolId = "clips" | "trim" | "subtitles" | "transcript" | "style" | "text" | "picture" | "music" | "reels" | "tiktok" | "recap" | "post" | "reframe" | "export" | "instagram" | "multiclip";
@@ -48,6 +48,7 @@ export interface EditorState {
   timelineZoom: number;
   /** Height of the timeline dock (px), dragged via the grip above it and remembered across sessions. */
   timelineHeight: number;
+  timelineCollapsed: boolean;
   canvasZoom: CanvasZoom;
   /** One-line status shown under the top bar (auto-dismissed). */
   notice: string | null;
@@ -99,6 +100,7 @@ export interface EditorState {
   select(sel: Selection | null): void;
   setTimelineZoom(z: number): void;
   setTimelineHeight(h: number): void;
+  setTimelineCollapsed: (collapsed: boolean) => void;
   /** Re-clamps the dock to the current window without changing the stored preference, so it grows back later. */
   fitTimelineHeightToWindow(): void;
   setCanvasZoom(z: CanvasZoom): void;
@@ -269,6 +271,7 @@ export const useEditor = create<EditorState>()(
     offlineAssets: {},
     timelineZoom: 80,
     timelineHeight: readStoredDockHeight(),
+    timelineCollapsed: readStoredDockCollapsed(),
     canvasZoom: "fit",
     notice: null,
     editRequest: null,
@@ -420,6 +423,11 @@ export const useEditor = create<EditorState>()(
       if (timelineHeight === get().timelineHeight) return;
       storeDockHeight(timelineHeight);
       set({ timelineHeight });
+    },
+    setTimelineCollapsed: (collapsed) => {
+      if (collapsed === get().timelineCollapsed) return;
+      storeDockCollapsed(collapsed);
+      set({ timelineCollapsed: collapsed });
     },
     setCanvasZoom: (canvasZoom) => set({ canvasZoom }),
     setNotice(text) {
