@@ -40,6 +40,8 @@ import { storyGaps, againMessages, betterPick } from "./lib/storyGaps.mjs";
 import { hookMessages as hookPickMessages, parseHookReply as parseHookPick, applyHook, findSetup, setupMessages as hookSetupMessages, parseSetupReply as parseHookSetup, extendHook } from "./lib/hookPick.mjs";
 import { openOnWorksLine, worksLine } from "./lib/openingLine.mjs";
 import { ensureStory } from "./lib/storyAdd.mjs";
+import { findStory } from "./lib/storyFind.mjs";
+import { storyAskMessages, parseStoryReply } from "./lib/storyAsk.mjs";
 import { studioChat } from "./studioProxy.mjs";
 import { asGeminiReply, keyFromFile, parseDeepseekConfig, toDeepseekRequest } from "./lib/deepseek.mjs";
 import { spareVisionRequest } from "./lib/spareVision.mjs";
@@ -217,6 +219,36 @@ async function withHook(result, a, marked) {
       }
     }
     return { ...result, reply: final };
+  } catch {
+    return result;
+  }
+}
+
+/**
+ * Makes sure the pick has How it works (Why), Proof and Ending whenever the video has a line for them: the keyword finder first, then ONE question to the model for the sections still missing. Any failure leaves the pick as it was.
+ * @param {{ ok: boolean, reply?: { pieces: any[] } }} result
+ * @param {any} a
+ * @param {any[]} marked
+ */
+async function completeStory(result, a, marked) {
+  try {
+    if (!result.ok) return result;
+    const clauses = marked?.length ? marked : markedClauses(a.lines, a.noOpen);
+    const pieces = result.reply.pieces;
+    const opening = pieces.find((p) => p.label === "Hook") || pieces[0];
+    const found = findStory(clauses, opening);
+    const have = new Set(pieces.map((p) => p.label));
+    const missing = ["Why", "Proof", "Ending"].filter((name) => !found[name] && !have.has(name));
+    let fill = {};
+    const q = missing.length ? storyAskMessages(clauses, pieces, missing) : null;
+    if (q) {
+      const asked = await studioThenSpare(q.messages, {
+        temperature: 0.1, maxTokens: 60, parse: (content) => parseStoryReply(content, q.candidates, missing), tag: "story",
+      });
+      if (asked.ok) fill = asked.reply;
+      console.error("[bestpart] story: missing", missing.join(", "), "->", Object.keys(fill).join(", ") || "nothing");
+    }
+    return { ...result, reply: ensureStory(result.reply, clauses, a.max, fill) };
   } catch {
     return result;
   }
@@ -540,13 +572,13 @@ export function registerCaptionAi() {
     // The pictures: when the pick opens on a still product or leaves the filter out, ask once more.
     const marked = markedClauses(a.lines, a.noOpen);
     const gaps = storyGaps(first.reply.pieces, marked, a.scenes);
-    if (gaps.length === 0) return withHook(first, a, marked);
+    if (gaps.length === 0) return completeStory(await withHook(first, a, marked), a, marked);
     console.error("[bestpart] asking again:", gaps.map((g) => g.id).join(", "));
     for (let i = 0; i < 2; i++) {
       const again = await studioThenSpare(againMessages(messages, gaps, first.reply.pieces, marked), how);
-      if (again.ok && betterPick(first.reply, again.reply, marked, a.scenes)) return withHook(again, a, marked);
+      if (again.ok && betterPick(first.reply, again.reply, marked, a.scenes)) return completeStory(await withHook(again, a, marked), a, marked);
     }
-    return withHook(first, a, marked);
+    return completeStory(await withHook(first, a, marked), a, marked);
   });
   handle("caption:coverpick", async (ask) => {
     if (!validCoverAsk(ask)) throw new Error("That could not be sent.");

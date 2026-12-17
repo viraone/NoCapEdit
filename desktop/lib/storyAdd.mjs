@@ -1,10 +1,16 @@
 import { findStory } from "./storyFind.mjs";
 
-export function ensureStory(pick, marked, max) {
+export function ensureStory(pick, marked, max, fill) {
   const pieces = pick.pieces.map(p => ({ ...p }));
   const opening = pieces.find(p => p.label === "Hook") || pieces[0];
   
-  const { Why, Proof, Ending } = findStory(marked, opening);
+  let { Why, Proof, Ending } = findStory(marked, opening);
+
+  if (fill) {
+    if (!Why && fill.Why && fill.Why.allowed !== false) Why = fill.Why;
+    if (!Proof && fill.Proof && fill.Proof.allowed !== false) Proof = fill.Proof;
+    if (!Ending && fill.Ending && fill.Ending.allowed !== false) Ending = fill.Ending;
+  }
   
   if (!Why && !Proof && !Ending) {
     return pick;

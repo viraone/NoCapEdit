@@ -117,4 +117,90 @@ describe("ensureStory", () => {
     // Check order: Why piece is first in time
     expect(result.pieces[0].label).toBe("Why");
   });
+
+  it("e) adds Proof and Ending from fill when findStory finds nothing", () => {
+    const openingOnlyMarked = [
+      { n: 1, start: 70.9, end: 75.6, text: "This little air purifier really works to eliminate the litter box odor.", allowed: true, canOpen: true }
+    ];
+    
+    const pick = {
+      pieces: [
+        { start: 70.9, end: 75.6, words: "This little air purifier really works to eliminate the litter box odor.", label: "Hook" }
+      ],
+      start: 70.9,
+      end: 75.6,
+      words: "",
+      checks: []
+    };
+
+    const proofClause = { start: 80, end: 85, text: "It was extremely noticeable to everyone.", allowed: true };
+    const endingClause = { start: 90, end: 95, text: "Overall, I was just very impressed.", allowed: true };
+
+    const result = ensureStory(pick, openingOnlyMarked, 30, { Proof: proofClause, Ending: endingClause }) as unknown as Out;
+    
+    const labels = result.pieces.map(p => p.label);
+    expect(labels).toEqual(["Hook", "Proof", "Ending"]);
+    
+    const proofPiece = result.pieces.find(p => p.label === "Proof");
+    expect(proofPiece).toBeDefined();
+    expect(proofPiece!.words).toContain("noticeable");
+    
+    const endingPiece = result.pieces.find(p => p.label === "Ending");
+    expect(endingPiece).toBeDefined();
+    expect(endingPiece!.words).toContain("impressed");
+  });
+
+  it("f) does not replace a found section with a fill clause", () => {
+    const markedForF = [
+      { n: 1, start: 26, end: 34, text: "So this Purifier has a little fan and then it has a pre -filter and then it has a little pack of odor filtration media.", allowed: true, canOpen: true },
+      { n: 2, start: 43, end: 50.6, text: "And altogether these are intended to neutralize both ammonia and fecal odors.", allowed: true, canOpen: true },
+      { n: 3, start: 70.9, end: 75.6, text: "This little air purifier really works to eliminate the litter box odor.", allowed: true, canOpen: true },
+      { n: 4, start: 91, end: 93, text: "It sounds a bit dramatic to talk about it,", allowed: true, canOpen: true },
+      { n: 5, start: 93.1, end: 95.5, text: "but it was extremely noticeable to everyone in the house.", allowed: true, canOpen: true },
+      { n: 6, start: 98, end: 101, text: "And overall, I was just very impressed by this product.", allowed: true, canOpen: true },
+    ];
+
+    const pick = {
+      pieces: [
+        { start: 26, end: 34, words: "So this Purifier has a little fan and then it has a pre -filter and then it has a little pack of odor filtration media." },
+        { start: 70.9, end: 75.6, words: "This little air purifier really works to eliminate the litter box odor.", label: "Hook" }
+      ],
+      start: 26,
+      end: 75.6,
+      words: "",
+      checks: [{ id: "length", label: "Length", state: "fail", note: "" }]
+    };
+
+    const fillProof = { start: 100, end: 105, text: "Fill proof text.", allowed: true };
+    
+    const result = ensureStory(pick, markedForF, 30, { Proof: fillProof }) as unknown as Out;
+    
+    const proofPiece = result.pieces.find(p => p.label === "Proof");
+    expect(proofPiece).toBeDefined();
+    // Should contain text from marked clause 5 (93.1-95.5), not the fill clause
+    expect(proofPiece!.words).toContain("noticeable");
+    expect(proofPiece!.words).not.toContain("Fill proof text");
+  });
+
+  it("g) returns pick unchanged if fill is empty or undefined and nothing found", () => {
+    const openingOnlyMarked = [
+      { n: 1, start: 70.9, end: 75.6, text: "This little air purifier really works to eliminate the litter box odor.", allowed: true, canOpen: true }
+    ];
+    
+    const pick = {
+      pieces: [
+        { start: 70.9, end: 75.6, words: "This little air purifier really works to eliminate the litter box odor.", label: "Hook" }
+      ],
+      start: 70.9,
+      end: 75.6,
+      words: "",
+      checks: []
+    };
+    
+    const result1 = ensureStory(pick, openingOnlyMarked, 30, {});
+    expect(result1).toBe(pick);
+
+    const result2 = ensureStory(pick, openingOnlyMarked, 30, undefined);
+    expect(result2).toBe(pick);
+  });
 });
