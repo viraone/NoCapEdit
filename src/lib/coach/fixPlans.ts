@@ -26,6 +26,7 @@ export function fixKindFor(id: CheckId): FixKind {
     case "claims":
     case "framing":
     case "sentence":
+    case "spelling":
       return "note";
     case "cover":
       return "titleSpot";

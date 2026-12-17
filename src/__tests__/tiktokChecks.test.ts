@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { openingPicture, riskyWords, tiktokCheckDetails } from "@/lib/coach/tiktokChecks";
 import type { TikTokFacts } from "@/lib/coach/tiktokChecks";
 import type { HookMeasures } from "@/lib/coach/hookMeasures";
+import { BUILT_IN_VALUES } from "@/lib/coach/playbook";
 
 function facts(over: Partial<TikTokFacts> = {}): TikTokFacts {
   return {
@@ -183,7 +184,7 @@ describe("tiktokCheckDetails", () => {
     expect(byId(d, "words").status).toBe("bad");
   });
   it("words bad over 7 words", () => {
-    const d = tiktokCheckDetails(measures({ firstTextAt: 0.5, openingText: "one two three four five six seven eight" }), facts());
+    const d = tiktokCheckDetails(measures({ firstTextAt: 0.5, openingText: "one two three four five six seven eight" }), facts(), { ...BUILT_IN_VALUES, hookWordsMax: 7 });
     expect(byId(d, "words").status).toBe("bad");
     expect(byId(d, "words").measured).toBe("Hook text is over 7 words");
   });

@@ -22,6 +22,8 @@ import { styleFromReply, styleRequest, validStyleAsk } from "./lib/styleAi.mjs";
 import { titleMessages, titlesFromReply, validTitleAsk } from "./lib/clipTitles.mjs";
 import { chatMessages, chatReply, spareRequest, validChatAsk } from "./lib/reelChat.mjs";
 import { isTikTokFacts } from "./lib/tiktokCoach.mjs";
+import { playbookNote } from "./lib/playbook.mjs";
+import { readPlaybook } from "./lib/playbookFile.mjs";
 import { hookFromReply, hookMessages, validHookAsk } from "./lib/hookAi.mjs";
 import { validHookAsk as validCoachAsk, hookMessages as coachMessages, parseHookReply } from "./lib/hookCoach.mjs";
 import { fixCheckMessages, parseFixCheck, applyFixCheck } from "./lib/fixCheck.mjs";
@@ -430,6 +432,13 @@ async function suggestHook(moments) {
   throw new Error(`${why} The Mac Studio did not answer either.`);
 }
 
+/** A TikTok ask with the user's playbook added to its facts (the page: ~/.config/nocap-edit/playbook.json); any other ask is returned as it came. */
+async function withPlaybook(ask) {
+  if (!isTikTokFacts(ask?.facts)) return ask;
+  const note = playbookNote(await readPlaybook());
+  return note ? { ...ask, facts: ask.facts + note } : ask;
+}
+
 export function registerCaptionAi() {
   /** @param {string} channel @param {(...args: any[]) => unknown} fn */
   const handle = (channel, fn) =>
@@ -455,13 +464,13 @@ export function registerCaptionAi() {
     if (!validTitleAsk(texts)) throw new Error("The moments' words could not be used.");
     return titleClips(/** @type {string[]} */ (texts));
   });
-  handle("caption:chat", (ask) => {
+  handle("caption:chat", async (ask) => {
     if (!validChatAsk(ask)) throw new Error("That message could not be sent.");
-    return reelChat(/** @type {{ facts: string, turns: { role: "you" | "ai", text: string }[], spare?: boolean, hint?: string }} */ (ask));
+    return reelChat(await withPlaybook(/** @type {{ facts: string, turns: { role: "you" | "ai", text: string }[], spare?: boolean, hint?: string }} */ (ask)));
   });
-  handle("caption:coach", (ask) => {
+  handle("caption:coach", async (ask) => {
     if (!validCoachAsk(ask)) throw new Error("That could not be sent.");
-    return coachHook(/** @type {{ facts: string, measures: string, frames: { time: number, jpeg: string }[] }} */ (ask));
+    return coachHook(await withPlaybook(/** @type {{ facts: string, measures: string, frames: { time: number, jpeg: string }[] }} */ (ask)));
   });
   handle("caption:watch", (ask) => {
     if (!validWatchAsk(ask)) throw new Error("That could not be sent.");
@@ -530,9 +539,9 @@ export function registerCaptionAi() {
     }
     return withHook(first, a, marked);
   });
-  handle("caption:coverpick", (ask) => {
+  handle("caption:coverpick", async (ask) => {
     if (!validCoverAsk(ask)) throw new Error("That could not be sent.");
-    return coverPick(/** @type {{ facts: string, frames: { time: number, jpeg: string }[] }} */ (ask));
+    return coverPick(await withPlaybook(/** @type {{ facts: string, frames: { time: number, jpeg: string }[] }} */ (ask)));
   });
   handle("caption:insights", (ask) => {
     if (!validShotAsk(ask)) throw new Error("That could not be sent.");
@@ -540,7 +549,7 @@ export function registerCaptionAi() {
   });
   handle("caption:package", async (ask) => {
     if (!validPackageAsk(ask)) throw new Error("That could not be sent.");
-    const result = await packagePost(/** @type {{ facts: string }} */ (ask));
+    const result = await packagePost(await withPlaybook(/** @type {{ facts: string }} */ (ask)));
     if (!result.ok || !ask.voice) return result;
     const checked = await checkPost(/** @type {any} */ (ask), result.reply);
     if (checked) {

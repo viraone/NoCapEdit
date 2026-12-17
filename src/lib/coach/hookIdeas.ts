@@ -1,4 +1,5 @@
 import { riskyWords } from "@/lib/coach/tiktokChecks";
+import { playbookValues } from "@/lib/coach/playbook";
 
 export function hookIdeas(banners: { text: string }[] | undefined, tiktok: boolean): string[] {
   if (!banners || banners.length === 0) return [];
@@ -11,9 +12,9 @@ export function hookIdeas(banners: { text: string }[] | undefined, tiktok: boole
     if (text === "") continue;
 
     const words = text.split(" ").filter(Boolean);
-    if (words.length > 7) continue;
+    if (words.length > playbookValues().hookWordsMax) continue;
 
-    if (tiktok && riskyWords([text]).length > 0) continue;
+    if (tiktok && riskyWords([text], playbookValues().extraBanned).length > 0) continue;
 
     const lower = text.toLowerCase();
     if (seen.has(lower)) continue;

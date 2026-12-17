@@ -11,12 +11,12 @@ describe("hookIdeas", () => {
     expect(hookIdeas(banners, false)).toEqual(["Hello world"]);
   });
 
-  it("drops an 8-word line and keeps a 7-word line", () => {
+  it("drops a 9-word line and keeps an 8-word line", () => {
     const banners = [
+      { text: "one two three four five six seven eight nine" },
       { text: "one two three four five six seven eight" },
-      { text: "one two three four five six seven" },
     ];
-    expect(hookIdeas(banners, false)).toEqual(["one two three four five six seven"]);
+    expect(hookIdeas(banners, false)).toEqual(["one two three four five six seven eight"]);
   });
 
   it("drops risky claim when tiktok is true and keeps when false", () => {

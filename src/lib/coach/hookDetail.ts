@@ -1,8 +1,9 @@
 import type { HookMeasures } from "@/lib/coach/hookMeasures";
 import { HOOK_TARGETS } from "@/lib/coach/hookVerdict";
 import { tiktokCheckDetails } from "@/lib/coach/tiktokChecks";
+import { playbookValues } from "@/lib/coach/playbook";
 
-export type CheckId = "face" | "captions" | "words" | "sound" | "opening" | "framing" | "spoken" | "length" | "music" | "claims" | "safebox" | "sentence" | "title" | "cover";
+export type CheckId = "face" | "captions" | "words" | "sound" | "opening" | "framing" | "spoken" | "length" | "music" | "claims" | "safebox" | "sentence" | "title" | "cover" | "spelling";
 export type CheckStatus = "good" | "bad" | "middle" | "unchecked";
 export type CheckDetail = {
   id: CheckId;
@@ -20,7 +21,7 @@ function fmtTime(s: number): string {
 
 export function hookCheckDetails(m: HookMeasures): CheckDetail[] {
   if (m.tiktok && m.tiktokFacts) {
-    return tiktokCheckDetails(m, m.tiktokFacts);
+    return tiktokCheckDetails(m, m.tiktokFacts, playbookValues());
   }
   const details: CheckDetail[] = [];
 

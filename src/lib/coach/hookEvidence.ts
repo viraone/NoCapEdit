@@ -92,6 +92,7 @@ export const CHECK_EVIDENCE: Record<CheckId, EvidencePoint[]> = {
   music: [],
   claims: [],
   safebox: [],
+  spelling: [],
 };
 
 export const OPENING_EVIDENCE: {

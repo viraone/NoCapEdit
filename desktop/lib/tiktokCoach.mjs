@@ -12,7 +12,7 @@ export const TIKTOK_RULES = [
   "First work out what the video is about from all the frames and words you are given: who is in it, what happens, what is said, and whether it is a cat clip or a how-to, demo or review. Judge everything else against that, and never guess at parts you were not shown.",
   "This video is for TikTok. It is not stand-up comedy: never mention comics, jokes, punchlines, laughs, shows, venues or Instagram.",
   "The first frame should show a cat or the problem, never a logo, title card or slogan. One promise per opening line. Show the pet or the problem before the product.",
-  "Write the way a person talks, not like an advert. Keep each line of on-screen words to 7 words or fewer.",
+  "Write the way a person talks, not like an advert. Keep each line of on-screen words to 8 words or fewer.",
   "Honest claims only: no health, allergy, asthma or medical claims; never \"100%\", \"completely\", \"eliminates all\" or \"best\"; never say more than the footage shows. This applies to what is said out loud and in captions too: never \"eradicate\", \"cure\" or \"kills germs/bacteria\".",
   "Smell cannot be seen. Never suggest a before/after, a clean-versus-dirty comparison or any picture as proof that the smell is gone. Show the cat, the litter box and the product, and let a plain honest sentence or the real reaction carry it.",
   "Real voice only. Never suggest an AI voice, text-to-speech or a generated voice-over; if the video has no voice, use on-screen words.",

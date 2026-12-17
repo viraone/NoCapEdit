@@ -2,6 +2,7 @@ import type { CheckDetail } from "@/lib/coach/hookDetail";
 import type { HookMeasures } from "@/lib/coach/hookMeasures";
 import type { VideoKind } from "@/lib/coach/watchVideo";
 import { lengthRange } from "@/lib/coach/watchVideo";
+import { BUILT_IN_VALUES, type PlaybookValues } from "./playbook";
 
 export interface TikTokFacts {
   duration: number;            // whole video length in seconds
@@ -17,7 +18,7 @@ export interface TikTokFacts {
   spokenLines?: string[];       // lines said aloud in the video
 }
 
-export type TikTokCheckId = "opening" | "framing" | "words" | "safebox" | "captions" | "spoken" | "length" | "music" | "claims";
+export type TikTokCheckId = "opening" | "framing" | "words" | "safebox" | "captions" | "spoken" | "length" | "music" | "claims" | "spelling";
 export type TikTokCheckDetail = Omit<CheckDetail, "id"> & { id: TikTokCheckId };
 
 export function openingPicture(f: TikTokFacts): { state: "good" | "bad" | "unchecked"; realAt: number | null } {
@@ -37,8 +38,16 @@ export function openingPicture(f: TikTokFacts): { state: "good" | "bad" | "unche
   return { state: "good", realAt: first };
 }
 
-export function riskyWords(lines: string[]): string[] {
-  const re = /\b100\s*%|\b100\s+percent\b|\bcompletely\s+(?:erase|eliminate|remove)[sd]?\b|\b(?:health|allerg|asthma|medical)\w*|\bbest\b|\beradicat(?:e|es|ed|ing)\b|\bcure[sd]?\b|\bkill(?:s|ed|ing)?\s+(?:germs|bacteria|viruses|virus|mold)\b/g;
+export function riskyWords(lines: string[], extra: string[] = []): string[] {
+  const base = "\\b100\\s*%|\\b100\\s+percent\\b|\\bcompletely\\s+(?:erase|eliminate|remove)[sd]?\\b|\\b(?:health|allerg|asthma|medical)\\w*|\\bbest\\b|\\beradicat(?:e|es|ed|ing)\\b|\\bcure[sd]?\\b|\\bkill(?:s|ed|ing)?\\s+(?:germs|bacteria|viruses|virus|mold)\\b";
+  const alts: string[] = [];
+  for (const phrase of extra) {
+    if (!phrase) continue;
+    const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+    alts.push(`\\b${escaped}\\b`);
+  }
+  const source = alts.length > 0 ? base + "|" + alts.join("|") : base;
+  const re = new RegExp(source, "g");
   const found: string[] = [];
   const seen = new Set<string>();
   for (const line of lines) {
@@ -54,11 +63,27 @@ export function riskyWords(lines: string[]): string[] {
   return found;
 }
 
+export function wrongSpellings(lines: string[], wrong: string[]): string[] {
+  const found: string[] = [];
+  for (const phrase of wrong) {
+    if (!phrase) continue;
+    const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+    const re = new RegExp(`\\b${escaped}\\b`, "i");
+    for (const line of lines) {
+      if (re.test(line)) {
+        found.push(phrase);
+        break;
+      }
+    }
+  }
+  return found;
+}
+
 function fmtOne(s: number): string {
   return s.toFixed(1);
 }
 
-export function tiktokCheckDetails(m: HookMeasures, f: TikTokFacts): TikTokCheckDetail[] {
+export function tiktokCheckDetails(m: HookMeasures, f: TikTokFacts, values: PlaybookValues = BUILT_IN_VALUES): TikTokCheckDetail[] {
   const details: TikTokCheckDetail[] = [];
 
   // opening
@@ -105,7 +130,7 @@ export function tiktokCheckDetails(m: HookMeasures, f: TikTokFacts): TikTokCheck
 
   // words
   {
-    const target = "Hook text up in the first second, up to 7 words";
+    const target = `Hook text up in the first second, up to ${values.hookWordsMax} words`;
     let status: TikTokCheckDetail["status"];
     let measured: string;
     if (m.firstTextAt === null || m.firstTextAt > 1) {
@@ -113,10 +138,10 @@ export function tiktokCheckDetails(m: HookMeasures, f: TikTokFacts): TikTokCheck
       measured = "No hook text in the first second";
     } else {
       const titles = m.openingText.split(" / ");
-      const tooLong = titles.some(t => t.trim().split(/\s+/).filter(Boolean).length > 7);
+      const tooLong = titles.some(t => t.trim().split(/\s+/).filter(Boolean).length > values.hookWordsMax);
       if (tooLong) {
         status = "bad";
-        measured = "Hook text is over 7 words";
+        measured = `Hook text is over ${values.hookWordsMax} words`;
       } else {
         status = "good";
         measured = "Hook text is up in the first second";
@@ -174,6 +199,16 @@ export function tiktokCheckDetails(m: HookMeasures, f: TikTokFacts): TikTokCheck
       measured = m.firstWordAt !== null
         ? `First spoken words at ${fmtOne(m.firstWordAt)}s`
         : "No speech found";
+    }
+    if (values.neverOpenOn.length > 0 && f.spokenLines && f.spokenLines.length > 0) {
+      const firstSpoken = f.spokenLines[0].trim().toLowerCase().replace(/^[^a-z0-9]+/, "");
+      for (const phrase of values.neverOpenOn) {
+        if (firstSpoken.startsWith(phrase)) {
+          status = "bad";
+          measured = `Opens on "${phrase}"`;
+          break;
+        }
+      }
     }
     details.push({ id: "spoken", title: "Said aloud", status, measured, target, note: null });
   }
@@ -238,7 +273,7 @@ export function tiktokCheckDetails(m: HookMeasures, f: TikTokFacts): TikTokCheck
       status = "unchecked";
       measured = "No on-screen text to check";
     } else {
-      const risky = riskyWords([...f.textLines, ...spoken]);
+      const risky = riskyWords([...f.textLines, ...spoken], values.extraBanned);
       if (risky.length === 0) {
         status = "good";
         measured = "No risky claim words on screen or said";
@@ -248,6 +283,21 @@ export function tiktokCheckDetails(m: HookMeasures, f: TikTokFacts): TikTokCheck
       }
     }
     details.push({ id: "claims", title: "Safe claims", status, measured, target, note: null });
+  }
+
+  // spelling
+  if (values.wrongSpellings.length > 0) {
+    const found = wrongSpellings([...f.textLines, ...(f.spokenLines ?? [])], values.wrongSpellings);
+    if (found.length > 0) {
+      details.push({
+        id: "spelling",
+        title: "Spelling",
+        status: "bad",
+        measured: `Written "${found[0]}"`,
+        target: values.brandSpelling ? `Spell it ${values.brandSpelling}` : "Spell the store's name the right way",
+        note: null,
+      });
+    }
   }
 
   // When the video is too long, reorder so the cut comes first.

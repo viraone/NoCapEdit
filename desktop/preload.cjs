@@ -123,6 +123,8 @@ contextBridge.exposeInMainWorld("nocapDesktop", {
     read: (data) => ipcRenderer.invoke("rickshaw:read", data),
     save: (comics) => ipcRenderer.invoke("rickshaw:save", comics),
   },
+  // The TikTok playbook page (desktop/playbookHost.mjs): only its exact values come over, never a file path.
+  playbook: { read: () => ipcRenderer.invoke("playbook:read") },
   // "AI polish" for a caption (desktop/captionAi.mjs): the key stays in the shell.
   caption: {
     info: () => ipcRenderer.invoke("caption:info"),
