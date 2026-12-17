@@ -45,8 +45,8 @@ export function VideoReport() {
 
   if (!project || projectId !== project.id || status === "idle" || status === "measuring") {
     return (
-      <div data-video-report className="mt-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2">
-        <p className="text-[12px] text-label-3">Measuring...</p>
+      <div data-video-report className="mt-3 rounded-xl border border-sys-gray4 bg-sys-gray5 p-4">
+        <p className="text-[13px] text-label-3">Measuring...</p>
       </div>
     );
   }
@@ -124,11 +124,11 @@ export function VideoReport() {
   };
 
   return (
-    <div data-video-report className="mt-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2">
-      <p className="text-[12px] font-semibold text-white">Whole video</p>
-      <div className="mt-1 grid grid-cols-2 gap-x-2 gap-y-1">
+    <div data-video-report className="mt-3 rounded-xl border border-sys-gray4 bg-sys-gray5 p-4">
+      <p className="text-[18px] font-medium text-white">Whole video</p>
+      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
         {lines.map((line) => (
-          <div key={line.label} data-video-line={line.label} className="flex justify-between text-[11px]">
+          <div key={line.label} data-video-line={line.label} className="flex justify-between text-[14px]">
             <span className="text-label-3">{line.label}</span>
             <span className="font-medium text-white">{line.value}</span>
           </div>
@@ -138,7 +138,7 @@ export function VideoReport() {
       {numbers.hidden.length > 0 && (
         <div className="mt-2 space-y-1">
           {numbers.hidden.map((h, i) => (
-            <div key={i} data-video-hidden className="flex items-start gap-1 text-[11px] text-label-3">
+            <div key={i} data-video-hidden className="flex items-start gap-1 text-[13px] text-label-3">
               <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-sys-red" />
               <span>{h}</span>
             </div>
@@ -149,21 +149,21 @@ export function VideoReport() {
       {numbers.quiet.length > 0 && (
         <div className="mt-2 space-y-1">
           {numbers.quiet.map((q, i) => (
-            <div key={i} className="text-[11px] text-label-3">
+            <div key={i} className="text-[13px] text-label-3">
               Quiet {fmtTime(q.start)} to {fmtTime(q.end)}
             </div>
           ))}
         </div>
       )}
 
-      <p className="mt-3 text-[12px] font-semibold text-white">Where people may swipe</p>
+      <p className="mt-4 text-[16px] font-medium text-white">Where people may swipe</p>
       {!numbers.soundMeasured && (
-        <p className="mt-1 text-[11px] text-label-3">
+        <p className="mt-1 text-[13px] text-label-3">
           The sound of this video could not be measured, so quiet spots were not checked.
         </p>
       )}
       {risks.length === 0 ? (
-        <p className="mt-1 text-[11px] text-label-3">
+        <p className="mt-1 text-[13px] text-label-3">
           {numbers.soundMeasured ? "Nothing stands out." : "Nothing stands out in the pictures and captions."}
         </p>
       ) : (
@@ -171,20 +171,20 @@ export function VideoReport() {
           {risks.map((risk, i) => {
             const seconds = (risk.cutTo - risk.cutFrom).toFixed(1);
             return (
-              <div key={i} data-risk-row className="flex items-start gap-2">
-                <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-sys-red" />
+              <div key={i} data-risk-row className="flex items-start gap-3 py-2">
+                <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-sys-red" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[11px] text-label-3">
+                  <p className="text-[14px] text-label-3">
                     {fmtTime(risk.start)} to {fmtTime(risk.end)}
                   </p>
-                  <p className="text-[11px] text-white">{risk.why}</p>
-                  <div className="mt-1 flex gap-2">
+                  <p className="text-[14px] text-white">{risk.why}</p>
+                  <div className="mt-2 flex gap-2">
                     <button
                       type="button"
                       data-risk-play
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => handlePlay(risk.start, risk.end)}
-                      className="rounded bg-sys-gray4 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-sys-gray4/80"
+                      className="rounded-lg bg-sys-gray4 px-3.5 py-2.5 text-[14px] font-medium text-white hover:bg-sys-gray4/80"
                     >
                       Play it
                     </button>
@@ -193,7 +193,7 @@ export function VideoReport() {
                       data-risk-cut
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => handleCut(risk)}
-                      className="rounded bg-sys-blue px-2 py-0.5 text-[11px] font-medium text-white hover:bg-sys-blue/90"
+                      className="rounded-lg bg-sys-blue px-3.5 py-2.5 text-[14px] font-medium text-white hover:bg-sys-blue/90"
                     >
                       Cut {seconds} s
                     </button>
@@ -206,12 +206,12 @@ export function VideoReport() {
       )}
 
       {cutError && (
-        <p data-video-error className="mt-2 text-[11px] text-sys-red">
+        <p data-video-error className="mt-2 text-[13px] text-sys-red">
           {cutError}
         </p>
       )}
 
-      <p className="mt-3 text-[10px] text-label-3">
+      <p className="mt-3 text-[13px] text-label-3">
         {isTikTok(project)
           ? "These are guesses from sound, captions and still pictures, not TikTok data. Cut is one step: Undo is under the video."
           : "These are guesses from sound, captions and still pictures, not Instagram data. Cut is one step: Undo is under the video."}

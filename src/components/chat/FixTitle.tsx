@@ -106,7 +106,7 @@ export function FixTitle({ measures }: { measures: HookMeasures }) {
         onChange={(e) => setTyped(e.target.value)}
         maxLength={60}
         data-fix-title-input
-        className="mt-1 w-full rounded bg-[#0f1218] px-2 py-1.5 text-[14px] text-white"
+        className="mt-1 w-full rounded-lg bg-[#0f1218] px-3.5 py-2.5 text-[14px] text-white"
       />
       {ideas.length > 0 && (
         <div className="mt-1" data-testid="coach-hook-ideas">
@@ -119,7 +119,7 @@ export function FixTitle({ measures }: { measures: HookMeasures }) {
                 key={idea}
                 type="button"
                 onClick={() => setTyped(idea)}
-                className={`rounded bg-[#0f1218] px-2 py-1 text-[13px] text-white ${
+                className={`rounded-lg bg-[#0f1218] px-3.5 py-2.5 text-[14px] text-white ${
                   idea === words ? "ring-1 ring-white" : ""
                 }`}
               >

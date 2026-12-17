@@ -78,9 +78,9 @@ export function MatchReel() {
   };
 
   return (
-    <div className="mt-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2" data-match-reel>
-      <p className="text-[12px] font-semibold text-white">Match another reel</p>
-      <p className="mt-1 text-[11px] text-label-3">
+    <div className="mt-3 rounded-xl border border-sys-gray4 bg-sys-gray5 p-4" data-match-reel>
+      <p className="text-[16px] font-medium text-white">Match another reel</p>
+      <p className="mt-1 text-[14px] text-label-3">
         Copy the caption style, title fonts and music level from a reel you saved.
       </p>
 
@@ -90,18 +90,18 @@ export function MatchReel() {
           data-match-open
           onMouseDown={(e) => e.preventDefault()}
           onClick={toggleList}
-          className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90"
+          className="w-full rounded-lg bg-sys-blue px-4 py-3 text-[14px] font-medium text-white hover:bg-sys-blue/90"
         >
           Choose a reel
         </button>
       </div>
 
       {open && (
-        <div className="mt-2 max-h-[200px] overflow-y-auto space-y-1 border-t border-sys-gray4 pt-2">
-          {loading && <p className="text-[11px] text-label-3">Loading...</p>}
-          {error && <p className="text-[11px] text-sys-red">{error}</p>}
+        <div className="mt-3 max-h-[240px] overflow-y-auto space-y-1 border-t border-sys-gray4 pt-3">
+          {loading && <p className="text-[13px] text-label-3">Loading...</p>}
+          {error && <p className="text-[13px] text-sys-red">{error}</p>}
           {!loading && !error && projects && projects.length === 0 && (
-            <p className="text-[11px] text-label-3">No other saved reels yet.</p>
+            <p className="text-[13px] text-label-3">No other saved reels yet.</p>
           )}
           {!loading && !error && projects && projects.map((p) => (
             <button
@@ -110,17 +110,17 @@ export function MatchReel() {
               data-match-pick
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => pick(p)}
-              className="block w-full text-left rounded px-2 py-1 text-[12px] text-white hover:bg-sys-gray4"
+              className="block w-full text-left rounded-lg px-3 py-2.5 text-[14px] text-white hover:bg-sys-gray4"
             >
               <span className="font-medium">{p.name}</span>
-              <span className="ml-2 text-[10px] text-label-3">{formatDate(p.updatedAt)}</span>
+              <span className="ml-2 text-[13px] text-label-3">{formatDate(p.updatedAt)}</span>
             </button>
           ))}
         </div>
       )}
 
       {visibleNote && (
-        <p data-match-note className="mt-2 text-[11px] text-label-3">
+        <p data-match-note className="mt-2 text-[13px] text-label-3">
           {visibleNote}
         </p>
       )}

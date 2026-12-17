@@ -36,8 +36,8 @@ export function HookSeconds({ stills, measures }: Props) {
   return (
     <div className="rounded-xl border border-coach-line bg-coach-card p-3">
       <div className="flex items-center justify-between">
-        <span className="text-[13px] text-white">Your first seconds</span>
-        <span className="text-[11px] text-coach-mute">Tap a picture to jump there</span>
+        <span className="text-[15px] text-white">Your first seconds</span>
+        <span className="text-[13px] text-coach-mute">Tap a picture to jump there</span>
       </div>
 
       <div
@@ -67,7 +67,7 @@ export function HookSeconds({ stills, measures }: Props) {
                 alt=""
                 className="h-auto w-full rounded-md object-cover"
               />
-              <p className="mt-0.5 text-[11px] text-coach-mute">{s.time.toFixed(1)} s</p>
+              <p className="mt-0.5 text-[13px] text-coach-mute">{s.time.toFixed(1)} s</p>
             </button>
           );
         })}
@@ -92,7 +92,7 @@ export function HookSeconds({ stills, measures }: Props) {
               style={{ top: 4, width: `${(stillTo / span) * 100}%` }}
             />
             <span
-              className="absolute text-[11px] text-coach-bad"
+              className="absolute text-[13px] text-coach-bad"
               style={{ left: 0, top: 18 + onStrip.length * 14 }}
             >
               Still picture, {measures.stillSeconds.toFixed(1)} s
@@ -120,7 +120,7 @@ export function HookSeconds({ stills, measures }: Props) {
               />
               {/* Label */}
               <span
-                className={"absolute text-[11px] whitespace-nowrap " + toneText[mark.tone]}
+                className={"absolute text-[13px] whitespace-nowrap " + toneText[mark.tone]}
                 style={{ ...labelStyle, top: labelTop }}
               >
                 {mark.text}
@@ -130,7 +130,7 @@ export function HookSeconds({ stills, measures }: Props) {
         })}
       </div>
       {later.map((mark) => (
-        <p key={mark.id} className="mt-1 text-[11px] text-coach-mute" data-hook-later>
+        <p key={mark.id} className="mt-1 text-[13px] text-coach-mute" data-hook-later>
           {laterLine(mark.id, mark.at)}
         </p>
       ))}

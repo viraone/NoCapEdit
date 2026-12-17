@@ -225,13 +225,13 @@ export function CoverPicker() {
     <div className="mt-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2" data-cover>
       {showIdle && (
         <div className="space-y-2">
-          <p className="text-[12px] text-label-1">Pick the cover picture for this {isTikTokProject ? "TikTok" : "Reel"}.</p>
+          <p className="text-[14px] text-label-1">Pick the cover picture for this {isTikTokProject ? "TikTok" : "Reel"}.</p>
           <button
             type="button"
             data-cover-run
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => useCover.getState().run()}
-            className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90"
+            className="rounded-lg bg-sys-blue px-4 py-2.5 text-[14px] font-medium text-white hover:bg-sys-blue/90"
           >
             Find a cover
           </button>
@@ -239,12 +239,12 @@ export function CoverPicker() {
       )}
 
       {view === "grabbing" && (
-        <p className="text-[12px] text-label-1">Taking stills from the video...</p>
+        <p className="text-[14px] text-label-1">Taking stills from the video...</p>
       )}
 
       {view === "asking" && (
         <div className="space-y-2">
-          <p className="text-[12px] text-label-1">{aiName()} is choosing...</p>
+          <p className="text-[14px] text-label-1">{aiName()} is choosing...</p>
           {showStills && (
             <div className="grid grid-cols-5 gap-1">
               {stills.map((s, i) => (
@@ -262,9 +262,9 @@ export function CoverPicker() {
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={s.jpeg} alt="" className="w-full rounded object-cover" />
-                  <p className="mt-1 text-[10px] text-label-3">{formatTime(s.time)}</p>
+                  <p className="mt-1 text-[13px] text-label-3">{formatTime(s.time)}</p>
                   {best === i && (
-                    <span className="absolute right-1 top-1 rounded bg-sys-blue px-1 py-0.5 text-[9px] font-bold text-white">
+                    <span className="absolute right-1 top-1 rounded bg-sys-blue px-1.5 py-0.5 text-[13px] font-medium text-white">
                       AI pick
                     </span>
                   )}
@@ -277,13 +277,13 @@ export function CoverPicker() {
 
       {view === "error" && (
         <div className="space-y-2">
-          <p data-cover-error className="text-[12px] text-sys-red">{error}</p>
+          <p data-cover-error className="text-[14px] text-sys-red">{error}</p>
           <button
             type="button"
             data-cover-run
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => useCover.getState().run()}
-            className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90"
+            className="rounded-lg bg-sys-blue px-4 py-2.5 text-[14px] font-medium text-white hover:bg-sys-blue/90"
           >
             Find a cover
           </button>
@@ -309,9 +309,9 @@ export function CoverPicker() {
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={s.jpeg} alt="" className="w-full rounded object-cover" />
-                  <p className="mt-1 text-[10px] text-label-3">{formatTime(s.time)}</p>
+                  <p className="mt-1 text-[13px] text-label-3">{formatTime(s.time)}</p>
                   {best === i && (
-                    <span className="absolute right-1 top-1 rounded bg-sys-blue px-1 py-0.5 text-[9px] font-bold text-white">
+                    <span className="absolute right-1 top-1 rounded bg-sys-blue px-1.5 py-0.5 text-[13px] font-medium text-white">
                       AI pick
                     </span>
                   )}
@@ -321,13 +321,13 @@ export function CoverPicker() {
           )}
 
           {aiBy && (
-            <p data-cover-why className="text-[11px] text-label-3">
+            <p data-cover-why className="text-[13px] text-label-3">
               {aiBy}: {why}
             </p>
           )}
 
           {aiNote && (
-            <p data-cover-note className="text-[11px] text-label-3">
+            <p data-cover-note className="text-[14px] text-label-3">
               {aiNote} Pick a still and type a title yourself.
             </p>
           )}
@@ -341,9 +341,9 @@ export function CoverPicker() {
               placeholder="1 to 3 words"
               value={title}
               onChange={(e) => useCover.getState().setTitle(e.target.value)}
-              className="w-full rounded border border-sys-gray4 bg-sys-gray4 px-2 py-1 text-[12px] text-white focus:border-sys-blue focus:outline-none"
+              className="w-full rounded border border-sys-gray4 bg-sys-gray4 px-3 py-2.5 text-[14px] text-white focus:border-sys-blue focus:outline-none"
             />
-            <p className="text-[11px] text-label-3">1 to 3 words read best.</p>
+            <p className="text-[13px] text-label-3">1 to 3 words read best.</p>
             <div className="flex flex-wrap gap-1">
               {(["top", "middle", "low"] as CoverSpot[]).map((s) => {
                 const pressed = pos === null && spot === s;
@@ -356,7 +356,7 @@ export function CoverPicker() {
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => useCover.getState().setSpot(s)}
                     className={
-                      "rounded-lg px-2.5 py-1 text-[12px] " +
+                      "rounded-lg px-2.5 py-1 text-[14px] " +
                       (pressed ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
                     }
                   >
@@ -370,15 +370,15 @@ export function CoverPicker() {
                   data-cover-centre
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => useCover.getState().setPos({ x: 0.5, y: effectiveCoverPos(spot, pos).y })}
-                  className="rounded-lg px-2.5 py-1 text-[12px] bg-coach-raise text-white border border-coach-edge"
+                  className="rounded-lg px-2.5 py-1 text-[14px] bg-coach-raise text-white border border-coach-edge"
                 >
                   Centre sideways
                 </button>
               )}
             </div>
-            <p className="text-[11px] text-label-3">Drag the picture to move the words.</p>
+            <p className="text-[14px] text-label-3">Drag the picture to move the words.</p>
             <div className="flex items-center gap-2">
-              <span className="mr-0.5 text-[11px] text-label-3">Size</span>
+              <span className="mr-0.5 text-[13px] text-label-3">Size</span>
               <input
                 type="range"
                 min={40}
@@ -391,11 +391,11 @@ export function CoverPicker() {
                 className="h-1"
                 style={{ width: 140, accentColor: "#0a84ff" }}
               />
-              <span className="text-[11px] text-label-3">{Math.round(size * 100)}%</span>
+              <span className="text-[13px] text-label-3">{Math.round(size * 100)}%</span>
             </div>
             <WordStyleSwatches value={style} onPick={(s) => useCover.getState().setStyle(s)} />
             <div className="flex flex-wrap items-center gap-1">
-              <span className="mr-0.5 text-[11px] text-label-3">Font</span>
+              <span className="mr-0.5 text-[13px] text-label-3">Font</span>
               {COVER_FONT_KEYS.map((f) => {
                 const def = COVER_FONTS[f];
                 const family = def.key ? fontFamily(def.key) : coverOnlyFontFamily(f) ?? "sans-serif";
@@ -408,7 +408,7 @@ export function CoverPicker() {
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => useCover.getState().setFont(f)}
                     className={
-                      "rounded-lg px-2.5 py-1 text-[12px] " +
+                      "rounded-lg px-2.5 py-1 text-[14px] " +
                       (font === f ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
                     }
                     style={{ fontFamily: family, fontWeight: def.weight }}
@@ -427,7 +427,7 @@ export function CoverPicker() {
                     data-cover-idea
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => useCover.getState().setTitle(t)}
-                    className="rounded bg-sys-gray4 px-1.5 py-0.5 text-[10px] text-label-1 hover:bg-sys-gray4/80"
+                    className="rounded bg-sys-gray4 px-1.5 py-0.5 text-[13px] text-label-1 hover:bg-sys-gray4/80"
                   >
                     {t}
                   </button>
@@ -470,7 +470,7 @@ export function CoverPicker() {
           )}
 
           {isStale && (
-            <p data-cover-stale className="text-[11px] text-label-3">
+            <p data-cover-stale className="text-[14px] text-label-3">
               The video changed since these stills. Press Look again.
             </p>
           )}
@@ -482,7 +482,7 @@ export function CoverPicker() {
               disabled={saving || isStale || !stills[pick]}
               onMouseDown={(e) => e.preventDefault()}
               onClick={handleSave}
-              className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-50"
+              className="w-full rounded-xl bg-sys-blue px-4 py-3 text-[15px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-50"
             >
               {saving ? "Saving..." : "Save cover picture"}
             </button>
@@ -492,14 +492,14 @@ export function CoverPicker() {
               data-cover-run
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => useCover.getState().run()}
-              className="rounded bg-sys-gray4 px-2 py-1 text-[12px] font-medium text-label-1 hover:bg-sys-gray4/80"
+              className="rounded-lg bg-sys-gray4 px-4 py-2.5 text-[14px] font-medium text-label-1 hover:bg-sys-gray4/80"
             >
               Look again
             </button>
           </div>
 
           {showSaved && (
-            <p data-cover-saved className="text-[11px] text-green-400">
+            <p data-cover-saved className="text-[14px] text-green-400">
               {downloaded
                 ? `${savedName} was sent to be saved. In ${isTikTokProject ? "TikTok" : "Instagram"} choose it as the ${isTikTokProject ? "cover" : "Reel's cover"}.`
                 : `Saved ${savedName}. In ${isTikTokProject ? "TikTok" : "Instagram"} choose it as the ${isTikTokProject ? "cover" : "Reel's cover"}.`}
@@ -507,7 +507,7 @@ export function CoverPicker() {
           )}
 
           {showError && (
-            <p data-cover-error className="text-[11px] text-sys-red">
+            <p data-cover-error className="text-[14px] text-sys-red">
               {saveError}
             </p>
           )}

@@ -119,7 +119,7 @@ export function HookReport({ card }: { card?: ReactNode }) {
             </>
           )}
           {status === "error" && (
-            <p className="text-[12px] text-sys-red">{error}</p>
+            <p className="text-[13px] text-sys-red">{error}</p>
           )}
           {status === "error" && <ProblemLogButton />}
           {status === "error" && card}
@@ -162,12 +162,12 @@ export function HookReport({ card }: { card?: ReactNode }) {
           <BannerIdeas />
 
           {aiNote && phase !== "unfinished" && (
-            <p data-hook-note className="text-[11px] text-coach-mute">{aiNote}</p>
+            <p data-hook-note className="text-[13px] text-coach-mute">{aiNote}</p>
           )}
 
           {stale && (
             <div data-hook-stale className="flex items-center gap-3 rounded-[10px] border border-coach-line px-3 py-2">
-              <span className="text-[13px] text-coach-warn">The video changed since this report, so the numbers above may be out of date.</span>
+              <span className="text-[14px] text-coach-warn">The video changed since this report, so the numbers above may be out of date.</span>
               <button
                 type="button"
                 data-hook-stale-again
@@ -186,13 +186,13 @@ export function HookReport({ card }: { card?: ReactNode }) {
               data-hook-again
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => measureAgain()}
-              className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90"
+              className="rounded bg-sys-blue px-2 py-1 text-[13px] font-medium text-white hover:bg-sys-blue/90"
             >
               Measure again
             </button>
           )}
 
-          <p className="text-[10px] text-coach-mute">
+          <p className="text-[13px] text-coach-mute">
             Numbers are rules of thumb, not official {tiktok ? "TikTok" : "Instagram"} targets, and no score can predict views.
           </p>
         </div>

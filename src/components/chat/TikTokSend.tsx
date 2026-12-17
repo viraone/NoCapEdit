@@ -143,7 +143,7 @@ export function TikTokSend() {
         type="button"
         data-tiktok-go
         disabled={busy}
-        className="rounded-lg bg-white px-3 py-1.5 text-[13px] font-medium text-black disabled:opacity-50"
+        className="w-full rounded-xl bg-white px-4 py-3.5 text-[16px] font-medium text-black disabled:opacity-50"
         onClick={() => void run()}
       >
         {label}
@@ -151,7 +151,7 @@ export function TikTokSend() {
       {status && (
         <p
           data-tiktok-status
-          className={`text-[11px] ${status.kind === "error" ? "text-sys-red" : status.kind === "ok" ? "text-coach-good" : "text-coach-mute"}`}
+          className={`text-[14px] leading-relaxed ${status.kind === "error" ? "text-sys-red" : status.kind === "ok" ? "text-coach-good" : "text-coach-mute"}`}
         >
           {status.text}
         </p>

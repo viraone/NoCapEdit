@@ -83,9 +83,9 @@ export function ReadyCheck() {
   };
 
   return (
-    <div data-ready-check className="mt-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2">
+    <div data-ready-check className="mt-3 rounded-xl border border-sys-gray4 bg-sys-gray5 p-4">
       <TikTokReminders defaultOpen />
-      <p data-ready-summary className="text-[12px] font-semibold text-white">
+      <p data-ready-summary className="text-[16px] font-medium text-white">
         {summary}
       </p>
 
@@ -95,16 +95,16 @@ export function ReadyCheck() {
             key={item.id}
             data-ready-item={item.id}
             data-ready-level={item.level}
-            className="flex items-start gap-2"
+            className="flex items-start gap-3 py-2.5 border-b border-coach-line"
           >
-            <span className="mt-0.5 shrink-0 text-[12px] leading-none">
+            <span className="mt-0.5 shrink-0 text-[16px] leading-none">
               {item.level === "ok" && <span className="text-sys-green">✓</span>}
               {item.level === "look" && <span className="text-sys-amber">●</span>}
               {item.level === "warn" && <span className="text-sys-red">!</span>}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-medium text-white">{item.label}</p>
-              <p className="text-[11px] text-label-3">{item.text}</p>
+              <p className="text-[15px] font-medium text-white">{item.label}</p>
+              <p className="text-[14px] leading-snug text-label-3">{item.text}</p>
             </div>
           </div>
         ))}
@@ -117,7 +117,7 @@ export function ReadyCheck() {
             data-ready-watermarks
             onClick={handleRunCover}
             disabled={isCoverBusy}
-            className="rounded bg-sys-blue px-2 py-0.5 text-[11px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-50"
+            className="rounded-lg bg-sys-blue px-4 py-2.5 text-[14px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-50"
           >
             {isCoverBusy ? "Looking..." : "Look for watermarks"}
           </button>
@@ -125,7 +125,7 @@ export function ReadyCheck() {
       )}
 
       {showNote && (
-        <p data-ready-note className="mt-2 text-[11px] text-label-3">
+        <p data-ready-note className="mt-2 text-[13px] text-label-3">
           {coverAiNote} Watermarks were not checked.
         </p>
       )}

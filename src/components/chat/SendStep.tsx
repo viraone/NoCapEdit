@@ -30,13 +30,13 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
   const okCount = (readyItems ?? []).filter((i) => i.level === "ok").length;
 
   return (
-    <div data-send-step className="rounded-xl border border-coach-line p-3 space-y-2">
-      <div className="text-[13px] font-medium text-white">
+    <div data-send-step className="rounded-xl border border-coach-line p-4 space-y-3">
+      <div className="text-[18px] font-medium text-white">
         {showTikTok ? "Ready to post on TikTok" : desktop ? "Ready to post as a Reel" : "Ready to export"}
       </div>
 
       <div className="space-y-1.5">
-        <div data-send-row="cover" className="flex justify-between items-center gap-2 text-[12px] border-b border-coach-line pb-1.5">
+        <div data-send-row="cover" className="flex justify-between items-center gap-2 text-[14px] border-b border-coach-line py-2.5">
           {coverOk ? (
             <span className="flex items-center gap-1.5 text-sys-green">
               <Check size={14} />
@@ -47,14 +47,14 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
           )}
           <button
             type="button"
-            className="text-[12px] text-[#8fb8ff]"
+            className="text-[14px] text-[#8fb8ff] px-3 py-1.5 rounded-lg border border-coach-line"
             onClick={() => onGo("cover")}
           >
             {coverOk ? "Change" : "Make cover"}
           </button>
         </div>
 
-        <div data-send-row="words" className="flex justify-between items-center gap-2 text-[12px] border-b border-coach-line pb-1.5">
+        <div data-send-row="words" className="flex justify-between items-center gap-2 text-[14px] border-b border-coach-line py-2.5">
           {wordsOk ? (
             <span className="flex items-center gap-1.5 text-sys-green">
               <Check size={14} />
@@ -65,7 +65,7 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
           )}
           <button
             type="button"
-            className="text-[12px] text-[#8fb8ff]"
+            className="text-[14px] text-[#8fb8ff] px-3 py-1.5 rounded-lg border border-coach-line"
             onClick={() => onGo("words")}
           >
             {wordsOk ? "Edit" : "Write it"}
@@ -73,7 +73,7 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
         </div>
 
         {readyItems !== null && problems.length === 0 ? (
-          <div data-send-row="ready" className="flex justify-between items-center gap-2 text-[12px] border-b border-coach-line pb-1.5">
+          <div data-send-row="ready" className="flex justify-between items-center gap-2 text-[14px] border-b border-coach-line py-2.5">
             <span className="flex items-center gap-1.5 text-sys-green">
               <Check size={14} />
               {okCount} checks passed
@@ -81,13 +81,13 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
           </div>
         ) : (
           problems.map((item, i) => (
-            <div key={i} data-send-row="ready" className="flex justify-between items-center gap-2 text-[12px] border-b border-coach-line pb-1.5">
+            <div key={i} data-send-row="ready" className="flex justify-between items-center gap-2 text-[14px] border-b border-coach-line py-2.5">
               <span className={item.level === "look" ? "text-coach-warn" : "text-sys-red"}>
                 {item.text}
               </span>
               <button
                 type="button"
-                className="text-[12px] text-[#8fb8ff]"
+                className="text-[14px] text-[#8fb8ff] px-3 py-1.5 rounded-lg border border-coach-line"
                 onClick={() => onGo("check")}
               >
                 Look
@@ -102,7 +102,7 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
           <button
             type="button"
             data-send-schedule
-            className="rounded-lg bg-white/10 px-3 py-1.5 text-[13px] text-white"
+            className="w-full rounded-xl bg-white/10 px-4 py-3 text-[15px] text-white"
             onClick={() => useScheduleWindow.getState().show()}
           >
             Schedule
@@ -111,7 +111,7 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
         <button
           type="button"
           data-send-settings
-          className="rounded-lg bg-white/10 px-3 py-1.5 text-[13px] text-white"
+          className="w-full rounded-xl bg-white/10 px-4 py-3 text-[15px] text-white"
           onClick={() => useEditor.getState().setTool("export")}
         >
           Export settings
@@ -122,7 +122,7 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
           <button
             type="button"
             data-send-go
-            className="rounded-lg bg-white px-3 py-1.5 text-[13px] font-medium text-black"
+            className="w-full rounded-xl bg-white px-4 py-3.5 text-[16px] font-medium text-black"
             onClick={() => {
               usePublishProgress.getState().requestSend();
               useEditor.getState().setTool("export");
@@ -133,7 +133,7 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
         )}
       </div>
 
-      <p data-send-note className="text-[11px] text-coach-mute">
+      <p data-send-note className="text-[13px] text-coach-mute">
         {showTikTok
           ? "Makes the video, sends it to the virtual phone, opens TikTok and types your caption. You tap Post yourself."
           : desktop

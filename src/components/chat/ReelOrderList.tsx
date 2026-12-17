@@ -103,12 +103,12 @@ export function ReelOrderList({ items, min, max, onOrder, onRemove }: { items: R
       className="rounded-[10px] bg-black/25 p-2.5 flex flex-col gap-1.5"
     >
       <div className="flex items-baseline justify-between gap-2">
-        <div className="text-[13px]">
+        <div className="text-[15px] font-medium">
           Your reel · <span className={outOfRange ? "text-amber-300" : ""}>{total} s</span>
         </div>
-        <div className="text-[11px] text-coach-mute">goal {min} to {max} s</div>
+        <div className="text-[13px] text-coach-mute">goal {min} to {max} s</div>
       </div>
-      <div className="text-[11px] text-coach-mute">Press and hold a clip to move it</div>
+      <div className="text-[13px] text-coach-mute">Press and hold a clip to move it</div>
       {currentItems.map((item) => {
         const seconds = Math.round(partsOf(item).reduce((s, p) => s + (p.end - p.start), 0));
         const isDragging = dragKey === item.key;
@@ -121,20 +121,20 @@ export function ReelOrderList({ items, min, max, onOrder, onRemove }: { items: R
             tabIndex={0}
             onPointerDown={(e) => onPointerDown(e, item.key)}
             onKeyDown={(e) => onKeyDown(e, item.key)}
-            className={`flex items-center gap-2 text-[13px] select-none touch-none ${isDragging ? "bg-white/10" : ""} ${grabbing && isDragging ? "cursor-grabbing" : "cursor-grab"}`}
+            className={`flex items-center gap-2 py-1 text-[13px] select-none touch-none ${isDragging ? "bg-white/10" : ""} ${grabbing && isDragging ? "cursor-grabbing" : "cursor-grab"}`}
           >
             <span className="text-coach-mute">≡</span>
             <div className="flex-1 min-w-0">
               <div className="truncate">{item.name}</div>
-              <div className="truncate text-[11px] text-coach-mute">{item.words}</div>
+              <div className="truncate text-[13px] text-coach-mute">{item.words}</div>
             </div>
-            <div className="text-[11px] text-coach-mute whitespace-nowrap">{seconds} s</div>
+            <div className="text-[13px] text-coach-mute whitespace-nowrap">{seconds} s</div>
             {item.added && (
               <button
                 type="button"
                 aria-label="Take out of the reel"
                 onClick={() => onRemove(item.key.replace(/^a/, ""))}
-                className="text-[11px] text-coach-mute hover:text-white"
+                className="p-2.5 text-[13px] text-coach-mute hover:text-white"
               >
                 ✕
               </button>

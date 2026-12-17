@@ -11,12 +11,12 @@ interface PublishBarProps {
 
 export function PublishBar({ states, onPick, onBackToImprove }: PublishBarProps) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
+    <div className="flex flex-wrap items-center gap-1.5 text-[14px]">
       <button
         type="button"
         aria-label="Back to Improve"
         onClick={onBackToImprove}
-        className="text-coach-mute underline-offset-2 hover:underline"
+        className="text-coach-mute text-[14px] py-2 underline-offset-2 hover:underline"
       >
         Improve
       </button>
@@ -30,7 +30,7 @@ export function PublishBar({ states, onPick, onBackToImprove }: PublishBarProps)
             aria-current={state.active ? "step" : undefined}
             onClick={() => onPick(state.key)}
             className={
-              "flex items-center gap-1 rounded-lg px-2 py-1 transition-colors " +
+              "flex items-center gap-1.5 rounded-lg px-3 py-2 transition-colors " +
               (state.active
                 ? "bg-[#1c2c4d] font-medium text-white"
                 : state.done
@@ -38,7 +38,7 @@ export function PublishBar({ states, onPick, onBackToImprove }: PublishBarProps)
                   : "text-coach-mute")
             }
           >
-            {state.done && <Check size={14} />}
+            {state.done && <Check size={16} />}
             {state.number} {state.label}
           </button>
         </span>
@@ -53,7 +53,7 @@ export function NextStepButton({ label, onClick }: { label: string; onClick: () 
       type="button"
       data-publish-next
       onClick={onClick}
-      className="rounded-lg bg-white px-3 py-1.5 text-[13px] font-medium text-black"
+      className="w-full rounded-xl bg-white px-4 py-3 text-[15px] font-medium text-black flex justify-center"
     >
       {label} →
     </button>

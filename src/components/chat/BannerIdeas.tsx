@@ -86,7 +86,7 @@ export function BannerIdeas() {
   return (
     <div className="mt-2 rounded-xl border border-coach-line bg-coach-card p-3" data-banner-ideas>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[13px] text-white">Banner ideas</p>
+        <p className="text-[16px] font-medium text-white">Banner ideas</p>
         <div className="flex flex-wrap gap-2">
           <div className="flex gap-1">
             <button
@@ -96,7 +96,7 @@ export function BannerIdeas() {
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => setWhole(false)}
               className={
-                "rounded-lg px-2.5 py-1 text-[12px] " +
+                "rounded-lg px-3.5 py-2.5 text-[14px] " +
                 (!whole ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
               }
             >
@@ -109,7 +109,7 @@ export function BannerIdeas() {
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => setWhole(true)}
               className={
-                "rounded-lg px-2.5 py-1 text-[12px] " +
+                "rounded-lg px-3.5 py-2.5 text-[14px] " +
                 (whole ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
               }
             >
@@ -124,7 +124,7 @@ export function BannerIdeas() {
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => setSpot("chest")}
               className={
-                "rounded-lg px-2.5 py-1 text-[12px] " +
+                "rounded-lg px-3.5 py-2.5 text-[14px] " +
                 (spot === "chest" ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
               }
             >
@@ -137,7 +137,7 @@ export function BannerIdeas() {
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => setSpot("top")}
               className={
-                "rounded-lg px-2.5 py-1 text-[12px] " +
+                "rounded-lg px-3.5 py-2.5 text-[14px] " +
                 (spot === "top" ? "bg-white text-coach-bg" : "bg-coach-raise text-white border border-coach-edge")
               }
             >
@@ -162,15 +162,15 @@ export function BannerIdeas() {
               ) : (
                 <div className="h-[110px] w-[62px] rounded-md bg-coach-raise" />
               )}
-              <p className="mt-2 text-[12px] text-white">{idea.text}</p>
-              <p className="mt-1 flex-1 text-[11px] text-coach-mute">{idea.why}</p>
+              <p className="mt-2 text-[14px] text-white">{idea.text}</p>
+              <p className="mt-1 flex-1 text-[13px] text-coach-mute">{idea.why}</p>
               <div className="mt-2 w-full">
                 {isOn ? (
                   <button
                     type="button"
                     disabled
                     onMouseDown={(e) => e.preventDefault()}
-                    className="w-full rounded-lg py-1.5 text-[12px] bg-coach-bg border border-coach-edge text-coach-good"
+                    className="w-full rounded-lg py-2.5 text-[14px] bg-coach-bg border border-coach-edge text-coach-good"
                   >
                     On the video
                   </button>
@@ -181,7 +181,7 @@ export function BannerIdeas() {
                     disabled={applying}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => apply(idea.text)}
-                    className="w-full rounded-lg py-1.5 text-[12px] bg-coach-blue text-white"
+                    className="w-full rounded-lg py-2.5 text-[14px] bg-coach-blue text-white"
                   >
                     Apply
                   </button>
@@ -191,9 +191,9 @@ export function BannerIdeas() {
           );
         })}
       </div>
-      {error && <p className="mt-1 text-[11px] text-sys-red">{error}</p>}
+      {error && <p className="mt-1 text-[13px] text-sys-red">{error}</p>}
       {current && (
-        <p className="mt-1 text-[11px] text-coach-mute">
+        <p className="mt-1 text-[14px] text-coach-mute">
           Added clear of {tiktok ? "TikTok" : "Instagram"}&apos;s buttons. If it covers a face, try the other position. Undo is at the top of the window.
         </p>
       )}

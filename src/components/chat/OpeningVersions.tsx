@@ -103,9 +103,9 @@ export function OpeningVersions() {
 
   if (!project || projectId !== project.id || status === "idle" || status === "measuring") {
     return (
-      <div className="mt-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2" data-opening-versions>
-        <p className="text-[12px] font-semibold text-white">Openings to compare</p>
-        <p className="mt-1 text-[11px] text-label-3">Measuring...</p>
+      <div className="mt-3 rounded-xl border border-sys-gray4 bg-sys-gray5 p-4" data-opening-versions>
+        <p className="text-[18px] font-medium text-white">Openings to compare</p>
+        <p className="mt-1 text-[13px] text-label-3">Measuring...</p>
       </div>
     );
   }
@@ -151,7 +151,7 @@ export function OpeningVersions() {
       : false;
 
     return (
-      <div key={id} data-opening-row={id} className="flex gap-2 border-t border-sys-gray4 pt-2 mt-2 first:border-t-0 first:pt-0 first:mt-0">
+      <div key={id} data-opening-row={id} className="flex gap-3 border-t border-sys-gray4 pt-3 mt-3 first:border-t-0 first:pt-0 first:mt-0">
         <div className="flex gap-1 shrink-0">
           {imgs[0] ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -168,29 +168,29 @@ export function OpeningVersions() {
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <p className="text-[12px] font-bold text-white">{name}</p>
-            <span data-opening-verdict={v.level} className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${levelClass}`}>
+            <p className="text-[15px] font-medium text-white">{name}</p>
+            <span data-opening-verdict={v.level} className={`rounded-md px-2 py-0.5 text-[13px] font-medium ${levelClass}`}>
               {v.level === "strong" ? "Strong" : v.level === "okay" ? "Okay" : "Weak"}
             </span>
             {pick?.id === id && (
-              <span data-opening-pick className="rounded px-1.5 py-0.5 text-[10px] font-medium bg-green-500/20 text-green-400">
+              <span data-opening-pick className="rounded-md px-2 py-0.5 text-[13px] font-medium bg-green-500/20 text-green-400">
                 Recommended
               </span>
             )}
           </div>
-          <p className="text-[11px] text-label-3">{why}</p>
+          <p className="text-[13px] text-label-3">{why}</p>
           {pick?.id === id && (
-            <p data-opening-pick-why className="text-[11px] text-green-400">{pick.why}</p>
+            <p data-opening-pick-why className="text-[14px] text-green-400">{pick.why}</p>
           )}
           {rowCutsPromise && (
-            <p data-opening-cuts-promise className="text-[11px] text-amber-400">This cuts the line your reel is about.</p>
+            <p data-opening-cuts-promise className="text-[13px] text-amber-400">This cuts the line your reel is about.</p>
           )}
-          <p className="text-[10px] text-label-3 mt-1">
+          <p className="text-[13px] text-label-3 mt-1">
             {isTikTok(project)
               ? `First words ${firstWord} · on screen ${firstText}`
               : `First words ${firstWord} · on screen ${firstText} · laugh ${firstLaugh}`}
           </p>
-          <p className="text-[10px] text-label-3">{lengthStr}</p>
+          <p className="text-[13px] text-label-3">{lengthStr}</p>
           {isIdea && idea && (
             <div className="mt-1">
               <button
@@ -198,7 +198,7 @@ export function OpeningVersions() {
                 data-opening-apply
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={apply}
-                className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90"
+                className="w-full rounded-lg bg-sys-blue px-4 py-3 text-[14px] font-medium text-white hover:bg-sys-blue/90"
               >
                 Use this opening
               </button>
@@ -230,16 +230,16 @@ export function OpeningVersions() {
   const pick = pickOpening(rows);
 
   return (
-    <div className="mt-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2" data-opening-versions>
-      <p className="text-[12px] font-semibold text-white">Openings to compare</p>
+    <div className="mt-3 rounded-xl border border-sys-gray4 bg-sys-gray5 p-4" data-opening-versions>
+      <p className="text-[18px] font-medium text-white">Openings to compare</p>
       
       {!fresh ? (
         <div className="mt-1 space-y-1">
-          <p data-opening-stale className="text-[11px] text-label-3">The video changed since the report. Press Measure again on the Hook tab.</p>
+          <p data-opening-stale className="text-[13px] text-label-3">The video changed since the report. Press Measure again on the Hook tab.</p>
         </div>
       ) : ideas.length === 0 ? (
         <div className="mt-1 space-y-1">
-          <p className="text-[11px] text-label-3">The opening already starts on the first words, and no later moment stands out.</p>
+          <p className="text-[13px] text-label-3">The opening already starts on the first words, and no later moment stands out.</p>
         </div>
       ) : (
         <div className="mt-2 space-y-2">
@@ -253,9 +253,9 @@ export function OpeningVersions() {
         </div>
       )}
 
-      {error && <p className="mt-1 text-[11px] text-sys-red">{error}</p>}
+      {error && <p className="mt-1 text-[13px] text-sys-red">{error}</p>}
       
-      <p className="mt-2 text-[10px] text-label-3">
+      <p className="mt-2 text-[13px] text-label-3">
         {isTikTok(project) ? "Use one, play it, and press Undo under the video if you do not like it." : "Faces are not compared here. Use one, play it, and press Undo under the video if you do not like it."}
       </p>
     </div>

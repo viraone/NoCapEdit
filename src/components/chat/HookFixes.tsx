@@ -111,21 +111,21 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
   return (
     <div data-hook-ai className="rounded-xl border border-coach-line bg-coach-card p-3">
       <div className="flex items-center justify-between">
-        <span className="text-[13px] text-white">Fix these first</span>
-        <span className="rounded-full bg-[#1c2c4d] text-[#8fb8ff] px-2.5 py-0.5 text-[11px]">{source}</span>
+        <span className="text-[16px] font-medium text-white">Fix these first</span>
+        <span className="rounded-full bg-[#1c2c4d] text-[#8fb8ff] px-3 py-1 text-[13px]">{source}</span>
       </div>
 
       {!showList ? (
-        <p className="mt-2 text-[12px] text-coach-mute">Nothing left to fix.</p>
+        <p className="mt-2 text-[14px] text-coach-mute">Nothing left to fix.</p>
       ) : (
         <>
           {tooLong && (
             <div data-testid="coach-cut-first" className="mt-2">
               <div className="flex items-center gap-2.5 rounded-[10px] bg-coach-raise px-2.5 py-2">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1c2c4d] text-[#8fb8ff] text-[11px]">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#1c2c4d] text-[#8fb8ff] text-[13px]">
                   1
                 </span>
-                <span className="flex-1 text-[12px] text-white">{cutFirstText}</span>
+                <span className="flex-1 text-[14px] text-white">{cutFirstText}</span>
               </div>
             </div>
           )}
@@ -161,28 +161,28 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
             return (
               <div key={i} className="mt-2" data-story-row={isStory ? "" : undefined}>
                 <div className="flex items-center gap-2.5 rounded-[10px] bg-coach-raise px-2.5 py-2">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1c2c4d] text-[#8fb8ff] text-[11px]">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#1c2c4d] text-[#8fb8ff] text-[13px]">
                     {displayNum}
                   </span>
-                  <span className={`flex-1 text-[12px] text-white${(doneApplied || alreadyOnScreen) ? " opacity-60" : ""}`}>{plainFix(shownText)}</span>
+                  <span className={`flex-1 text-[14px] text-white${(doneApplied || alreadyOnScreen) ? " opacity-60" : ""}`}>{plainFix(shownText)}</span>
                   {newText !== null && (
-                    <span className="text-[11px] text-sys-green whitespace-nowrap" title={`Was: ${plainFix(fix)}`}>Updated</span>
+                    <span className="text-[13px] text-sys-green whitespace-nowrap" title={`Was: ${plainFix(fix)}`}>Updated</span>
                   )}
                   <button
                     type="button"
                     aria-label="Reply to this suggestion"
                     onClick={() => setReplyFor(isOpen ? null : fix)}
-                    className={`flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-bg px-2.5 py-1.5 text-[12px] whitespace-nowrap ${isOpen ? "text-white" : "text-coach-mute"}`}
+                    className={`flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-bg px-3.5 py-2.5 text-[14px] whitespace-nowrap ${isOpen ? "text-white" : "text-coach-mute"}`}
                   >
                     {replies.length > 0 ? `Reply (${replies.length})` : "Reply"}
                   </button>
                   {doneApplied ? (
-                    <span className="flex items-center gap-1 text-[12px] text-sys-green whitespace-nowrap">
+                    <span className="flex items-center gap-1 text-[14px] text-sys-green whitespace-nowrap">
                       <Check size={12} />
                       Done. Applied.
                     </span>
                   ) : alreadyOnScreen ? (
-                    <span className="flex items-center gap-1 text-[12px] text-sys-green whitespace-nowrap">
+                    <span className="flex items-center gap-1 text-[14px] text-sys-green whitespace-nowrap">
                       <Check size={12} />
                       Done. Already on your video.
                     </span>
@@ -192,13 +192,13 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
                       type="button"
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => askAbout(`Fix this in my video's opening: ${shownText}`)}
-                      className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-bg px-2.5 py-1.5 text-[12px] text-white whitespace-nowrap"
+                      className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-bg px-3.5 py-2.5 text-[14px] text-white whitespace-nowrap"
                     >
                       <Sparkles size={12} />
                       Fix with AI
                     </button>
                   ) : (
-                    <span className="text-[12px] text-coach-mute whitespace-nowrap">Do this by hand</span>
+                    <span className="text-[14px] text-coach-mute whitespace-nowrap">Do this by hand</span>
                   )}
                 </div>
                 {project && (
@@ -240,7 +240,7 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
       )}
 
       {hiddenCount > 0 && (
-        <div data-hook-fix-hidden className="mt-2 text-[11px] text-coach-mute">
+        <div data-hook-fix-hidden className="mt-2 text-[13px] text-coach-mute">
           {locked ? (
             <>
               Your opening is set, so no more start trims are suggested.{" "}

@@ -67,8 +67,8 @@ export function ReportCard({ onOpen }: { onOpen?: (key: GradeKey) => void }) {
   return (
     <div data-report-card className="rounded-xl border border-coach-line p-3">
       <div className="flex justify-between">
-        <span className="text-[13px] font-medium text-white">Report card</span>
-        <span data-report-summary className="text-[12px] text-coach-mute">{summary}</span>
+        <span className="text-[15px] font-medium text-white">Report card</span>
+        <span data-report-summary className="text-[14px] text-coach-mute">{summary}</span>
       </div>
       <div className="grid grid-cols-4 gap-2 mt-2">
         {grades.map((g) => (
@@ -77,12 +77,12 @@ export function ReportCard({ onOpen }: { onOpen?: (key: GradeKey) => void }) {
             type="button"
             data-report-grade={g.key}
             onClick={() => onOpen?.(g.key)}
-            className="rounded-lg bg-white/5 p-2 text-left"
+            className="rounded-lg bg-white/5 p-3 text-left"
           >
-            <div className="text-[11px] text-coach-mute">{g.label}</div>
+            <div className="text-[14px] text-coach-mute">{g.label}</div>
             <div
               className={
-                "text-[22px] font-medium " +
+                "text-[32px] leading-none font-medium " +
                 (g.letter === "A" || g.letter === "B"
                   ? "text-sys-green"
                   : g.letter === "C"
@@ -94,7 +94,7 @@ export function ReportCard({ onOpen }: { onOpen?: (key: GradeKey) => void }) {
             >
               {g.letter ?? "–"}
             </div>
-            <div data-report-tip className="text-[11px] text-coach-mute line-clamp-2">{g.tip}</div>
+            <div data-report-tip className="text-[13px] text-coach-mute line-clamp-2">{g.tip}</div>
           </button>
         ))}
       </div>

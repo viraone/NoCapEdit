@@ -43,7 +43,7 @@ export function HookHero({
   return (
     <div
       data-hook-hero
-      className={`flex gap-3.5 rounded-xl border p-3 ${style.border} ${style.bg}`}
+      className={`flex gap-3.5 rounded-xl border p-4 ${style.border} ${style.bg}`}
     >
       <svg
         width={size}
@@ -88,14 +88,14 @@ export function HookHero({
         <div className="text-[14px]" style={{ color: style.accent }}>
           {by ? `${title} · ${passed} of ${total} checks pass · checked by ${by}` : `${title} · ${passed} of ${total} checks pass`}
         </div>
-        <div className="text-[18px] text-white">{headline}</div>
+        <div className="text-[20px] text-white">{headline}</div>
         {rest.map((line, i) => (
-          <div key={`rest-${i}`} className="text-[13px] text-coach-mute">
+          <div key={`rest-${i}`} className="text-[14px] leading-relaxed text-coach-mute">
             {line}
           </div>
         ))}
         {good.map((line, i) => (
-          <div key={`good-${i}`} className="text-[13px] text-coach-good">
+          <div key={`good-${i}`} className="text-[14px] leading-relaxed text-coach-good">
             {line}
           </div>
         ))}
@@ -107,7 +107,7 @@ export function HookHero({
           data-hook-again
           onMouseDown={(e) => e.preventDefault()}
           onClick={onAgain}
-          className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-raise px-2.5 py-1.5 text-[12px] text-white"
+          className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-raise px-2.5 py-1.5 text-[13px] text-white"
         >
           <RefreshCw size={12} />
           Measure again
@@ -137,16 +137,16 @@ export function HookNumbers({
           <div
             key={line.label}
             data-hook-line={line.label}
-            className="rounded-[10px] bg-coach-raise px-2.5 py-2"
+            className="rounded-[10px] bg-coach-raise px-3 py-2.5"
           >
-            <div className="text-[11px] text-coach-mute">{line.label}</div>
-            <div className={`text-[16px] ${TONE_CLASS[tone]}`}>{line.value}</div>
+            <div className="text-[13px] text-coach-mute">{line.label}</div>
+            <div className={`text-[18px] ${TONE_CLASS[tone]}`}>{line.value}</div>
           </div>
         );
       })}
-      <div className="rounded-[10px] bg-[#1e1417] px-2.5 py-2">
-        <div className="text-[11px] text-coach-mute">To fix</div>
-        <div className="text-[16px] text-white">{toFix}</div>
+      <div className="rounded-[10px] bg-[#1e1417] px-3 py-2.5">
+        <div className="text-[13px] text-coach-mute">To fix</div>
+        <div className="text-[18px] text-white">{toFix}</div>
       </div>
     </div>
   );

@@ -7,9 +7,9 @@ export function OtherChoices({ choices, playing, disabled, onPlay, onUse, onEdit
 
   return (
     <div data-testid="coach-choices" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} className="rounded-[10px] bg-black/25 p-2.5 flex flex-col gap-1.5">
-      <div className="text-[11px] text-coach-mute">Other choices</div>
+      <div className="text-[13px] text-coach-mute">Other choices</div>
       {choices.map((choice, i) => (
-        <div key={i} data-testid="coach-choice" onClick={() => !disabled && onEdit(i)} className="flex items-start gap-2 text-[13px] cursor-pointer hover:bg-white/5">
+        <div key={i} data-testid="coach-choice" onClick={() => !disabled && onEdit(i)} className="flex items-start gap-2 text-[14px] cursor-pointer hover:bg-white/5">
           {onToggle && (
             <button
               type="button"
@@ -25,12 +25,12 @@ export function OtherChoices({ choices, playing, disabled, onPlay, onUse, onEdit
             </button>
           )}
           <div className="flex-1">
-            <div className="text-[13px]">&quot;{choice.words}&quot;</div>
+            <div className="text-[14px]">&quot;{choice.words}&quot;</div>
             {choice.note !== "" && (
-              <div className="text-coach-warn text-[11px]">{choice.note}</div>
+              <div className="text-coach-warn text-[13px]">{choice.note}</div>
             )}
           </div>
-          <div className="text-[11px] text-coach-mute whitespace-nowrap">
+          <div className="text-[13px] text-coach-mute whitespace-nowrap">
             {Math.round(choice.end - choice.start)} s
           </div>
           <button
@@ -39,7 +39,7 @@ export function OtherChoices({ choices, playing, disabled, onPlay, onUse, onEdit
             aria-label="Play this choice"
             disabled={disabled}
             onClick={(e) => { e.stopPropagation(); onPlay(i); }}
-            className="text-[11px] text-coach-mute hover:text-white"
+            className="text-[14px] text-coach-mute hover:text-white"
           >
             {playing === i ? "■ Stop" : "▶ Play"}
           </button>
@@ -48,7 +48,7 @@ export function OtherChoices({ choices, playing, disabled, onPlay, onUse, onEdit
             data-testid="coach-choice-edit"
             disabled={disabled}
             onClick={(e) => { e.stopPropagation(); onEdit(i); }}
-            className="text-[11px] text-coach-mute hover:text-white"
+            className="text-[14px] text-coach-mute hover:text-white"
           >
             Edit
           </button>
@@ -57,7 +57,7 @@ export function OtherChoices({ choices, playing, disabled, onPlay, onUse, onEdit
             data-testid="coach-choice-use"
             disabled={disabled}
             onClick={(e) => { e.stopPropagation(); onUse(i); }}
-            className="text-[11px] text-coach-mute hover:text-white"
+            className="text-[14px] text-coach-mute hover:text-white"
           >
             Use
           </button>

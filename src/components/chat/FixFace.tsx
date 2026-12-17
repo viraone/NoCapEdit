@@ -210,7 +210,7 @@ export function FixFace({ measures }: { measures?: HookMeasures } = {}) {
               useEditor.getState().setTool("reels");
               useEditor.getState().setPanelOpen(true);
             }}
-            className="rounded bg-coach-raise px-3 py-1.5 text-[14px] font-medium text-white hover:bg-coach-raise/90"
+            className="rounded-lg bg-coach-raise px-3.5 py-2.5 text-[14px] font-medium text-white hover:bg-coach-raise/90"
           >
             Or make reels with waist-up framing
           </button>

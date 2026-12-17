@@ -63,7 +63,7 @@ function PromiseCardInner({ projectId }: { projectId: string }) {
   if (!savedPromise || isEditing) {
     return (
       <div data-promise-card className="rounded-xl border border-coach-line bg-coach-card p-3">
-        <div className="text-[13px] text-white mb-2">This reel is about</div>
+        <div className="text-[16px] font-medium text-white mb-2">This reel is about</div>
         <div className="flex gap-2">
           <input
             type="text"
@@ -73,38 +73,38 @@ function PromiseCardInner({ projectId }: { projectId: string }) {
             value={displayValue}
             onChange={handleChange}
             onKeyDown={handleKeyDown}
-            className="flex-1 rounded-lg border border-coach-edge bg-coach-bg px-2.5 py-1.5 text-[12px] text-white outline-none focus:border-[#8fb8ff]"
+            className="flex-1 rounded-lg border border-coach-edge bg-coach-bg px-3 py-2.5 text-[14px] text-white outline-none focus:border-[#8fb8ff]"
           />
           <button
             type="button"
             onClick={handleConfirm}
             disabled={!canConfirm}
-            className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-bg px-2.5 py-1.5 text-[12px] text-white whitespace-nowrap disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-bg px-3.5 py-2.5 text-[14px] text-white whitespace-nowrap disabled:opacity-50"
           >
             Confirm
           </button>
         </div>
-        <p className="mt-2 text-[11px] text-coach-mute">Suggestions and banners will stick to this.</p>
+        <p className="mt-2 text-[13px] text-coach-mute">Suggestions and banners will stick to this.</p>
       </div>
     );
   }
 
   return (
     <div data-promise-card className="rounded-xl border border-coach-line bg-coach-card p-3">
-      <div className="text-[13px] text-white mb-2">This reel is about</div>
-      <div className="text-[13px] text-white mb-2">{savedPromise}</div>
+      <div className="text-[16px] font-medium text-white mb-2">This reel is about</div>
+      <div className="text-[14px] text-white mb-2">{savedPromise}</div>
       
       {line ? (
-        <p className="text-[11px] text-coach-mute mb-2">
+        <p className="text-[13px] text-coach-mute mb-2">
           Said at {formatTime(line.start)}. Cuts past that line are refused.
         </p>
       ) : (
-        <p className="text-[11px] text-coach-mute mb-2">
+        <p className="text-[13px] text-coach-mute mb-2">
           I can&apos;t find those words in the captions, so the opening is not guarded.
         </p>
       )}
       
-      <p className="text-[11px] text-coach-mute mb-3">
+      <p className="text-[13px] text-coach-mute mb-3">
         Press Measure again so the suggestions follow it.
       </p>
 
@@ -112,14 +112,14 @@ function PromiseCardInner({ projectId }: { projectId: string }) {
         <button
           type="button"
           onClick={handleChangeClick}
-          className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-bg px-2.5 py-1.5 text-[12px] text-white whitespace-nowrap"
+          className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-bg px-3.5 py-2.5 text-[14px] text-white whitespace-nowrap"
         >
           Change
         </button>
         <button
           type="button"
           onClick={handleClear}
-          className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-bg px-2.5 py-1.5 text-[12px] text-white whitespace-nowrap"
+          className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-bg px-3.5 py-2.5 text-[14px] text-white whitespace-nowrap"
         >
           Clear
         </button>

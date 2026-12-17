@@ -25,12 +25,12 @@ export function TikTokReminders({ defaultOpen }: { defaultOpen?: boolean }) {
     <details
       data-tiktok-reminders
       open={defaultOpen}
-      className="mt-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2"
+      className="mt-3 rounded-xl border border-sys-gray4 bg-sys-gray5 p-4"
     >
       <summary className="cursor-pointer">
-        <span className="text-[12px] font-semibold text-white">Before you post</span>{" "}
+        <span className="text-[15px] font-semibold text-white">Before you post</span>{" "}
         <span
-          className={`text-[11px] font-medium ${
+          className={`text-[13px] font-medium ${
             allConfirmed ? "text-sys-green" : "text-sys-amber"
           }`}
         >
@@ -40,21 +40,21 @@ export function TikTokReminders({ defaultOpen }: { defaultOpen?: boolean }) {
 
       <div className="mt-2 max-h-[30vh] space-y-2 overflow-y-auto">
         {REMINDERS.map((r) => (
-          <label key={r.id} className="flex items-start gap-2">
+          <label key={r.id} className="flex items-start gap-3 py-1.5">
             <input
               type="checkbox"
               checked={ticked.includes(r.id)}
               onChange={(e) => handleToggle(r.id, e.target.checked)}
-              className="mt-0.5 shrink-0"
+              className="mt-0.5 h-5 w-5 shrink-0"
             />
-            <span className="min-w-0 flex-1 text-[11px] font-medium text-white">
+            <span className="min-w-0 flex-1 text-[14px] leading-snug font-medium text-white">
               {r.text}
             </span>
           </label>
         ))}
       </div>
 
-      <p className="mt-2 text-[11px] text-label-3">
+      <p className="mt-2 text-[13px] text-label-3">
         Only you can answer these. New footage asks again.
       </p>
     </details>

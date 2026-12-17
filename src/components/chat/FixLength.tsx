@@ -295,7 +295,7 @@ export function FixLength() {
           data-testid="coach-pick-part"
           onClick={onPick}
           disabled={picking}
-          className="rounded bg-sys-blue px-3 py-1.5 text-[14px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-50"
+          className="rounded-lg bg-sys-blue px-3.5 py-2.5 text-[14px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-50"
         >
           {picking
             ? "Listening and picking. This can take a minute."
@@ -381,7 +381,7 @@ export function FixLength() {
             s.seek(cut ? 0 : final.pieces[0].start);
             engine.play();
           }}
-          className="rounded border border-white/25 bg-coach-raise px-3 py-1.5 text-[14px] font-medium text-white hover:bg-coach-raise/90"
+          className="rounded-lg border border-white/25 bg-coach-raise px-3.5 py-2.5 text-[14px] font-medium text-white hover:bg-coach-raise/90"
         >
           Play from the start
         </button>

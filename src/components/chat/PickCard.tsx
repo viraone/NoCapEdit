@@ -173,7 +173,7 @@ export function PickCard({
       <LengthNumbers from={videoSeconds} to={totalSec} min={min} max={max} />
 
       {hookAt >= 1 && onHookFirst && (
-        <div data-testid="coach-hook-switch" className="flex items-center gap-2 text-[12px]">
+        <div data-testid="coach-hook-switch" className="flex items-center gap-2 text-[14px]">
           <span className="text-coach-mute">Opening line:</span>
           <button
             type="button"
@@ -181,7 +181,7 @@ export function PickCard({
             data-testid="coach-hook-first"
             onClick={() => onHookFirst(true)}
             disabled={videoChanged}
-            className={hookOn ? "rounded bg-sys-blue px-2 py-0.5 text-white" : "rounded border border-white/25 px-2 py-0.5 text-coach-mute hover:text-white"}
+            className={hookOn ? "rounded-lg bg-sys-blue px-3.5 py-2.5 text-white" : "rounded-lg border border-white/25 px-3.5 py-2.5 text-coach-mute hover:text-white"}
           >
             Opening first
           </button>
@@ -191,12 +191,12 @@ export function PickCard({
             data-testid="coach-time-order"
             onClick={() => onHookFirst(false)}
             disabled={videoChanged}
-            className={!hookOn ? "rounded bg-sys-blue px-2 py-0.5 text-white" : "rounded border border-white/25 px-2 py-0.5 text-coach-mute hover:text-white"}
+            className={!hookOn ? "rounded-lg bg-sys-blue px-3.5 py-2.5 text-white" : "rounded-lg border border-white/25 px-3.5 py-2.5 text-coach-mute hover:text-white"}
           >
             Time order
           </button>
           {hookOn && (
-            <div data-testid="coach-hook-note" className="text-[11px] text-coach-mute">
+            <div data-testid="coach-hook-note" className="text-[13px] text-coach-mute">
               The opening line is moved to the front. The other pieces stay in the order they were said.
             </div>
           )}
@@ -225,9 +225,9 @@ export function PickCard({
             <div className="text-[13px] text-coach-mute">Your title stays.</div>
           ) : (
             <>
-              <div className="text-[11px] text-coach-mute">Words on screen</div>
+              <div className="text-[13px] text-coach-mute">Words on screen</div>
               <div className="text-[13px]">&ldquo;{pick.screenWords}&rdquo;</div>
-              <div className="text-[11px] text-coach-mute">shown for the first 5 seconds</div>
+              <div className="text-[13px] text-coach-mute">shown for the first 5 seconds</div>
             </>
           )}
         </div>
@@ -266,7 +266,7 @@ export function PickCard({
             )}
             <div className="flex flex-col flex-1">
               <div className="flex justify-between items-center">
-                <div className="text-[11px]" style={{ color }}>
+                <div className="text-[13px]" style={{ color }}>
                   {heading}{movedFirst ? " · moved first" : ""}
                 </div>
                 <div className="flex items-center gap-2">
@@ -278,7 +278,7 @@ export function PickCard({
                       e.stopPropagation();
                       handlePlayClick(i);
                     }}
-                    className="text-[11px] text-coach-mute hover:text-white"
+                    className="rounded-lg px-3.5 py-2.5 text-[14px] text-coach-mute hover:text-white"
                   >
                     {isPlaying ? "■ Stop" : "▶ Play"}
                   </button>
@@ -290,7 +290,7 @@ export function PickCard({
                       e.stopPropagation();
                       openEditor(i);
                     }}
-                    className="text-[11px] text-coach-mute hover:text-white"
+                    className="rounded-lg px-3.5 py-2.5 text-[14px] text-coach-mute hover:text-white"
                   >
                     Edit
                   </button>
@@ -301,7 +301,7 @@ export function PickCard({
               </div>
               {reference?.[i] && (
                 <>
-                  <div data-testid="coach-heard" className="text-[11px] text-coach-mute">
+                  <div data-testid="coach-heard" className="text-[13px] text-coach-mute">
                     {reference[i]!.heard === null
                       ? hearing
                         ? "Listening…"
@@ -322,7 +322,7 @@ export function PickCard({
                       e.stopPropagation();
                       onToggleOk?.(i);
                     }}
-                    className={`text-[11px] mt-1 self-start ${
+                    className={`rounded-lg px-3.5 py-2.5 text-[14px] mt-1 self-start ${
                       reference[i]!.ok ? "text-sys-green" : "text-coach-mute"
                     }`}
                   >
@@ -339,7 +339,7 @@ export function PickCard({
                     e.stopPropagation();
                     handlePlayClick(i);
                   }}
-                  className="self-end mt-1 rounded-md border border-white/20 px-2.5 py-1 text-[11px] text-white hover:bg-white/10 disabled:opacity-40"
+                  className="self-end mt-1 rounded-lg border border-white/20 px-3.5 py-2.5 text-[14px] text-white hover:bg-white/10 disabled:opacity-40"
                 >
                   {isPlaying ? "■ Stop" : "▶ Preview"}
                 </button>
@@ -375,7 +375,7 @@ export function PickCard({
       })}
 
       {reference?.some((r) => r !== undefined) && (
-        <div data-testid="coach-saved" className="text-[11px] text-coach-mute">
+        <div data-testid="coach-saved" className="text-[13px] text-coach-mute">
           Your sections are saved with this project.
         </div>
       )}
@@ -412,9 +412,9 @@ export function PickCard({
       ))}
 
       <details>
-        <summary className="cursor-pointer text-coach-mute">Why these pieces?</summary>
-        <div className="text-coach-mute">{pick.why}</div>
-        <p data-testid="coach-pick-rule" className="text-coach-mute">
+        <summary className="cursor-pointer text-[13px] text-coach-mute">Why these pieces?</summary>
+        <div className="text-[13px] text-coach-mute">{pick.why}</div>
+        <p data-testid="coach-pick-rule" className="text-[13px] text-coach-mute">
           {PICK_RULE_NOTE}
         </p>
       </details>

@@ -95,16 +95,16 @@ export function PostPackage() {
           disabled={view === "asking" || (tiktok && voice.speaker === null)}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => usePackage.getState().run()}
-          className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-50"
+          className="w-full rounded-xl bg-sys-blue px-4 py-3 text-[15px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-50"
         >
           {view === "asking" ? "Writing..." : written ? "Write again" : "Write the post package"}
         </button>
         {tiktok && voice.speaker === null && (
-          <p className="text-[11px] text-label-3" data-package-who>
+          <p className="text-[13px] text-label-3" data-package-who>
             Say who is talking first.
           </p>
         )}
-        <p className="text-[10px] text-label-3">
+        <p className="text-[13px] text-label-3">
           {onWebsite()
             ? `Uses the video's words, sent to ${aiName()} with your key. Accounts are never written by the AI.`
             : "Uses the video's words: the Mac Studio, or DeepSeek if it does not answer. Accounts are never written by the AI."}
@@ -112,7 +112,7 @@ export function PostPackage() {
       </div>
 
       {note && (
-        <p data-package-note className="text-[11px] text-label-3">
+        <p data-package-note className="text-[13px] text-label-3">
           {note}
         </p>
       )}
@@ -120,13 +120,13 @@ export function PostPackage() {
       {(
         <div className="space-y-2">
           {by && (
-            <p data-package-by className="text-[11px] text-label-3">
+            <p data-package-by className="text-[13px] text-label-3">
               Written by {by}
             </p>
           )}
 
           {written && check !== null && (
-            <div data-package-check className="space-y-0.5 text-[11px] text-label-3">
+            <div data-package-check className="space-y-0.5 text-[13px] text-label-3">
               {!check.ran ? (
                 <p>The second look did not run. Read it carefully.</p>
               ) : check.changes.length === 0 && check.warnings.length === 0 ? (
@@ -161,7 +161,7 @@ export function PostPackage() {
               aria-label="Caption"
               value={caption}
               onChange={(e) => usePackage.getState().set("caption", e.target.value)}
-              className="w-full rounded border border-sys-gray4 bg-sys-gray4 px-2 py-1 text-[12px] text-white focus:border-sys-blue focus:outline-none"
+              className="w-full rounded border border-sys-gray4 bg-sys-gray4 px-3 py-2.5 text-[14px] text-white focus:border-sys-blue focus:outline-none"
               rows={3}
             />
             <input
@@ -169,21 +169,21 @@ export function PostPackage() {
               aria-label="Hashtags"
               value={hashtags}
               onChange={(e) => usePackage.getState().set("hashtags", e.target.value)}
-              className="w-full rounded border border-sys-gray4 bg-sys-gray4 px-2 py-1 text-[12px] text-white focus:border-sys-blue focus:outline-none"
+              className="w-full rounded border border-sys-gray4 bg-sys-gray4 px-3 py-2.5 text-[14px] text-white focus:border-sys-blue focus:outline-none"
             />
             <textarea
               data-package-comment
               aria-label="First comment"
               value={comment}
               onChange={(e) => usePackage.getState().set("comment", e.target.value)}
-              className="w-full rounded border border-sys-gray4 bg-sys-gray4 px-2 py-1 text-[12px] text-white focus:border-sys-blue focus:outline-none"
+              className="w-full rounded border border-sys-gray4 bg-sys-gray4 px-3 py-2.5 text-[14px] text-white focus:border-sys-blue focus:outline-none"
               rows={2}
             />
           </div>
 
           {sendReason !== "" && (
             <div className="space-y-1">
-              <p data-package-send className="text-[11px] text-label-3">
+              <p data-package-send className="text-[13px] text-label-3">
                 Why someone would send it: {sendReason}
               </p>
               <button
@@ -192,7 +192,7 @@ export function PostPackage() {
                 disabled={sendInCaption}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={handleAddSend}
-                className="rounded bg-sys-gray4 px-2 py-1 text-[12px] font-medium text-label-1 hover:bg-sys-gray4/80 disabled:opacity-50"
+                className="rounded-lg bg-sys-gray4 px-3.5 py-2.5 text-[14px] font-medium text-label-1 hover:bg-sys-gray4/80 disabled:opacity-50"
               >
                 Add to the caption
               </button>
@@ -201,19 +201,19 @@ export function PostPackage() {
 
           {!tiktok && (
             <div className="space-y-1">
-              <p className="text-[12px] font-medium text-label-1">Tag the comics</p>
-              <p className="text-[10px] text-label-3">Tick a box only when you have checked it is their account.</p>
+              <p className="text-[14px] font-medium text-label-1">Tag the comics</p>
+              <p className="text-[13px] text-label-3">Tick a box only when you have checked it is their account.</p>
               <div className="space-y-1">
                 {rows.map((row, index) => (
                   <div key={index} data-tag-row={index} className="flex items-center gap-2">
-                    <span className="w-24 truncate text-[12px] text-label-1">{row.name}</span>
+                    <span className="w-24 truncate text-[14px] text-label-1">{row.name}</span>
                     <input
                       data-tag-handle
                       aria-label={`Instagram account of ${row.name}`}
                       placeholder="@account"
                       value={row.handle}
                       onChange={(e) => usePackage.getState().setHandle(index, e.target.value)}
-                      className="flex-1 rounded border border-sys-gray4 bg-sys-gray4 px-2 py-1 text-[12px] text-white focus:border-sys-blue focus:outline-none"
+                      className="flex-1 rounded border border-sys-gray4 bg-sys-gray4 px-3 py-2.5 text-[14px] text-white focus:border-sys-blue focus:outline-none"
                     />
                     <input
                       data-tag-ok
@@ -235,14 +235,14 @@ export function PostPackage() {
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   onKeyDown={handleNameKeyDown}
-                  className="flex-1 rounded border border-sys-gray4 bg-sys-gray4 px-2 py-1 text-[12px] text-white focus:border-sys-blue focus:outline-none"
+                  className="flex-1 rounded border border-sys-gray4 bg-sys-gray4 px-3 py-2.5 text-[14px] text-white focus:border-sys-blue focus:outline-none"
                 />
                 <button
                   type="button"
                   data-tag-add
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={handleAddComic}
-                  className="rounded bg-sys-gray4 px-2 py-1 text-[12px] font-medium text-label-1 hover:bg-sys-gray4/80"
+                  className="rounded-lg bg-sys-gray4 px-3.5 py-2.5 text-[14px] font-medium text-label-1 hover:bg-sys-gray4/80"
                 >
                   Add
                 </button>
@@ -251,10 +251,10 @@ export function PostPackage() {
           )}
 
           <div className="space-y-1">
-            <p className="text-[12px] font-medium text-label-1">Ready to copy</p>
+            <p className="text-[14px] font-medium text-label-1">Ready to copy</p>
             <pre
               data-package-final
-              className="w-full rounded border border-sys-gray4 bg-sys-gray4 px-2 py-1 text-[12px] text-white whitespace-pre-wrap"
+              className="w-full rounded border border-sys-gray4 bg-sys-gray4 px-3 py-2.5 text-[14px] text-white whitespace-pre-wrap"
             >
               {finalText}
             </pre>
@@ -265,7 +265,7 @@ export function PostPackage() {
                 disabled={!finalText}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => handleCopy(finalText, finalText + "|" + comment)}
-                className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-50"
+                className="rounded-lg bg-sys-blue px-3.5 py-3 text-[14px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-50"
               >
                 Copy post words
               </button>
@@ -275,30 +275,30 @@ export function PostPackage() {
                 disabled={!comment}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => handleCopy(comment, finalText + "|" + comment)}
-                className="rounded bg-sys-gray4 px-2 py-1 text-[12px] font-medium text-label-1 hover:bg-sys-gray4/80 disabled:opacity-50"
+                className="rounded-lg bg-sys-gray4 px-3.5 py-3 text-[14px] font-medium text-label-1 hover:bg-sys-gray4/80 disabled:opacity-50"
               >
                 Copy first comment
               </button>
             </div>
             {showCopied && (
-              <p data-package-copied className="text-[11px] text-green-400">
+              <p data-package-copied className="text-[13px] text-green-400">
                 Copied.
               </p>
             )}
             {showCopyError && (
-              <p data-package-copied className="text-[11px] text-sys-red">
+              <p data-package-copied className="text-[13px] text-sys-red">
                 {copyError}
               </p>
             )}
           </div>
 
           {isStale && (
-            <p data-package-stale className="text-[11px] text-label-3">
+            <p data-package-stale className="text-[13px] text-label-3">
               The video changed since this was written. Read it again before you post, or press Write again.
             </p>
           )}
           {isVoiceStale && (
-            <p data-package-stale-voice className="text-[11px] text-label-3">
+            <p data-package-stale-voice className="text-[13px] text-label-3">
               Who is talking changed since this was written. Press Write again.
             </p>
           )}
