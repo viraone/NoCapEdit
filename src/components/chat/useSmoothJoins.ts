@@ -8,7 +8,6 @@ import { getPeaks } from "@/lib/storage/db";
 import { findRoughJoins, type JoinPiece, type JoinCue, type JoinReport, type PeakLike } from "@/lib/coach/roughJoins";
 import { applySmooth } from "@/lib/coach/smoothJoins";
 import { checkJoinPictures } from "@/lib/coach/checkJoinPictures";
-import { CROSSFADE } from "@/lib/coach/pictureProbe";
 import type { VideoProject } from "@/lib/models/project";
 
 export type JoinsRow = {
@@ -116,7 +115,6 @@ export function useSmoothJoins(): JoinsRow | null {
   if (kinds.has("tight-start")) parts.push("the voice starts right on the cut");
   if (kinds.has("tight-end")) parts.push("a word is cut off at the end");
   if (kinds.has("tiny-captions")) parts.push("the captions are chopped into tiny pieces");
-  if (kinds.has("picture-jump")) parts.push("the picture jumps between two shots");
 
   let partsStr = "";
   if (parts.length === 1) {
@@ -141,8 +139,6 @@ export function useSmoothJoins(): JoinsRow | null {
         const count = issue.groups.reduce((acc, g) => acc + g.length, 0);
         const groups = issue.groups.length;
         details.push(`Near ${mmss(r.at)}: join ${count} tiny captions into ${groups} line${groups === 1 ? "" : "s"}`);
-      } else if (issue.kind === "picture-jump") {
-        details.push(`At ${mmss(r.at)}: add a quick ${CROSSFADE.toFixed(1)} s crossfade to soften the picture jump`);
       }
     }
   }

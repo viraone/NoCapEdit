@@ -4,8 +4,9 @@ import { createPortal } from "react-dom";
 import { Wand2, Undo2 } from "lucide-react";
 import type { Clip } from "@/lib/models/project";
 import { clipPair } from "@/lib/audio/clipPair";
-import { planCleanup, cleanClipsAudio, restoreOriginalAudio } from "@/lib/audio/cleanClips";
+import { planCleanup, restoreOriginalAudio } from "@/lib/audio/cleanClips";
 import { useEditor } from "@/store/editorStore";
+import { cancelCleanJob, runCleanJob, useCleanJob } from "@/lib/audio/cleanJob";
 
 interface MenuState {
   x: number;
@@ -14,63 +15,27 @@ interface MenuState {
   nearStart: boolean;
 }
 
-interface JobState {
-  message: string;
-  progress: number | null;
-  clipCount: number;
-}
-
 export function useClipAudioMenu(project: { id: string; clips: Clip[] }): {
   open: (e: React.MouseEvent<HTMLElement>, clipId: string) => void;
   element: React.ReactNode;
 } {
   const [menu, setMenu] = useState<MenuState | null>(null);
-  const [job, setJob] = useState<JobState | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
+  const job = useCleanJob();
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   const close = useCallback(() => setMenu(null), []);
 
   const open = useCallback(
     (e: React.MouseEvent<HTMLElement>, clipId: string) => {
-      if (abortRef.current) return;
+      if (job) return;
       e.preventDefault();
       e.stopPropagation();
       useEditor.getState().select({ kind: "clip", id: clipId });
       const nearStart = e.clientX - e.currentTarget.getBoundingClientRect().left < 14;
       setMenu({ x: e.clientX, y: e.clientY, clipId, nearStart });
     },
-    [],
+    [job],
   );
-
-  const runJob = async (ids: string[]) => {
-    const count = planCleanup(project.clips, ids).groups.reduce((n, g) => n + g.clipIds.length, 0);
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setJob({ message: "Starting", progress: null, clipCount: count });
-    try {
-      const r = await cleanClipsAudio(project, ids, {
-        signal: controller.signal,
-        onProgress: (message, progress) => setJob({ message, progress, clipCount: count }),
-      });
-      useEditor.getState().setNotice(
-        r.cleaned === 0
-          ? "Nothing to clean up here."
-          : r.cleaned === 1
-            ? "Cleaned up the clip audio."
-            : `Cleaned up the audio of ${r.cleaned} clips.`,
-      );
-    } catch (e) {
-      if (!(e instanceof DOMException && e.name === "AbortError")) {
-        useEditor.getState().setNotice(
-          `Could not clean up the audio: ${e instanceof Error ? e.message : String(e)}`,
-        );
-      }
-    } finally {
-      abortRef.current = null;
-      setJob(null);
-    }
-  };
 
   // Close menu on Escape, pointerdown outside, window blur, resize, wheel/scroll
   useEffect(() => {
@@ -101,13 +66,6 @@ export function useClipAudioMenu(project: { id: string; clips: Clip[] }): {
       window.removeEventListener("scroll", onScroll);
     };
   }, [menu, close]);
-
-  // Abort running job on unmount
-  useEffect(() => {
-    return () => {
-      abortRef.current?.abort();
-    };
-  }, []);
 
   const element =
     typeof document === "undefined"
@@ -144,7 +102,7 @@ export function useClipAudioMenu(project: { id: string; clips: Clip[] }): {
                       title={plan.groups.length === 0 ? "Already cleaned" : undefined}
                       onClick={() => {
                         close();
-                        void runJob(pair.ids);
+                        void runCleanJob(project, pair.ids);
                       }}
                     >
                       <Wand2 size={14} />
@@ -161,7 +119,7 @@ export function useClipAudioMenu(project: { id: string; clips: Clip[] }): {
                     title={singlePlan.groups.length === 0 ? "Already cleaned" : undefined}
                     onClick={() => {
                       close();
-                      void runJob([menu.clipId]);
+                      void runCleanJob(project, [menu.clipId]);
                     }}
                   >
                     <Wand2 size={14} />
@@ -199,7 +157,7 @@ export function useClipAudioMenu(project: { id: string; clips: Clip[] }): {
                 <button
                   type="button"
                   className="rounded-full bg-white/15 px-3 py-0.5 hover:bg-white/25"
-                  onClick={() => abortRef.current?.abort()}
+                  onClick={() => cancelCleanJob()}
                 >
                   Cancel
                 </button>

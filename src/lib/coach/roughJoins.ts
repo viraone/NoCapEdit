@@ -20,8 +20,7 @@ export type JoinCue = {
 export type JoinIssue =
   | { kind: "tight-start"; clipId: string; early: number }
   | { kind: "tight-end"; clipId: string; later: number }
-  | { kind: "tiny-captions"; groups: string[][] }
-  | { kind: "picture-jump"; clipId: string; diff: number };
+  | { kind: "tiny-captions"; groups: string[][] };
 
 export type JoinReport = {
   join: number;

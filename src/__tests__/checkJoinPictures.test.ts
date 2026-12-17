@@ -99,60 +99,7 @@ describe("checkJoinPictures", () => {
     expect(result).toEqual([]);
   });
 
-  it("(c) picture-jump is detected", async () => {
-    const project = makeProject();
-    const urls = {};
-    const base: JoinReport[] = [];
-    const signal = new AbortController().signal;
-
-    // greyAt returns fill(100) for time < 10, fill(100 + 255*0.2) for time >= 10
-    // 255 * 0.2 = 51. 100 + 51 = 151.
-    vi.mocked(greyAt).mockImplementation(async (_p, _u, time) => {
-      return time < 10 ? grid(100) : grid(151);
-    });
-
-    const result = await checkJoinPictures(project, urls, base, signal);
-
-    expect(result.length).toBe(1);
-    expect(result[0].join).toBe(1);
-    expect(result[0].issues.length).toBe(1);
-    const issue = result[0].issues[0];
-    expect(issue.kind).toBe("picture-jump");
-    if (issue.kind === "picture-jump") {
-      expect(issue.clipId).toBe("A");
-    }
-  });
-
-  it("(d) no picture-jump if frames are similar", async () => {
-    const project = makeProject();
-    const urls = {};
-    const base: JoinReport[] = [];
-    const signal = new AbortController().signal;
-
-    vi.mocked(greyAt).mockImplementation(async () => grid(100));
-
-    const result = await checkJoinPictures(project, urls, base, signal);
-
-    expect(result).toEqual([]);
-  });
-
-  it("(e) picture-jump skipped if transition exists", async () => {
-    const project = makeProject({ transition: { type: "fade", duration: 0.5 } });
-    const urls = {};
-    const base: JoinReport[] = [];
-    const signal = new AbortController().signal;
-
-    // Frames differ by 0.2
-    vi.mocked(greyAt).mockImplementation(async (_p, _u, time) => {
-      return time < 10 ? grid(100) : grid(151);
-    });
-
-    const result = await checkJoinPictures(project, urls, base, signal);
-
-    expect(result).toEqual([]);
-  });
-
-  it("(f) aborted signal returns base", async () => {
+  it("(c) aborted signal returns base", async () => {
     const project = makeProject();
     const urls = {};
     const base: JoinReport[] = [
