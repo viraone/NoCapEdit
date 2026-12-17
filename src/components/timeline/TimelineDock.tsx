@@ -14,6 +14,7 @@ import { ProgressBar } from "@/components/ui/ProgressBar";
 import { useReelStretch } from "./useReelStretch";
 import { RULER_H, CUE_H, DOCK_CHROME_H, STRIP_OVERSCAN, drawRange, videoLaneHeight } from "./dockLayout";
 import { ClipBlock } from "./ClipBlock";
+import { useClipAudioMenu } from "./ClipAudioMenu";
 import { CueLane, AudioLane, MusicRow, Ruler, Playhead, HoverPreview } from "./lanes";
 import { CLIP_PAD, EDGE } from "./laneConstants";
 import { MomentTrack } from "./MomentTrack";
@@ -52,6 +53,7 @@ export function TimelineDock() {
   });
 
   const layouts = useMemo(() => layoutClips(project.clips), [project.clips]);
+  const audioMenu = useClipAudioMenu(project);
   const duration = layouts.length ? layouts[layouts.length - 1].end : 0;
   // Reels: the clip's edges may be dragged out past the media; a release out there cuts more from the source.
   const stretch = useReelStretch();
@@ -172,7 +174,7 @@ export function TimelineDock() {
     return clamp((clientX - r.left + el.scrollLeft) / pxPerSec, 0, duration);
   };
   const onBackgroundDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || e.ctrlKey) return;
     scrubbing.current = true;
     e.currentTarget.setPointerCapture(e.pointerId);
     select(null);
@@ -303,6 +305,7 @@ export function TimelineDock() {
                   cutHover={!!hover?.cut && hover.layout.clip.id === layout.clip.id}
                   onRemove={() => removeAt(layout.clip.id)}
                   cutSide={cutSideOf(layout.clip.id)}
+                  onContextMenu={audioMenu.open}
                 />
               ))}
               {dropX !== null && <div className="pointer-events-none absolute inset-y-0 z-30 w-0.5 -translate-x-1/2 bg-sys-blue shadow-[0_0_6px_rgba(10,132,255,0.9)]" data-drop-indicator style={{ left: dropX }} />}
@@ -352,6 +355,7 @@ export function TimelineDock() {
             )}
             <MomentTrack pxPerSec={pxPerSec} duration={duration} width={contentW} height={videoH + audioH} scrollRef={scrollRef} />
             <Playhead pxPerSec={pxPerSec} scrollRef={scrollRef} height={lanesH} />
+            {audioMenu.element}
           </div>
         </div>
       </div>

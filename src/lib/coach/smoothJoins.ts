@@ -51,6 +51,19 @@ export function applySmooth(draft: VideoProject, reports: JoinReport[]): number 
     }
   }
 
+  for (const report of reports) {
+    for (const issue of report.issues) {
+      if (issue.kind !== "picture-jump") continue;
+      const idx = draft.clips.findIndex((c) => c.id === issue.clipId);
+      if (idx === -1) continue;
+      const clip = draft.clips[idx];
+      if (clip.transition.type !== "none") continue;
+      if (idx === draft.clips.length - 1) continue;
+      clip.transition = { type: "fade", duration: 0.2 };
+      count++;
+    }
+  }
+
   if (count > 0) {
     rippleTimeline(base, draft);
   }

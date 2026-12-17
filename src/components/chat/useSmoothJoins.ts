@@ -7,6 +7,9 @@ import { layoutClips } from "@/lib/models/timeline";
 import { getPeaks } from "@/lib/storage/db";
 import { findRoughJoins, type JoinPiece, type JoinCue, type JoinReport, type PeakLike } from "@/lib/coach/roughJoins";
 import { applySmooth } from "@/lib/coach/smoothJoins";
+import { checkJoinPictures } from "@/lib/coach/checkJoinPictures";
+import { CROSSFADE } from "@/lib/coach/pictureProbe";
+import type { VideoProject } from "@/lib/models/project";
 
 export type JoinsRow = {
   state: "cut" | "done";
@@ -25,6 +28,7 @@ function mmss(t: number): string {
 
 export function useSmoothJoins(): JoinsRow | null {
   const project = useEditor((s) => s.project);
+  const assetUrls = useEditor((s) => s.assetUrls);
   const src = project ? sourceWords(project) : null;
   const assetId = src?.assetId ?? project?.clips[0]?.assetId;
 
@@ -63,10 +67,27 @@ export function useSmoothJoins(): JoinsRow | null {
     return project.cues.map((c) => ({ id: c.id, start: c.start, end: c.end, text: c.text }));
   }, [project]);
 
-  const reports: JoinReport[] = useMemo(() => {
+  const baseReports: JoinReport[] = useMemo(() => {
     return findRoughJoins(assetId ?? "", pieces, peaks, cues);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project, peaks]);
+
+  const [checked, setChecked] = useState<{ project: VideoProject; reports: JoinReport[] } | null>(null);
+  const reports = useMemo(() => (checked && checked.project === project ? checked.reports : []), [checked, project]);
+
+  useEffect(() => {
+    if (!project) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      checkJoinPictures(project, assetUrls, baseReports, controller.signal).then((out) => {
+        if (!controller.signal.aborted) setChecked({ project, reports: out });
+      });
+    }, 600);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [project, baseReports, assetUrls]);
 
   const [done, setDone] = useState<number | null>(null);
 
@@ -95,6 +116,7 @@ export function useSmoothJoins(): JoinsRow | null {
   if (kinds.has("tight-start")) parts.push("the voice starts right on the cut");
   if (kinds.has("tight-end")) parts.push("a word is cut off at the end");
   if (kinds.has("tiny-captions")) parts.push("the captions are chopped into tiny pieces");
+  if (kinds.has("picture-jump")) parts.push("the picture jumps between two shots");
 
   let partsStr = "";
   if (parts.length === 1) {
@@ -119,6 +141,8 @@ export function useSmoothJoins(): JoinsRow | null {
         const count = issue.groups.reduce((acc, g) => acc + g.length, 0);
         const groups = issue.groups.length;
         details.push(`Near ${mmss(r.at)}: join ${count} tiny captions into ${groups} line${groups === 1 ? "" : "s"}`);
+      } else if (issue.kind === "picture-jump") {
+        details.push(`At ${mmss(r.at)}: add a quick ${CROSSFADE.toFixed(1)} s crossfade to soften the picture jump`);
       }
     }
   }

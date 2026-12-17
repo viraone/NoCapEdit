@@ -72,6 +72,7 @@ export function ClipBlock({
   cutHover,
   onRemove,
   cutSide,
+  onContextMenu,
 }: {
   layout: ClipLayout;
   layouts: ClipLayout[];
@@ -98,6 +99,8 @@ export function ClipBlock({
   onRemove: () => void;
   /** Set right after a cut on the half this block is: which way it pulls apart (see .rf-cut animations). */
   cutSide?: string;
+  /** Right-click on the block: opens the sound menu for this clip. */
+  onContextMenu?: (e: React.MouseEvent<HTMLElement>, clipId: string) => void;
 }) {
   const { update, beginTransaction, endTransaction, select, setTool } = useEditor.getState();
   const { clip } = layout;
@@ -138,6 +141,7 @@ export function ClipBlock({
       tabIndex={0}
       aria-pressed={selected}
       aria-label={`Clip ${clip.name}, ${formatTime(layout.duration)} long`}
+      onContextMenu={(e) => onContextMenu?.(e, clip.id)}
       onKeyDown={(e) => {
         // The trash button inside keeps its own keys.
         if (e.target !== e.currentTarget) return;
@@ -148,6 +152,8 @@ export function ClipBlock({
         select({ kind: "clip", id: clip.id });
       }}
       onPointerDown={(e) => {
+        // Right-click (and ctrl-click on a Mac) opens the sound menu: it must not start a drag, cut or trim.
+        if (e.button !== 0 || e.ctrlKey) return;
         e.stopPropagation();
         const r = e.currentTarget.getBoundingClientRect();
         const lx = e.clientX - r.left;
