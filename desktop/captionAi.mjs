@@ -38,7 +38,7 @@ import { shotMessages as suggestShotMessages, parseShot, suggestMessages, parseS
 import { piecesMessages, parsePiecesReply, markedClauses } from "./lib/pickPieces.mjs";
 import { storyGaps, againMessages, betterPick } from "./lib/storyGaps.mjs";
 import { hookMessages as hookPickMessages, parseHookReply as parseHookPick, applyHook, findSetup, setupMessages as hookSetupMessages, parseSetupReply as parseHookSetup, extendHook } from "./lib/hookPick.mjs";
-import { openOnWorksLine, worksLine } from "./lib/openingLine.mjs";
+import { openOnWorksLine, worksLine, nameLine, namesProduct } from "./lib/openingLine.mjs";
 import { ensureStory } from "./lib/storyAdd.mjs";
 import { findStory } from "./lib/storyFind.mjs";
 import { storyAskMessages, parseStoryReply } from "./lib/storyAsk.mjs";
@@ -234,7 +234,16 @@ async function completeStory(result, a, marked) {
   try {
     if (!result.ok) return result;
     const clauses = marked?.length ? marked : markedClauses(a.lines, a.noOpen);
-    const pieces = result.reply.pieces;
+    let reply = result.reply;
+    const first = reply.pieces.find((p) => p.label === "Hook") || reply.pieces[0];
+    if (first && !worksLine(clauses) && !namesProduct(first.words || "")) {
+      const line = nameLine(clauses);
+      if (line) {
+        reply = openOnWorksLine(reply, clauses, a.max, line);
+        console.error("[bestpart] opening: a line that names the product");
+      }
+    }
+    const pieces = reply.pieces;
     const opening = pieces.find((p) => p.label === "Hook") || pieces[0];
     const found = findStory(clauses, opening);
     const have = new Set(pieces.map((p) => p.label));
@@ -248,7 +257,7 @@ async function completeStory(result, a, marked) {
       if (asked.ok) fill = asked.reply;
       console.error("[bestpart] story: missing", missing.join(", "), "->", Object.keys(fill).join(", ") || "nothing");
     }
-    return { ...result, reply: ensureStory(result.reply, clauses, a.max, fill) };
+    return { ...result, reply: ensureStory(reply, clauses, a.max, fill) };
   } catch {
     return result;
   }

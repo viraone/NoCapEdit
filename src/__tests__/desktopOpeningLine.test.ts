@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { worksLine, openOnWorksLine } from "../../desktop/lib/openingLine.mjs";
+import { worksLine, openOnWorksLine, namesProduct, nameLine } from "../../desktop/lib/openingLine.mjs";
 
 describe("worksLine", () => {
   it("qualifies a valid works sentence", () => {
@@ -201,5 +201,145 @@ describe("openOnWorksLine", () => {
     expect(hookPiece.label).toBe("Hook");
     expect(hookPiece.words).toBe("The purifier works great.");
     expect(afterPiece.words).toBe("Third clause.");
+  });
+});
+
+describe("namesProduct", () => {
+  it("returns true for text naming the product", () => {
+    expect(namesProduct("Today we're unboxing the Purified Air Literbox Air Filter.")).toBe(true);
+    expect(namesProduct("This little air purifier is here.")).toBe(true);
+  });
+
+  it("returns false for text not naming the product", () => {
+    expect(namesProduct("It comes in a box.")).toBe(false);
+  });
+});
+
+describe("nameLine", () => {
+  it("returns the earliest qualifying clause when two qualify", () => {
+    const marked = [
+      { n: 1, start: 0, end: 5, text: "This little air purifier is here.", allowed: true, canOpen: true },
+      { n: 2, start: 6, end: 10, text: "The purifier works great.", allowed: true, canOpen: true },
+    ];
+    const result = nameLine(marked);
+    expect(result).not.toBeNull();
+    expect(result?.text).toBe("This little air purifier is here.");
+  });
+
+  it("skips a clause that is not allowed", () => {
+    const marked = [
+      { n: 1, start: 0, end: 5, text: "This little air purifier is here.", allowed: false, canOpen: true },
+    ];
+    expect(nameLine(marked)).toBeNull();
+  });
+
+  it("skips a clause with canOpen false", () => {
+    const marked = [
+      { n: 1, start: 0, end: 5, text: "This little air purifier is here.", allowed: true, canOpen: false },
+    ];
+    expect(nameLine(marked)).toBeNull();
+  });
+
+  it("skips a clause ending with ?", () => {
+    const marked = [
+      { n: 1, start: 0, end: 5, text: "Is this the purifier?", allowed: true, canOpen: true },
+    ];
+    expect(nameLine(marked)).toBeNull();
+  });
+
+  it("skips a clause lasting more than 10 seconds", () => {
+    const marked = [
+      { n: 1, start: 0, end: 11, text: "This little air purifier is here.", allowed: true, canOpen: true },
+    ];
+    expect(nameLine(marked)).toBeNull();
+  });
+
+  it("skips a clause with no product name", () => {
+    const marked = [
+      { n: 1, start: 0, end: 5, text: "It comes in a box.", allowed: true, canOpen: true },
+    ];
+    expect(nameLine(marked)).toBeNull();
+  });
+
+  it("returns null when none qualify", () => {
+    const marked = [
+      { n: 1, start: 0, end: 5, text: "It comes in a box.", allowed: true, canOpen: true },
+      { n: 2, start: 6, end: 10, text: "Another sentence.", allowed: true, canOpen: true },
+    ];
+    expect(nameLine(marked)).toBeNull();
+  });
+
+  it("returns null when marked is not an array", () => {
+    expect(nameLine(null as unknown as never)).toBeNull();
+    expect(nameLine(undefined as unknown as never)).toBeNull();
+  });
+});
+
+describe("openOnWorksLine with explicit line", () => {
+  it("uses the provided line as the opening piece when no works sentence exists", () => {
+    const marked = [
+      { n: 1, start: 0, end: 5, text: "Today we're unboxing the Purified Air Literbox Air Filter.", allowed: true, canOpen: true },
+      { n: 2, start: 10, end: 15, text: "Later stuff.", allowed: true, canOpen: true },
+    ];
+    const pick = {
+      start: 0,
+      end: 15,
+      words: "Today we're unboxing the Purified Air Literbox Air Filter. … Later stuff.",
+      why: "",
+      pieces: [
+        { start: 0, end: 5, words: "Today we're unboxing the Purified Air Literbox Air Filter.", label: "Opening" },
+        { start: 10, end: 15, words: "Later stuff.", label: "Why" },
+      ],
+      checks: [],
+      screenWords: "",
+    };
+    const line = marked[0];
+    const result = openOnWorksLine(pick, marked, 30, line);
+    expect(result.pieces[0].words).toBe("Today we're unboxing the Purified Air Literbox Air Filter.");
+  });
+
+  it("leaves the pick unchanged when called with three arguments on a list with no works sentence", () => {
+    const marked = [
+      { n: 1, start: 0, end: 5, text: "Today we're unboxing the Purified Air Literbox Air Filter.", allowed: true, canOpen: true },
+      { n: 2, start: 10, end: 15, text: "Later stuff.", allowed: true, canOpen: true },
+    ];
+    const pick = {
+      start: 0,
+      end: 15,
+      words: "Today we're unboxing the Purified Air Literbox Air Filter. … Later stuff.",
+      why: "",
+      pieces: [
+        { start: 0, end: 5, words: "Today we're unboxing the Purified Air Literbox Air Filter.", label: "Opening" },
+        { start: 10, end: 15, words: "Later stuff.", label: "Why" },
+      ],
+      checks: [],
+      screenWords: "",
+    };
+    const result = openOnWorksLine(pick, marked, 30);
+    expect(result).toBe(pick);
+  });
+
+  it("relabels old Opening pieces to Why when explicit line starts before them", () => {
+    const marked = [
+      { n: 1, start: 0, end: 5, text: "Today we're unboxing the Purified Air Literbox Air Filter.", allowed: true, canOpen: true },
+      { n: 2, start: 49, end: 55, text: "Old opener.", allowed: true, canOpen: true },
+      { n: 3, start: 57, end: 61, text: "Why piece.", allowed: true, canOpen: true },
+    ];
+    const pick = {
+      start: 49,
+      end: 61,
+      words: "Old opener. … Why piece.",
+      why: "",
+      pieces: [
+        { start: 49, end: 55, words: "Old opener.", label: "Opening" },
+        { start: 57, end: 61, words: "Why piece.", label: "Why" },
+      ],
+      checks: [],
+      screenWords: "",
+    };
+    const line = marked[0];
+    const result = openOnWorksLine(pick, marked, 30, line);
+    expect(result.pieces.map((p) => p.label)).toEqual(["Opening", "Why", "Why"]);
+    expect(result.pieces[0].words).toBe("Today we're unboxing the Purified Air Literbox Air Filter.");
   });
 });

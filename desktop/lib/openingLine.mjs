@@ -42,14 +42,50 @@ export function worksLine(marked) {
 }
 
 /**
+ * True when the text names the product (purifier / purified air / purrified air / air filter).
+ * @param {string} text
+ * @returns {boolean}
+ */
+export function namesProduct(text) {
+  return /\b(purifier|purified air|purrified air|air filter)\b/i.test(text);
+}
+
+/**
+ * Returns the EARLIEST clause that names the product (weaker fallback for worksLine).
+ * @param {Marked[]} marked
+ * @returns {Marked | null}
+ */
+export function nameLine(marked) {
+  if (!Array.isArray(marked)) return null;
+
+  for (const c of marked) {
+    if (!c.allowed || !c.canOpen) continue;
+    const trimmed = c.text.trim();
+    // Ends with . or ! (optionally followed by a closing quote), not with ?
+    if (!/[.!]["']?$/.test(trimmed) || trimmed.endsWith("?")) continue;
+    // Lasts at most 10 seconds
+    if (c.end - c.start > 10) continue;
+    // Names the product (with air filter added)
+    if (!namesProduct(trimmed)) continue;
+    // Not a hedge or a plan
+    if (/\b(intended|designed|meant|supposed|if|not|never|whether|might|may|hope|hopefully|wasn't|doesn't|didn't|isn't|won't|can't)\b/i.test(trimmed)) continue;
+    if (/\b(wasn’t|doesn’t|didn’t|isn’t|won’t|can’t)\b/i.test(trimmed)) continue;
+    return c;
+  }
+
+  return null;
+}
+
+/**
  * Pure function: never mutates its input.
  * @param {Picked} pick
  * @param {Marked[]} marked
  * @param {number} max
+ * @param {Marked} [line]
  * @returns {Picked}
  */
-export function openOnWorksLine(pick, marked, max) {
-  const clause = worksLine(marked);
+export function openOnWorksLine(pick, marked, max, line) {
+  const clause = line || worksLine(marked);
   if (!clause) return pick;
 
   // Copy pieces
@@ -203,6 +239,14 @@ export function openOnWorksLine(pick, marked, max) {
     }
   }
 
+  // Fix duplicate "Opening" labels: only the first piece may keep "Opening"
+  const fixedPieces = newPieces.map((p, i) => {
+    if (i > 0 && p.label === "Opening") {
+      return { ...p, label: "Why" };
+    }
+    return p;
+  });
+
   // Recompute pick properties
   const start = newPieces.length > 0 ? newPieces[0].start : 0;
   const end = newPieces.length > 0 ? newPieces[newPieces.length - 1].end : 0;
@@ -231,7 +275,7 @@ export function openOnWorksLine(pick, marked, max) {
     start,
     end,
     words,
-    pieces: newPieces,
+    pieces: fixedPieces,
     checks,
   };
 }
