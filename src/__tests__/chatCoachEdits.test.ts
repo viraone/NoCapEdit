@@ -82,6 +82,20 @@ describe("cutRange", () => {
     expect(changed).toBe(false);
   });
 
+  it("a cut shorter than 0.2 s returns false and changes nothing", () => {
+    const p = project();
+    const before = structuredClone(p.clips);
+    expect(cutRange(p, 5, 5.1)).toBe(false);
+    expect(p.clips).toEqual(before);
+  });
+
+  it("a cut that would leave less than 0.5 s returns false and changes nothing", () => {
+    const p = project();
+    const before = structuredClone(p.clips);
+    expect(cutRange(p, 0.2, 20)).toBe(false);
+    expect(p.clips).toEqual(before);
+  });
+
   it("cutRange with fractional start", () => {
     const p = project();
     const changed = cutRange(p, 9.97, 14);
