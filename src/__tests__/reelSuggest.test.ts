@@ -5,6 +5,7 @@ import {
   parseShot,
   suggestMessages,
   parseSuggestions,
+  FALLBACK_WORDS,
 } from "../../desktop/lib/reelSuggest.mjs";
 
 describe("shotMessages", () => {
@@ -70,7 +71,19 @@ describe("parseSuggestions", () => {
     expect(r?.add[1].after).toBe(0);
   });
   it("words null unless non-empty text", () => {
-    expect(parseSuggestions("{\"add\":[],\"words\":{\"text\":\"\",\"why\":\"w\"}}", 3, 2)?.words).toBeNull();
-    expect(parseSuggestions("{\"add\":[],\"words\":{\"text\":\"hi\",\"why\":\"w\"}}", 3, 2)?.words?.text).toBe("hi");
+    expect(parseSuggestions("{\"add\":[],\"words\":{\"text\":\"\",\"why\":\"w\"}}", 3, 2)?.words?.text).toBe(FALLBACK_WORDS);
+    expect(parseSuggestions("{\"add\":[],\"words\":{\"text\":\"hi\",\"why\":\"w\"}}", 3, 2)?.words?.text).toBe(FALLBACK_WORDS);
+  });
+  it("words null -> fallback", () => {
+    expect(parseSuggestions("{\"add\":[],\"words\":null}", 3, 2)?.words?.text).toBe(FALLBACK_WORDS);
+  });
+  it("words omitted -> fallback", () => {
+    expect(parseSuggestions("{\"add\":[]}", 3, 2)?.words?.text).toBe(FALLBACK_WORDS);
+  });
+  it("unlisted sentence -> fallback", () => {
+    expect(parseSuggestions("{\"add\":[],\"words\":{\"text\":\"Litter box odor gone instantly\",\"why\":\"w\"}}", 3, 2)?.words?.text).toBe(FALLBACK_WORDS);
+  });
+  it("allowed line in different case -> canonical spelling kept", () => {
+    expect(parseSuggestions("{\"add\":[],\"words\":{\"text\":\"DOES YOUR HOUSE SMELL LIKE THE LITTER BOX?\",\"why\":\"w\"}}", 3, 2)?.words?.text).toBe(FALLBACK_WORDS);
   });
 });

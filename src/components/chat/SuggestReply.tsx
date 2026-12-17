@@ -1,12 +1,13 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import { AddPieceCard } from "@/components/chat/AddPieceCard";
-import { planFor, alreadyIn, type Addition } from "@/lib/coach/suggestItems";
+import { planFor, alreadyIn } from "@/lib/coach/suggestItems";
 import { sourceWords } from "@/lib/coach/pickMemory";
 import { clipsKey } from "@/lib/coach/listenVideo";
 import { layoutClips } from "@/lib/models/timeline";
 import type { AddPlan } from "@/lib/coach/addPlan";
+import { describeAdd, type AddLabel } from "@/lib/coach/addLabel";
 import { useSuggest } from "@/components/chat/useSuggest";
 
 function fmt(sec: number): string {
@@ -15,10 +16,35 @@ function fmt(sec: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
+const NO_ITEMS: never[] = [];
+
 export function SuggestReply(props: { onAsk: () => void }) {
   const state = useSuggest();
-  const clips = useEditor((s) => s.project?.clips ?? []);
-  const [open, setOpen] = useState<{ key: string; plan: Extract<AddPlan, { ok: true }>; snapshot: string } | null>(null);
+  const project = useEditor((s) => s.project);
+  const clips = project?.clips ?? [];
+  const [open, setOpen] = useState<{ key: string; plan: Extract<AddPlan, { ok: true }>; snapshot: string; auto: "preview" | "add" } | null>(null);
+
+  const items = state.phase === "ready" ? state.items : NO_ITEMS;
+  const labels = useMemo(() => {
+    const result: Record<string, { plan: Extract<AddPlan, { ok: true }>; label: AddLabel }> = {};
+    if (!project) return result;
+    const src = sourceWords(project);
+    if (!src) return result;
+    const pieces = layoutClips(project.clips).map((l) => ({
+      start: l.start,
+      end: l.end,
+      inPoint: l.clip.inPoint,
+      outPoint: l.clip.outPoint,
+    }));
+    for (const item of items) {
+      if (alreadyIn(item, project.clips)) continue;
+      const plan = planFor(item, pieces, src.words);
+      if (plan.ok) {
+        result[item.key] = { plan, label: describeAdd(plan, pieces, src.words) };
+      }
+    }
+    return result;
+  }, [items, project]);
 
   const close = () => setOpen(null);
   const box = useRef<HTMLDivElement>(null);
@@ -26,19 +52,6 @@ export function SuggestReply(props: { onAsk: () => void }) {
   useEffect(() => {
     box.current?.scrollIntoView({ block: "start" });
   }, [state.phase]);
-
-  const onAdd = (item: Addition) => {
-    const project = useEditor.getState().project;
-    const src = project ? sourceWords(project) : null;
-    if (!project || !src) return;
-    const pieces = layoutClips(project.clips).map((l) => ({
-      start: l.start,
-      end: l.end,
-      inPoint: l.clip.inPoint,
-      outPoint: l.clip.outPoint,
-    }));
-    setOpen({ key: item.key, plan: planFor(item, pieces, src.words), snapshot: clipsKey(project) });
-  };
 
   return (
     <div ref={box} data-testid="coach-suggest" className="rounded-xl rounded-bl-sm bg-sys-gray4 px-3 py-2 text-label-1 select-text">
@@ -63,18 +76,37 @@ export function SuggestReply(props: { onAsk: () => void }) {
               <p>{item.why}</p>
               {alreadyIn(item, clips) ? (
                 <p className="text-[11px] text-label-3">In your reel ✓</p>
-              ) : (
-                <button
-                  type="button"
-                  data-testid="coach-suggest-add"
-                  onClick={() => onAdd(item)}
-                  className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90"
-                >
-                  Add
-                </button>
-              )}
+              ) : labels[item.key] ? (
+                <>
+                  <div className="mt-1 text-[12px] text-label-2">
+                    <p>{`${labels[item.key].label.what} ${labels[item.key].label.where}`}</p>
+                    <p>{labels[item.key].label.between}</p>
+                    <p>{labels[item.key].label.total}</p>
+                  </div>
+                  {open?.key !== item.key && (
+                    <div className="mt-2 flex gap-2">
+                      <button
+                        type="button"
+                        data-testid="coach-suggest-preview"
+                        onClick={() => setOpen({ key: item.key, plan: labels[item.key].plan, snapshot: clipsKey(project!), auto: "preview" })}
+                        className="rounded bg-sys-gray4 px-2 py-1 text-[12px] font-medium text-label-1 hover:bg-sys-gray4/80"
+                      >
+                        Preview whole video
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="coach-suggest-add"
+                        onClick={() => setOpen({ key: item.key, plan: labels[item.key].plan, snapshot: clipsKey(project!), auto: "add" })}
+                        className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90"
+                      >
+                        Add to my reel
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : null}
               {open?.key === item.key && (
-                <AddPieceCard key={open.key} plan={open.plan} snapshot={open.snapshot} onClose={close} onAsk={close} />
+                <AddPieceCard key={open.key} plan={open.plan} snapshot={open.snapshot} onClose={close} onAsk={close} auto={open.auto} />
               )}
             </div>
           ))}

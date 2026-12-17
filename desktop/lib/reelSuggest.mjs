@@ -3,6 +3,8 @@
 
 export const SHOT_KINDS = ["product in use", "product", "cat", "person talking", "price label", "other"];
 
+export const FALLBACK_WORDS = "Does your house smell like the litter box?";
+
 /**
  * Builds the two chat messages (system + user) that ask the model to classify one still frame.
  * @param {string} jpegBase64 the still as base64 (with or without the data: prefix)
@@ -137,6 +139,10 @@ export function parseSuggestions(replyText, shotCount, reelCount) {
     if (why.length > 240) why = why.slice(0, 240);
     add.push({ ids: ids.slice(), after, title, why });
   }
+  const ALLOWED_WORDS = [
+    "Litter box smell: does this work?",
+    FALLBACK_WORDS,
+  ];
   let words = null;
   if (parsed.words && typeof parsed.words === "object" && typeof parsed.words.text === "string" && parsed.words.text.length > 0) {
     let text = parsed.words.text;
@@ -144,5 +150,9 @@ export function parseSuggestions(replyText, shotCount, reelCount) {
     const why = typeof parsed.words.why === "string" ? parsed.words.why : "";
     words = { text, why };
   }
-  return { intro, add, words };
+  const trimmed = words ? words.text.trim() : "";
+  const match = ALLOWED_WORDS.find((a) => a.toLowerCase() === trimmed.toLowerCase());
+  const canonicalText = match || FALLBACK_WORDS;
+  const wordsWhy = match && words && words.why ? words.why : "A question about the problem hooks the viewer before you introduce the solution.";
+  return { intro, add, words: { text: canonicalText, why: wordsWhy } };
 }

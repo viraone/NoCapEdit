@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useRef } from "react";
 import type { AddPlan } from "@/lib/coach/addPlan";
 import { useAddPiece } from "@/components/chat/useAddPiece";
 
@@ -7,9 +8,20 @@ export function AddPieceCard(props: {
   snapshot: string;
   onClose: () => void;
   onAsk: () => void;
+  auto?: "preview" | "add";
 }) {
   const { plan } = props;
   const a = useAddPiece(plan, props.snapshot);
+  const didAuto = useRef(false);
+
+  useEffect(() => {
+    if (didAuto.current) return;
+    if (a.phase === "ready" && a.segments !== null) {
+      didAuto.current = true;
+      if (props.auto === "preview") a.preview();
+      else if (props.auto === "add") a.add();
+    }
+  }, [a.phase, a.segments, props.auto, a]);
 
   const totalSec = Math.floor(plan.at);
   const m = Math.floor(totalSec / 60);
@@ -54,7 +66,7 @@ export function AddPieceCard(props: {
               disabled={a.segments === null}
               className="rounded bg-sys-gray4 px-2 py-1 text-[12px] font-medium text-label-1 hover:bg-sys-gray4/80"
             >
-              Preview
+              Preview whole video
             </button>
             <button
               type="button"
@@ -93,7 +105,7 @@ export function AddPieceCard(props: {
             >
               Stop
             </button>
-            <span className="text-[11px] text-label-3">Playing it in place. Nothing is kept.</span>
+            <span className="text-[11px] text-label-3">Playing your whole reel with the new piece in…</span>
           </>
         )}
         {a.phase === "added" && (

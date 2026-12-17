@@ -85,8 +85,8 @@ export function useAddPiece(plan: Extract<AddPlan, { ok: true }>, snapshot: stri
     const store = useEditor.getState();
     const reelEnd = store.project ? layoutClips(store.project.clips).slice(-1)[0]?.end ?? 0 : 0;
     return {
-      start: Math.max(0, plan.at - 2),
-      end: Math.min(reelEnd, plan.at + seconds + 2),
+      start: 0,
+      end: reelEnd,
     };
   };
 
