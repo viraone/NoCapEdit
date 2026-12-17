@@ -16,6 +16,12 @@ import { onWebsite, aiName } from "@/lib/chat/chatBridge";
 import { phoneBridge } from "@/lib/phone/phoneBridge";
 import { isTikTok } from "@/lib/coach/audience";
 import { withoutReplies, endsWithReply } from "@/lib/coach/replyThread";
+import { AddPieceCard } from "@/components/chat/AddPieceCard";
+import { SuggestReply } from "@/components/chat/SuggestReply";
+import { planAdd, wantsAdd, type AddPlan } from "@/lib/coach/addPlan";
+import { sourceWords } from "@/lib/coach/pickMemory";
+import { clipsKey } from "@/lib/coach/listenVideo";
+import { layoutClips } from "@/lib/models/timeline";
 
 const SUGGESTIONS = ["Is the opening strong?", "What should I cut?", "How can I make it better?", "How strong is my hook?"];
 const WRITE_BUTTONS = [
@@ -48,8 +54,10 @@ export function ReelChatPanel() {
 
   const [draft, setDraft] = useState("");
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [adds, setAdds] = useState<{ id: number; text: string; plan: AddPlan | null; snapshot: string }[]>([]);
   const listRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const dropAdd = (id: number) => setAdds((list) => list.filter((e) => e.id !== id));
 
   const visible = withoutReplies(thread);
   const replying = endsWithReply(thread);
@@ -62,10 +70,10 @@ export function ReelChatPanel() {
   })();
 
   useEffect(() => {
-    if (visible.length === 0) return;
+    if (visible.length === 0 && adds.length === 0) return;
     if (replying) return;
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
-  }, [visible.length, busy, replying]);
+  }, [visible.length, busy, replying, adds.length]);
 
   useEffect(() => {
     let lastN = useReelChat.getState().prefill?.n ?? 0;
@@ -101,6 +109,22 @@ export function ReelChatPanel() {
     if (!trimmed || busy) return;
     const isDraft = trimmed === draft.trim();
     if (isDraft) setDraft("");
+    const src = sourceWords(project);
+    if (src && tiktok && project.clips.length > 1 && trimmed === "How can I make it better?") {
+      setAdds((list) => [...list.filter((e) => e.plan !== null), { id: Date.now(), text: trimmed, plan: null, snapshot: clipsKey(project) }]);
+      return;
+    }
+    if (src && wantsAdd(trimmed)) {
+      try {
+        const pieces = layoutClips(project.clips).map((l) => ({ start: l.start, end: l.end, inPoint: l.clip.inPoint, outPoint: l.clip.outPoint }));
+        const plan = planAdd(trimmed, src.words, pieces, src.videoSeconds);
+        const refusal = !plan.ok && /\badd\b/i.test(trimmed) && !plan.why.startsWith("Quote the line") && plan.why !== "Those lines are already in your reel.";
+        if (plan.ok || refusal) {
+          setAdds((list) => [...list, { id: Date.now(), text: trimmed, plan, snapshot: clipsKey(project) }]);
+          return;
+        }
+      } catch { /* fall through: send it to the coach */ }
+    }
     await send(project.id, trimmed, project);
     const err = useReelChat.getState().error[project.id];
     if (err && isDraft) setDraft((d) => d || trimmed);
@@ -228,6 +252,18 @@ export function ReelChatPanel() {
             </div>
           ),
         )}
+        {adds.map((e) => (
+          <div key={e.id} className="space-y-1">
+            <p className="ml-6 whitespace-pre-wrap rounded-xl rounded-br-sm bg-sys-blue px-3 py-2 text-right text-white [overflow-wrap:anywhere] select-text">{e.text}</p>
+            {e.plan === null ? (
+              <SuggestReply onAsk={() => { dropAdd(e.id); void send(project.id, e.text, project); }} />
+            ) : e.plan.ok ? (
+              <AddPieceCard plan={e.plan} snapshot={e.snapshot} onClose={() => dropAdd(e.id)} onAsk={() => { dropAdd(e.id); void send(project.id, e.text, project); }} />
+            ) : (
+              <p data-testid="coach-add-refused" className="whitespace-pre-wrap rounded-xl rounded-bl-sm bg-sys-gray4 px-3 py-2 text-label-1 [overflow-wrap:anywhere] select-text">{e.plan.why}</p>
+            )}
+          </div>
+        ))}
         {busy && (
           <p className="text-label-3">
             {onWebsite() ? `Thinking… ${aiName()} can take a minute.` : "Thinking… the Mac Studio can take a minute."}

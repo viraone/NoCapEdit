@@ -32,6 +32,7 @@ import { checkMessages, applyCheck, ownWordsProblems } from "./lib/postCheck.mjs
 import { validWatchAsk, watchMessages, parseWatchReply } from "./lib/watchVideo.mjs";
 import { productMessages, parseProductBox } from "./lib/productBox.mjs";
 import { validBestPartAsk } from "./lib/bestPart.mjs";
+import { shotMessages as suggestShotMessages, parseShot, suggestMessages, parseSuggestions } from "./lib/reelSuggest.mjs";
 import { piecesMessages, parsePiecesReply, markedClauses } from "./lib/pickPieces.mjs";
 import { storyGaps, againMessages, betterPick } from "./lib/storyGaps.mjs";
 import { hookMessages as hookPickMessages, parseHookReply as parseHookPick, applyHook, findSetup, setupMessages as hookSetupMessages, parseSetupReply as parseHookSetup, extendHook } from "./lib/hookPick.mjs";
@@ -469,6 +470,37 @@ export function registerCaptionAi() {
       maxTokens: 1500,
       parse: (content) => parseWatchReply(content, /** @type {any} */ (ask).frames.map((/** @type {any} */ f) => f.time)),
       tag: "watch",
+    });
+  });
+  handle("caption:shotlook", async (arg) => {
+    const jpeg = /** @type {any} */ (arg)?.jpeg;
+    if (typeof jpeg !== "string" || jpeg.length > 2000000) {
+      return { ok: false, why: "That could not be sent." };
+    }
+    let content;
+    try {
+      content = await studioChat({ messages: suggestShotMessages(jpeg), temperature: 0, max_tokens: 120 }, 120_000);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "";
+      console.error("[shotlook]", msg);
+      return { ok: false, why: msg.includes("not set up") ? "The Mac Studio is not set up." : "The Mac Studio did not answer." };
+    }
+    const reply = parseShot(content);
+    return reply ? { ok: true, reply } : { ok: false, why: "The Mac Studio could not read that picture." };
+  });
+  handle("caption:suggest", (arg) => {
+    const reel = /** @type {any} */ (arg)?.reel;
+    const shots = /** @type {any} */ (arg)?.shots;
+    if (!Array.isArray(reel) || !Array.isArray(shots) || reel.length > 20 || shots.length > 60) {
+      return { ok: false, why: "That could not be sent." };
+    }
+    const cleanReel = reel.map((item) => ({ ...item, text: String(item?.text ?? "").slice(0, 400) }));
+    const cleanShots = shots.map((item) => ({ ...item, text: String(item?.text ?? "").slice(0, 400), what: String(item?.what ?? "").slice(0, 400) }));
+    return studioThenSpare(suggestMessages({ reel: cleanReel, shots: cleanShots }), {
+      temperature: 0.3,
+      maxTokens: 900,
+      parse: (content) => parseSuggestions(content, cleanShots.length, cleanReel.length),
+      tag: "suggest",
     });
   });
   handle("caption:product", (ask) => {

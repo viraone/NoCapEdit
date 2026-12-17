@@ -95,3 +95,50 @@ export function forgetPick(projectId: string): void {
   }
 }
 
+export function sourceWords(project: { id: string; clips: { assetId: string }[] }): { assetId: string; videoSeconds: number; words: { text: string; start: number; end: number }[] } | null {
+  try {
+    const store = readStore();
+    const entry = store[project.id];
+    if (!entry) return null;
+    if (!isValidPick(entry)) return null;
+
+    const snapshot = entry.snapshot;
+    if (snapshot.includes("|")) return null;
+
+    const parts = snapshot.split(":");
+    if (parts.length < 4) return null;
+
+    // assetId is everything before the last three parts
+    const lastThree = parts.slice(-3);
+    const assetId = parts.slice(0, parts.length - 3).join(":");
+
+    if (lastThree[0] !== "0") return null;
+    if (!isNum(Number(lastThree[1]))) return null;
+    if (lastThree[2] !== "1") return null;
+
+    if (project.clips.length === 0) return null;
+    for (const clip of project.clips) {
+      if (clip.assetId !== assetId) return null;
+    }
+
+    const words: { text: string; start: number; end: number }[] = [];
+    for (const line of entry.lines) {
+      if (line.words) {
+        for (const w of line.words) {
+          words.push({ text: w.text, start: w.start, end: w.end });
+        }
+      }
+    }
+
+    if (words.length === 0) return null;
+
+    return {
+      assetId,
+      videoSeconds: entry.videoSeconds,
+      words
+    };
+  } catch {
+    return null;
+  }
+}
+
