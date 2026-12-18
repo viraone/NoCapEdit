@@ -108,6 +108,7 @@ export function TrimSubmenu({ clipId, openLeft, onClose }: TrimSubmenuProps) {
               title={(project?.clips.length ?? 0) < 2 ? "Needs two clips" : "Loop this join and compare versions"}
               onClick={() => {
                 onClose();
+                useDropOff.getState().hide();
                 useTryCut.getState().open(clipId, useEditor.getState().currentTime);
               }}
             >
@@ -137,6 +138,7 @@ export function TrimSubmenu({ clipId, openLeft, onClose }: TrimSubmenuProps) {
               title="Add your TikTok retention graph and see where people left"
               onClick={() => {
                 onClose();
+                useTryCut.getState().close();
                 useDropOff.getState().show();
               }}
             >

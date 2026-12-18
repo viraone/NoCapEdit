@@ -18,6 +18,8 @@ export function TryTheCut() {
   const [pick, setPick] = useState({ clipId: "", id: "now" });
   const picked = pick.clipId === clipId ? pick.id : "now";
 
+  useEffect(() => () => useTryCut.getState().close(), []);
+
   useEffect(() => {
     if (!project || !clipId) {
       return;

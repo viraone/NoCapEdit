@@ -214,6 +214,7 @@ export function ClipBlock({
         }
         const dt = ((e.clientX - d.startX) / pxPerSec) * clip.speed;
         let value = d.mode === "l" ? d.inPoint + dt : d.outPoint + dt;
+        if (e.altKey) d.cuts = null;
         if (d.words && !e.altKey) {
           const res = safeEdge(value, d.mode === "l" ? "in" : "out", d.words, d.mode === "l" ? d.inPoint : d.outPoint);
           value = res.time;

@@ -35,6 +35,8 @@ export function DropOffPanel() {
     };
   }, [imgUrl]);
 
+  useEffect(() => () => useDropOff.getState().hide(), []);
+
   if (!open || !project) {
     return null;
   }
