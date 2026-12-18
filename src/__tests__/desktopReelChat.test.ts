@@ -173,6 +173,22 @@ describe("chatMessages", () => {
     expect(msgs[0].content).toContain("never say timecodes cannot be used");
   });
 
+  it("includes the fade steps in the standard prompt", () => {
+    const msgs = chatMessages({ facts: "facts", turns: [{ role: "you", text: "hi" }] });
+    expect(msgs[0].content).toContain("Transition to the next clip");
+    expect(msgs[0].content).toContain("Dissolve");
+    expect(msgs[0].content).toContain("Back to editing");
+    expect(msgs[0].content).toContain("Never describe buttons, menus, tools or clicks in the editor that these instructions have not told you about");
+  });
+
+  it("includes the fade steps in the TikTok prompt", () => {
+    const msgs = chatMessages({ facts: "AUDIENCE: TikTok\nfacts", turns: [{ role: "you", text: "hi" }] });
+    expect(msgs[0].content).toContain("Transition to the next clip");
+    expect(msgs[0].content).toContain("Dissolve");
+    expect(msgs[0].content).toContain("Back to editing");
+    expect(msgs[0].content).toContain("Never describe buttons, menus, tools or clicks in the editor that these instructions have not told you about");
+  });
+
   it("includes the schedule rules", () => {
     const msgs = chatMessages({ facts: "facts", turns: [{ role: "you", text: "hi" }] });
     expect(msgs[0].content).toContain("```schedule");
