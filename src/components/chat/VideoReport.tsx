@@ -157,6 +157,29 @@ export function VideoReport() {
       )}
 
       <p className="mt-4 text-[16px] font-medium text-white">Where people may swipe</p>
+      {risks.length > 0 && numbers.length > 0 && (
+        <div data-swipe-strip className="mt-3">
+          <div className="relative h-3 w-full overflow-hidden rounded-full bg-white/10">
+            {risks.map((risk, i) => {
+              const left = Math.max(0, Math.min(100, (risk.start / numbers.length) * 100));
+              const width = Math.max(1.5, Math.min(100 - left, ((risk.end - risk.start) / numbers.length) * 100));
+              return (
+                <span
+                  key={i}
+                  data-swipe-mark
+                  title={`${fmtTime(risk.start)} to ${fmtTime(risk.end)}`}
+                  className="absolute top-0 h-full rounded-full bg-sys-red"
+                  style={{ left: `${left}%`, width: `${width}%` }}
+                />
+              );
+            })}
+          </div>
+          <div className="mt-1 flex justify-between text-[13px] text-label-3">
+            <span>0:00</span>
+            <span>{fmtTime(numbers.length)}</span>
+          </div>
+        </div>
+      )}
       {!numbers.soundMeasured && (
         <p className="mt-1 text-[13px] text-label-3">
           The sound of this video could not be measured, so quiet spots were not checked.

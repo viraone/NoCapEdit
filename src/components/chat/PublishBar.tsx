@@ -10,6 +10,10 @@ interface PublishBarProps {
 }
 
 export function PublishBar({ states, onPick, onBackToImprove }: PublishBarProps) {
+  const prep = states.filter((s) => s.key !== "send");
+  const doneCount = prep.filter((s) => s.done).length;
+  const nextUp = prep.find((s) => !s.done);
+
   return (
     <div className="flex flex-wrap items-stretch gap-1.5 text-[14px]">
       <button
@@ -45,6 +49,18 @@ export function PublishBar({ states, onPick, onBackToImprove }: PublishBarProps)
           </button>
         </span>
       ))}
+      {prep.length > 0 && (
+        <div data-publish-summary className={"w-full rounded-xl px-4 py-3 text-[14px] " + (nextUp ? "bg-white/5 text-white" : "bg-sys-green/15 text-sys-green")}>
+          {nextUp ? (
+            <>
+              <span className="font-medium">Almost ready</span>
+              <span className="text-coach-mute"> · {doneCount} of {prep.length} done · next: {nextUp.label}</span>
+            </>
+          ) : (
+            <span className="font-medium">Ready to send</span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -296,6 +296,7 @@ export function tiktokCheckDetails(m: HookMeasures, f: TikTokFacts, values: Play
         measured: `Written "${found[0]}"`,
         target: values.brandSpelling ? `Spell it ${values.brandSpelling}` : "Spell the store's name the right way",
         note: null,
+        find: found,
       });
     }
   }

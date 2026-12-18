@@ -7,6 +7,7 @@ import { hookCheckDetails, type CheckStatus } from "@/lib/coach/hookDetail";
 import { CHECK_EVIDENCE, KIND_LABEL } from "@/lib/coach/hookEvidence";
 import { TONE_CLASS } from "@/components/chat/HookHero";
 import { HookFixAction } from "@/components/chat/HookFixAction";
+import { SpotButton } from "@/components/chat/SpotButton";
 import { useEditor } from "@/store/editorStore";
 import { isTikTok } from "@/lib/coach/audience";
 
@@ -91,6 +92,7 @@ export function HookChecks({ measures }: { measures: HookMeasures }) {
             <HookFixAction id={detail.id} measures={measures} />
           </div>
         )}
+        {detail.status === "bad" && detail.find && detail.find.length > 0 && <SpotButton find={detail.find} />}
 
         {!tiktok && (
           <>

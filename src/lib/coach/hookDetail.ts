@@ -13,6 +13,8 @@ export type CheckDetail = {
   target: string;
   note: string | null;
   badge?: string;
+  /** Wrong phrases found, so the screen can jump to where they are written. */
+  find?: string[];
 };
 
 function fmtTime(s: number): string {

@@ -148,11 +148,16 @@ export default function HookFixes({ ai, source }: HookFixesProps) {
                 <p className="mt-3 text-[14px] text-white">{cutFirstText}</p>
                 <button
                   type="button"
-                  onClick={() => document.querySelector('[data-hook-check="length"]')?.scrollIntoView({ behavior: "smooth", block: "center" })}
+                  onClick={() => {
+                    document.querySelector('[data-hook-check="length"]')?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    const btn = document.querySelector('[data-testid="coach-pick-part"]') as HTMLButtonElement | null;
+                    if (btn && !btn.disabled) btn.click();
+                  }}
                   className="mt-3 w-full rounded-xl bg-sys-blue px-4 py-3 text-[15px] font-medium text-white hover:bg-sys-blue/90"
                 >
-                  Show me where to cut
+                  Pick the best {Math.round(cutFirstFacts.max)} s cut for me
                 </button>
+                <p className="mt-2 text-[13px] text-coach-mute">You see the pieces before anything is cut.</p>
               </div>
             )
           )}

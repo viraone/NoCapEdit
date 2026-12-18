@@ -300,6 +300,17 @@ describe("tiktokCheckDetails", () => {
     expect(byId(d, "claims").measured).toContain("on screen or said");
   });
 
+  it("spelling detail carries found phrases in find", () => {
+    const values = { ...BUILT_IN_VALUES, wrongSpellings: ["purified air"] };
+    const d = tiktokCheckDetails(measures(), facts({ textLines: ["Purified air is great"] }), values);
+    expect(byId(d, "spelling").find).toEqual(["purified air"]);
+  });
+  it("spelling detail has no find when nothing found", () => {
+    const values = { ...BUILT_IN_VALUES, wrongSpellings: ["purified air"] };
+    const d = tiktokCheckDetails(measures(), facts({ textLines: ["hello world"] }), values);
+    expect(d.find(x => x.id === "spelling")).toBeUndefined();
+  });
+
   it("too long reorders first ids and sets badges", () => {
     const d = tiktokCheckDetails(
       measures({ firstTextAt: null, hasCaptions: false }),
