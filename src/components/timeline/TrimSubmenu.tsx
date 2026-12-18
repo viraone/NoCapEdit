@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ChevronRight, Scissors, Check } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
 import { useTryCut } from "@/lib/edit/tryCutStore";
+import { useSafeTrim } from "@/lib/edit/safeTrimStore";
 import type { TransitionType } from "@/lib/models/project";
 
 interface TrimSubmenuProps {
@@ -13,6 +14,7 @@ interface TrimSubmenuProps {
 
 export function TrimSubmenu({ clipId, openLeft, onClose }: TrimSubmenuProps) {
   const [showFlyout, setShowFlyout] = useState(false);
+  const safe = useSafeTrim((s) => s.on);
   const project = useEditor((s) => s.project);
   const clip = project?.clips.find((c) => c.id === clipId);
   const currentIndex = project?.clips.findIndex((c) => c.id === clipId) ?? -1;
@@ -110,6 +112,22 @@ export function TrimSubmenu({ clipId, openLeft, onClose }: TrimSubmenuProps) {
             >
               <span className="w-4" />
               Try the cut
+            </button>
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={safe}
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-white/10"
+              title="Dragging a clip's edges snaps to words and warns you. Hold Option to drag freely."
+              onClick={() => {
+                onClose();
+                useSafeTrim.getState().toggle();
+                const text = safe ? "Safe trim is off." : "Safe trim is on: drag a clip's edge. Hold Option to drag freely.";
+                useEditor.getState().setNotice(text);
+              }}
+            >
+              <span className="flex w-4 items-center justify-center">{safe && <Check size={14} />}</span>
+              Safe trim
             </button>
           </div>
         </div>

@@ -14,9 +14,37 @@ import { Filmstrip } from "./Filmstrip";
 import { visibleWindow } from "./dockLayout";
 import type { InOut, TrimDrag } from "./useReelStretch";
 import { CLICK_SLOP, CLIP_PAD, EDGE } from "./laneConstants";
+import { useSafeTrim } from "@/lib/edit/safeTrimStore";
+import { clipWords, safeEdge, type SourceWord } from "@/lib/edit/safeTrim";
+import { hasShotChange } from "@/lib/edit/shotChange";
 
 /** Pointer travel before a press on a clip body becomes a reorder drag. */
 const DRAG_THRESHOLD = 8;
+
+/** After a trim, warn when the clip grew into a different shot. */
+function checkShotChange(clipId: string, dIn: number, dOut: number) {
+  const st = useEditor.getState();
+  const now = st.project?.clips.find((c) => c.id === clipId);
+  if (!now) return;
+  const urls = st.assetUrls;
+  const project = st.project;
+  if (!project || !urls) return;
+  const setNotice = st.setNotice;
+  if (now.inPoint < dIn) {
+    hasShotChange(project, urls, clipId, now.inPoint, dIn)
+      .then((v) => {
+        if (v) setNotice("The part you added shows a different shot. Press Undo to take it back.");
+      })
+      .catch(() => {});
+  }
+  if (now.outPoint > dOut) {
+    hasShotChange(project, urls, clipId, dOut, now.outPoint)
+      .then((v) => {
+        if (v) setNotice("The part you added shows a different shot. Press Undo to take it back.");
+      })
+      .catch(() => {});
+  }
+}
 
 /** Insertion slot for a pointer at project time t: the number of clips whose middle lies before it. */
 function insertionIndex(layouts: ClipLayout[], t: number): number {
@@ -118,7 +146,7 @@ export function ClipBlock({
     return onTrimEnd({ clipId: clip.id, from, to: { inPoint: now.inPoint, outPoint: now.outPoint } });
   };
   // The waveform keeps its 28-of-68 share of the block as the lane grows, within sane bounds.
-  const drag = useRef<{ mode: "l" | "r" | "none" | "reorder"; startX: number; inPoint: number; outPoint: number; slot: number | null; onTag: boolean; wasSelected: boolean } | null>(null);
+  const drag = useRef<{ mode: "l" | "r" | "none" | "reorder"; startX: number; inPoint: number; outPoint: number; slot: number | null; onTag: boolean; wasSelected: boolean; words?: SourceWord[]; cuts: string | null } | null>(null);
   const [dragging, setDragging] = useState(false);
   /** Project time under the pointer, measured against the lane so scrolling is accounted for. */
   const laneTime = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -162,7 +190,9 @@ export function ClipBlock({
         const wasSelected = selected;
         select({ kind: "clip", id: clip.id });
         // Where the press began: the block captures the pointer, so the release no longer says.
-        drag.current = { mode, startX: e.clientX, inPoint: clip.inPoint, outPoint: clip.outPoint, slot: null, onTag: (e.target as Element).closest("[data-clip-tag]") !== null, wasSelected };
+        const cues = useEditor.getState().project?.cues ?? [];
+        const words = (mode === "l" || mode === "r") && useSafeTrim.getState().on ? clipWords(cues, layout.start, clip) : undefined;
+        drag.current = { mode, startX: e.clientX, inPoint: clip.inPoint, outPoint: clip.outPoint, slot: null, onTag: (e.target as Element).closest("[data-clip-tag]") !== null, wasSelected, words, cuts: null };
         e.currentTarget.setPointerCapture(e.pointerId);
         if (mode !== "none") beginTransaction();
       }}
@@ -183,13 +213,22 @@ export function ClipBlock({
           return;
         }
         const dt = ((e.clientX - d.startX) / pxPerSec) * clip.speed;
+        let value = d.mode === "l" ? d.inPoint + dt : d.outPoint + dt;
+        if (d.words && !e.altKey) {
+          const res = safeEdge(value, d.mode === "l" ? "in" : "out", d.words, d.mode === "l" ? d.inPoint : d.outPoint);
+          value = res.time;
+          if (res.cuts !== d.cuts) {
+            d.cuts = res.cuts;
+            if (res.cuts !== null) useEditor.getState().setNotice(`This cut goes through the word "${res.cuts}".`);
+          }
+        }
         update(
           (p) => {
             const c = p.clips.find((c) => c.id === clip.id);
             if (!c) return;
             // A reel's edges may run past its media into the source's slack; the ghost shows how far.
-            if (d.mode === "l") c.inPoint = clamp(d.inPoint + dt, -(slack?.before ?? 0), d.outPoint - 0.1);
-            else c.outPoint = clamp(d.outPoint + dt, d.inPoint + 0.1, c.duration + (slack?.after ?? 0));
+            if (d.mode === "l") c.inPoint = clamp(value, -(slack?.before ?? 0), d.outPoint - 0.1);
+            else c.outPoint = clamp(value, d.inPoint + 0.1, c.duration + (slack?.after ?? 0));
           },
           // Captions and the rest follow the picture, measured from where the drag began.
           { history: false, ripple: true },
@@ -223,6 +262,10 @@ export function ClipBlock({
         } else stretch = finishTrim({ inPoint: d.inPoint, outPoint: d.outPoint });
         endTransaction();
         if (stretch) onStretch(stretch);
+        if ((d.mode === "l" || d.mode === "r") && d.words) {
+          if (d.cuts !== null) useEditor.getState().setNotice(`This cut goes through the word "${d.cuts}". Press Undo to take it back.`);
+          checkShotChange(clip.id, d.inPoint, d.outPoint);
+        }
       }}
       onPointerCancel={() => {
         const d = drag.current;
