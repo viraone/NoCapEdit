@@ -4,7 +4,7 @@
  * media elements; drawing happens in the canvas component every frame.
  */
 import type { TransitionType, UpperClip, VideoProject } from "@/lib/models/project";
-import { layoutClips, locateFrame, toProjectTime, toSourceTime, type ClipLayout } from "@/lib/models/timeline";
+import { layoutClips, locateFrame, projectDuration, toProjectTime, toSourceTime, type ClipLayout } from "@/lib/models/timeline";
 import { clamp } from "@/lib/utils/math";
 import { musicFadeEnd, musicLayout, musicLoops, musicPieceAt, musicSpan, type MusicPiece } from "@/lib/models/musicTrim";
 import { upperActiveAt, upperLength, upperSourceTime } from "@/lib/models/upper";
@@ -48,6 +48,7 @@ export class PlaybackEngine {
   private project: VideoProject | null = null;
   private layouts: ClipLayout[] = [];
   private primaryIndex = -1;
+  private mainEnd = 0;
 
   time = 0;
   playing = false;
@@ -64,7 +65,8 @@ export class PlaybackEngine {
     const playingLayout = this.playing && this.primaryIndex >= 0 ? this.layouts[this.primaryIndex] : undefined;
     const playingSource = playingLayout ? toSourceTime(playingLayout, this.time) : 0;
     this.layouts = layoutClips(project.clips);
-    this.duration = this.layouts.length ? this.layouts[this.layouts.length - 1].end : 0;
+    this.mainEnd = this.layouts.length ? this.layouts[this.layouts.length - 1].end : 0;
+    this.duration = projectDuration(project.clips, project.upper);
 
     const ids = new Set(project.clips.map((c) => c.id));
     for (const [id, video] of this.videos) {
@@ -359,10 +361,23 @@ export class PlaybackEngine {
     }
   }
 
+  private inTail(): boolean {
+    return this.layouts.length > 0 && this.duration > this.mainEnd + 1e-6 && this.time >= this.mainEnd - 1e-6;
+  }
+
+  private locate(t: number) {
+    return this.inTail() ? null : locateFrame(this.layouts, t);
+  }
+
   private activate(play: boolean) {
-    const loc = locateFrame(this.layouts, this.time);
+    const loc = this.locate(this.time);
     if (!loc) {
+      for (const v of this.videos.values()) if (!v.paused) v.pause();
+      for (const a of this.clipAudio.values()) if (!a.paused) a.pause();
       this.primaryIndex = -1;
+      this.syncMusic(true);
+      this.syncVoiceovers(true);
+      this.syncUpper(true);
       return;
     }
     this.primaryIndex = loc.primary.index;
@@ -431,6 +446,12 @@ export class PlaybackEngine {
         this.time = t;
         const isLast = this.primaryIndex === this.layouts.length - 1;
         if (isLast && ended) {
+          if (this.duration > this.mainEnd + 1e-6) {
+            this.time = this.mainEnd;
+            this.activate(true);
+            this.onTime?.(this.time);
+            return this.frame();
+          }
           this.time = this.duration;
           this.pause();
           this.onTime?.(this.time);
@@ -461,8 +482,33 @@ export class PlaybackEngine {
         this.syncUpper(false);
       }
       this.onTime?.(this.time);
+    } else if (this.playing && this.inTail()) {
+      this.tailTick();
     }
     return this.frame();
+  }
+
+  private tailTick() {
+    const u = this.upper;
+    const v = this.upperVideo;
+    if (u && v && upperActiveAt(u, this.duration, this.time)) {
+      const ended = v.ended || v.currentTime >= u.clip.outPoint - 0.004;
+      const t = ended ? u.start + upperLength(u.clip) : u.start + (v.currentTime - u.clip.inPoint) / u.clip.speed;
+      this.time = clamp(t, this.mainEnd, this.duration);
+    } else {
+      this.time = this.duration; // nothing is playing: the project is over
+    }
+    if (this.time >= this.duration - 0.02) {
+      this.time = this.duration;
+      this.pause();
+      this.onTime?.(this.time);
+      this.onEnded?.();
+      return;
+    }
+    this.syncMusic(false);
+    this.syncVoiceovers(false);
+    this.syncUpper(false);
+    this.onTime?.(this.time);
   }
 
   private upperEntry(): { video: HTMLVideoElement; layout: ClipLayout } | null {
@@ -482,7 +528,7 @@ export class PlaybackEngine {
   }
 
   frame(): EngineFrame {
-    const loc = locateFrame(this.layouts, this.time);
+    const loc = this.locate(this.time);
     const upper = this.upperEntry();
     if (!loc) return { time: this.time, primary: null, secondary: null, progress: 0, transition: "none", upper };
     const pv = this.videos.get(loc.primary.clip.id);

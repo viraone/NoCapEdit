@@ -96,6 +96,8 @@ export interface ExportPlan {
   voiceovers: VoiceoverPlan[];
   /** Layer 2: a video shown over the main video, with its own sound. */
   upper?: UpperPlan | null;
+  /** Length (s) of the main clips inside this render; when shorter than `duration`, the picture is padded with black and the sound with silence up to `duration`. Absent: no padding. */
+  mainDuration?: number;
   /** Project time of this segment's first frame (informational; the splicer shifts fragments). */
   tsOffset?: number;
   /** Seconds removed from the end of the audio (one AAC frame before a splice point). */
@@ -277,6 +279,16 @@ export function buildFilterGraph(plan: ExportPlan): { graph: string; vout: strin
     if (crossfade) parts.push(`[${a}][a${i}]acrossfade=d=${num(t)}:c1=tri:c2=tri[ax${i}]`);
     else parts.push(`[${a}][a${i}]concat=n=2:v=0:a=1[ax${i}]`);
     a = `ax${i}`;
+  }
+
+  const pad = plan.mainDuration !== undefined ? plan.duration - plan.mainDuration : 0;
+  if (pad > 0.01) {
+    if (plan.framesInput === null) {
+      parts.push(`[${v}]tpad=stop_mode=add:stop_duration=${num(pad)}:color=black[vpad]`);
+      v = "vpad";
+    }
+    parts.push(`[${a}]apad=pad_dur=${num(pad)}[apad]`);
+    a = "apad";
   }
 
   if (plan.upper && plan.framesInput === null) {

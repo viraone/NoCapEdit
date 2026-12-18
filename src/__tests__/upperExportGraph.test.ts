@@ -85,4 +85,43 @@ describe("upper layer in export graph", () => {
     expect(args.slice(-6)).toEqual(["-ss", "0", "-t", "5", "-i", "/upper.mp4"]);
     expect(args.indexOf("/clip0.mp4")).toBeLessThan(args.length - 1);
   });
+
+  it("mainDuration shorter than duration pads picture and sound", () => {
+    const upperClip = makeClipInputPlan(1, 5, true);
+    const plan = makePlan({ upper: { clip: upperClip, offset: 2 }, mainDuration: 6, duration: 10 });
+    const { graph } = buildFilterGraph(plan);
+    expect(graph).toContain("tpad=stop_mode=add:stop_duration=4:color=black[vpad]");
+    expect(graph).toContain("apad=pad_dur=4[apad]");
+    const amixPart = graph.split(";").find((p) => p.includes("amix=inputs="));
+    expect(amixPart).toBeDefined();
+    expect(amixPart!.startsWith("[apad]")).toBe(true);
+  });
+
+  it("mainDuration equal to duration adds no padding", () => {
+    const plan = makePlan({ mainDuration: 10, duration: 10 });
+    const { graph } = buildFilterGraph(plan);
+    expect(graph).not.toContain("tpad=stop_mode=add");
+    expect(graph).not.toContain("apad");
+  });
+
+  it("absent mainDuration adds no padding", () => {
+    const plan = makePlan();
+    const { graph } = buildFilterGraph(plan);
+    expect(graph).not.toContain("tpad=stop_mode=add");
+    expect(graph).not.toContain("apad");
+  });
+
+  it("framesInput path pads audio only", () => {
+    const plan = makePlan({ framesInput: 1, mainDuration: 6, duration: 10 });
+    const { graph } = buildFilterGraph(plan);
+    expect(graph).toContain("apad=pad_dur=4[apad]");
+    expect(graph).not.toContain("tpad=stop_mode=add");
+  });
+
+  it("vpad pad comes before the layer-2 overlay", () => {
+    const upperClip = makeClipInputPlan(1, 5, true);
+    const plan = makePlan({ upper: { clip: upperClip, offset: 2 }, mainDuration: 6, duration: 10 });
+    const { graph } = buildFilterGraph(plan);
+    expect(graph.indexOf("[vpad]")).toBeLessThan(graph.indexOf("[vupo]"));
+  });
 });

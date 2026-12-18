@@ -28,6 +28,8 @@ export interface SegmentPlanOptions {
    * lands a few milliseconds late. 0 disables snapping.
    */
   grid?: number;
+  /** Total project length (s) when layer 2 outlasts the main clips: the last segment runs to here. */
+  total?: number;
 }
 
 function gcd(a: number, b: number): number {
@@ -112,8 +114,9 @@ export function planSegments(clips: Clip[], targetSeconds: number, opts: Segment
   const layouts = layoutClips(clips);
   if (!layouts.length) return [];
   const total = layouts[layouts.length - 1].end;
+  const outEnd = Math.max(total, opts.total ?? 0);
   if (targetSeconds <= 0 || total <= targetSeconds * 1.5) {
-    return [{ index: 0, start: 0, end: total, clips: clips.map((c) => structuredClone(c)) }];
+    return [{ index: 0, start: 0, end: outEnd, clips: clips.map((c) => structuredClone(c)) }];
   }
   const regions = layouts.map(freeRegion);
   const cuts: number[] = [];
@@ -124,7 +127,7 @@ export function planSegments(clips: Clip[], targetSeconds: number, opts: Segment
     cuts.push(cut);
     cursor = cut;
   }
-  const bounds = [0, ...cuts, total];
+  const bounds = [0, ...cuts, outEnd];
   const segments: RenderSegment[] = [];
   for (let i = 0; i < bounds.length - 1; i++) {
     const start = bounds[i];

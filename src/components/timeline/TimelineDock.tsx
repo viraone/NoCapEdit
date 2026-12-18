@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { ZoomIn, ZoomOut, Maximize2, ChevronDown, ChevronUp, Music, Captions, Film, AudioLines } from "lucide-react";
 import { TransportBar } from "@/components/canvas/TransportBar";
 import { useEditor } from "@/store/editorStore";
-import { layoutClips, type ClipLayout } from "@/lib/models/timeline";
+import { layoutClips, projectDuration, type ClipLayout } from "@/lib/models/timeline";
 import { captionsClearedNotice, removeClip, splitClipAt, splitTarget } from "@/lib/models/clipOps";
 import { playCutSound } from "@/lib/audio/uiSounds";
 import { formatTime } from "@/lib/utils/time";
@@ -58,7 +58,7 @@ export function TimelineDock() {
 
   const layouts = useMemo(() => layoutClips(project.clips), [project.clips]);
   const audioMenu = useClipAudioMenu(project);
-  const duration = layouts.length ? layouts[layouts.length - 1].end : 0;
+  const duration = projectDuration(project.clips, project.upper);
   // Reels: the clip's edges may be dragged out past the media; a release out there cuts more from the source.
   const stretch = useReelStretch();
   // The Reels panel's "+10 s before / after" buttons: the same as dragging the clip's edge out, done here, where the stretch lives.

@@ -13,7 +13,7 @@
  */
 import { getFormat } from "@/lib/models/formats";
 import type { VideoProject } from "@/lib/models/project";
-import { layoutClips } from "@/lib/models/timeline";
+import { layoutClips, projectDuration } from "@/lib/models/timeline";
 import { computePlacement } from "@/lib/models/placement";
 import { drawOverlayLayer, isActive, tokenize, wordTimingsFor, cueDisplayText, type Frame } from "@/lib/captions/renderer";
 import { ensureFontsLoaded } from "@/lib/captions/fonts";
@@ -229,7 +229,7 @@ export async function exportProject(
 
 /** The segments an export will render, using the same plan as the exporter (for the panel summary). */
 export function plannedSegments(project: VideoProject, opts: Pick<ExportOptions, "segmentSeconds" | "fps">) {
-  return planSegments(project.clips, opts.segmentSeconds, { grid: segmentGrid(opts.fps) });
+  return planSegments(project.clips, opts.segmentSeconds, { grid: segmentGrid(opts.fps), total: projectDuration(project.clips, project.upper) });
 }
 
 async function runExport(
@@ -243,7 +243,8 @@ async function runExport(
   const opts: ExportOptions = { ...DEFAULT_EXPORT_OPTIONS, ...options };
   if (!project.clips.length) throw new Error("Add at least one clip before exporting.");
   const layouts = layoutClips(project.clips);
-  const duration = layouts[layouts.length - 1].end;
+  const duration = projectDuration(project.clips, project.upper);
+  const mainEnd = layouts[layouts.length - 1].end;
   if (duration <= 0) throw new Error("The project has no duration.");
   const check = () => {
     if (signal?.aborted) throw abortError();
@@ -491,6 +492,8 @@ async function runExport(
           height: frame.height,
           fps: opts.fps,
           duration: segLen,
+          // Layer 2 can outlast the main clips: the last render then pads the main picture and sound.
+          ...(seg.end > mainEnd + 1e-6 ? { mainDuration: Math.max(0, mainEnd - seg.start) } : {}),
           clips: clipPlans,
           overlayInput,
           framesInput,

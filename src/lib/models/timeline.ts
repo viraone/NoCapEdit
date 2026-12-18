@@ -1,4 +1,5 @@
-import type { Clip, ReelInfo } from "./project";
+import type { Clip, ReelInfo, UpperClip } from "./project";
+import { upperLength } from "@/lib/models/upper";
 
 /** Output duration of a clip after trimming and speed. */
 export function clipOutputDuration(clip: Clip): number {
@@ -40,9 +41,11 @@ export function layoutClips(clips: Clip[]): ClipLayout[] {
   return layouts;
 }
 
-export function projectDuration(clips: Clip[]): number {
+export function projectDuration(clips: Clip[], upper?: UpperClip | null): number {
   const layouts = layoutClips(clips);
-  return layouts.length ? layouts[layouts.length - 1].end : 0;
+  const mainEnd = layouts.length ? layouts[layouts.length - 1].end : 0;
+  if (!upper) return mainEnd;
+  return Math.max(mainEnd, upper.start + upperLength(upper.clip));
 }
 
 export interface FrameLocation {

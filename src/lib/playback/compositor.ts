@@ -7,7 +7,7 @@
 import type { VideoProject } from "@/lib/models/project";
 import { drawOverlayLayer, type ElementRect, type Frame } from "@/lib/captions/renderer";
 import { computePlacement } from "@/lib/models/placement";
-import { layoutClips, locateFrame, toSourceTime, type ClipLayout } from "@/lib/models/timeline";
+import { layoutClips, locateFrame, projectDuration, toSourceTime, type ClipLayout } from "@/lib/models/timeline";
 import { upperActiveAt, upperLayout, upperRange, upperSourceTime } from "@/lib/models/upper";
 import { getSharedGlRenderer, isGlTransition } from "@/lib/gl/transitions";
 import { getPreset } from "@/lib/captions/presets";
@@ -164,6 +164,7 @@ async function encode(canvas: HTMLCanvasElement | OffscreenCanvas, type: string,
 export async function captureFrames(o: CaptureOptions): Promise<number> {
   const layouts = layoutClips(o.project.clips);
   const projectTotal = layouts.length ? layouts[layouts.length - 1].end : 0;
+  const fullTotal = projectDuration(o.project.clips, o.project.upper);
   let upperVideo: HTMLVideoElement | null = null;
   const videos = new Map<string, HTMLVideoElement>();
   const compositor = new Compositor(o.frame);
@@ -181,7 +182,7 @@ export async function captureFrames(o: CaptureOptions): Promise<number> {
       if (!url) throw new Error("A clip's media is missing");
       videos.set(l.clip.id, await loadVideo(url));
     }
-    const ur = upperRange(o.project.upper, projectTotal);
+    const ur = upperRange(o.project.upper, fullTotal);
     if (o.project.upper && ur && ur.end > o.from && ur.start < o.to) {
       const url = o.urls[o.project.upper.clip.assetId];
       if (!url) throw new Error("A clip's media is missing");
@@ -191,7 +192,8 @@ export async function captureFrames(o: CaptureOptions): Promise<number> {
     for (let i = 0; i < total; i++) {
       if (o.signal?.aborted) throw new DOMException("Capture cancelled", "AbortError");
       const time = o.from + i / o.fps;
-      const loc = locateFrame(layouts, Math.min(time, o.to - 1e-4));
+      const inTail = fullTotal > projectTotal + 1e-6 && time >= projectTotal - 1e-6;
+      const loc = inTail ? null : locateFrame(layouts, Math.min(time, o.to - 1e-4));
       let f: EngineFrame = { time, primary: null, secondary: null, progress: 0, transition: "none" };
       if (loc) {
         const pv = videoFor(loc.primary);
@@ -206,7 +208,7 @@ export async function captureFrames(o: CaptureOptions): Promise<number> {
           transition: loc.secondary ? loc.secondary.clip.transition.type : "none",
         };
       }
-      if (upperVideo && o.project.upper && upperActiveAt(o.project.upper, projectTotal, time)) {
+      if (upperVideo && o.project.upper && upperActiveAt(o.project.upper, fullTotal, time)) {
         await seekTo(upperVideo, upperSourceTime(o.project.upper, time));
         f = { ...f, upper: { video: upperVideo, layout: upperLayout(o.project.upper) } };
       }

@@ -20,9 +20,9 @@ export function TransportBar() {
   const draft = useChatPreview((s) => s.draft);
   const duration = useEditor((s) => {
     if (draft) {
-      return projectDuration(draft.clips);
+      return projectDuration(draft.clips, draft.upper);
     }
-    return s.project ? projectDuration(s.project.clips) : 0;
+    return s.project ? projectDuration(s.project.clips, s.project.upper) : 0;
   });
   const clipCount = useEditor((s) => s.project?.clips.length ?? 0);
   const canUndo = useEditor((s) => s.past.length > 0);
