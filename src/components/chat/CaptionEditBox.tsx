@@ -3,6 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { useCoachCaption } from "@/lib/coach/coachCaption";
 import { useEditor } from "@/store/editorStore";
 import { formatTime } from "@/lib/utils/time";
+import { CaptionStyleTabs } from "@/components/chat/CaptionStyleTabs";
+import { FixEverywhereRow } from "@/components/chat/FixEverywhereRow";
+import { ReadingSpeedRow } from "@/components/chat/ReadingSpeedRow";
+import { applyFixHits, type FixHit } from "@/lib/captions/fixEverywhere";
+import { applyFix, fixAll } from "@/lib/captions/readingSpeed";
+import { projectDuration } from "@/lib/models/timeline";
 
 function CaptionEditInner({ cueId, shownText, isTranslated, cueStart, cueEnd }: { cueId: string; shownText: string; isTranslated: boolean; cueStart: number; cueEnd: number }) {
   const [draft, setDraft] = useState(shownText);
@@ -70,8 +76,37 @@ function CaptionEditInner({ cueId, shownText, isTranslated, cueStart, cueEnd }: 
     close();
   };
 
+  const handleFixAll = (hits: FixHit[]) => {
+    const field = isTranslated ? "translatedText" : "text";
+    useEditor.getState().beginTransaction();
+    save();
+    useEditor.getState().update((p) => applyFixHits(p.cues, hits, field));
+    useEditor.getState().endTransaction();
+    close();
+  };
+
+  const handleSpeedFix = () => {
+    const field = isTranslated ? "translatedText" : "text";
+    useEditor.getState().beginTransaction();
+    save();
+    useEditor.getState().update((p) => {
+      p.cues = applyFix(p.cues, cueId, field, projectDuration(p.clips, p.uppers));
+    });
+    useEditor.getState().endTransaction();
+  };
+
+  const handleSpeedFixAll = () => {
+    const field = isTranslated ? "translatedText" : "text";
+    useEditor.getState().beginTransaction();
+    save();
+    useEditor.getState().update((p) => {
+      p.cues = fixAll(p.cues, field, projectDuration(p.clips, p.uppers));
+    });
+    useEditor.getState().endTransaction();
+  };
+
   return (
-    <div data-testid="coach-caption-edit" className="shrink-0 border-b border-coach-line bg-coach-raise px-3 py-2">
+    <div data-testid="coach-caption-edit" className="px-3 py-2">
       <div className="mb-1 flex items-center justify-between text-[12px]">
         <span className="text-white">Edit caption</span>
         <span className="text-coach-mute tabular-nums">
@@ -88,6 +123,19 @@ function CaptionEditInner({ cueId, shownText, isTranslated, cueStart, cueEnd }: 
         onKeyDown={handleKeyDown}
       />
       <p className="mt-1 text-[10px] text-coach-mute">Enter saves. Esc cancels.</p>
+      <ReadingSpeedRow
+        cueId={cueId}
+        isTranslated={isTranslated}
+        onFix={handleSpeedFix}
+        onFixAll={handleSpeedFixAll}
+      />
+      <FixEverywhereRow
+        cueId={cueId}
+        before={shownText}
+        draft={draft}
+        isTranslated={isTranslated}
+        onFixAll={handleFixAll}
+      />
       <div className="mt-2 flex gap-2">
         <button
           type="button"
@@ -150,7 +198,10 @@ export function CaptionEditBox() {
   return (
     <>
       <SeekOnMount cueId={cue.id} cueStart={cue.start} />
+      <div data-caption-box className="min-h-0 max-h-[80%] overflow-y-auto border-b border-coach-line bg-coach-raise">
       <CaptionEditInner key={`${cue.id}:${shownText}`} cueId={cue.id} shownText={shownText} isTranslated={showTranslated} cueStart={cue.start} cueEnd={cue.end} />
+      <CaptionStyleTabs />
+      </div>
     </>
   );
 }
