@@ -2289,6 +2289,21 @@ export function registerPhone() {
   // Still screen: the Story screen keeps moving since Instagram 455, and Android will not read a moving screen.
   handle("phone:story", (event, uri, options) => gate.run(async (job) => withStillScreen(await requireDevice(), () => runStory(event.sender, String(uri), options && typeof options === "object" ? options : {}, job))));
   handle("phone:shareStory", (_event, audience) => gate.run(async (job) => withStillScreen(await requireDevice(), () => shareStory(audience, job))));
+  // The Story window's Mentions box: called by the page only after Share worked, with the time it was tapped.
+  // The same walk as scheduled Stories (no name shows on the picture); one try, Add is never retried.
+  handle("phone:mentions", (event, names, sharedAt) => gate.run(async (job) => {
+    const { handles, bad } = cleanMentions(names);
+    if (handles.length === 0 && bad.length === 0) return { note: "" };
+    const left = bad.length > 0 ? ` Left out, not a username: ${bad.join(", ")}.` : "";
+    if (handles.length === 0) return { note: `Nobody was mentioned.${left}` };
+    const ago = typeof sharedAt === "number" ? Date.now() - sharedAt : NaN;
+    if (!(ago >= 0 && ago <= 30 * 60_000)) return { note: `Not mentioned: the time of the share was not clear. Add them with the Story's Mention button.${left}` };
+    try {
+      return { note: (await withStillScreen(await requireDevice(), () => addMentions(event.sender, handles, sharedAt, job))) + left };
+    } catch (err) {
+      return { note: `Not mentioned: ${err instanceof Error ? err.message : String(err)}${left}` };
+    }
+  }));
   handle("phone:highlight", (event, name, maxAgeMinutes) => gate.run(async (job) => withStillScreen(await requireDevice(), () => addToHighlight(event.sender, name, maxAgeMinutes, job))));
   handle("phone:highlightCover", (event, name, jpeg) => gate.run(async (job) => withStillScreen(await requireDevice(), () => setHighlightCover(event.sender, name, jpeg, job))));
   handle("phone:cancel", () => gate.cancel());

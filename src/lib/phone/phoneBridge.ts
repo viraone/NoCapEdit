@@ -69,6 +69,8 @@ export interface StoryOptions {
   linkAt: StorySlot;
   /** A song from Instagram's own music list to put on the Story, or null for none. The video's own sound is turned off when there is one. */
   music: { title: string; artist: string } | null;
+  /** Instagram names (no @) to mention on the posted Story, after it is shared. */
+  mentions?: string[];
 }
 
 /** What desktop/preload.cjs exposes as `window.nocapDesktop.phone`. */
@@ -92,6 +94,8 @@ export interface DesktopPhoneBridge {
   story(uri: string, options: StoryOptions): Promise<ReelOutcome>;
   /** Shares the open Story to "Your story" or to Close Friends. */
   shareStory(audience: "story" | "close"): Promise<{ shared: boolean; why?: string }>;
+  /** Mentions the given Instagram names (no @) on the Story just shared; `sharedAt` is Date.now() from just before Share was tapped. Never throws for a miss: the note says what happened. */
+  mentions(names: string[], sharedAt: number): Promise<{ note: string }>;
   /**
    * Adds the Story just shared to the Highlight with exactly this name, once Instagram has finished
    * uploading it (that wait can be minutes). `note` says what happened either way.

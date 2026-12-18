@@ -104,6 +104,7 @@ contextBridge.exposeInMainWorld("nocapDesktop", {
     reel: (uri, options) => ipcRenderer.invoke("phone:reel", uri, options),
     story: (uri, options) => ipcRenderer.invoke("phone:story", uri, options),
     shareStory: (audience) => ipcRenderer.invoke("phone:shareStory", audience),
+    mentions: (names, sharedAt) => ipcRenderer.invoke("phone:mentions", names, sharedAt),
     highlight: (name, maxAgeMinutes) => ipcRenderer.invoke("phone:highlight", name, maxAgeMinutes),
     highlightCover: (name, jpeg) => ipcRenderer.invoke("phone:highlightCover", name, jpeg),
     onStep: (fn) => {
@@ -117,7 +118,7 @@ contextBridge.exposeInMainWorld("nocapDesktop", {
     sharePost: () => ipcRenderer.invoke("phone:sharePost"),
   },
   // The sign-up list as a caption (desktop/lineupHost.mjs): the sheet is read in the shell.
-  lineup: { caption: () => ipcRenderer.invoke("lineup:caption") },
+  lineup: { caption: () => ipcRenderer.invoke("lineup:caption"), handles: () => ipcRenderer.invoke("lineup:handles") },
   // The rickshaw-ig-post button (desktop/rickshawHost.mjs): the flyer's JPEG bytes go over, never a file path.
   rickshaw: {
     read: (data) => ipcRenderer.invoke("rickshaw:read", data),

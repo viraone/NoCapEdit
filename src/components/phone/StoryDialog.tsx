@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link2, Music, PlusCircle, Send, Sparkles, Star, Type } from "lucide-react";
+import { AtSign, Link2, Music, PlusCircle, Send, Sparkles, Star, Type } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { giveHighlightCover } from "@/lib/phone/highlightCover";
@@ -12,6 +12,7 @@ import { typeableNote } from "@/lib/phone/reelChoices";
 import { shouldWarnBakedMusic } from "@/lib/phone/bakedMusic";
 import { loadStoryChoices, saveStoryChoices } from "@/lib/phone/storyChoices";
 import { SongSuggestions } from "@/components/schedule/SongSuggestions";
+import { MentionsSheetButton } from "./MentionsSheetButton";
 import { Card, DialogHeader, SwitchRow, dialogClass, goButtonClass, segment, segmentRow } from "./dialogParts";
 
 /** Seconds the finished Story is shown before Share is tapped, with a button to cancel. */
@@ -77,6 +78,7 @@ export function StoryDialog({ open, onClose, prepare, video, onStyle, bakedMusic
   const [addToHighlight, setAddToHighlight] = useState(saved.current.addToHighlight);
   const [musicTitle, setMusicTitle] = useState(saved.current.musicTitle);
   const [musicArtist, setMusicArtist] = useState(saved.current.musicArtist);
+  const [mentionsText, setMentionsText] = useState("");
   /* eslint-enable react-hooks/refs */
   const wantsSong = musicTitle.trim() !== "" && musicArtist.trim() !== "";
   const halfSong = (musicTitle.trim() !== "") !== (musicArtist.trim() !== "");
@@ -89,6 +91,7 @@ export function StoryDialog({ open, onClose, prepare, video, onStyle, bakedMusic
   const [aiLook, setAiLook] = useState(false);
   const [phase, setPhase] = useState<Phase>({ kind: "form" });
   const runRef = useRef<Run | null>(null);
+  const mentionsRef = useRef<string[]>([]);
 
   // The window can be taken away mid-run (another tool opened, the project closed): the steps stop
   // then, and nothing is shared (the countdown's timer goes with the window).
@@ -136,8 +139,9 @@ export function StoryDialog({ open, onClose, prepare, video, onStyle, bakedMusic
       run.busy = true;
       try {
         show({ kind: "running", label: "Sharing the Story (Instagram can take a minute)" });
+        const sharedAt = Date.now();
         const r = await api!.shareStory(audience);
-        const sharedLine = audience === "close" ? "Shared to Close Friends." : "Shared to your story.";
+        const shareWords = audience === "close" ? "Shared to Close Friends." : "Shared to your story.";
         if (!r.shared) {
           show({
             kind: "done",
@@ -146,6 +150,24 @@ export function StoryDialog({ open, onClose, prepare, video, onStyle, bakedMusic
             headline: r.why || "Share was tapped, but Instagram was still on the Story screen 90 seconds later, so it may not have posted. Look at the phone panel before sharing again, or it could post twice.",
           });
           return;
+        }
+        let sharedLine = shareWords;
+        if (mentionsRef.current.length > 0) {
+          if (run.cancelled) {
+            sharedLine = `${shareWords} Stopped, so nobody was mentioned.`;
+          } else {
+            api!.onStep((label) => { if (runRef.current === run) setPhase((p) => (p.kind === "running" ? { kind: "running", label } : p)); });
+            show({ kind: "running", label: "Mentioning people on your Story" });
+            try {
+              const m = await api!.mentions(mentionsRef.current, sharedAt);
+              sharedLine = m.note ? `${shareWords} ${m.note}` : shareWords;
+            } catch (e) {
+              const raw = e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : "";
+              const reason = raw || "the mention step failed.";
+              const cleaned = /[.!?]$/.test(reason) ? reason : `${reason}.`;
+              sharedLine = `${shareWords} Not mentioned: ${cleaned} Add them with the Story's Mention button.`;
+            }
+          }
         }
         const into = addToHighlight ? highlight.trim() : "";
         if (!into) {
@@ -199,7 +221,9 @@ export function StoryDialog({ open, onClose, prepare, video, onStyle, bakedMusic
       if (runRef.current === run) setPhase(p);
     };
     saveStoryChoices({ mute, share, audience, linkUrl: linkUrl.trim(), linkLabel: linkLabel.trim(), linkAt, overlayAt, highlight: highlight.trim(), cover, addToHighlight, musicTitle: musicTitle.trim(), musicArtist: musicArtist.trim() });
-    const options: StoryOptions = { mute: mute || wantsSong, overlay: overlay.trim(), overlayAt, linkUrl: linkUrl.trim(), linkLabel: linkLabel.trim(), linkAt, music: wantsSong ? { title: musicTitle.trim(), artist: musicArtist.trim() } : null };
+    const names = mentionsText.split(/[\s,]+/).map((n) => n.replace(/^@/, "")).filter(Boolean);
+    mentionsRef.current = names;
+    const options: StoryOptions = { mute: mute || wantsSong, overlay: overlay.trim(), overlayAt, linkUrl: linkUrl.trim(), linkLabel: linkLabel.trim(), linkAt, music: wantsSong ? { title: musicTitle.trim(), artist: musicArtist.trim() } : null, ...(names.length ? { mentions: names } : {}) };
     show({ kind: "running", label: "Sending the video to the phone" });
     api.onStep((label) => {
       if (runRef.current === run) setPhase((p) => (p.kind === "running" ? { kind: "running", label } : p));
@@ -295,6 +319,20 @@ export function StoryDialog({ open, onClose, prepare, video, onStyle, bakedMusic
                 }} placeholder="Artist, e.g. Pitbull" maxLength={80} data-story-music="artist" />
             </Field>
             <SongSuggestions artist={musicArtist} song={musicTitle} onPick={(s) => { setMusicTitle(s.title); setMusicArtist(s.artist); }} />
+          </Card>
+          <Card icon={<AtSign size={16} />} tone="bg-sys-pink/15 text-sys-pink">
+            <Field label="Mentions" hint="Optional. These accounts are mentioned on the Story right after it is shared, so no names show on the picture. Separate them with spaces.">
+              <textarea
+                rows={3}
+                value={mentionsText}
+                onChange={(e) => setMentionsText(e.target.value)}
+                placeholder="@name1 @name2"
+                aria-label="Mentions"
+                data-story-mentions
+                className="w-full resize-none rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-[13px] text-white placeholder:text-white/35 focus:border-sys-blue/60 focus:outline-none"
+              />
+            </Field>
+            <MentionsSheetButton onFill={(handles) => setMentionsText(handles.map((h) => `@${h}`).join(" "))} />
           </Card>
           <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.035] p-3">
             <SwitchRow data={{ "data-story-check": "mute" }} checked={mute || wantsSong} onChange={setMute} disabled={wantsSong} label="Mute the video's sound" hint={wantsSong ? "On, because Instagram's song plays in place of the video's own sound." : "For a flyer or clip whose own sound you do not want."} />

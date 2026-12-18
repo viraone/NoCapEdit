@@ -17,11 +17,24 @@ export type LineupReply =
   | { ok: true; caption: string; count: number; noHandle: string[]; changed: { sheet: string; caption: string }[]; feature: string | null; headliner: string | null; stale: boolean }
   | { ok: false; reason: string };
 
+/** The Instagram names on the sheet, for the Story window's Mentions box. */
+export type HandlesReply = { ok: true; handles: string[]; skipped: string[] } | { ok: false; reason: string };
+
+type LineupBridge = { caption: () => Promise<LineupReply>; handles: () => Promise<HandlesReply> };
+
 /** The desktop app's reader of the sign-up sheet, or null on the website. */
-export function lineupBridge(): { caption: () => Promise<LineupReply> } | null {
+export function lineupBridge(): LineupBridge | null {
   if (typeof window === "undefined") return null;
-  const desktop = (window as unknown as { nocapDesktop?: { lineup?: { caption: () => Promise<LineupReply> } } }).nocapDesktop;
+  const desktop = (window as unknown as { nocapDesktop?: { lineup?: LineupBridge } }).nocapDesktop;
   return desktop?.lineup ?? null;
+}
+
+/** What to tell the user after the Mentions box was filled from the sheet. */
+export function handlesNote(reply: Extract<HandlesReply, { ok: true }>): string {
+  return [
+    `${reply.handles.length} Instagram names from the sheet.`,
+    reply.skipped.length ? `Not clearly a username, so left out: ${reply.skipped.join(", ")}.` : "",
+  ].filter(Boolean).join(" ");
 }
 
 /** What to check after the caption was filled in. */

@@ -70,3 +70,28 @@ export function lineupCaption(rows, { now = Date.now(), random = Math.random } =
     feature: (feature && (feature.name || who(feature))) || null, headliner: (headliner && (headliner.name || who(headliner))) || null,
     stale: newest > 0 && now - newest > 6 * 86_400_000 };
 }
+
+/**
+ * Every usable Instagram name on the sheet, for the Story's Mentions box. Same rule as the caption:
+ * a cell that is not clearly a plain username is never respelled into one, it is only reported.
+ * @param {string[][]} rows
+ * @returns {{ ok: true, handles: string[], skipped: string[] } | { ok: false, reason: string }}
+ */
+export function lineupHandles(rows) {
+  const head = (rows[0] ?? []).map((c) => plain(c).toUpperCase());
+  if (!head.includes("INSTAGRAM")) return { ok: false, reason: "The sheet has no INSTAGRAM column." };
+  const at = (/** @type {string[]} */ row, /** @type {string} */ column) => (head.includes(column) ? plain(row[head.indexOf(column)]) : "");
+  /** @type {string[]} */
+  const handles = [];
+  /** @type {string[]} */
+  const skipped = [];
+  for (const row of rows.slice(1)) {
+    const cell = at(row, "INSTAGRAM");
+    if (!cell) continue;
+    const handle = username(row[head.indexOf("INSTAGRAM")] ?? "");
+    if (!handle) skipped.push(at(row, "NAME") || cell);
+    else if (!handles.some((h) => h.toLowerCase() === handle.toLowerCase())) handles.push(handle);
+  }
+  if (!handles.length) return { ok: false, reason: "The sheet has no Instagram names on it." };
+  return { ok: true, handles, skipped };
+}
