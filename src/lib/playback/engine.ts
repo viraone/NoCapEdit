@@ -7,7 +7,7 @@ import type { TransitionType, UpperClip, VideoProject } from "@/lib/models/proje
 import { layoutClips, locateFrame, projectDuration, toProjectTime, toSourceTime, type ClipLayout } from "@/lib/models/timeline";
 import { clamp } from "@/lib/utils/math";
 import { musicFadeEnd, musicLayout, musicLoops, musicPieceAt, musicSpan, type MusicPiece } from "@/lib/models/musicTrim";
-import { upperActiveAt, upperLength, upperSourceTime } from "@/lib/models/upper";
+import { upperLayout, upperEnd, upperPieceAt, upperSourceTime } from "@/lib/models/upper";
 import { audioFx, type AudioFxPreset } from "@/lib/audio/fx";
 import { MAX_NOTCHES, notchQ } from "@/lib/audio/feedback";
 
@@ -41,8 +41,10 @@ export class PlaybackEngine {
   private musicAssetId: string | null = null;
   /** The piece of a cut song that was playing at the last sync: a change means a jump in the file. */
   private musicPiece: number | null = null;
-  private upper: UpperClip | null = null;
-  private upperVideo: HTMLVideoElement | null = null;
+  private uppers: UpperClip[] = [];
+  private upperVideos = new Map<string, HTMLVideoElement>();
+  private activeUpper: UpperClip | null = null;
+  private tailWall: number | null = null;
   private audioCtx: AudioContext | null = null;
   private chains = new Map<HTMLMediaElement, FxChain>();
   private project: VideoProject | null = null;
@@ -66,7 +68,7 @@ export class PlaybackEngine {
     const playingSource = playingLayout ? toSourceTime(playingLayout, this.time) : 0;
     this.layouts = layoutClips(project.clips);
     this.mainEnd = this.layouts.length ? this.layouts[this.layouts.length - 1].end : 0;
-    this.duration = projectDuration(project.clips, project.upper);
+    this.duration = projectDuration(project.clips, project.uppers ?? []);
 
     const ids = new Set(project.clips.map((c) => c.id));
     for (const [id, video] of this.videos) {
@@ -98,7 +100,7 @@ export class PlaybackEngine {
       }
       video.volume = clamp(clip.volume, 0, 1);
       const replacementUrl = clip.audioAssetId ? urls[clip.audioAssetId] : undefined;
-      video.muted = clip.volume <= 0 || !!replacementUrl;
+      video.muted = !!project.muteMain || clip.volume <= 0 || !!replacementUrl;
       let audio = this.clipAudio.get(clip.id);
       if (replacementUrl) {
         if (!audio) {
@@ -112,7 +114,8 @@ export class PlaybackEngine {
         } catch {
           /* unsupported */
         }
-        audio.volume = clamp(clip.volume, 0, 1);
+        audio.volume = project.muteMain ? 0 : clamp(clip.volume, 0, 1);
+        audio.muted = !!project.muteMain;
       } else if (audio) {
         audio.pause();
         this.clipAudio.delete(clip.id);
@@ -166,54 +169,72 @@ export class PlaybackEngine {
     // elements are still positioned for the old layout, so point them at the new one.
     else if (this.playing && (!moved || moved.index !== this.primaryIndex || moved.start !== playingLayout?.start)) this.activate(true);
     if (!this.playing) this.activate(false);
-    this.setUpper(project.upper ?? null, urls);
+    this.setUpper(project.uppers ?? [], urls);
     // A layer that was just added or edited is put at the playhead at once (activate ran before it existed).
     this.syncUpper(false);
   }
 
-  private setUpper(u: UpperClip | null, urls: Record<string, string>) {
-    if (!u || !urls[u.clip.assetId]) {
-      if (this.upperVideo) {
-        this.upperVideo.pause();
-        this.upperVideo.removeAttribute("src");
-        this.upperVideo.load();
+  private setUpper(pieces: UpperClip[], urls: Record<string, string>) {
+    this.uppers = pieces;
+    this.activeUpper = null;
+    const used = new Set<string>();
+    for (const piece of pieces) {
+      const url = urls[piece.clip.assetId];
+      if (!url) continue;
+      used.add(piece.clip.assetId);
+      let v = this.upperVideos.get(piece.clip.assetId);
+      if (!v) {
+        v = document.createElement("video");
+        v.preload = "auto";
+        v.playsInline = true;
+        v.src = url;
+        this.upperVideos.set(piece.clip.assetId, v);
+      } else if (v.src !== url) {
+        v.src = url;
       }
-      this.upperVideo = null;
-      this.upper = null;
-      return;
+      v.playbackRate = clamp(piece.clip.speed, 0.0625, 16);
+      try {
+        (v as HTMLVideoElement & { preservesPitch?: boolean }).preservesPitch = piece.clip.preservePitch;
+      } catch {
+        /* unsupported */
+      }
+      v.volume = clamp(piece.clip.volume, 0, 1);
+      v.muted = !!piece.muted || piece.clip.volume <= 0 || !piece.clip.hasAudio;
     }
-    this.upper = u;
-    const url = urls[u.clip.assetId];
-    if (!this.upperVideo) {
-      this.upperVideo = document.createElement("video");
-      this.upperVideo.preload = "auto";
-      this.upperVideo.playsInline = true;
-      this.upperVideo.src = url;
-    } else if (this.upperVideo.src !== url) {
-      this.upperVideo.src = url;
+    for (const [assetId, v] of this.upperVideos) {
+      if (!used.has(assetId)) {
+        v.pause();
+        v.removeAttribute("src");
+        v.load();
+        this.upperVideos.delete(assetId);
+      }
     }
-    const v = this.upperVideo;
-    v.playbackRate = clamp(u.clip.speed, 0.0625, 16);
-    try {
-      (v as HTMLVideoElement & { preservesPitch?: boolean }).preservesPitch = u.clip.preservePitch;
-    } catch {
-      /* unsupported */
-    }
-    v.volume = clamp(u.clip.volume, 0, 1);
-    v.muted = u.clip.volume <= 0 || !u.clip.hasAudio;
   }
 
   private syncUpper(force: boolean) {
-    if (!this.upper || !this.upperVideo) return;
-    const v = this.upperVideo;
-    if (!upperActiveAt(this.upper, this.duration, this.time)) {
-      if (!v.paused) v.pause();
+    const piece = upperPieceAt(this.uppers, this.time);
+    const activeAsset = piece ? piece.clip.assetId : null;
+    for (const [assetId, v] of this.upperVideos) {
+      if (assetId !== activeAsset && !v.paused) v.pause();
+    }
+    if (!piece) {
+      this.activeUpper = null;
       return;
     }
-    const st = upperSourceTime(this.upper, this.time);
-    if (force || Math.abs(v.currentTime - st) > (this.playing ? 0.15 : 0.002)) v.currentTime = st;
+    const v = this.upperVideos.get(piece.clip.assetId);
+    if (!v) {
+      this.activeUpper = null;
+      return;
+    }
+    v.volume = clamp(piece.clip.volume, 0, 1);
+    v.muted = !!piece.muted || piece.clip.volume <= 0 || !piece.clip.hasAudio;
+    v.playbackRate = piece.clip.speed;
+    const expected = upperSourceTime(piece, this.time);
+    const changed = !this.activeUpper || this.activeUpper.clip.id !== piece.clip.id;
+    if (force || changed || Math.abs(v.currentTime - expected) > (this.playing ? 0.15 : 0.002)) v.currentTime = expected;
     if (this.playing && v.paused) v.play().catch(() => undefined);
     if (!this.playing && !v.paused) v.pause();
+    this.activeUpper = piece;
   }
 
   /** Routes a media element through the Web Audio preset chain (created on first play). */
@@ -312,7 +333,8 @@ export class PlaybackEngine {
     for (const a of this.clipAudio.values()) if (!a.paused) a.pause();
     for (const a of this.voices.values()) if (!a.paused) a.pause();
     this.music?.pause();
-    if (this.upperVideo && !this.upperVideo.paused) this.upperVideo.pause();
+    for (const v of this.upperVideos.values()) if (!v.paused) v.pause();
+    this.tailWall = null;
     this.onPlayingChange?.(false);
   }
 
@@ -323,6 +345,7 @@ export class PlaybackEngine {
 
   seek(t: number) {
     this.time = clamp(t, 0, this.duration);
+    this.tailWall = null;
     this.activate(this.playing);
     this.onTime?.(this.time);
   }
@@ -489,14 +512,18 @@ export class PlaybackEngine {
   }
 
   private tailTick() {
-    const u = this.upper;
-    const v = this.upperVideo;
-    if (u && v && upperActiveAt(u, this.duration, this.time)) {
-      const ended = v.ended || v.currentTime >= u.clip.outPoint - 0.004;
-      const t = ended ? u.start + upperLength(u.clip) : u.start + (v.currentTime - u.clip.inPoint) / u.clip.speed;
+    const piece = upperPieceAt(this.uppers, this.time);
+    const v = piece ? this.upperVideos.get(piece.clip.assetId) : undefined;
+    if (piece && v) {
+      const ended = v.ended || v.currentTime >= piece.clip.outPoint - 0.004;
+      const t = ended ? upperEnd(piece) : piece.start + (v.currentTime - piece.clip.inPoint) / piece.clip.speed;
       this.time = clamp(t, this.mainEnd, this.duration);
+      this.tailWall = null;
     } else {
-      this.time = this.duration; // nothing is playing: the project is over
+      const now = performance.now();
+      const prev = this.tailWall;
+      this.tailWall = now;
+      if (prev !== null) this.time = clamp(this.time + (now - prev) / 1000, this.mainEnd, this.duration);
     }
     if (this.time >= this.duration - 0.02) {
       this.time = this.duration;
@@ -512,19 +539,11 @@ export class PlaybackEngine {
   }
 
   private upperEntry(): { video: HTMLVideoElement; layout: ClipLayout } | null {
-    if (!this.upper || !this.upperVideo || !upperActiveAt(this.upper, this.duration, this.time)) return null;
-    return {
-      video: this.upperVideo,
-      layout: {
-        clip: this.upper.clip,
-        index: -1,
-        start: this.upper.start,
-        end: this.upper.start + upperLength(this.upper.clip),
-        duration: upperLength(this.upper.clip),
-        transitionIn: 0,
-        transitionOut: 0,
-      },
-    };
+    const piece = upperPieceAt(this.uppers, this.time);
+    if (!piece) return null;
+    const v = this.upperVideos.get(piece.clip.assetId);
+    if (!v) return null;
+    return { video: v, layout: upperLayout(piece) };
   }
 
   frame(): EngineFrame {
@@ -545,7 +564,14 @@ export class PlaybackEngine {
 
   dispose() {
     this.pause();
-    this.setUpper(null, {});
+    for (const v of this.upperVideos.values()) {
+      v.pause();
+      v.removeAttribute("src");
+      v.load();
+    }
+    this.upperVideos.clear();
+    this.uppers = [];
+    this.activeUpper = null;
     for (const v of this.videos.values()) {
       v.removeAttribute("src");
       v.load();

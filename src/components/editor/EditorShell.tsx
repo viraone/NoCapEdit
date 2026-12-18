@@ -9,6 +9,7 @@ import { engine } from "@/lib/playback/engine";
 import { ensureFontsLoaded } from "@/lib/captions/fonts";
 import { splitClipAt, captionsClearedNotice, removeClip } from "@/lib/models/clipOps";
 import { removeMusicSelection, removedMusicNotice } from "@/lib/models/musicTrim";
+import { removeUpperPiece, splitUpperAt } from "@/lib/models/upper";
 import { debugFlag } from "@/lib/ffmpeg/loader";
 import { TopBar } from "./TopBar";
 import { EditorChat } from "./EditorChat";
@@ -256,8 +257,13 @@ export function EditorShell() {
           e.preventDefault();
           {
             let ok = false;
-            s.update((p) => void (ok = splitClipAt(p, s.currentTime) !== null));
-            s.setNotice(ok ? "Split the clip at the playhead." : "Move the playhead inside a clip to split it.");
+            if (s.selection?.kind === "upper") {
+              s.update((p) => { const next = splitUpperAt(p.uppers ?? [], s.currentTime); if (next) { p.uppers = next; ok = true; } });
+              s.setNotice(ok ? "Split VIDEO 02 at the playhead." : "Move the playhead inside the selected VIDEO 02 piece to split it.");
+            } else {
+              s.update((p) => void (ok = splitClipAt(p, s.currentTime) !== null));
+              s.setNotice(ok ? "Split the clip at the playhead." : "Move the playhead inside a clip to split it.");
+            }
           }
           break;
         case "undo":
@@ -281,7 +287,7 @@ export function EditorShell() {
             if (sel.kind === "overlay") p.overlays = p.overlays.filter((o) => o.id !== sel.id);
             if (sel.kind === "clip") cleared = removeClip(p, sel.id).clearedCaptions;
             if (sel.kind === "voiceover") p.voiceovers = p.voiceovers.filter((v) => v.id !== sel.id);
-            if (sel.kind === "upper") void (p.upper = null);
+            if (sel.kind === "upper") p.uppers = removeUpperPiece(p.uppers ?? [], sel.id);
           });
           s.select(null);
           if (music) s.setNotice(removedMusicNotice(music));

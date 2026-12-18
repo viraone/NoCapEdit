@@ -7,6 +7,7 @@ import { projectDuration } from "@/lib/models/timeline";
 import { useChatPreview } from "@/lib/chat/previewDraft";
 import { captionsClearedNotice, cutAfter, cutBefore, moveClip, removeClip } from "@/lib/models/clipOps";
 import { musicIsCut, removeMusicSelection, removedMusicNotice } from "@/lib/models/musicTrim";
+import { removeUpperPiece } from "@/lib/models/upper";
 import { formatTime, formatTimecode } from "@/lib/utils/time";
 import { useRecap } from "@/lib/recap/recapStore";
 import { useActiveMoment } from "@/components/timeline/useActiveMoment";
@@ -20,9 +21,9 @@ export function TransportBar() {
   const draft = useChatPreview((s) => s.draft);
   const duration = useEditor((s) => {
     if (draft) {
-      return projectDuration(draft.clips, draft.upper);
+      return projectDuration(draft.clips, draft.uppers ?? []);
     }
-    return s.project ? projectDuration(s.project.clips, s.project.upper) : 0;
+    return s.project ? projectDuration(s.project.clips, s.project.uppers ?? []) : 0;
   });
   const clipCount = useEditor((s) => s.project?.clips.length ?? 0);
   const canUndo = useEditor((s) => s.past.length > 0);
@@ -36,7 +37,9 @@ export function TransportBar() {
   const music = useEditor((s) => (s.selection?.kind === "music" ? s.project?.music ?? null : null));
   const musicPiece = useEditor((s) => (s.selection?.kind === "music" ? Number(s.selection.id) : 0));
   const index = useEditor((s) => (clip ? s.project!.clips.findIndex((c) => c.id === clip.id) : -1));
-  const upper = useEditor((s) => (s.selection?.kind === "upper" ? s.project?.upper ?? null : null));
+  const upper = useEditor((s) =>
+    s.selection?.kind === "upper" ? s.project?.uppers?.find((u) => u.clip.id === s.selection!.id) ?? null : null,
+  );
 
   if (moment) {
     const start = moment.edit.pieces[0]?.start ?? moment.laugh.start;
@@ -170,10 +173,10 @@ export function TransportBar() {
               size="md"
               className="shrink-0"
               onClick={() => {
-                useEditor.getState().update((p) => void (p.upper = null));
+                useEditor.getState().update((p) => void (p.uppers = removeUpperPiece(p.uppers ?? [], upper.clip.id)));
                 useEditor.getState().select(null);
               }}
-              title="Remove this clip"
+              title="Remove this piece"
               data-upper-header-remove
             >
               <Trash2 size={15} /> Remove

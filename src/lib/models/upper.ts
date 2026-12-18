@@ -1,3 +1,4 @@
+import { uid } from "@/lib/utils/id";
 import type { Clip, UpperClip } from "@/lib/models/project";
 import type { ClipLayout } from "@/lib/models/timeline";
 
@@ -66,4 +67,110 @@ export function upperSegmentSlice(
   clip.inPoint = inPoint;
   clip.outPoint = Math.min(u.clip.outPoint, inPoint + (visEnd - visStart) * u.clip.speed);
   return { clip, offset };
+}
+
+/** Pieces sorted by their timeline start. Empty array for null/undefined. */
+export function sortedUppers(uppers: UpperClip[] | null | undefined): UpperClip[] {
+  if (!uppers) return [];
+  return [...uppers].sort((a, b) => a.start - b.start);
+}
+
+/** Timeline end of a piece: its start plus its output length. */
+export function upperEnd(u: UpperClip): number {
+  return u.start + upperLength(u.clip);
+}
+
+/** The largest end among the pieces, 0 when there are none. */
+export function uppersEnd(uppers: UpperClip[] | null | undefined): number {
+  if (!uppers || !uppers.length) return 0;
+  return Math.max(...uppers.map(upperEnd));
+}
+
+/** The piece covering project time `t` (t >= start && t < upperEnd); when several overlap, the one with the latest start. */
+export function upperPieceAt(uppers: UpperClip[] | null | undefined, t: number): UpperClip | null {
+  if (!uppers) return null;
+  let best: UpperClip | null = null;
+  for (const u of uppers) {
+    if (t >= u.start && t < upperEnd(u)) {
+      if (!best || u.start > best.start) best = u;
+    }
+  }
+  return best;
+}
+
+/**
+ * Cuts the piece containing `t` into two at `t`. Returns null when no piece
+ * contains t or when t is closer than `minPiece` seconds to that piece's start
+ * or end. Otherwise a NEW array (sorted by start) where that piece is replaced
+ * by two: the first keeps its clip id and gets outPoint = upperSourceTime(piece, t);
+ * the second is a structuredClone of the piece's clip with a NEW id,
+ * inPoint = upperSourceTime(piece, t) (the original outPoint stays), start: t,
+ * and the same muted flag. Pure: the input is never mutated.
+ */
+export function splitUpperAt(uppers: UpperClip[], t: number, minPiece = 0.1): UpperClip[] | null {
+  const piece = upperPieceAt(uppers, t);
+  if (!piece) return null;
+  const end = upperEnd(piece);
+  if (t - piece.start < minPiece || end - t < minPiece) return null;
+  const s = upperSourceTime(piece, t);
+  const first: UpperClip = { ...piece, clip: { ...piece.clip, outPoint: s } };
+  const second: UpperClip = {
+    clip: { ...structuredClone(piece.clip), id: uid("clip"), inPoint: s },
+    start: t,
+    ...(piece.muted !== undefined ? { muted: piece.muted } : {}),
+  };
+  const rest = uppers.filter((u) => u !== piece);
+  return [...rest, first, second].sort((a, b) => a.start - b.start);
+}
+
+/** Copy without the piece whose clip.id === id. */
+export function removeUpperPiece(uppers: UpperClip[], id: string): UpperClip[] {
+  return uppers.filter((u) => u.clip.id !== id);
+}
+
+/**
+ * Clamp a wanted start for the piece with clip.id === id so it never overlaps
+ * its neighbours and never starts before 0. If the piece is missing, returns
+ * `wanted`. If there is no room in the allowed interval, returns the piece's
+ * current start. Finally snaps to prevEnd or nextStart - length when within
+ * `snap` seconds.
+ */
+export function clampUpperStart(uppers: UpperClip[], id: string, wanted: number, snap = 0.15): number {
+  const piece = uppers.find((u) => u.clip.id === id);
+  if (!piece) return wanted;
+  const length = upperLength(piece.clip);
+  const others = uppers.filter((u) => u !== piece);
+  let prevEnd = 0;
+  let nextStart = Infinity;
+  for (const o of others) {
+    if (o.start < piece.start) {
+      const e = upperEnd(o);
+      if (e > prevEnd) prevEnd = e;
+    } else if (o.start >= piece.start) {
+      if (o.start < nextStart) nextStart = o.start;
+    }
+  }
+  const lo = Math.max(0, prevEnd);
+  const hi = nextStart - length;
+  let result: number;
+  if (hi < lo) {
+    result = piece.start;
+  } else {
+    result = Math.min(Math.max(wanted, lo), hi);
+  }
+  if (Math.abs(result - prevEnd) <= snap) {
+    result = prevEnd;
+  } else if (Number.isFinite(nextStart) && Math.abs(result + length - nextStart) <= snap) {
+    result = nextStart - length;
+  }
+  return result;
+}
+
+/**
+ * Returns a NEW array where the piece with clip.id === id has its start replaced
+ * by clampUpperStart(uppers, id, start). The other pieces are the same objects.
+ */
+export function moveUpperPiece(uppers: UpperClip[], id: string, start: number): UpperClip[] {
+  const clamped = clampUpperStart(uppers, id, start);
+  return uppers.map((u) => (u.clip.id === id ? { ...u, start: clamped } : u));
 }

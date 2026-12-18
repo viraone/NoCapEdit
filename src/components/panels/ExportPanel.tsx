@@ -89,7 +89,7 @@ export function ExportPanel() {
   }
 
   const format = getFormat(project.formatId);
-  const duration = projectDuration(project.clips, project.upper);
+  const duration = projectDuration(project.clips, project.uppers ?? []);
   const frame = outputFrame(project, opts.resolution);
   const base = safeFilename(project.name);
   const hasTranslation = project.cues.some((c) => c.translatedText);

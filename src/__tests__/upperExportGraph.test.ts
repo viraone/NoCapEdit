@@ -36,19 +36,19 @@ describe("upper layer in export graph", () => {
 
   it("upper with audio adds picture and sound layers", () => {
     const upperClip = makeClipInputPlan(1, 5, true);
-    const plan = makePlan({ upper: { clip: upperClip, offset: 2 } });
+    const plan = makePlan({ uppers: [{ clip: upperClip, offset: 2 }] });
     const { graph } = buildFilterGraph(plan);
-    expect(graph).toContain("[v900]setpts=PTS+2/TB[vup]");
+    expect(graph).toContain("[v900]setpts=PTS+2/TB[vup0]");
     expect(graph).toContain("overlay=x=0:y=0:eof_action=pass:enable='between(t,2,7)'");
     expect(graph).toContain("adelay=delays=2000:all=1");
-    expect(graph).toContain("[ua]");
+    expect(graph).toContain("[ua0]");
     expect(graph).toContain("amix=inputs=2");
-    expect(graph.indexOf("[vupo]")).toBeLessThan(graph.indexOf("[vout]"));
+    expect(graph.indexOf("[vupo0]")).toBeLessThan(graph.indexOf("[vout]"));
   });
 
   it("upper without audio adds no [ua] and no amix", () => {
     const upperClip = makeClipInputPlan(1, 5, false);
-    const plan = makePlan({ upper: { clip: upperClip, offset: 2 } });
+    const plan = makePlan({ uppers: [{ clip: upperClip, offset: 2 }] });
     const { graph } = buildFilterGraph(plan);
     expect(graph).not.toContain("[ua]");
     expect(graph).not.toContain("amix");
@@ -56,29 +56,29 @@ describe("upper layer in export graph", () => {
 
   it("upper overlay is before the caption overlay", () => {
     const upperClip = makeClipInputPlan(1, 5, true);
-    const plan = makePlan({ upper: { clip: upperClip, offset: 2 }, overlayInput: 2 });
+    const plan = makePlan({ uppers: [{ clip: upperClip, offset: 2 }], overlayInput: 2 });
     const { graph } = buildFilterGraph(plan);
-    expect(graph.indexOf("[vupo]")).toBeLessThan(graph.indexOf("[vov]"));
+    expect(graph.indexOf("[vupo0]")).toBeLessThan(graph.indexOf("[vov]"));
   });
 
   it("framesInput skips picture work but keeps upper audio", () => {
     const upperClip = makeClipInputPlan(1, 5, true);
-    const plan = makePlan({ upper: { clip: upperClip, offset: 2 }, framesInput: 1 });
+    const plan = makePlan({ uppers: [{ clip: upperClip, offset: 2 }], framesInput: 1 });
     const { graph } = buildFilterGraph(plan);
     expect(graph).not.toContain("v900");
-    expect(graph).toContain("[ua]");
+    expect(graph).toContain("[ua0]");
   });
 
   it("buildInputArgs puts the upper input last", () => {
     const upperClip = makeClipInputPlan(1, 5, true);
-    const plan = makePlan({ upper: { clip: upperClip, offset: 2 } });
+    const plan = makePlan({ uppers: [{ clip: upperClip, offset: 2 }] });
     const files = {
       clips: ["/clip0.mp4"],
       overlayList: null,
       framesPattern: null,
       music: null,
       voiceovers: [],
-      upper: "/upper.mp4",
+      uppers: ["/upper.mp4"],
       output: "/out.mp4",
     };
     const args = buildInputArgs(plan, files);
@@ -88,7 +88,7 @@ describe("upper layer in export graph", () => {
 
   it("mainDuration shorter than duration pads picture and sound", () => {
     const upperClip = makeClipInputPlan(1, 5, true);
-    const plan = makePlan({ upper: { clip: upperClip, offset: 2 }, mainDuration: 6, duration: 10 });
+    const plan = makePlan({ uppers: [{ clip: upperClip, offset: 2 }], mainDuration: 6, duration: 10 });
     const { graph } = buildFilterGraph(plan);
     expect(graph).toContain("tpad=stop_mode=add:stop_duration=4:color=black[vpad]");
     expect(graph).toContain("apad=pad_dur=4[apad]");
@@ -120,8 +120,72 @@ describe("upper layer in export graph", () => {
 
   it("vpad pad comes before the layer-2 overlay", () => {
     const upperClip = makeClipInputPlan(1, 5, true);
-    const plan = makePlan({ upper: { clip: upperClip, offset: 2 }, mainDuration: 6, duration: 10 });
+    const plan = makePlan({ uppers: [{ clip: upperClip, offset: 2 }], mainDuration: 6, duration: 10 });
     const { graph } = buildFilterGraph(plan);
-    expect(graph.indexOf("[vpad]")).toBeLessThan(graph.indexOf("[vupo]"));
+    expect(graph.indexOf("[vpad]")).toBeLessThan(graph.indexOf("[vupo0]"));
+  });
+
+  it("two pieces produce both vup0 and vup1 with chained overlays", () => {
+    const clip0 = makeClipInputPlan(1, 5, true);
+    const clip1 = makeClipInputPlan(2, 5, true);
+    const plan = makePlan({ uppers: [{ clip: clip0, offset: 0 }, { clip: clip1, offset: 4 }] });
+    const { graph } = buildFilterGraph(plan);
+    expect(graph).toContain("[vup0]");
+    expect(graph).toContain("[vup1]");
+    // The second overlay's first input is [vupo0]
+    const secondOverlay = graph.split(";").find((p) => p.includes("[vup1]") && p.includes("overlay="));
+    expect(secondOverlay).toBeDefined();
+    expect(secondOverlay!.startsWith("[vupo0][vup1]")).toBe(true);
+    // The final video label is [vupo1]
+    expect(graph.indexOf("[vupo1]")).toBeLessThan(graph.indexOf("[vout]"));
+  });
+
+  it("two pieces with audio produce amix inputs=3 with ua0 and ua1", () => {
+    const clip0 = makeClipInputPlan(1, 5, true);
+    const clip1 = makeClipInputPlan(2, 5, true);
+    const plan = makePlan({ uppers: [{ clip: clip0, offset: 0 }, { clip: clip1, offset: 4 }] });
+    const { graph } = buildFilterGraph(plan);
+    expect(graph).toContain("amix=inputs=3");
+    expect(graph).toContain("[ua0]");
+    expect(graph).toContain("[ua1]");
+  });
+
+  it("a piece with hasAudio false among two adds no [ua] for it", () => {
+    const clip0 = makeClipInputPlan(1, 5, true);
+    const clip1 = makeClipInputPlan(2, 5, false);
+    const plan = makePlan({ uppers: [{ clip: clip0, offset: 0 }, { clip: clip1, offset: 4 }] });
+    const { graph } = buildFilterGraph(plan);
+    expect(graph).toContain("[ua0]");
+    expect(graph).not.toContain("[ua1]");
+  });
+
+  it("buildInputArgs with two pieces ends with both -i entries in order", () => {
+    const clip0 = makeClipInputPlan(1, 5, true);
+    const clip1 = makeClipInputPlan(2, 5, true);
+    const plan = makePlan({ uppers: [{ clip: clip0, offset: 0 }, { clip: clip1, offset: 4 }] });
+    const files = {
+      clips: ["/clip0.mp4"],
+      overlayList: null,
+      framesPattern: null,
+      music: null,
+      voiceovers: [],
+      uppers: ["/u0.mp4", "/u1.mp4"],
+      output: "/out.mp4",
+    };
+    const args = buildInputArgs(plan, files);
+    // Last 12 args should be the two upper inputs
+    const last12 = args.slice(-12);
+    expect(last12).toEqual([
+      "-ss", "0", "-t", "5", "-i", "/u0.mp4",
+      "-ss", "0", "-t", "5", "-i", "/u1.mp4",
+    ]);
+  });
+
+  it("empty uppers produces the same graph as no uppers", () => {
+    const planNoUppers = makePlan();
+    const planEmptyUppers = makePlan({ uppers: [] });
+    const { graph: graphNo } = buildFilterGraph(planNoUppers);
+    const { graph: graphEmpty } = buildFilterGraph(planEmptyUppers);
+    expect(graphEmpty).toBe(graphNo);
   });
 });

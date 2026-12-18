@@ -4,11 +4,11 @@
  * frame coordinates. Shared by the live preview and the offline frame capture
  * used by the export pipeline, so both produce identical pixels.
  */
-import type { VideoProject } from "@/lib/models/project";
+import type { UpperClip, VideoProject } from "@/lib/models/project";
 import { drawOverlayLayer, type ElementRect, type Frame } from "@/lib/captions/renderer";
 import { computePlacement } from "@/lib/models/placement";
 import { layoutClips, locateFrame, projectDuration, toSourceTime, type ClipLayout } from "@/lib/models/timeline";
-import { upperActiveAt, upperLayout, upperRange, upperSourceTime } from "@/lib/models/upper";
+import { upperEnd, upperLayout, upperPieceAt, upperSourceTime } from "@/lib/models/upper";
 import { getSharedGlRenderer, isGlTransition } from "@/lib/gl/transitions";
 import { getPreset } from "@/lib/captions/presets";
 import { preloadLotties } from "@/lib/lottie/registry";
@@ -164,8 +164,9 @@ async function encode(canvas: HTMLCanvasElement | OffscreenCanvas, type: string,
 export async function captureFrames(o: CaptureOptions): Promise<number> {
   const layouts = layoutClips(o.project.clips);
   const projectTotal = layouts.length ? layouts[layouts.length - 1].end : 0;
-  const fullTotal = projectDuration(o.project.clips, o.project.upper);
-  let upperVideo: HTMLVideoElement | null = null;
+  const uppers: UpperClip[] = o.project.uppers ?? [];
+  const fullTotal = projectDuration(o.project.clips, uppers);
+  const upperVideos = new Map<string, HTMLVideoElement>();
   const videos = new Map<string, HTMLVideoElement>();
   const compositor = new Compositor(o.frame);
   const { canvas, ctx } = makeCanvas(o.frame.width, o.frame.height);
@@ -182,11 +183,15 @@ export async function captureFrames(o: CaptureOptions): Promise<number> {
       if (!url) throw new Error("A clip's media is missing");
       videos.set(l.clip.id, await loadVideo(url));
     }
-    const ur = upperRange(o.project.upper, fullTotal);
-    if (o.project.upper && ur && ur.end > o.from && ur.start < o.to) {
-      const url = o.urls[o.project.upper.clip.assetId];
-      if (!url) throw new Error("A clip's media is missing");
-      upperVideo = await loadVideo(url);
+    for (const piece of uppers) {
+      if (upperEnd(piece) > o.from && piece.start < o.to) {
+        const assetId = piece.clip.assetId;
+        if (!upperVideos.has(assetId)) {
+          const url = o.urls[assetId];
+          if (!url) throw new Error("A clip's media is missing");
+          upperVideos.set(assetId, await loadVideo(url));
+        }
+      }
     }
     const videoFor = (l: ClipLayout) => videos.get(l.clip.id) ?? null;
     for (let i = 0; i < total; i++) {
@@ -208,9 +213,13 @@ export async function captureFrames(o: CaptureOptions): Promise<number> {
           transition: loc.secondary ? loc.secondary.clip.transition.type : "none",
         };
       }
-      if (upperVideo && o.project.upper && upperActiveAt(o.project.upper, fullTotal, time)) {
-        await seekTo(upperVideo, upperSourceTime(o.project.upper, time));
-        f = { ...f, upper: { video: upperVideo, layout: upperLayout(o.project.upper) } };
+      const piece = upperPieceAt(uppers, time);
+      if (piece) {
+        const el = upperVideos.get(piece.clip.assetId);
+        if (el) {
+          await seekTo(el, upperSourceTime(piece, time));
+          f = { ...f, upper: { video: el, layout: upperLayout(piece) } };
+        }
       }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       compositor.composite(ctx, o.project, f, { images: o.images, includeCaptions: o.includeCaptions, includeOverlays: o.includeOverlays });
@@ -223,9 +232,9 @@ export async function captureFrames(o: CaptureOptions): Promise<number> {
       v.removeAttribute("src");
       v.load();
     }
-    if (upperVideo) {
-      upperVideo.removeAttribute("src");
-      upperVideo.load();
+    for (const v of upperVideos.values()) {
+      v.removeAttribute("src");
+      v.load();
     }
   }
 }

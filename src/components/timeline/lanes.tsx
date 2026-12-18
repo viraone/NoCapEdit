@@ -243,6 +243,7 @@ export function AudioLane({
   cutSideOf,
   onSelect,
   onCut,
+  muted,
 }: {
   layouts: ClipLayout[];
   pxPerSec: number;
@@ -255,6 +256,7 @@ export function AudioLane({
   onSelect: (id: string) => void;
   /** A click (no drag) on a block at project time t: cut the clip there. */
   onCut: (t: number) => void;
+  muted?: boolean;
 }) {
   /** clientX where a press on an audio block began, so a click (not a drag) cuts. */
   const audioPress = useRef<number | null>(null);
@@ -275,6 +277,7 @@ export function AudioLane({
             className={cx(
               "absolute top-1 cursor-pointer overflow-hidden rounded-md border bg-sys-yellow/10",
               selection?.kind === "clip" && selection.id === layout.clip.id ? "border-sys-blue" : "border-sys-yellow/30",
+              muted && "opacity-40",
             )}
             style={{ left: layout.start * pxPerSec, width: w, height: height - 8 }}
             title={`${layout.clip.name} audio${layout.clip.audioAssetId ? ` (${layout.clip.audioLabel ?? "cleaned"})` : ""}`}

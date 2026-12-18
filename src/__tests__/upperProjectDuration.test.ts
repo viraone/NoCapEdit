@@ -42,4 +42,24 @@ describe("projectDuration", () => {
   it("returns 0 when there are no clips and no upper", () => {
     expect(projectDuration([])).toBe(0);
   });
+
+  it("returns the largest end among multiple upper pieces", () => {
+    const uppers: UpperClip[] = [
+      { clip: clip(0, 5, 1), start: 0 },
+      { clip: clip(0, 4, 1), start: 8 },
+    ];
+    expect(projectDuration([clip(0, 10, 1)], uppers)).toBe(12);
+  });
+
+  it("returns the main end when the upper array is empty", () => {
+    expect(projectDuration([clip(0, 10, 1)], [])).toBe(10);
+  });
+
+  it("returns the main end when all upper pieces end before the main", () => {
+    const uppers: UpperClip[] = [
+      { clip: clip(0, 3, 1), start: 0 },
+      { clip: clip(0, 2, 1), start: 5 },
+    ];
+    expect(projectDuration([clip(0, 10, 1)], uppers)).toBe(10);
+  });
 });

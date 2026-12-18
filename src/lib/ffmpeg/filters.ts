@@ -95,7 +95,7 @@ export interface ExportPlan {
   music: MusicPlan | null;
   voiceovers: VoiceoverPlan[];
   /** Layer 2: a video shown over the main video, with its own sound. */
-  upper?: UpperPlan | null;
+  uppers?: UpperPlan[];
   /** Length (s) of the main clips inside this render; when shorter than `duration`, the picture is padded with black and the sound with silence up to `duration`. Absent: no padding. */
   mainDuration?: number;
   /** Project time of this segment's first frame (informational; the splicer shifts fragments). */
@@ -291,11 +291,14 @@ export function buildFilterGraph(plan: ExportPlan): { graph: string; vout: strin
     a = "apad";
   }
 
-  if (plan.upper && plan.framesInput === null) {
-    parts.push(videoChain(plan, plan.upper.clip, UPPER_I));
-    parts.push(`[v${UPPER_I}]setpts=PTS+${num(plan.upper.offset)}/TB[vup]`);
-    parts.push(`[${v}][vup]overlay=x=0:y=0:eof_action=pass:enable='between(t,${num(plan.upper.offset)},${num(plan.upper.offset + plan.upper.clip.layout.duration)})'[vupo]`);
-    v = "vupo";
+  if (plan.uppers?.length && plan.framesInput === null) {
+    plan.uppers.forEach((u, k) => {
+      const i = UPPER_I + k;
+      parts.push(videoChain(plan, u.clip, i));
+      parts.push(`[v${i}]setpts=PTS+${num(u.offset)}/TB[vup${k}]`);
+      parts.push(`[${v}][vup${k}]overlay=x=0:y=0:eof_action=pass:enable='between(t,${num(u.offset)},${num(u.offset + u.clip.layout.duration)})'[vupo${k}]`);
+      v = `vupo${k}`;
+    });
   }
   if (plan.overlayInput !== null && plan.framesInput === null) {
     parts.push(`[${v}][${plan.overlayInput}:v]overlay=x=0:y=0:eof_action=repeat[vov]`);
@@ -335,13 +338,14 @@ export function buildFilterGraph(plan: ExportPlan): { graph: string; vout: strin
     parts.push(`${chain.join(",")}[vo${k}]`);
     mixInputs.push(`vo${k}`);
   });
-  if (plan.upper && plan.upper.clip.hasAudio) {
-    parts.push(audioChain(plan.upper.clip, UPPER_I));
-    const offset = plan.upper.offset;
-    const delay = offset > 0 ? `adelay=delays=${Math.round(offset * 1000)}:all=1,` : "";
-    parts.push(`[a${UPPER_I}]${delay}atrim=duration=${dur},asetpts=PTS-STARTPTS[ua]`);
-    mixInputs.push("ua");
-  }
+  (plan.uppers ?? []).forEach((u, k) => {
+    if (!u.clip.hasAudio) return;
+    const i = UPPER_I + k;
+    parts.push(audioChain(u.clip, i));
+    const delay = u.offset > 0 ? `adelay=delays=${Math.round(u.offset * 1000)}:all=1,` : "";
+    parts.push(`[a${i}]${delay}atrim=duration=${dur},asetpts=PTS-STARTPTS[ua${k}]`);
+    mixInputs.push(`ua${k}`);
+  });
   // The tail trim is expressed in whole samples: a duration rounded to a few
   // decimals leaves the AAC track one or two samples long, which shows up as
   // an overlap at the next splice.
@@ -364,7 +368,7 @@ export interface ExportFiles {
   musicParts?: { path: string; seek: number }[];
   voiceovers: string[];
   /** Path of the layer-2 file. */
-  upper?: string | null;
+  uppers?: string[];
   output: string;
 }
 
@@ -389,10 +393,12 @@ export function buildInputArgs(plan: ExportPlan, files: ExportFiles): string[] {
     args.push("-ss", num(files.music.seek), "-t", num(plan.duration + 1 + (plan.music.headTrim ?? 0)), "-i", files.music.path);
   }
   for (const vo of files.voiceovers) args.push("-i", vo);
-  if (plan.upper && files.upper) {
-    const { clip } = plan.upper.clip.layout;
-    args.push("-ss", num(clip.inPoint), "-t", num(clip.outPoint - clip.inPoint), "-i", files.upper);
-  }
+  (plan.uppers ?? []).forEach((u, k) => {
+    const file = files.uppers?.[k];
+    if (!file) return;
+    const { clip } = u.clip.layout;
+    args.push("-ss", num(clip.inPoint), "-t", num(clip.outPoint - clip.inPoint), "-i", file);
+  });
   return args;
 }
 

@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { ZoomIn, ZoomOut, Maximize2, ChevronDown, ChevronUp, Music, Captions, Film, AudioLines } from "lucide-react";
+import { ZoomIn, ZoomOut, Maximize2, ChevronDown, ChevronUp, Music, Captions, Film, AudioLines, VolumeX, Volume2 } from "lucide-react";
 import { TransportBar } from "@/components/canvas/TransportBar";
 import { useEditor } from "@/store/editorStore";
 import { layoutClips, projectDuration, type ClipLayout } from "@/lib/models/timeline";
 import { captionsClearedNotice, removeClip, splitClipAt, splitTarget } from "@/lib/models/clipOps";
+import { removeUpperPiece, splitUpperAt, moveUpperPiece } from "@/lib/models/upper";
 import { playCutSound } from "@/lib/audio/uiSounds";
 import { formatTime } from "@/lib/utils/time";
 import { clamp } from "@/lib/utils/math";
@@ -22,6 +23,29 @@ import { ChatMarksLayer } from "./ChatMarksLayer";
 import { useMomentActive } from "./useActiveMoment";
 import { UpperLanes } from "./UpperLanes";
 import { useImportUpper } from "@/components/panels/useImportUpper";
+import { cx } from "@/lib/utils/cx";
+
+/** Small mute toggle for a lane's label cell. */
+function MuteButton({ muted, label, onToggle, dataAttr }: { muted: boolean; label: string; onToggle: () => void; dataAttr: string }) {
+  const text = muted ? `Unmute ${label}` : `Mute ${label}`;
+  return (
+    <button
+      type="button"
+      aria-pressed={muted}
+      title={text}
+      aria-label={text}
+      className={cx(
+        "ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded border",
+        muted ? "border-sys-red/60 bg-sys-red/20 text-sys-red" : "border-white/15 text-white/60 hover:bg-white/10 hover:text-white",
+      )}
+      {...{ [dataAttr]: true }}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={onToggle}
+    >
+      {muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
+    </button>
+  );
+}
 
 /** Whether a click at project time `t` (x px into the lane) would cut a clip: on a clip, clear of its trim handles. */
 function cuttableAt(layouts: ClipLayout[], t: number, pxPerSec: number): ClipLayout | null {
@@ -58,7 +82,7 @@ export function TimelineDock() {
 
   const layouts = useMemo(() => layoutClips(project.clips), [project.clips]);
   const audioMenu = useClipAudioMenu(project);
-  const duration = projectDuration(project.clips, project.upper);
+  const duration = projectDuration(project.clips, project.uppers ?? []);
   // Reels: the clip's edges may be dragged out past the media; a release out there cuts more from the source.
   const stretch = useReelStretch();
   // The Reels panel's "+10 s before / after" buttons: the same as dragging the clip's edge out, done here, where the stretch lives.
@@ -123,7 +147,7 @@ export function TimelineDock() {
   const audioH = videoH;
   /** The music lane is as tall as the video lane, so its bar is the same size as a clip block. */
   const musicH = videoH;
-  const upperH = project.upper ? UPPER_LANE_H * 2 : 0;
+  const upperH = (project.uppers?.length ?? 0) > 0 ? UPPER_LANE_H * 2 : 0;
   const laneTop = RULER_H + CUE_H + upperH;
   const lanesH = RULER_H + CUE_H + upperH + videoH + audioH + musicH;
   // Fit the video; with no video yet, fit the song.
@@ -176,6 +200,7 @@ export function TimelineDock() {
     setNotice(cleared ? captionsClearedNotice(cleared) : "Removed the clip. Undo brings it back.");
   };
   const [dropX, setDropX] = useState<number | null>(null);
+  const upperDragStarted = useRef(false);
   const timeAt = (clientX: number) => {
     const el = scrollRef.current!;
     const r = el.getBoundingClientRect();
@@ -242,18 +267,24 @@ export function TimelineDock() {
         </div>
       </div>
       <div className="flex min-h-0 flex-1">
-        <div className="flex w-28 shrink-0 flex-col border-r border-sys-gray5 text-[12px] font-semibold uppercase tracking-wide text-label-2 whitespace-nowrap">
+        <div className="flex w-32 shrink-0 flex-col border-r border-sys-gray5 text-[12px] font-semibold uppercase tracking-wide text-label-2 whitespace-nowrap">
           <div style={{ height: RULER_H }} />
           <div className="flex items-center gap-1 px-2" style={{ height: CUE_H }}>
             <Captions size={13} /> Captions
           </div>
-          {project.upper && (
+          {(project.uppers?.length ?? 0) > 0 && (
             <>
               <div className="flex items-center gap-1 px-2" style={{ height: UPPER_LANE_H }}>
                 <Film size={13} /> Video 02
               </div>
               <div className="flex items-center gap-1 px-2" style={{ height: UPPER_LANE_H }}>
                 <AudioLines size={13} /> Audio 02
+                <MuteButton
+                  muted={project.uppers!.every((u) => !!u.muted)}
+                  label="AUDIO 02"
+                  dataAttr="data-mute-upper"
+                  onToggle={() => useEditor.getState().update((p) => { const all = (p.uppers ?? []).every((u) => !!u.muted); for (const u of p.uppers ?? []) u.muted = !all; })}
+                />
               </div>
             </>
           )}
@@ -262,6 +293,12 @@ export function TimelineDock() {
           </div>
           <div className="flex items-center gap-1 px-2" style={{ height: audioH }}>
             <AudioLines size={13} /> Audio 01
+            <MuteButton
+              muted={!!project.muteMain}
+              label="AUDIO 01"
+              dataAttr="data-mute-main"
+              onToggle={() => useEditor.getState().update((p) => { p.muteMain = !p.muteMain; if (!p.muteMain) delete p.muteMain; })}
+            />
           </div>
           <div className="flex items-center gap-1 px-2" style={{ height: musicH }}>
             <Music size={13} /> Music
@@ -320,16 +357,45 @@ export function TimelineDock() {
               showTranslated={project.captions.showTranslated}
               onOpenSubtitles={() => setTool("subtitles")}
             />
-            {project.upper && (
+            {(project.uppers?.length ?? 0) > 0 && (
               <UpperLanes
-                upper={project.upper}
+                pieces={project.uppers ?? []}
                 total={duration}
                 pxPerSec={pxPerSec}
-                selected={selection?.kind === "upper"}
-                onSelect={() => useEditor.getState().select({ kind: "upper", id: "upper" })}
-                onRemove={() => {
-                  useEditor.getState().update((p) => void (p.upper = null));
-                  if (useEditor.getState().selection?.kind === "upper") useEditor.getState().select(null);
+                selectedId={selection?.kind === "upper" ? selection.id : null}
+                onSelect={(id) => useEditor.getState().select({ kind: "upper", id })}
+                onRemove={(id) => {
+                  useEditor.getState().update((p) => void (p.uppers = removeUpperPiece(p.uppers ?? [], id)));
+                  const sel = useEditor.getState().selection;
+                  if (sel?.kind === "upper" && sel.id === id) useEditor.getState().select(null);
+                }}
+                onCut={(_id, t) => {
+                  let ok = false;
+                  useEditor.getState().update((p) => {
+                    const next = splitUpperAt(p.uppers ?? [], t);
+                    if (next) {
+                      p.uppers = next;
+                      ok = true;
+                    }
+                  });
+                  if (ok) {
+                    playCutSound();
+                    useEditor.getState().seek(t);
+                    useEditor.getState().setNotice(`Cut VIDEO 02 at ${formatTime(t)}.`);
+                  } else {
+                    useEditor.getState().setNotice("Double-click inside a VIDEO 02 piece, away from its ends, to cut it.");
+                  }
+                }}
+                onMove={(id, start, done) => {
+                  if (!upperDragStarted.current) {
+                    useEditor.getState().beginTransaction();
+                    upperDragStarted.current = true;
+                  }
+                  useEditor.getState().update((p) => void (p.uppers = moveUpperPiece(p.uppers ?? [], id, start)), { history: false });
+                  if (done) {
+                    useEditor.getState().endTransaction();
+                    upperDragStarted.current = false;
+                  }
                 }}
               />
             )}
@@ -367,6 +433,7 @@ export function TimelineDock() {
               cutSideOf={cutSideOf}
               onSelect={(id) => select({ kind: "clip", id })}
               onCut={cutAt}
+              muted={!!project.muteMain}
             />
             <MusicRow
               voiceovers={project.voiceovers}

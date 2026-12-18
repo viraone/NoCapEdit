@@ -64,7 +64,9 @@ export function useImportUpper() {
         }
         state.registerAsset(assetId, blob);
         // A previous layer 2 is simply replaced; the layer starts at 0:00.
-        state.update((p) => void (p.upper = makeUpper(clip)));
+        state.update((p) => {
+          p.uppers = [makeUpper(clip)];
+        });
         added++;
         if (added) state.setNotice(`Added VIDEO 02: ${clip.name}.`);
       } catch (e) {

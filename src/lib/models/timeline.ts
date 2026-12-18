@@ -41,10 +41,14 @@ export function layoutClips(clips: Clip[]): ClipLayout[] {
   return layouts;
 }
 
-export function projectDuration(clips: Clip[], upper?: UpperClip | null): number {
+export function projectDuration(clips: Clip[], upper?: UpperClip | UpperClip[] | null): number {
   const layouts = layoutClips(clips);
   const mainEnd = layouts.length ? layouts[layouts.length - 1].end : 0;
   if (!upper) return mainEnd;
+  if (Array.isArray(upper)) {
+    if (upper.length === 0) return mainEnd;
+    return Math.max(mainEnd, ...upper.map((u) => u.start + upperLength(u.clip)));
+  }
   return Math.max(mainEnd, upper.start + upperLength(upper.clip));
 }
 

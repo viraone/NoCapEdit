@@ -386,6 +386,8 @@ export interface UpperClip {
   clip: Clip;
   /** Where it starts on the project timeline, in seconds (0 or more). */
   start: number;
+  /** Mutes the sound of the second layer (AUDIO 02). */
+  muted?: boolean;
 }
 
 export interface VideoProject {
@@ -400,8 +402,10 @@ export interface VideoProject {
   overlays: Overlay[];
   voiceovers: Voiceover[];
   music: MusicTrack | null;
-  /** Layer 2: a video shown over the main video, with its own sound. Absent or null: none. */
-  upper?: UpperClip | null;
+  /** Layer 2 pieces (VIDEO 02 / AUDIO 02), each a cut of one imported video placed on the timeline; gaps between them show VIDEO 01. */
+  uppers?: UpperClip[];
+  /** Mutes the sound of every clip in the main VIDEO 01 / AUDIO 01 lane (music and voiceovers are unaffected). */
+  muteMain?: boolean;
   subtitleStyle: SubtitleStyle;
   captions: CaptionSettings;
   safeZone: SafeZoneKind;
@@ -483,16 +487,16 @@ export function remapAssetIds(project: VideoProject, fn: (id: string) => string)
     overlays: project.overlays.map((o) => ("assetId" in o ? { ...o, assetId: fn(o.assetId) } : o)),
     voiceovers: project.voiceovers.map((v) => ({ ...v, assetId: fn(v.assetId) })),
     music: project.music ? { ...project.music, assetId: fn(project.music.assetId) } : project.music,
-    ...(project.upper
+    ...(project.uppers
       ? {
-          upper: {
-            ...project.upper,
+          uppers: project.uppers.map((u) => ({
+            ...u,
             clip: {
-              ...project.upper.clip,
-              assetId: fn(project.upper.clip.assetId),
-              ...(project.upper.clip.audioAssetId ? { audioAssetId: fn(project.upper.clip.audioAssetId) } : {}),
+              ...u.clip,
+              assetId: fn(u.clip.assetId),
+              ...(u.clip.audioAssetId ? { audioAssetId: fn(u.clip.audioAssetId) } : {}),
             },
-          },
+          })),
         }
       : {}),
   };
@@ -600,7 +604,11 @@ export function normalizeProject(raw: VideoProject): VideoProject {
     if (ok.length >= 2) project.music.pieces = ok;
     else delete project.music.pieces;
   }
-  project.upper = raw.upper ?? null;
+  const legacyUpper = (raw as { upper?: UpperClip | null }).upper;
+  project.uppers = Array.isArray(raw.uppers) ? raw.uppers : legacyUpper ? [legacyUpper] : [];
+  delete (project as { upper?: unknown }).upper;
+  if (raw.muteMain === true) project.muteMain = true;
+  else delete project.muteMain;
   return project;
 }
 

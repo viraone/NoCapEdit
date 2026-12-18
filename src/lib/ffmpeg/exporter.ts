@@ -24,7 +24,7 @@ import { safeFilename } from "@/lib/utils/download";
 import { captureFrames, needsCompositor } from "@/lib/playback/compositor";
 import { musicSourceTime } from "@/lib/playback/engine";
 import { musicFadeEnd, musicIsCut, musicLoops, musicSlices, musicSpan } from "@/lib/models/musicTrim";
-import { upperSegmentSlice, upperLayout } from "@/lib/models/upper";
+import { upperSegmentSlice, upperLayout, sortedUppers } from "@/lib/models/upper";
 import {
   ffmpegEngine,
   encoderArgs,
@@ -229,7 +229,7 @@ export async function exportProject(
 
 /** The segments an export will render, using the same plan as the exporter (for the panel summary). */
 export function plannedSegments(project: VideoProject, opts: Pick<ExportOptions, "segmentSeconds" | "fps">) {
-  return planSegments(project.clips, opts.segmentSeconds, { grid: segmentGrid(opts.fps), total: projectDuration(project.clips, project.upper) });
+  return planSegments(project.clips, opts.segmentSeconds, { grid: segmentGrid(opts.fps), total: projectDuration(project.clips, project.uppers ?? []) });
 }
 
 async function runExport(
@@ -243,7 +243,7 @@ async function runExport(
   const opts: ExportOptions = { ...DEFAULT_EXPORT_OPTIONS, ...options };
   if (!project.clips.length) throw new Error("Add at least one clip before exporting.");
   const layouts = layoutClips(project.clips);
-  const duration = projectDuration(project.clips, project.upper);
+  const duration = projectDuration(project.clips, project.uppers ?? []);
   const mainEnd = layouts[layouts.length - 1].end;
   if (duration <= 0) throw new Error("The project has no duration.");
   const check = () => {
@@ -290,7 +290,7 @@ async function runExport(
     await addInput(clip.assetId, "clip", "mp4");
     if (clip.audioAssetId) await addInput(clip.audioAssetId, "aud", "wav");
   }
-  if (project.upper) await addInput(project.upper.clip.assetId, "up", "mp4");
+  for (const assetId of new Set((project.uppers ?? []).map((u) => u.clip.assetId))) await addInput(assetId, "up", "mp4");
   if (project.music) await addInput(project.music.assetId, "music", "mp3");
   for (const vo of project.voiceovers) await addInput(vo.assetId, "vo", "wav");
   check();
@@ -323,11 +323,11 @@ async function runExport(
         const clipAudio: (string | null)[] = [];
         for (const l of segLayouts) {
           const info = probes.get(l.clip.assetId);
-          const hasAudio = info ? !!info.audio : l.clip.hasAudio;
+          const hasAudio = project.muteMain ? false : info ? !!info.audio : l.clip.hasAudio;
           const hdr = opts.hdr === "passthrough" ? false : opts.hdr === "tonemap" ? true : !!info?.video?.isHdr;
           const inputIndex = idx++;
           let audioInputIndex: number | null = null;
-          const audioName = l.clip.audioAssetId ? nameOf.get(l.clip.audioAssetId) : undefined;
+          const audioName = l.clip.audioAssetId && !project.muteMain ? nameOf.get(l.clip.audioAssetId) : undefined;
           if (audioName) {
             audioInputIndex = idx++;
             clipAudio.push(ctx.inputPath(audioName));
@@ -463,27 +463,28 @@ async function runExport(
           voFiles.push(ctx.inputPath(name));
         }
 
-        let upperPlan: UpperPlan | null = null;
-        let upperFile: string | null = null;
-        const upperSlice = project.upper ? upperSegmentSlice(project.upper, duration, seg.start, seg.end) : null;
-        if (upperSlice && project.upper && nameOf.has(project.upper.clip.assetId)) {
-          const info = probes.get(project.upper.clip.assetId);
+        const upperPlans: UpperPlan[] = [];
+        const upperFiles: string[] = [];
+        for (const piece of sortedUppers(project.uppers)) {
+          const upperSlice = upperSegmentSlice(piece, duration, seg.start, seg.end);
+          if (!upperSlice || !nameOf.has(piece.clip.assetId)) continue;
+          const info = probes.get(piece.clip.assetId);
           const uc = upperSlice.clip;
-          upperPlan = {
+          upperPlans.push({
             offset: upperSlice.offset,
             clip: {
               inputIndex: idx++,
               layout: upperLayout({ clip: uc, start: 0 }),
               placement: computePlacement({ width: uc.width, height: uc.height }, uc, frame),
               source: { width: uc.width, height: uc.height },
-              hasAudio: info ? !!info.audio : uc.hasAudio,
+              hasAudio: piece.muted ? false : info ? !!info.audio : uc.hasAudio,
               audioInputIndex: null,
               hdr: opts.hdr === "passthrough" ? false : opts.hdr === "tonemap" ? true : !!info?.video?.isHdr,
               color: info?.video ? { colorTransfer: info.video.colorTransfer, colorPrimaries: info.video.colorPrimaries, bitDepth: info.video.bitDepth } : undefined,
               lutPath: null,
             },
-          };
-          upperFile = ctx.inputPath(nameOf.get(project.upper.clip.assetId)!);
+          });
+          upperFiles.push(ctx.inputPath(nameOf.get(piece.clip.assetId)!));
         }
 
         const isLast = seg.index === segments.length - 1;
@@ -499,12 +500,12 @@ async function runExport(
           framesInput,
           music,
           voiceovers,
-          upper: upperPlan,
+          uppers: upperPlans,
           tsOffset: fragmented ? seg.start : 0,
           audioTailTrim: fragmented && !isLast ? AAC_PRIMING_SECONDS : 0,
           enhance: opts.enhance,
         };
-        const files: ExportFiles = { clips: clipPaths, clipAudio, overlayList, framesPattern, music: musicFile, musicParts, voiceovers: voFiles, upper: upperFile, output: ctx.output };
+        const files: ExportFiles = { clips: clipPaths, clipAudio, overlayList, framesPattern, music: musicFile, musicParts, voiceovers: voFiles, uppers: upperFiles, output: ctx.output };
         const { graph, vout, aout } = buildFilterGraph(plan);
         args = [
           "-hide_banner",
@@ -533,7 +534,7 @@ async function runExport(
     duration,
     sink: out,
     beforeSegments: async (inputPath) => {
-      const clipAssets = [...new Set([...project.clips.map((c) => c.assetId), ...(project.upper ? [project.upper.clip.assetId] : [])])];
+      const clipAssets = [...new Set([...project.clips.map((c) => c.assetId), ...(project.uppers ?? []).map((u) => u.clip.assetId)])];
       for (const assetId of clipAssets) {
         check();
         probes.set(assetId, await ffmpegEngine.probe(inputPath(nameOf.get(assetId)!)));
