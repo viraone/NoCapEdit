@@ -9,6 +9,7 @@ import {
   removeUpperPiece,
   clampUpperStart,
   moveUpperPiece,
+  closeGapBefore,
 } from "@/lib/models/upper";
 
 const clip = (id: string, duration: number, extra = {}) => ({
@@ -187,6 +188,57 @@ describe("moveUpperPiece", () => {
     expect(a.start).toBe(0);
     expect(result[0]).not.toBe(a);
     expect(result[0].start).toBe(3);
+  });
+});
+
+describe("closeGapBefore", () => {
+  it("closing B moves it to A's end and leaves A unchanged", () => {
+    const a = piece("A", 0, 4);
+    const b = piece("B", 6, 3);
+    const result = closeGapBefore([a, b], "B");
+    expect(result).not.toBeNull();
+    expect(result!.find((u) => u.clip.id === "B")!.start).toBe(4);
+    expect(result!.find((u) => u.clip.id === "A")!.start).toBe(0);
+  });
+
+  it("returns null when B already touches A", () => {
+    const a = piece("A", 0, 4);
+    const b = piece("B", 4, 3);
+    expect(closeGapBefore([a, b], "B")).toBeNull();
+  });
+
+  it("returns null for the first piece", () => {
+    const a = piece("A", 0, 4);
+    const b = piece("B", 6, 3);
+    expect(closeGapBefore([a, b], "A")).toBeNull();
+  });
+
+  it("returns null for unknown id", () => {
+    const a = piece("A", 0, 4);
+    expect(closeGapBefore([a], "X")).toBeNull();
+  });
+
+  it("closing the third of three moves it to the second's end", () => {
+    const a = piece("A", 0, 2);
+    const b = piece("B", 5, 2);
+    const c = piece("C", 10, 2);
+    const result = closeGapBefore([a, b, c], "C");
+    expect(result).not.toBeNull();
+    expect(result!.find((u) => u.clip.id === "C")!.start).toBe(7);
+  });
+
+  it("does not mutate the input array or its pieces", () => {
+    const a = piece("A", 0, 4);
+    const b = piece("B", 6, 3);
+    const input = [a, b];
+    const result = closeGapBefore(input, "B");
+    expect(result).not.toBeNull();
+    expect(input.length).toBe(2);
+    expect(input[0]).toBe(a);
+    expect(input[1]).toBe(b);
+    expect(a.start).toBe(0);
+    expect(b.start).toBe(6);
+    expect(result![1]).not.toBe(b);
   });
 });
 

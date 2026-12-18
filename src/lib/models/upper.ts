@@ -174,3 +174,28 @@ export function moveUpperPiece(uppers: UpperClip[], id: string, start: number): 
   const clamped = clampUpperStart(uppers, id, start);
   return uppers.map((u) => (u.clip.id === id ? { ...u, start: clamped } : u));
 }
+
+/**
+ * Returns a NEW array where the piece with clip.id === id has its start moved
+ * back to the end of the piece immediately before it (closing the gap between
+ * them). Returns null when the piece is missing, when there is no piece before
+ * it, or when there is no gap to close (it already touches its predecessor).
+ * Pure: the input is never mutated.
+ */
+export function closeGapBefore(uppers: UpperClip[], id: string): UpperClip[] | null {
+  const piece = uppers.find((u) => u.clip.id === id);
+  if (!piece) return null;
+  let prevEnd = 0;
+  let hasPrev = false;
+  for (const o of uppers) {
+    if (o === piece) continue;
+    if (o.start < piece.start) {
+      const e = upperEnd(o);
+      if (e > prevEnd) prevEnd = e;
+      hasPrev = true;
+    }
+  }
+  if (!hasPrev) return null;
+  if (piece.start <= prevEnd) return null;
+  return uppers.map((u) => (u.clip.id === id ? { ...u, start: prevEnd } : u));
+}

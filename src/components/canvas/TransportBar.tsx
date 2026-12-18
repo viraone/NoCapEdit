@@ -7,7 +7,7 @@ import { projectDuration } from "@/lib/models/timeline";
 import { useChatPreview } from "@/lib/chat/previewDraft";
 import { captionsClearedNotice, cutAfter, cutBefore, moveClip, removeClip } from "@/lib/models/clipOps";
 import { musicIsCut, removeMusicSelection, removedMusicNotice } from "@/lib/models/musicTrim";
-import { removeUpperPiece } from "@/lib/models/upper";
+import { removeUpperPiece, closeGapBefore } from "@/lib/models/upper";
 import { formatTime, formatTimecode } from "@/lib/utils/time";
 import { useRecap } from "@/lib/recap/recapStore";
 import { useActiveMoment } from "@/components/timeline/useActiveMoment";
@@ -168,6 +168,26 @@ export function TransportBar() {
               <span className="truncate">{upper.clip.name}</span>
               <span className="shrink-0 text-[11px] text-label-3">VIDEO 02 / AUDIO 02</span>
             </span>
+            <Button
+              variant="secondary"
+              size="md"
+              className="shrink-0"
+              onClick={() => {
+                let ok = false;
+                useEditor.getState().update((p) => {
+                  const next = closeGapBefore(p.uppers ?? [], upper.clip.id);
+                  if (next) {
+                    p.uppers = next;
+                    ok = true;
+                  }
+                });
+                useEditor.getState().setNotice(ok ? "Closed the gap before this VIDEO 02 piece." : "There is no gap before this piece.");
+              }}
+              title="Close gap before this piece (G)"
+              data-upper-close-gap
+            >
+              <ArrowLeftToLine size={15} /> Close gap
+            </Button>
             <Button
               variant="danger"
               size="md"

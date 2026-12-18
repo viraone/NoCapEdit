@@ -26,7 +26,8 @@ export type ShortcutAction =
   | "seek-end"
   | "clear-selection"
   | "zoom-in"
-  | "zoom-out";
+  | "zoom-out"
+  | "close-gap";
 
 /** The parts of a KeyboardEvent this map reads. */
 export interface ShortcutEvent {
@@ -58,6 +59,7 @@ export function shortcutFor(e: ShortcutEvent): ShortcutAction | null {
   }
   // S, or Cmd/Ctrl+B (the old shortcut), splits at the playhead.
   if (key === "s" && !mod && !e.altKey) return "split-at-playhead";
+  if (key === "g" && !mod && !e.altKey) return "close-gap";
   if (mod && key === "b") return "split-at-playhead";
   if (mod && key === "z") return e.shiftKey ? "redo" : "undo";
   if (mod && key === "y") return "redo";

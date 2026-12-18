@@ -9,7 +9,7 @@ import { engine } from "@/lib/playback/engine";
 import { ensureFontsLoaded } from "@/lib/captions/fonts";
 import { splitClipAt, captionsClearedNotice, removeClip } from "@/lib/models/clipOps";
 import { removeMusicSelection, removedMusicNotice } from "@/lib/models/musicTrim";
-import { removeUpperPiece, splitUpperAt } from "@/lib/models/upper";
+import { closeGapBefore, removeUpperPiece, splitUpperAt } from "@/lib/models/upper";
 import { debugFlag } from "@/lib/ffmpeg/loader";
 import { TopBar } from "./TopBar";
 import { EditorChat } from "./EditorChat";
@@ -266,6 +266,18 @@ export function EditorShell() {
             }
           }
           break;
+        case "close-gap": {
+          if (s.timelineCollapsed) { e.preventDefault(); s.setNotice("Expand the timeline to close the gap."); break; }
+          e.preventDefault();
+          if (s.selection?.kind === "upper") {
+            let ok = false;
+            s.update((p) => { const next = closeGapBefore(p.uppers ?? [], s.selection!.id); if (next) { p.uppers = next; ok = true; } });
+            s.setNotice(ok ? "Closed the gap before this VIDEO 02 piece." : "There is no gap before this piece.");
+          } else {
+            s.setNotice("Select a VIDEO 02 piece first, then press G to close the gap before it.");
+          }
+          break;
+        }
         case "undo":
           e.preventDefault();
           s.undo();
