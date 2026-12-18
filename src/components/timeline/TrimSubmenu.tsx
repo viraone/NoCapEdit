@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { ChevronRight, Scissors, Check } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
+import { useTryCut } from "@/lib/edit/tryCutStore";
 import type { TransitionType } from "@/lib/models/project";
 
 interface TrimSubmenuProps {
@@ -95,6 +96,22 @@ export function TrimSubmenu({ clipId, openLeft, onClose }: TrimSubmenuProps) {
             </span>
             Fade
           </button>
+          <div className="mt-1 border-t border-white/10 pt-1">
+            <button
+              type="button"
+              role="menuitem"
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-white/10 disabled:opacity-40 disabled:hover:bg-transparent"
+              disabled={(project?.clips.length ?? 0) < 2}
+              title={(project?.clips.length ?? 0) < 2 ? "Needs two clips" : "Loop this join and compare versions"}
+              onClick={() => {
+                onClose();
+                useTryCut.getState().open(clipId, useEditor.getState().currentTime);
+              }}
+            >
+              <span className="w-4" />
+              Try the cut
+            </button>
+          </div>
         </div>
       )}
     </div>

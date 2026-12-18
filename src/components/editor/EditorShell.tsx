@@ -36,6 +36,7 @@ import { PostPanel } from "@/components/panels/PostPanel";
 import { ReframePanel } from "@/components/panels/ReframePanel";
 import { CanvasBar } from "@/components/canvas/CanvasBar";
 import { VideoCanvas } from "@/components/canvas/VideoCanvas";
+import { TryTheCut } from "@/components/timeline/TryTheCut";
 import { TimelineDock } from "@/components/timeline/TimelineDock";
 import { TimelineResizeHandle } from "@/components/timeline/TimelineResizeHandle";
 import { shortcutFor } from "@/lib/shortcuts";
@@ -396,6 +397,7 @@ export function EditorShell() {
           <div className={tilesShown ? "hidden" : "contents"}>
             {!timelineCollapsed && <TimelineResizeHandle />}
             <TimelineDock />
+            <TryTheCut />
           </div>
         </div>
         <PhonePanel />
