@@ -310,6 +310,16 @@ describe("tiktokCheckDetails", () => {
     const d = tiktokCheckDetails(measures(), facts({ textLines: ["hello world"] }), values);
     expect(d.find(x => x.id === "spelling")).toBeUndefined();
   });
+  it("spelling ignores spoken lines", () => {
+    const values = { ...BUILT_IN_VALUES, wrongSpellings: ["purified air"] };
+    const d = tiktokCheckDetails(measures(), facts({ textLines: [], spokenLines: ["Purified air is great"] }), values);
+    expect(d.find(x => x.id === "spelling")).toBeUndefined();
+  });
+  it("spelling bad when wrong spelling in textLines", () => {
+    const values = { ...BUILT_IN_VALUES, wrongSpellings: ["purified air"] };
+    const d = tiktokCheckDetails(measures(), facts({ textLines: ["Purified air is great"] }), values);
+    expect(byId(d, "spelling").status).toBe("bad");
+  });
 
   it("too long reorders first ids and sets badges", () => {
     const d = tiktokCheckDetails(

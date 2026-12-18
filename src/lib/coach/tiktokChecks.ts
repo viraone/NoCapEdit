@@ -287,7 +287,7 @@ export function tiktokCheckDetails(m: HookMeasures, f: TikTokFacts, values: Play
 
   // spelling
   if (values.wrongSpellings.length > 0) {
-    const found = wrongSpellings([...f.textLines, ...(f.spokenLines ?? [])], values.wrongSpellings);
+    const found = wrongSpellings(f.textLines, values.wrongSpellings);
     if (found.length > 0) {
       details.push({
         id: "spelling",
