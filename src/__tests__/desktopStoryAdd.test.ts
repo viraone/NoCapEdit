@@ -203,4 +203,54 @@ describe("ensureStory", () => {
     const result2 = ensureStory(pick, openingOnlyMarked, 30, undefined);
     expect(result2).toBe(pick);
   });
+
+  it("h) drops Ending if it starts before Proof", () => {
+    const openingOnlyMarked = [
+      { n: 1, start: 70.9, end: 75.6, text: "This little air purifier really works to eliminate the litter box odor.", allowed: true, canOpen: true }
+    ];
+    
+    const pick = {
+      pieces: [
+        { start: 70.9, end: 75.6, words: "This little air purifier really works to eliminate the litter box odor.", label: "Hook" }
+      ],
+      start: 70.9,
+      end: 75.6,
+      words: "",
+      checks: []
+    };
+
+    const proofClause = { start: 120, end: 125, text: "Proof text.", allowed: true };
+    const endingClause = { start: 100, end: 105, text: "Ending text.", allowed: true };
+
+    const result = ensureStory(pick, openingOnlyMarked, 30, { Proof: proofClause, Ending: endingClause }) as unknown as Out;
+    
+    const labels = result.pieces.map(p => p.label);
+    expect(labels).toContain("Proof");
+    expect(labels).not.toContain("Ending");
+  });
+
+  it("i) keeps both Proof and Ending if Proof starts before Ending", () => {
+    const openingOnlyMarked = [
+      { n: 1, start: 70.9, end: 75.6, text: "This little air purifier really works to eliminate the litter box odor.", allowed: true, canOpen: true }
+    ];
+    
+    const pick = {
+      pieces: [
+        { start: 70.9, end: 75.6, words: "This little air purifier really works to eliminate the litter box odor.", label: "Hook" }
+      ],
+      start: 70.9,
+      end: 75.6,
+      words: "",
+      checks: []
+    };
+
+    const proofClause = { start: 100, end: 105, text: "Proof text.", allowed: true };
+    const endingClause = { start: 120, end: 125, text: "Ending text.", allowed: true };
+
+    const result = ensureStory(pick, openingOnlyMarked, 30, { Proof: proofClause, Ending: endingClause }) as unknown as Out;
+    
+    const labels = result.pieces.map(p => p.label);
+    expect(labels).toContain("Proof");
+    expect(labels).toContain("Ending");
+  });
 });

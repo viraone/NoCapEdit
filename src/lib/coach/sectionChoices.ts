@@ -10,13 +10,14 @@ export interface Choice {
 
 const CLAIM = /eradicat|any equal/i;
 const PRICE = /\$|\bdollars?\b|\bcosts?\b[^.]*\d/i;
-const HEALTH = /antimicrobial|allerg|asthma|\bcure|\bgerms?\b/i;
+const HEALTH = /antimicrobial|allerg|asthma|\bcure|\bgerms?\b|\bbacteria\b|\bbacterial\b|\bmicroorganisms?\b|\bmicro-organisms?\b|\bmicrobes?\b|\bvirus\b|\bviruses\b|\bantibacterial\b|\bantiviral\b|\bdisinfect(?:s|ing)?\b|\bsanitize(?:s|ing)?\b|\bsterilize(?:s)?\b/i;
 
 export function sectionChoices(
   words: Word[],
   name: string,
   used: { start: number; end: number }[],
-  limit = 2
+  limit = 2,
+  extraBanned: string[] = []
 ): Choice[] {
   if (words.length === 0) return [];
 
@@ -90,6 +91,13 @@ export function sectionChoices(
   const filtered = candidates.filter(c => {
     if (PRICE.test(c.words)) return false;
     if (HEALTH.test(c.words)) return false;
+    
+    for (const banned of extraBanned) {
+      if (!banned) continue;
+      const escaped = banned.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const re = new RegExp(`\\b${escaped}\\b`, "i");
+      if (re.test(c.words)) return false;
+    }
     
     for (const u of used) {
       const overlap = Math.min(c.end, u.end) - Math.max(c.start, u.start);

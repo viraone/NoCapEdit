@@ -125,6 +125,27 @@ describe("lineFlags", () => {
   it("flags namesSubject true for purified air", () => {
     expect(lineFlags("The purified air is different.").namesSubject).toBe(true);
   });
+
+  it("flags claim true for health claims", () => {
+    expect(lineFlags("it helps fight odor and germ -causing microorganisms.").claim).toBe(true);
+    expect(lineFlags("kills bacteria").claim).toBe(true);
+    expect(lineFlags("antibacterial properties").claim).toBe(true);
+    expect(lineFlags("disinfects surfaces").claim).toBe(true);
+    expect(lineFlags("sanitize hands").claim).toBe(true);
+    expect(lineFlags("sterilize tools").claim).toBe(true);
+    expect(lineFlags("virus protection").claim).toBe(true);
+    expect(lineFlags("microbe free").claim).toBe(true);
+  });
+
+  it("does not flag claim false for non-health claims", () => {
+    expect(lineFlags("it was extremely noticeable to everyone.").claim).toBe(false);
+    expect(lineFlags("it has a germanium coating.").claim).toBe(false);
+  });
+
+  it("flags claim true for extraBanned words", () => {
+    expect(lineFlags("a miracle filter", ["miracle"]).claim).toBe(true);
+    expect(lineFlags("miraculously quiet", ["miracle"]).claim).toBe(false);
+  });
 });
 
 describe("eliminate rule", () => {

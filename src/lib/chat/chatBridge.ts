@@ -35,7 +35,7 @@ export type ProductAnswer = { ok: true; reply: ProductSight; by: string } | { ok
 export type BestPartAsk = { lines: { start: number; end: number; text: string; words?: { start: number; end: number; text: string }[] }[]; min: number; max: number; about: string; approved?: { label: string; seconds: number; words: string }[]; scenes?: Scene[] };
 export interface CutPieceInfo { start: number; end: number; words: string; label?: string; cuts?: { start: number; end: number }[] }
 export interface CutCheck { id: string; label: string; state: "pass" | "check" | "fail" | "notChecked"; note: string }
-export type BestPart = { start: number; end: number; why: string; words: string; pieces: CutPieceInfo[]; checks: CutCheck[]; screenWords?: string };
+export type BestPart = { start: number; end: number; why: string; words: string; pieces: CutPieceInfo[]; checks: CutCheck[]; screenWords?: string; missing?: { name: string; reason: string }[] };
 export type BestPartAnswer = { ok: true; by: string; reply: BestPart } | { ok: false; why: string };
 
 export interface DesktopChatBridge {

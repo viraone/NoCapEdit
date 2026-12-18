@@ -62,6 +62,22 @@ describe("sectionChoices", () => {
     expect(choices[0].words).not.toContain("$139");
     expect(choices[1].words).not.toContain("$139");
   });
+
+  it("drops sentences with banned health words", () => {
+    const words = makeWords(0, 5, "It fights odor and microorganisms.");
+    const choices = sectionChoices(words, "Opening", [], 2);
+    expect(choices.length).toBe(0);
+  });
+
+  it("drops sentences with extraBanned words", () => {
+    const words = makeWords(0, 5, "This is a miracle product.");
+    const choicesWithBan = sectionChoices(words, "Opening", [], 2, ["miracle"]);
+    expect(choicesWithBan.length).toBe(0);
+
+    const choicesWithoutBan = sectionChoices(words, "Opening", [], 2);
+    expect(choicesWithoutBan.length).toBe(1);
+    expect(choicesWithoutBan[0].words).toContain("miracle");
+  });
 });
 
 describe("swapPiece", () => {

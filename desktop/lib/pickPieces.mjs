@@ -31,18 +31,42 @@ export function goodScreen(s) {
   return true;
 }
 
+const TRAILING_STOP_WORDS = new Set([
+  "and", "but", "so", "or", "because", "the", "a", "an", "to", "of",
+  "with", "for", "in", "on", "you", "we", "i", "it", "is", "if",
+  "that", "this", "then", "your", "my", "when", "as", "at", "be"
+]);
+
 /**
  * The numbered lines exactly as piecesMessages prints them, with their marks.
  * @param {{ start: number, end: number, text: string }[]} lines   // ask.lines
  * @returns {{ n: number, start: number, end: number, text: string, allowed: boolean, canOpen: boolean }[]}
  */
-export function markedClauses(lines, noOpen = []) {
+export function markedClauses(lines, noOpen = [], extraBanned = []) {
   const clauses = clauseLines(lines, noOpen);
   return clauses.map((c, i) => {
-    const flags = lineFlags(c.text);
+    const flags = lineFlags(c.text, extraBanned);
     const allowed = !(flags.claim || flags.price || flags.listRef);
     const canOpen = allowed && !cannotOpen(c);
-    return { n: i + 1, start: c.start, end: c.end, text: c.text, allowed, canOpen };
+    let text = c.text;
+    if (i === clauses.length - 1) {
+      const trimmed = text.trim();
+      const lastChar = trimmed.slice(-1);
+      const endsWithPunct = /[.!?;:,]/.test(lastChar);
+      const endsWithQuote = /["']/.test(lastChar);
+      const endsWithPunctOrQuote = endsWithPunct || (endsWithQuote && /[.!?;:,]/.test(trimmed.slice(-2, -1)));
+      
+      if (!endsWithPunctOrQuote) {
+        const words = trimmed.split(/\s+/).filter(w => w.length > 0);
+        if (words.length >= 5) {
+          const lastWord = words[words.length - 1].toLowerCase().replace(/[^a-z]/g, "");
+          if (!TRAILING_STOP_WORDS.has(lastWord)) {
+            text = text + ".";
+          }
+        }
+      }
+    }
+    return { n: i + 1, start: c.start, end: c.end, text, allowed, canOpen };
   });
 }
 
@@ -52,9 +76,9 @@ export function markedClauses(lines, noOpen = []) {
  * @param {{ time: number, shows: string, tags: string[] }[] | undefined} scenes
  * @returns {number[]}
  */
-export function openerNumbers(lines, scenes, noOpen = []) {
+export function openerNumbers(lines, scenes, noOpen = [], extraBanned = []) {
   if (!Array.isArray(scenes) || scenes.length === 0) return [];
-  const marked = markedClauses(lines, noOpen);
+  const marked = markedClauses(lines, noOpen, extraBanned);
   const result = [];
   for (const c of marked) {
     if (!c.canOpen || !c.allowed) continue;
@@ -125,7 +149,7 @@ export function piecesMessages(ask) {
   const hasScenes = Array.isArray(ask.scenes) && ask.scenes.length > 0;
   const userLines = [ask.about];
   clauses.forEach((c, i) => {
-    const flags = lineFlags(c.text);
+    const flags = lineFlags(c.text, ask.extraBanned ?? []);
     let mark = "";
     if (flags.claim || flags.price || flags.listRef) {
       mark = "[NOT ALLOWED] ";
@@ -144,7 +168,7 @@ export function piecesMessages(ask) {
   });
 
   if (hasScenes) {
-    const nums = openerNumbers(ask.lines, ask.scenes, ask.noOpen);
+    const nums = openerNumbers(ask.lines, ask.scenes, ask.noOpen, ask.extraBanned ?? []);
     if (nums.length > 0) {
       userLines.push(`Lines that may open and show the product being handled or the problem: ${nums.join(", ")}. Open on one of them. Count the seconds: all pieces together must stay under ${ask.max} seconds, so use a single line for each later piece, and always keep a piece that tells the result.`);
     }
@@ -202,7 +226,7 @@ export function parsePiecesReply(content, ask) {
   if (!obj || !Array.isArray(obj.pieces)) return null;
 
   const clauses = clauseLines(ask.lines, ask.noOpen);
-  const flags = clauses.map((c) => lineFlags(c.text));
+  const flags = clauses.map((c) => lineFlags(c.text, ask.extraBanned ?? []));
 
   // With word times, a trimmed clause is shorter than the words the video still plays.
   const hasWords = ask.lines.length > 0 && ask.lines.every((l) => l.words && l.words.length > 0);

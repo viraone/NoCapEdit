@@ -17,10 +17,12 @@ import { type Section, sameWords } from "@/lib/coach/reference";
 import type { Scene } from "@/lib/coach/watchVideo";
 import { hookIndex, playOrder, viewPieces } from "@/lib/coach/hookView";
 import { pieceNames } from "@/lib/coach/pieceNames";
+import { missingNotes } from "@/lib/coach/missingNotes";
 import { sectionChoices, applyChoiceEdits, type Choice } from "@/lib/coach/sectionChoices";
 import { OtherChoices } from "@/components/chat/OtherChoices";
 import { textOf } from "@/lib/coach/editPiece";
 import { useReelChoices } from "@/components/chat/useReelChoices";
+import { usePlaybook } from "@/lib/coach/playbook";
 
 const COLORS = ["#8fb8ff", "#5fe0a8", "#c99bff", "#ffc14d"];
 
@@ -101,8 +103,10 @@ export function PickCard({
   const hookOn = hookAt >= 1 && (hookFirst ?? true);
   const order = playOrder(pick.pieces, hookOn);
   const names = pieceNames(pick.pieces, order);
+  const notes = missingNotes(original.missing, pick.pieces, order.map((i) => names[i]), max);
   const groups = checkGroups(pick.checks, max, pick.pieces[order[0]]?.words);
   const project = useEditor((s) => s.project);
+  const extraBanned = usePlaybook().values.extraBanned;
   const hasTitle = project ? (currentBanner(project)?.text ?? pick.screenWords) !== pick.screenWords : false;
 
   const [playingIdx, setPlayingIdx] = useState<number | null>(null);
@@ -245,7 +249,7 @@ export function PickCard({
         const isPlaying = playingIdx === i;
         const canPlay = !videoChanged;
         const label = piece.label ? ` · ${piece.label}` : "";
-        const choices = onUseChoice ? applyChoiceEdits(sectionChoices(words, names[i], pick.pieces), reel?.edits ?? {}, words) : [];
+        const choices = onUseChoice ? applyChoiceEdits(sectionChoices(words, names[i], pick.pieces, 2, extraBanned), reel?.edits ?? {}, words) : [];
 
         return (
           <div
@@ -373,6 +377,14 @@ export function PickCard({
           </div>
         );
       })}
+
+      {notes.length > 0 && (
+        <div data-testid="coach-missing-parts" className="mt-2 text-[13px] text-coach-mute">
+          {notes.map((note) => (
+            <div key={note}>{note}</div>
+          ))}
+        </div>
+      )}
 
       {reference?.some((r) => r !== undefined) && (
         <div data-testid="coach-saved" className="text-[13px] text-coach-mute">

@@ -1,6 +1,10 @@
 export function displayName(label: string | undefined, words: string, isFirst: boolean, isLast: boolean): string {
   if (isFirst) return "Opening";
-  if (isLast) return label === "Worry" ? "Worry" : "Ending";
+  if (isLast) {
+    if (label === "Worry") return "Worry";
+    if (label === "Proof") return "Proof";
+    return "Ending";
+  }
   if (label === "Why") return "How it works";
   if (label === "Proof" || label === "Ending" || label === "Worry") return label;
 

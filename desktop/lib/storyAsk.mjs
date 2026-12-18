@@ -28,7 +28,7 @@ export function storyAskMessages(marked, pieces, missing) {
 
   const defs = {
     Why: "Why = a line that explains how it works or what is inside (filter, fan, how it is used)",
-    Proof: "Proof = a line that shows or tells that it works, or a result someone noticed",
+    Proof: "Proof = a result someone has already noticed or seen; a promise such as 'you should notice' or 'it will' is NOT proof, use null then",
     Ending: "Ending = a closing line: the verdict, the result, or what to expect; never a downside, a doubt, a price or a shop-now push",
   };
 

@@ -30,6 +30,10 @@ describe("displayName", () => {
     expect(displayName("Worry", "Some words", false, true)).toBe("Worry");
   });
 
+  it("last piece labelled Proof stays Proof", () => {
+    expect(displayName("Proof", "Some words", false, true)).toBe("Proof");
+  });
+
   it("label Hook not first with works maps to Proof", () => {
     expect(displayName("Hook", "This little air purifier really works.", false, false)).toBe("Proof");
   });
@@ -57,7 +61,7 @@ describe("pieceNames", () => {
     ];
     const order = [0, 1, 2, 3];
     const names = pieceNames(pieces, order);
-    expect(names).toEqual(["Opening", "How it works", "Proof", "Ending"]);
+    expect(names).toEqual(["Opening", "How it works", "Proof", "Proof"]);
   });
 
   it("single piece is Opening", () => {

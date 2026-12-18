@@ -77,9 +77,12 @@ export function findStory(marked, opening) {
   }
 
   // Find Proof
+  const isPromise = /\b(should|will|would|gonna|going to)\b|\b\w+'ll\b/i;
+
   const proofCandidates1 = candidates.filter(s => {
     if (used.has(s)) return false;
     const text = s.text;
+    if (isPromise.test(text)) return false;
     const p1 = /\b(noticeable|noticed)\b/i;
     const p2 = /\b(everyone|everybody|family|husband|wife|partner|guests?|roommates?|people|household)\b/i;
     return p1.test(text) && p2.test(text);
@@ -93,6 +96,7 @@ export function findStory(marked, opening) {
     const proofCandidates2 = candidates.filter(s => {
       if (used.has(s)) return false;
       const text = s.text;
+      if (isPromise.test(text)) return false;
       const p = /\b(noticeable|noticed|difference)\b/i;
       return p.test(text);
     });

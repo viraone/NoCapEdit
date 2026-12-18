@@ -16,6 +16,10 @@ export function ensureStory(pick, marked, max, fill) {
     return pick;
   }
 
+  if (Proof && Ending && Ending.start < Proof.start) {
+    Ending = null;
+  }
+
   const newPieces = [];
   if (Why) newPieces.push({ start: Math.max(0, Why.start - 0.15), end: Why.end + 0.15, words: Why.text, label: "Why" });
   if (Proof) newPieces.push({ start: Math.max(0, Proof.start - 0.15), end: Proof.end + 0.15, words: Proof.text, label: "Proof" });

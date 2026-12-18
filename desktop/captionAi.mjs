@@ -42,6 +42,7 @@ import { openOnWorksLine, worksLine, nameLine, namesProduct } from "./lib/openin
 import { ensureStory } from "./lib/storyAdd.mjs";
 import { findStory } from "./lib/storyFind.mjs";
 import { storyAskMessages, parseStoryReply } from "./lib/storyAsk.mjs";
+import { storyMissing } from "./lib/storyMissing.mjs";
 import { studioChat } from "./studioProxy.mjs";
 import { asGeminiReply, keyFromFile, parseDeepseekConfig, toDeepseekRequest } from "./lib/deepseek.mjs";
 import { spareVisionRequest } from "./lib/spareVision.mjs";
@@ -190,7 +191,7 @@ async function withHook(result, a, marked) {
   try {
     if (!result.ok) return result;
     // A whole sentence that names the product and says it works always opens, even when she is only talking.
-    const clauses = marked?.length ? marked : markedClauses(a.lines, a.noOpen);
+    const clauses = marked?.length ? marked : markedClauses(a.lines, a.noOpen, a.extraBanned);
     if (worksLine(clauses)) {
       return { ...result, reply: ensureStory(openOnWorksLine(result.reply, clauses, a.max), clauses, a.max) };
     }
@@ -233,7 +234,7 @@ async function withHook(result, a, marked) {
 async function completeStory(result, a, marked) {
   try {
     if (!result.ok) return result;
-    const clauses = marked?.length ? marked : markedClauses(a.lines, a.noOpen);
+    const clauses = marked?.length ? marked : markedClauses(a.lines, a.noOpen, a.extraBanned);
     let reply = result.reply;
     const first = reply.pieces.find((p) => p.label === "Hook") || reply.pieces[0];
     if (first && !worksLine(clauses) && !namesProduct(first.words || "")) {
@@ -249,15 +250,18 @@ async function completeStory(result, a, marked) {
     const have = new Set(pieces.map((p) => p.label));
     const missing = ["Why", "Proof", "Ending"].filter((name) => !found[name] && !have.has(name));
     let fill = {};
+    let askFailed = false;
     const q = missing.length ? storyAskMessages(clauses, pieces, missing) : null;
     if (q) {
       const asked = await studioThenSpare(q.messages, {
         temperature: 0.1, maxTokens: 60, parse: (content) => parseStoryReply(content, q.candidates, missing), tag: "story",
       });
       if (asked.ok) fill = asked.reply;
+      else askFailed = true;
       console.error("[bestpart] story: missing", missing.join(", "), "->", Object.keys(fill).join(", ") || "nothing");
     }
-    return { ...result, reply: ensureStory(reply, clauses, a.max, fill) };
+    const full = ensureStory(reply, clauses, a.max, fill);
+    return { ...result, reply: { ...full, missing: storyMissing({ pieces: full.pieces, found, fill, askFailed }) } };
   } catch {
     return result;
   }
@@ -572,14 +576,19 @@ export function registerCaptionAi() {
   handle("caption:bestpart", async (ask) => {
     if (!validBestPartAsk(ask)) throw new Error("That could not be sent.");
     const pb = await readPlaybook();
-    // noOpen is filled here, never taken from the page: the playbook's "never open on" phrases.
-    const a = /** @type {any} */ ({ ...ask, noOpen: pb.values.neverOpenOn });
+    // noOpen and extraBanned are filled here, never taken from the page.
+    const a = /** @type {any} */ ({ ...ask, noOpen: pb.values.neverOpenOn, extraBanned: pb.values.extraBanned });
     const messages = withPlaybookMessages(piecesMessages(a), pb);
     const how = { temperature: 0.3, maxTokens: 300, parse: (/** @type {string} */ content) => parsePiecesReply(content, a), tag: "bestpart" };
     const first = await studioThenSpare(messages, how);
-    if (!first.ok || !a.scenes?.length) return first;
+    if (!first.ok) return first;
+    const marked = markedClauses(a.lines, a.noOpen, a.extraBanned);
+    if (!a.scenes?.length) {
+      // No picture notes. The sections come from the words alone; a cat clip (15 s or less) has none.
+      if (a.max <= 15) return first;
+      return completeStory(worksLine(marked) ? await withHook(first, a, marked) : first, a, marked);
+    }
     // The pictures: when the pick opens on a still product or leaves the filter out, ask once more.
-    const marked = markedClauses(a.lines, a.noOpen);
     const gaps = storyGaps(first.reply.pieces, marked, a.scenes);
     if (gaps.length === 0) return completeStory(await withHook(first, a, marked), a, marked);
     console.error("[bestpart] asking again:", gaps.map((g) => g.id).join(", "));

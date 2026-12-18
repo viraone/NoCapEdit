@@ -223,6 +223,25 @@ describe("markedClauses", () => {
   it("markedClauses([]) equals []", () => {
     expect(markedClauses([])).toEqual([]);
   });
+
+  it("appends period to last clause if it looks like a complete sentence", () => {
+    const lines = [
+      { start: 0, end: 2, text: "The cat is here." },
+      { start: 2, end: 4, text: "After an hour you should notice a big difference in odor reduction" },
+    ];
+    const marked = markedClauses(lines);
+    expect(marked[0].text).toBe("The cat is here.");
+    expect(marked[1].text).toBe("After an hour you should notice a big difference in odor reduction.");
+  });
+
+  it("does not append period to last clause if it ends with a stop word", () => {
+    const lines = [
+      { start: 0, end: 2, text: "The cat is here." },
+      { start: 2, end: 4, text: "and then you want to take the" },
+    ];
+    const marked = markedClauses(lines);
+    expect(marked[1].text).toBe("and then you want to take the");
+  });
 });
 
 describe("openerNumbers", () => {

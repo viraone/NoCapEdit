@@ -37,4 +37,21 @@ describe("storyFind", () => {
     expect(result.Proof).toBeNull();
     expect(result.Ending).toBeNull();
   });
+
+  it("does not choose a promise as Proof", () => {
+    const promiseClauses = [
+      { n: 1, start: 50, end: 53, text: "After an hour you should notice a big difference in odor reduction.", allowed: true, canOpen: true },
+    ];
+    const result = findStory(promiseClauses, null);
+    expect(result.Proof).toBeNull();
+  });
+
+  it("still chooses a past observation as Proof", () => {
+    const observationClauses = [
+      { n: 1, start: 50, end: 53, text: "It was extremely noticeable to everyone in the house.", allowed: true, canOpen: true },
+    ];
+    const result = findStory(observationClauses, null);
+    expect(result.Proof).not.toBeNull();
+    expect(result.Proof!.text).toContain("It was extremely noticeable to everyone in the house.");
+  });
 });
