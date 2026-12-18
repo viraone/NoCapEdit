@@ -620,6 +620,23 @@ describe("parsePiecesReply", () => {
     const result = parsePiecesReply('{"pieces":[[1,2]],"why":"x"}', ask);
     expect(result!.pieces).toHaveLength(1);
   });
+
+  it("drops a piece containing an extraBanned word even if the model names its line number", () => {
+    const ask = {
+      lines: [
+        { start: 0, end: 2, text: "The cat is here." },
+        { start: 2, end: 4, text: "This is a miracle filter." },
+      ],
+      min: 2,
+      max: 10,
+      about: "About the cat",
+      extraBanned: ["miracle"],
+    };
+    const content = '{"pieces":[[1,2]],"why":"test"}';
+    const result = parsePiecesReply(content, ask);
+    expect(result).not.toBeNull();
+    expect(result!.words).not.toContain("miracle");
+  });
 });
 
 describe("noOpen", () => {
@@ -692,6 +709,22 @@ describe("noOpen", () => {
     ];
     const marked = markedClauses(lines, "x" as unknown as string[]);
     expect(marked[0].canOpen).toBe(true);
+  });
+
+  it("marks a line as not allowed when it contains an extraBanned word", () => {
+    const lines = [
+      { start: 0, end: 2, text: "This is a miracle filter." },
+    ];
+    const marked = markedClauses(lines, [], ["miracle"]);
+    expect(marked[0].allowed).toBe(false);
+  });
+
+  it("marks a line as allowed when no extraBanned words are provided", () => {
+    const lines = [
+      { start: 0, end: 2, text: "This is a miracle filter." },
+    ];
+    const marked = markedClauses(lines);
+    expect(marked[0].allowed).toBe(true);
   });
 
   it("removes a leaning-back opener", () => {
