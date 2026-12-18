@@ -36,6 +36,7 @@ export function TransportBar() {
   const music = useEditor((s) => (s.selection?.kind === "music" ? s.project?.music ?? null : null));
   const musicPiece = useEditor((s) => (s.selection?.kind === "music" ? Number(s.selection.id) : 0));
   const index = useEditor((s) => (clip ? s.project!.clips.findIndex((c) => c.id === clip.id) : -1));
+  const upper = useEditor((s) => (s.selection?.kind === "upper" ? s.project?.upper ?? null : null));
 
   if (moment) {
     const start = moment.edit.pieces[0]?.start ?? moment.laugh.start;
@@ -157,7 +158,29 @@ export function TransportBar() {
             </Button>
           </>
         )}
-        {!music && clip && (
+        {upper && (
+          <>
+            <span className="mr-1 flex min-w-0 items-center gap-1.5 text-[13px] text-white/75" title={upper.clip.name}>
+              <Film size={14} className="shrink-0" />
+              <span className="truncate">{upper.clip.name}</span>
+              <span className="shrink-0 text-[11px] text-label-3">VIDEO 02 / AUDIO 02</span>
+            </span>
+            <Button
+              variant="danger"
+              size="md"
+              className="shrink-0"
+              onClick={() => {
+                useEditor.getState().update((p) => void (p.upper = null));
+                useEditor.getState().select(null);
+              }}
+              title="Remove this clip"
+              data-upper-header-remove
+            >
+              <Trash2 size={15} /> Remove
+            </Button>
+          </>
+        )}
+        {!music && !upper && clip && (
           <>
             <span className="mr-1 flex min-w-0 items-center gap-1.5 text-[13px] text-white/75" title={clip.name}>
               <Film size={14} className="shrink-0" />

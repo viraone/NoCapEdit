@@ -325,9 +325,12 @@ export function TimelineDock() {
                 upper={project.upper}
                 total={duration}
                 pxPerSec={pxPerSec}
-                selected={false}
-                onSelect={() => {}}
-                onRemove={() => useEditor.getState().update((p) => void (p.upper = null))}
+                selected={selection?.kind === "upper"}
+                onSelect={() => useEditor.getState().select({ kind: "upper", id: "upper" })}
+                onRemove={() => {
+                  useEditor.getState().update((p) => void (p.upper = null));
+                  if (useEditor.getState().selection?.kind === "upper") useEditor.getState().select(null);
+                }}
               />
             )}
             <div className="relative border-b border-sys-gray5/70" style={{ height: videoH }}>

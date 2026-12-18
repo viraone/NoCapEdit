@@ -14,7 +14,7 @@ import type { AssetOffline } from "@/lib/storage/assetHandle";
 export type ToolId = "clips" | "trim" | "subtitles" | "transcript" | "style" | "text" | "picture" | "music" | "reels" | "tiktok" | "recap" | "post" | "reframe" | "export" | "instagram" | "multiclip";
 
 export interface Selection {
-  kind: "clip" | "cue" | "overlay" | "voiceover" | "music";
+  kind: "clip" | "cue" | "overlay" | "voiceover" | "music" | "upper";
   /** For music: the number of the selected piece of the song (0 when it is in one piece). */
   id: string;
 }
@@ -446,6 +446,7 @@ export const useEditor = create<EditorState>()(
     },
     requestEdit(sel) {
       if (get().holdForReelRun()) return;
+      if (sel.kind === "upper") return;
       const project = get().project;
       let tool: ToolId = "subtitles";
       if (sel.kind === "overlay") {

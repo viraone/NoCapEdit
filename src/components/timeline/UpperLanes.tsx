@@ -4,6 +4,8 @@ import type { UpperClip } from "@/lib/models/project";
 import { upperRange } from "@/lib/models/upper";
 import { formatTime } from "@/lib/utils/time";
 import { cx } from "@/lib/utils/cx";
+import { Filmstrip } from "./Filmstrip";
+import { AudioWaveform } from "./AudioWaveform";
 import { UPPER_LANE_H } from "./laneConstants";
 
 export function UpperLanes(props: { upper: UpperClip; total: number; pxPerSec: number; selected: boolean; onSelect: () => void; onRemove: () => void }) {
@@ -27,15 +29,30 @@ export function UpperLanes(props: { upper: UpperClip; total: number; pxPerSec: n
       <div className="relative border-b border-sys-gray5/70" style={{ height: UPPER_LANE_H }}>
         <div
           className={cx(
-            "absolute flex cursor-pointer items-center overflow-hidden rounded border bg-sys-blue/40 border-sys-blue/70",
-            selected && "ring-2 ring-white",
+            "absolute overflow-hidden rounded-lg border-2 bg-sys-gray6 select-none cursor-pointer",
+            selected ? "border-sys-blue ring-2 ring-sys-blue/40" : "border-sys-gray4",
           )}
-          style={{ left, width, top: 2, bottom: 2 }}
-          title={upper.clip.name}
-          onClick={onSelect}
+          style={{ left, width, top: 4, bottom: 4 }}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.stopPropagation(); // the lanes' background press would clear the selection
+            onSelect();
+          }}
         >
-          <span className="truncate px-1.5 text-[12px] font-semibold text-white">{upper.clip.name}</span>
-          <span className="ml-1 shrink-0 text-[12px] tabular-nums text-white/80">{formatTime(range.end - range.start)}</span>
+          <div className="absolute inset-y-0 left-0" style={{ width }}>
+            <Filmstrip
+              assetId={upper.clip.assetId}
+              inPoint={Math.max(0, upper.clip.inPoint)}
+              outPoint={Math.min(upper.clip.duration, upper.clip.outPoint)}
+              width={width}
+              height={UPPER_LANE_H - 12}
+            />
+          </div>
+          <div className="absolute left-1 top-1 flex items-center gap-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[12px] font-semibold text-white">
+            <span className="max-w-32 truncate">{upper.clip.name}</span>
+            <span className="text-white/70">{formatTime(range.end - range.start)}</span>
+            {upper.clip.speed !== 1 && <span className="text-sys-yellow">{upper.clip.speed}×</span>}
+          </div>
           <button
             type="button"
             aria-label="Remove VIDEO 02"
@@ -54,13 +71,29 @@ export function UpperLanes(props: { upper: UpperClip; total: number; pxPerSec: n
       <div className="relative border-b border-sys-gray5/70" style={{ height: UPPER_LANE_H }}>
         <div
           className={cx(
-            "absolute flex cursor-pointer items-center overflow-hidden rounded border bg-sys-green/30 border-sys-green/60",
+            "absolute cursor-pointer overflow-hidden rounded-md border bg-sys-yellow/10",
+            selected ? "border-sys-blue" : "border-sys-yellow/30",
             !hasAudio && "opacity-50",
           )}
-          style={{ left, width, top: 2, bottom: 2 }}
-          onClick={onSelect}
+          style={{ left, width, top: 4, bottom: 4 }}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.stopPropagation(); // the lanes' background press would clear the selection
+            onSelect();
+          }}
         >
-          <span className="truncate px-1.5 text-[12px] font-semibold text-white">{hasAudio ? "Sound" : "No sound"}</span>
+          {hasAudio ? (
+            <AudioWaveform
+              assetId={upper.clip.audioAssetId ?? upper.clip.assetId}
+              inPoint={Math.max(0, upper.clip.inPoint)}
+              outPoint={Math.min(upper.clip.duration, upper.clip.outPoint)}
+              width={width}
+              height={UPPER_LANE_H - 10}
+              color="rgba(255,214,10,0.9)"
+            />
+          ) : (
+            <span className="absolute left-1.5 top-1/2 -translate-y-1/2 text-[12px] text-white/60">No sound</span>
+          )}
         </div>
       </div>
     </>

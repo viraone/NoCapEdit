@@ -281,6 +281,7 @@ export function EditorShell() {
             if (sel.kind === "overlay") p.overlays = p.overlays.filter((o) => o.id !== sel.id);
             if (sel.kind === "clip") cleared = removeClip(p, sel.id).clearedCaptions;
             if (sel.kind === "voiceover") p.voiceovers = p.voiceovers.filter((v) => v.id !== sel.id);
+            if (sel.kind === "upper") void (p.upper = null);
           });
           s.select(null);
           if (music) s.setNotice(removedMusicNotice(music));
