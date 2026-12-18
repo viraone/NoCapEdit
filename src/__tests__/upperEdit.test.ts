@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { moveUpperToMain, trimUpper } from "@/lib/edit/upperEdit";
+import { moveUpperToMain, trimUpper, pieceAfter, fadeIntoUpper } from "@/lib/edit/upperEdit";
 import { createClip, createProject } from "@/lib/models/project";
 
 const clip = (id: string, from: number, to: number) => ({
@@ -35,5 +35,33 @@ describe("top track pieces", () => {
     expect(p.clips.map((c) => c.id)).toEqual(["M", "logo"]);
     expect(p.clips[1].volume).toBe(0);
     expect(p.uppers).toEqual([]);
+  });
+
+  it("fadeIntoUpper moves the piece after the last clip and sets transition", () => {
+    const p = createProject({ name: "t" });
+    p.clips = [clip("M", 0, 5)];
+    p.uppers = [{ clip: clip("logo", 0, 2), start: 5 }];
+    const result = fadeIntoUpper(p, "M", "fade");
+    expect(result).toBe(true);
+    expect(p.clips.map((c) => c.id)).toEqual(["M", "logo"]);
+    expect(p.clips[0].transition?.type).toBe("fade");
+    expect(p.uppers).toEqual([]);
+  });
+
+  it("pieceAfter returns null for a piece starting before the threshold", () => {
+    const p = createProject({ name: "t" });
+    p.clips = [clip("M", 0, 5)];
+    p.uppers = [{ clip: clip("logo", 0, 2), start: 2 }];
+    expect(pieceAfter(p, "M")).toBeNull();
+    expect(fadeIntoUpper(p, "M", "fade")).toBe(false);
+    expect(p.clips.map((c) => c.id)).toEqual(["M"]);
+    expect(p.uppers.length).toBe(1);
+  });
+
+  it("pieceAfter returns null if clipId is not the last clip", () => {
+    const p = createProject({ name: "t" });
+    p.clips = [clip("M", 0, 5), clip("N", 0, 5)];
+    p.uppers = [{ clip: clip("logo", 0, 2), start: 10 }];
+    expect(pieceAfter(p, "M")).toBeNull();
   });
 });

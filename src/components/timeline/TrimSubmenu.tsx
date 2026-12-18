@@ -5,6 +5,7 @@ import { useEditor } from "@/store/editorStore";
 import { useTryCut } from "@/lib/edit/tryCutStore";
 import { useSafeTrim } from "@/lib/edit/safeTrimStore";
 import { useDropOff } from "@/lib/edit/dropOffStore";
+import { pieceAfter, fadeIntoUpper } from "@/lib/edit/upperEdit";
 import type { TransitionType } from "@/lib/models/project";
 
 interface TrimSubmenuProps {
@@ -21,9 +22,15 @@ export function TrimSubmenu({ clipId, openLeft, onClose }: TrimSubmenuProps) {
   const currentIndex = project?.clips.findIndex((c) => c.id === clipId) ?? -1;
   const isLast = project ? currentIndex === project.clips.length - 1 : true;
   const currentType = clip?.transition.type;
+  const next = project ? pieceAfter(project, clipId) : null;
 
   const handleSelect = (type: TransitionType) => {
     onClose();
+    if (next && (type === "fade" || type === "fadeblack")) {
+      useEditor.getState().update((p) => void fadeIntoUpper(p, clipId, type), { history: true, ripple: true });
+      useEditor.getState().setNotice(`"${next.clip.name}" moved to the bottom track so it can blend in. Undo puts it back.`);
+      return;
+    }
     if (currentType !== type) {
       useEditor.getState().update((p) => {
         const c = p.clips.find((c) => c.id === clipId);
@@ -57,13 +64,22 @@ export function TrimSubmenu({ clipId, openLeft, onClose }: TrimSubmenuProps) {
           <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-white/50">
             Transition to next clip
           </div>
+          {isLast && (
+            <div className="px-3 pb-1 text-xs text-white/50">
+              {next
+                ? `Next: ${next.clip.name} (top track). Dissolve or Fade moves it down here.`
+                : (project?.uppers ?? []).length
+                  ? "Your top-track video starts before this clip ends. Drag it to the end to blend into it."
+                  : "This is the last clip, so there is nothing to blend into."}
+            </div>
+          )}
           <button
             type="button"
             role="menuitemradio"
             aria-checked={currentType === "none"}
             className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-white/10 disabled:opacity-40 disabled:hover:bg-transparent"
-            disabled={isLast}
-            title={isLast ? "There is no next clip" : undefined}
+            disabled={isLast && !next}
+            title={isLast && !next ? "There is no next clip" : undefined}
             onClick={() => handleSelect("none")}
           >
             <span className="w-4 flex items-center justify-center">
@@ -76,8 +92,8 @@ export function TrimSubmenu({ clipId, openLeft, onClose }: TrimSubmenuProps) {
             role="menuitemradio"
             aria-checked={currentType === "fade"}
             className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-white/10 disabled:opacity-40 disabled:hover:bg-transparent"
-            disabled={isLast}
-            title={isLast ? "There is no next clip" : undefined}
+            disabled={isLast && !next}
+            title={isLast && !next ? "There is no next clip" : undefined}
             onClick={() => handleSelect("fade")}
           >
             <span className="w-4 flex items-center justify-center">
@@ -90,8 +106,8 @@ export function TrimSubmenu({ clipId, openLeft, onClose }: TrimSubmenuProps) {
             role="menuitemradio"
             aria-checked={currentType === "fadeblack"}
             className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-white/10 disabled:opacity-40 disabled:hover:bg-transparent"
-            disabled={isLast}
-            title={isLast ? "There is no next clip" : undefined}
+            disabled={isLast && !next}
+            title={isLast && !next ? "There is no next clip" : undefined}
             onClick={() => handleSelect("fadeblack")}
           >
             <span className="w-4 flex items-center justify-center">

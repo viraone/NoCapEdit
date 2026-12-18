@@ -127,3 +127,48 @@ export function moveUpperToMain(p: VideoProject, id: string): void {
   p.clips = p.clips.slice();
   p.clips.splice(insertIndex, 0, clip);
 }
+
+export function pieceAfter(p: VideoProject, clipId: string): UpperClip | null {
+  if (!p.uppers || p.clips.length === 0) {
+    return null;
+  }
+
+  const lastClip = p.clips[p.clips.length - 1];
+  if (lastClip.id !== clipId) {
+    return null;
+  }
+
+  const layouts = layoutClips(p.clips);
+  const lastLayout = layouts[layouts.length - 1];
+  const clipEnd = lastLayout.end;
+  const length = lastLayout.end - lastLayout.start;
+
+  const threshold = clipEnd - Math.min(1, length / 4);
+
+  let bestPiece: UpperClip | null = null;
+  for (const piece of p.uppers) {
+    if (piece.start >= threshold) {
+      if (bestPiece === null || piece.start < bestPiece.start) {
+        bestPiece = piece;
+      }
+    }
+  }
+
+  return bestPiece;
+}
+
+export function fadeIntoUpper(p: VideoProject, clipId: string, type: "fade" | "fadeblack"): boolean {
+  const piece = pieceAfter(p, clipId);
+  if (!piece) {
+    return false;
+  }
+
+  moveUpperToMain(p, piece.clip.id);
+
+  const clip = p.clips.find((c) => c.id === clipId);
+  if (clip) {
+    clip.transition = { ...clip.transition, type };
+  }
+
+  return true;
+}
