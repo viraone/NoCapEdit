@@ -11,6 +11,8 @@ import { exportForPhone } from "@/lib/phone/exportForPhone";
 import { whileBusy } from "@/lib/utils/busy";
 import { friendlyExportError } from "@/lib/export/friendlyError";
 
+const STEPS = ["Copy the caption", "Make the video", "Send it to the phone", "Open TikTok"];
+
 const clean = (e: unknown, fallback: string) =>
   e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : fallback;
 
@@ -32,6 +34,7 @@ export function TikTokSend() {
   const [making, setMaking] = useState<number | null>(null);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [phase, setPhase] = useState(0);
 
   if (!project) return null;
 
@@ -41,6 +44,7 @@ export function TikTokSend() {
   const run = async () => {
     if (running) return;
     setRunning(true);
+    setPhase(1);
 
     // a. Copy the caption first, before any await; a failure never stops the send.
     let copied = false;
@@ -65,6 +69,7 @@ export function TikTokSend() {
         if (!api) throw new Error("The phone connection is not available.");
 
         // b. Get the video exactly as InstagramPanel does for the open project.
+        setPhase(2);
         const current = done && exportFits(done, project) ? done : null;
         let video: Blob | null = current?.video ?? null;
         let fileName = current?.fileName ?? "video.mp4";
@@ -92,6 +97,7 @@ export function TikTokSend() {
         const from = video;
 
         // c. Push it to the phone.
+        setPhase(3);
         setStatus({ text: "Sending to the phone", kind: "busy" });
         setProgress(0);
         const { uri } = await sendToPhone(api, from, fileName, (p) => setProgress(Math.round(p * 100)));
@@ -103,10 +109,12 @@ export function TikTokSend() {
         }
 
         // e. Open TikTok and show the phone panel.
+        setPhase(4);
         setStatus({ text: text ? "Opening TikTok and typing your caption" : "Opening TikTok", kind: "busy" });
         setMaking(null);
         const res = await api.tiktok(uri, text);
         usePhone.getState().setOpen(true);
+        setPhase(5);
 
         // Status line after success.
         if (!hasCaption) {
@@ -126,6 +134,7 @@ export function TikTokSend() {
     } finally {
       setRunning(false);
       setMaking(null);
+      setPhase((p) => (p === 5 ? 5 : 0));
     }
   };
 
@@ -148,6 +157,23 @@ export function TikTokSend() {
       >
         {label}
       </button>
+      {phase > 0 && (
+        <ol data-tiktok-steps className="space-y-1.5">
+          {STEPS.map((step, i) => {
+            const n = i + 1;
+            const done = phase > n;
+            const active = phase === n;
+            return (
+              <li key={step} data-tiktok-step={n} className={"flex items-center gap-3 text-[14px] " + (done ? "text-sys-green" : active ? "text-white" : "text-coach-mute")}>
+                <span className={"flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[13px] font-medium " + (done ? "bg-sys-green/20 text-sys-green" : active ? "bg-white text-black" : "bg-white/10 text-coach-mute")}>
+                  {done ? "✓" : n}
+                </span>
+                <span>{step}{active && n === 2 && making !== null ? ` · ${making}%` : ""}{active && n === 3 ? ` · ${progress}%` : ""}</span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
       {status && (
         <p
           data-tiktok-status

@@ -332,6 +332,41 @@ export function CoverPicker() {
             </p>
           )}
 
+          {previewUrl && (
+            <div className="sticky top-0 z-10 -mx-1 flex justify-center bg-coach-card px-1 py-2">
+              <div className="flex justify-center">
+                <div
+                  data-cover-drag
+                  tabIndex={0}
+                  role="group"
+                  aria-label="Cover picture. Drag to move the words, or use the arrow keys."
+                  onPointerDown={onPointerDown}
+                  onPointerMove={onPointerMove}
+                  onPointerUp={onPointerUp}
+                  onPointerCancel={onPointerCancel}
+                  onKeyDown={onKeyDown}
+                  className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-sys-blue"
+                  style={{
+                    cursor: dragging ? "grabbing" : "grab",
+                    touchAction: "none",
+                    userSelect: "none",
+                  }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    ref={imgRef}
+                    data-cover-preview
+                    src={previewUrl}
+                    alt=""
+                    draggable={false}
+                    className="rounded object-cover"
+                    style={{ width: 260 }}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
           <div className="space-y-1">
             <input
               data-cover-title
@@ -435,39 +470,6 @@ export function CoverPicker() {
               </div>
             )}
           </div>
-
-          {previewUrl && (
-            <div className="flex justify-center">
-              <div
-                data-cover-drag
-                tabIndex={0}
-                role="group"
-                aria-label="Cover picture. Drag to move the words, or use the arrow keys."
-                onPointerDown={onPointerDown}
-                onPointerMove={onPointerMove}
-                onPointerUp={onPointerUp}
-                onPointerCancel={onPointerCancel}
-                onKeyDown={onKeyDown}
-                className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-sys-blue"
-                style={{
-                  cursor: dragging ? "grabbing" : "grab",
-                  touchAction: "none",
-                  userSelect: "none",
-                }}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  ref={imgRef}
-                  data-cover-preview
-                  src={previewUrl}
-                  alt=""
-                  draggable={false}
-                  className="rounded object-cover"
-                  style={{ width: 220 }}
-                />
-              </div>
-            </div>
-          )}
 
           {isStale && (
             <p data-cover-stale className="text-[14px] text-label-3">
