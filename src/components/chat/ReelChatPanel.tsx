@@ -8,7 +8,6 @@ import { useEditor } from "@/store/editorStore";
 import { useReelChat, type ChatMessage } from "@/lib/chat/chatStore";
 import { ChangeCard } from "@/components/chat/ChangeCard";
 import { ScheduleCard } from "@/components/chat/ScheduleCard";
-import { scheduleBridge } from "@/lib/schedule/scheduleBridge";
 import { CoachArea } from "@/components/chat/CoachArea";
 import { AiKeyButton } from "@/components/chat/AiKeyButton";
 import { ChatComposer } from "@/components/chat/ChatComposer";
@@ -23,7 +22,7 @@ import { sourceWords } from "@/lib/coach/pickMemory";
 import { clipsKey } from "@/lib/coach/listenVideo";
 import { layoutClips } from "@/lib/models/timeline";
 
-const SUGGESTIONS = ["Is the opening strong?", "What should I cut?", "How can I make it better?", "How strong is my hook?"];
+const SUGGESTIONS = ["How can I make it better?"];
 const WRITE_BUTTONS = [
   { label: "Caption", message: "Write an Instagram caption for this video." },
   { label: "Hashtags", message: "Write hashtags for this video." },
@@ -207,16 +206,6 @@ export function ReelChatPanel() {
                     {s}
                   </button>
                 ))}
-                {scheduleBridge() && !tiktok && (
-                  <button
-                    type="button"
-                    onClick={() => void doSend("Schedule it for tomorrow at 10 AM")}
-                    disabled={busy}
-                    className="rounded-full border border-coach-edge bg-coach-raise px-3 py-1 text-[12px] text-white hover:bg-coach-edge disabled:opacity-50"
-                  >
-                    Schedule it for tomorrow at 10 AM
-                  </button>
-                )}
               </div>
             </div>
           )
