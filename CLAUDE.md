@@ -33,6 +33,14 @@ A test pass is Studio work too. Claude plans it, checks what the Studio hands ba
 - **Studio tasks:** list every file the task edits or imports from. Creating a component and wiring it in are separate tasks. In a file over 500 lines, one change per task.
 - **Split large files** before adding to them (`ScheduleDialog.tsx` first).
 
+## What the gateway does by itself now (added 2026-12-18, after the audit of 2026-12-17)
+Dec 17: 129 tasks here, 67% passed first time, 14% never passed. First-time pass rate was 71% for 1 to 3 files and about 50% for 4 or more. One bug (`cutRange`) went to the worker six times and failed each time; two thinking-mode tasks burned 16 minutes and wrote nothing.
+- **Same files failed twice in 3 hours → the third task is refused** (`route: "change"`). Claude does it (up to the hook's 60 lines) or uses cloud DeepSeek and says so. `force=true` on `delegate_code_task` sends it to the Studio anyway; use it only when the spec really changed in kind, not in wording.
+- **Thinking is capped** at 8,000 tokens and 120 s; if it wrote nothing, the same attempt is asked again with thinking off. Still ask for `thinking: "on"` only for date/time or algorithm work.
+- **A stale gateway process runs the task in a fresh process** instead of refusing it. Restarting the session is no longer needed after `gateway.py` changes.
+- **Unused names:** an unused name in a one-line named import (usually `vi` in a test) is removed by the gateway without a retry. For a helper the next task will wire in, put `UNUSED OK: name, name` in the spec.
+- **Every spec:** 3 files or fewer and one change; a test task says "tests only, no source change" and names an example test file; edits are written as normal multi-line code (also in the gateway's own system prompt now).
+
 ## Anything that posts, or saves a result about a post
 - For every saved result (a rehearsal, a warning, a copy), name what makes it out of date, and test it: do it, change the item, look again.
 - Test the early paths too: Post now, +15 min, Change while something is running.
