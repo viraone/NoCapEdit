@@ -37,6 +37,7 @@ import { ReframePanel } from "@/components/panels/ReframePanel";
 import { CanvasBar } from "@/components/canvas/CanvasBar";
 import { VideoCanvas } from "@/components/canvas/VideoCanvas";
 import { TryTheCut } from "@/components/timeline/TryTheCut";
+import { DropOffPanel } from "@/components/timeline/DropOffPanel";
 import { TimelineDock } from "@/components/timeline/TimelineDock";
 import { TimelineResizeHandle } from "@/components/timeline/TimelineResizeHandle";
 import { shortcutFor } from "@/lib/shortcuts";
@@ -398,6 +399,7 @@ export function EditorShell() {
             {!timelineCollapsed && <TimelineResizeHandle />}
             <TimelineDock />
             <TryTheCut />
+            <DropOffPanel />
           </div>
         </div>
         <PhonePanel />

@@ -4,6 +4,7 @@ import { ChevronRight, Scissors, Check } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
 import { useTryCut } from "@/lib/edit/tryCutStore";
 import { useSafeTrim } from "@/lib/edit/safeTrimStore";
+import { useDropOff } from "@/lib/edit/dropOffStore";
 import type { TransitionType } from "@/lib/models/project";
 
 interface TrimSubmenuProps {
@@ -128,6 +129,19 @@ export function TrimSubmenu({ clipId, openLeft, onClose }: TrimSubmenuProps) {
             >
               <span className="flex w-4 items-center justify-center">{safe && <Check size={14} />}</span>
               Safe trim
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-white/10"
+              title="Add your TikTok retention graph and see where people left"
+              onClick={() => {
+                onClose();
+                useDropOff.getState().show();
+              }}
+            >
+              <span className="w-4" />
+              Viewer drop-off
             </button>
           </div>
         </div>

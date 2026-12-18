@@ -19,6 +19,7 @@ import { useClipAudioMenu } from "./ClipAudioMenu";
 import { CueLane, AudioLane, MusicRow, Ruler, Playhead, HoverPreview } from "./lanes";
 import { CLIP_PAD, EDGE, UPPER_LANE_H } from "./laneConstants";
 import { MomentTrack } from "./MomentTrack";
+import { DropOffLayer } from "./DropOffLayer";
 import { ChatMarksLayer } from "./ChatMarksLayer";
 import { useMomentActive } from "./useActiveMoment";
 import { UpperLanes } from "./UpperLanes";
@@ -347,6 +348,7 @@ export function TimelineDock() {
         >
           <div className="relative" style={{ width: contentW, height: lanesH }}>
             <ChatMarksLayer pxPerSec={pxPerSec} duration={duration} top={laneTop} height={videoH} />
+            <DropOffLayer pxPerSec={pxPerSec} duration={duration} top={laneTop} height={videoH} />
             <Ruler pxPerSec={pxPerSec} duration={duration} width={contentW} />
             <CueLane
               cues={project.cues}
