@@ -22,6 +22,14 @@ describe("displayName", () => {
     expect(displayName(undefined, "And overall, I was just very impressed by this product.", false, true)).toBe("Ending");
   });
 
+  it("last piece with no label and plain words is Ending", () => {
+    expect(displayName(undefined, "so that is it", false, true)).toBe("Ending");
+  });
+
+  it("last piece labelled Worry stays Worry", () => {
+    expect(displayName("Worry", "Some words", false, true)).toBe("Worry");
+  });
+
   it("label Hook not first with works maps to Proof", () => {
     expect(displayName("Hook", "This little air purifier really works.", false, false)).toBe("Proof");
   });
@@ -37,6 +45,25 @@ describe("pieceNames", () => {
     const order = [2, 0, 1];
     const names = pieceNames(pieces, order);
     expect(names[2]).toBe("Opening");
-    expect(names[0]).not.toBe("Opening");
+    expect(names[1]).toBe("Ending");
+  });
+
+  it("four pieces with labels Opening, Why, Proof, Proof get correct names", () => {
+    const pieces = [
+      { words: "intro", label: "Opening" },
+      { words: "because", label: "Why" },
+      { words: "evidence", label: "Proof" },
+      { words: "more evidence", label: "Proof" },
+    ];
+    const order = [0, 1, 2, 3];
+    const names = pieceNames(pieces, order);
+    expect(names).toEqual(["Opening", "How it works", "Proof", "Ending"]);
+  });
+
+  it("single piece is Opening", () => {
+    const pieces = [{ words: "just one piece" }];
+    const order = [0];
+    const names = pieceNames(pieces, order);
+    expect(names[0]).toBe("Opening");
   });
 });

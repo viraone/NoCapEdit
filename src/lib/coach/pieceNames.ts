@@ -1,9 +1,9 @@
 export function displayName(label: string | undefined, words: string, isFirst: boolean, isLast: boolean): string {
   if (isFirst) return "Opening";
+  if (isLast) return label === "Worry" ? "Worry" : "Ending";
   if (label === "Why") return "How it works";
   if (label === "Proof" || label === "Ending" || label === "Worry") return label;
 
-  if (isLast && /\b(overall|impressed|recommend)\b/i.test(words)) return "Ending";
   if (/\b(notic\w*|surpris\w*|impressed|works|worked)\b/i.test(words)) return "Proof";
   return "How it works";
 }
