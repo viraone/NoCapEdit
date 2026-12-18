@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { Wand2, Undo2 } from "lucide-react";
 import type { VideoProject } from "@/lib/models/project";
 import { ClipInfoSection } from "./ClipInfoPanel";
+import { TrimSubmenu } from "./TrimSubmenu";
 import { clipPair } from "@/lib/audio/clipPair";
 import { planCleanup, restoreOriginalAudio } from "@/lib/audio/cleanClips";
 import { useEditor } from "@/store/editorStore";
@@ -85,68 +86,79 @@ export function useClipAudioMenu(project: VideoProject): {
                 return c?.audioAssetId;
               });
 
+              const menuLeft = Math.max(4, Math.min(menu.x, window.innerWidth - 400));
+              const menuWidth = 380;
+              const menuTop = Math.max(4, Math.min(menu.y, window.innerHeight - 640));
+              const openLeft = window.innerWidth - menuLeft - menuWidth < 260;
+
               return (
                 <div
                   ref={menuRef}
                   role="menu"
-                  className="fixed z-50 rounded-lg border border-white/20 bg-black/90 py-1 text-[13px] text-white shadow-xl w-[380px] max-h-[calc(100vh-16px)] overflow-y-auto"
-                  style={{ left: Math.max(4, Math.min(menu.x, window.innerWidth - 400)), top: Math.max(4, Math.min(menu.y, window.innerHeight - 560)) }}
+                  className="fixed z-50 rounded-lg border border-white/20 bg-black/90 py-1 text-[13px] text-white shadow-xl w-[380px] flex flex-col"
+                  style={{ left: menuLeft, top: menuTop, maxHeight: window.innerHeight - menuTop - 8 }}
                   onPointerDown={(e) => e.stopPropagation()}
                   onContextMenu={(e) => e.preventDefault()}
                 >
-                  <ClipInfoSection project={project} clipId={menu.clipId} onDone={close} />
-                  <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-white/50 border-t border-white/10 mt-1">
-                    Audio
+                  {/* First, and outside the scrolling part, or its fly-out would be cut off. */}
+                  <div className="border-b border-white/10 mb-1 pb-1">
+                    <TrimSubmenu clipId={menu.clipId} openLeft={openLeft} onClose={close} />
                   </div>
-                  {pair.other !== null && (
+                  <div className="min-h-0 overflow-y-auto">
+                    <ClipInfoSection project={project} clipId={menu.clipId} onDone={close} />
+                    <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-white/50 border-t border-white/10 mt-1">
+                      Audio
+                    </div>
+                    {pair.other !== null && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-white/10 disabled:opacity-40 disabled:hover:bg-transparent"
+                        disabled={plan.groups.length === 0}
+                        title={plan.groups.length === 0 ? "Already cleaned" : undefined}
+                        onClick={() => {
+                          close();
+                          void runCleanJob(project, pair.ids);
+                        }}
+                      >
+                        <Wand2 size={14} />
+                        {pair.other === "next"
+                          ? "Clean up this clip and the next one"
+                          : "Clean up this clip and the one before"}
+                      </button>
+                    )}
                     <button
                       type="button"
                       role="menuitem"
                       className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-white/10 disabled:opacity-40 disabled:hover:bg-transparent"
-                      disabled={plan.groups.length === 0}
-                      title={plan.groups.length === 0 ? "Already cleaned" : undefined}
+                      disabled={singlePlan.groups.length === 0}
+                      title={singlePlan.groups.length === 0 ? "Already cleaned" : undefined}
                       onClick={() => {
                         close();
-                        void runCleanJob(project, pair.ids);
+                        void runCleanJob(project, [menu.clipId]);
                       }}
                     >
                       <Wand2 size={14} />
-                      {pair.other === "next"
-                        ? "Clean up this clip and the next one"
-                        : "Clean up this clip and the one before"}
+                      Clean up this clip only
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-white/10 disabled:opacity-40 disabled:hover:bg-transparent"
-                    disabled={singlePlan.groups.length === 0}
-                    title={singlePlan.groups.length === 0 ? "Already cleaned" : undefined}
-                    onClick={() => {
-                      close();
-                      void runCleanJob(project, [menu.clipId]);
-                    }}
-                  >
-                    <Wand2 size={14} />
-                    Clean up this clip only
-                  </button>
-                  {hasAudioAsset && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-white/10 disabled:opacity-40 disabled:hover:bg-transparent"
-                      onClick={() => {
-                        close();
-                        const n = restoreOriginalAudio(pair.ids);
-                        useEditor.getState().setNotice(
-                          n === 1 ? "Back to the original sound." : `Back to the original sound on ${n} clips.`,
-                        );
-                      }}
-                    >
-                      <Undo2 size={14} />
-                      {pair.ids.length > 1 ? "Use original sound for both clips" : "Use original sound"}
-                    </button>
-                  )}
+                    {hasAudioAsset && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-white/10 disabled:opacity-40 disabled:hover:bg-transparent"
+                        onClick={() => {
+                          close();
+                          const n = restoreOriginalAudio(pair.ids);
+                          useEditor.getState().setNotice(
+                            n === 1 ? "Back to the original sound." : `Back to the original sound on ${n} clips.`,
+                          );
+                        }}
+                      >
+                        <Undo2 size={14} />
+                        {pair.ids.length > 1 ? "Use original sound for both clips" : "Use original sound"}
+                      </button>
+                    )}
+                  </div>
                 </div>
               );
             })()}

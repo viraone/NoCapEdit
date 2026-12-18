@@ -1,0 +1,102 @@
+"use client";
+import { useState } from "react";
+import { ChevronRight, Scissors, Check } from "lucide-react";
+import { useEditor } from "@/store/editorStore";
+import type { TransitionType } from "@/lib/models/project";
+
+interface TrimSubmenuProps {
+  clipId: string;
+  openLeft: boolean;
+  onClose: () => void;
+}
+
+export function TrimSubmenu({ clipId, openLeft, onClose }: TrimSubmenuProps) {
+  const [showFlyout, setShowFlyout] = useState(false);
+  const project = useEditor((s) => s.project);
+  const clip = project?.clips.find((c) => c.id === clipId);
+  const currentIndex = project?.clips.findIndex((c) => c.id === clipId) ?? -1;
+  const isLast = project ? currentIndex === project.clips.length - 1 : true;
+  const currentType = clip?.transition.type;
+
+  const handleSelect = (type: TransitionType) => {
+    onClose();
+    if (currentType !== type) {
+      useEditor.getState().update((p) => {
+        const c = p.clips.find((c) => c.id === clipId);
+        if (c) c.transition.type = type;
+      }, { history: true, ripple: true });
+    }
+  };
+
+  return (
+    <div
+      className="relative"
+      onMouseEnter={() => setShowFlyout(true)}
+      onMouseLeave={() => setShowFlyout(false)}
+    >
+      <button
+        type="button"
+        role="menuitem"
+        className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-white/10 disabled:opacity-40 disabled:hover:bg-transparent"
+        onClick={() => setShowFlyout(true)}
+      >
+        <Scissors size={14} />
+        <span className="flex-1">Trim</span>
+        <ChevronRight size={14} />
+      </button>
+      {showFlyout && (
+        <div
+          role="menu"
+          aria-label="Trim"
+          className={`absolute top-0 z-50 w-[240px] rounded-lg border border-white/20 bg-black/90 py-1 text-[13px] text-white shadow-xl ${openLeft ? "right-full" : "left-full"}`}
+        >
+          <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-white/50">
+            Transition to next clip
+          </div>
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-checked={currentType === "none"}
+            className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-white/10 disabled:opacity-40 disabled:hover:bg-transparent"
+            disabled={isLast}
+            title={isLast ? "There is no next clip" : undefined}
+            onClick={() => handleSelect("none")}
+          >
+            <span className="w-4 flex items-center justify-center">
+              {currentType === "none" && <Check size={14} />}
+            </span>
+            Cut
+          </button>
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-checked={currentType === "fade"}
+            className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-white/10 disabled:opacity-40 disabled:hover:bg-transparent"
+            disabled={isLast}
+            title={isLast ? "There is no next clip" : undefined}
+            onClick={() => handleSelect("fade")}
+          >
+            <span className="w-4 flex items-center justify-center">
+              {currentType === "fade" && <Check size={14} />}
+            </span>
+            Dissolve
+          </button>
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-checked={currentType === "fadeblack"}
+            className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-white/10 disabled:opacity-40 disabled:hover:bg-transparent"
+            disabled={isLast}
+            title={isLast ? "There is no next clip" : undefined}
+            onClick={() => handleSelect("fadeblack")}
+          >
+            <span className="w-4 flex items-center justify-center">
+              {currentType === "fadeblack" && <Check size={14} />}
+            </span>
+            Fade
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
