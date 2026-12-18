@@ -8,6 +8,8 @@ export type SavedPick = {
   videoSeconds: number;
 };
 
+export const PICK_SAVED_EVENT = "nocap:pick-saved";
+
 const STORAGE_KEY = "nocap.coachPick";
 const MAX_PROJECTS = 20;
 
@@ -71,6 +73,9 @@ export function savePick(projectId: string, saved: SavedPick): void {
     delete store[projectId];
     store[projectId] = saved;
     writeStore(store);
+    if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+      window.dispatchEvent(new Event(PICK_SAVED_EVENT));
+    }
   } catch {
     // never throws
   }

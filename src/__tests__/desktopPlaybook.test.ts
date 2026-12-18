@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_VALUES, MAX_PROSE, parsePlaybook, playbookNote, pointerFrom } from "../../desktop/lib/playbook.mjs";
+import { viewerAsksNote } from "../../desktop/lib/viewerAsks.mjs";
 
 const FULL_PAGE = `## 1. Rules that do not bend
 Never open with "Instead of".
@@ -201,5 +202,31 @@ Cut on the beat.
     expect(note).toContain("Ask the owner first. the owner owns it.");
     expect(note.toLowerCase()).not.toContain("viradeth");
     expect(note.toLowerCase()).not.toContain("bob");
+  });
+
+  it("appends viewer asks note when viewerAsks are present", () => {
+    const page = `## 1. Rules that do not bend
+Never open with "Instead of".
+
+## 3b. Joins and sound (added Dec 17, tip, not proven)
+Cut on the beat.
+
+<!-- app-values:start -->
+| key | value |
+|---|---|
+| playbook_date | 2026-12-17 |
+| hook_words_max | 9 |
+| never_open_on | Instead of; Next |
+| brand_spelling | Purrified Air |
+| ai_sections | 1; 3b |
+<!-- app-values:end -->
+`;
+    const state = { ...parsePlaybook(page), source: "playbook" };
+    const base = playbookNote(state);
+    expect(base).not.toBe("");
+
+    const viewerAsks = [{ ask: "Is it loud?", words: ["loud"] }];
+    expect(playbookNote({ ...state, viewerAsks })).toBe(base + viewerAsksNote(viewerAsks));
+    expect(playbookNote({ ...state, viewerAsks: [] })).toBe(base);
   });
 });

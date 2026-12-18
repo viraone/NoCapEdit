@@ -52,6 +52,7 @@ Dec 17: 129 tasks here, 67% passed first time, 14% never passed. First-time pass
 - After any change to the coach, its prompts or the playbook, run in `reelflowWeb-qa`: `node coach-set.mjs` (real videos), `node coach-proof.mjs` (proof against promise) and `node coach-words.mjs`. A new kind of video that trips the coach joins the set (`coach-capture.mjs`).
 - A pick that leaves a part out says why; a check that says "To fix" must have something the user can fix.
 - Read `coach.log` in the app's data folder first when a pick looks wrong.
+- Viewer questions: `viewer-questions.md` beside the playbook page (`- question | words to look for`, up to 8, health words dropped) is added to the playbook note for TikTok asks, and `ViewerAsksLine` says which ones the whole video's words mention (a word match, not an answer). The nightly TikTok task collects `pain-points.csv`; the user picks what goes on the page.
 
 ## App tests and installing
 - Every app test has a time limit and answers the quit box before closing. `launch` in `reelflowWeb-qa/lib.mjs` does both; a script with its own launch code must too.

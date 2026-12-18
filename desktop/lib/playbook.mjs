@@ -1,3 +1,5 @@
+import { viewerAsksNote } from "./viewerAsks.mjs";
+
 export const DEFAULT_VALUES = {
   hookWordsMax: 8,
   extraBanned: [],
@@ -228,5 +230,5 @@ export function playbookNote(state) {
   if (neverOpenOn.length) lines.push(`Never start the opening sentence with: ${neverOpenOn.join("; ")}.`);
   if (brandSpelling) lines.push(`Always spell the store's name "${brandSpelling}".`);
 
-  return "\n\n" + lines.join("\n");
+  return "\n\n" + lines.join("\n") + viewerAsksNote(state.viewerAsks);
 }

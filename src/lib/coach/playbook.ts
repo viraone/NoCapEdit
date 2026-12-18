@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { ViewerAsk } from "@/lib/coach/viewerCoverage";
 
 export interface PlaybookValues {
   hookWordsMax: number;
@@ -14,6 +15,7 @@ export interface PlaybookState {
   values: PlaybookValues;
   stamp: string;
   problems: string[];
+  viewerAsks: ViewerAsk[];
 }
 
 export const BUILT_IN_VALUES: PlaybookValues = {
@@ -30,6 +32,7 @@ export const BUILT_IN_STATE: PlaybookState = {
   values: BUILT_IN_VALUES,
   stamp: "",
   problems: [],
+  viewerAsks: [],
 };
 
 const STATUSES = ["off", "missing", "loaded", "partial", "empty"];
@@ -87,7 +90,26 @@ function cleanState(raw: unknown): PlaybookState | null {
   if (!values) return null;
   const stamp = cleanString(s.stamp);
   const problems = cleanList(s.problems);
-  return { status: s.status as PlaybookState["status"], source: s.source as PlaybookState["source"], values, stamp, problems };
+  const viewerAsks = cleanViewerAsks(s.viewerAsks);
+  return { status: s.status as PlaybookState["status"], source: s.source as PlaybookState["source"], values, stamp, problems, viewerAsks };
+}
+
+function cleanViewerAsks(value: unknown): ViewerAsk[] {
+  if (!Array.isArray(value)) return [];
+  const out: ViewerAsk[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const a = item as Record<string, unknown>;
+    if (typeof a.ask !== "string" || a.ask.length === 0) continue;
+    if (!Array.isArray(a.words)) continue;
+    const words: string[] = [];
+    for (const w of a.words) {
+      if (typeof w === "string") words.push(w);
+    }
+    out.push({ ask: a.ask, words });
+    if (out.length >= 8) break;
+  }
+  return out;
 }
 
 let cached: PlaybookState | null = null;

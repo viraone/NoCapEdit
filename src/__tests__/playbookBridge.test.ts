@@ -15,31 +15,31 @@ describe("playbookLine", () => {
   it("says the stamp when loaded", async () => {
     const m = await freshModule();
     expect(
-      m.playbookLine({ status: "loaded", source: "playbook", values: m.BUILT_IN_VALUES, stamp: "Dec 17", problems: [] })
+      m.playbookLine({ status: "loaded", source: "playbook", values: m.BUILT_IN_VALUES, stamp: "Dec 17", problems: [], viewerAsks: [] })
     ).toBe("Playbook of Dec 17 loaded");
   });
 
   it("drops the stamp when it is empty", async () => {
     const m = await freshModule();
     expect(
-      m.playbookLine({ status: "loaded", source: "playbook", values: m.BUILT_IN_VALUES, stamp: "", problems: [] })
+      m.playbookLine({ status: "loaded", source: "playbook", values: m.BUILT_IN_VALUES, stamp: "", problems: [], viewerAsks: [] })
     ).toBe("Playbook loaded");
   });
 
   it("counts notes for partial", async () => {
     const m = await freshModule();
     expect(
-      m.playbookLine({ status: "partial", source: "playbook", values: m.BUILT_IN_VALUES, stamp: "Dec 17", problems: ["a", "b"] })
+      m.playbookLine({ status: "partial", source: "playbook", values: m.BUILT_IN_VALUES, stamp: "Dec 17", problems: ["a", "b"], viewerAsks: [] })
     ).toBe("Playbook of Dec 17 loaded (2 notes)");
     expect(
-      m.playbookLine({ status: "partial", source: "playbook", values: m.BUILT_IN_VALUES, stamp: "Dec 17", problems: ["a"] })
+      m.playbookLine({ status: "partial", source: "playbook", values: m.BUILT_IN_VALUES, stamp: "Dec 17", problems: ["a"], viewerAsks: [] })
     ).toBe("Playbook of Dec 17 loaded (1 note)");
   });
 
   it("names the fallback for missing", async () => {
     const m = await freshModule();
     expect(
-      m.playbookLine({ status: "missing", source: "built-in", values: m.BUILT_IN_VALUES, stamp: "", problems: [] })
+      m.playbookLine({ status: "missing", source: "built-in", values: m.BUILT_IN_VALUES, stamp: "", problems: [], viewerAsks: [] })
     ).toBe("Playbook not found, using built-in rules");
   });
 
@@ -47,7 +47,7 @@ describe("playbookLine", () => {
     const m = await freshModule();
     expect(m.playbookLine(m.BUILT_IN_STATE)).toBeNull();
     expect(
-      m.playbookLine({ status: "empty", source: "built-in", values: m.BUILT_IN_VALUES, stamp: "", problems: [] })
+      m.playbookLine({ status: "empty", source: "built-in", values: m.BUILT_IN_VALUES, stamp: "", problems: [], viewerAsks: [] })
     ).toBeNull();
   });
 });

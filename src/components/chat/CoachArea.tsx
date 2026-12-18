@@ -26,6 +26,7 @@ import { ReportCard } from "./ReportCard";
 import type { GradeKey } from "@/lib/coach/reportCard";
 import { isTikTok } from "@/lib/coach/audience";
 import { PlaybookLine } from "./PlaybookLine";
+import { ViewerAsksLine } from "./ViewerAsksLine";
 
 type Tab = "hook" | "video" | "openings" | "cover" | "post" | "ready" | "send" | "results" | "works";
 type StageId = "improve" | "publish" | "learn";
@@ -248,6 +249,7 @@ export function CoachArea() {
               {IMPROVE_HELP[activeTab]}
             </p>
             <PlaybookLine />
+            <ViewerAsksLine />
           </div>
         </div>
       )}
