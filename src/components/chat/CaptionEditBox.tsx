@@ -6,8 +6,10 @@ import { formatTime } from "@/lib/utils/time";
 import { CaptionStyleTabs } from "@/components/chat/CaptionStyleTabs";
 import { FixEverywhereRow } from "@/components/chat/FixEverywhereRow";
 import { ReadingSpeedRow } from "@/components/chat/ReadingSpeedRow";
+import { KeyWordRow } from "@/components/chat/KeyWordRow";
 import { applyFixHits, type FixHit } from "@/lib/captions/fixEverywhere";
 import { applyFix, fixAll } from "@/lib/captions/readingSpeed";
+import { keyWordAfterEdit } from "@/lib/captions/keyWord";
 import { projectDuration } from "@/lib/models/timeline";
 
 function CaptionEditInner({ cueId, shownText, isTranslated, cueStart, cueEnd }: { cueId: string; shownText: string; isTranslated: boolean; cueStart: number; cueEnd: number }) {
@@ -25,6 +27,7 @@ function CaptionEditInner({ cueId, shownText, isTranslated, cueStart, cueEnd }: 
       useEditor.getState().update((p) => {
         const c = p.cues.find((c) => c.id === cueId);
         if (c) {
+          if (c.keyWord) c.keyWord = keyWordAfterEdit(shownText, trimmed, c.keyWord);
           if (isTranslated) c.translatedText = trimmed;
           else c.text = trimmed;
         }
@@ -123,6 +126,12 @@ function CaptionEditInner({ cueId, shownText, isTranslated, cueStart, cueEnd }: 
         onKeyDown={handleKeyDown}
       />
       <p className="mt-1 text-[10px] text-coach-mute">Enter saves. Esc cancels.</p>
+      <KeyWordRow
+        cueId={cueId}
+        draft={draft}
+        isTranslated={isTranslated}
+        onBeforeChange={save}
+      />
       <ReadingSpeedRow
         cueId={cueId}
         isTranslated={isTranslated}

@@ -176,6 +176,8 @@ export interface CaptionCue {
   anchor?: { x: number; y: number } | null;
   /** Speaker index from diarization (0-based), when known. */
   speaker?: number;
+  /** One word shown bigger and in the accent colour. `index` is its place among the words; `text` the bare word. */
+  keyWord?: { text: string; index: number } | null;
 }
 
 export type FontKey =

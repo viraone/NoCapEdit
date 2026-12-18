@@ -18,6 +18,7 @@ import { lottieFrame } from "@/lib/lottie/registry";
 import { fontFamily } from "./fonts";
 import { getPreset, type CaptionPreset, type HighlightMode } from "./presets";
 import { emojiFor } from "./emoji";
+import { KEY_WORD_SCALE, keyWordIndex } from "./keyWord";
 import { COVER_FONTS, COVER_STYLES, coverBoxPad, coverLineHeight, coverOnlyFontFamily } from "@/lib/coach/coverArt";
 import { paintWords } from "@/lib/coach/paintWord";
 
@@ -188,11 +189,15 @@ export function layoutWords(
   tokens: string[],
   rs: ResolvedCaptionStyle,
   anchorPx: { x: number; y: number },
+  keyIndex = -1,
 ): CueLayout {
   ctx.font = rs.font;
   setLetterSpacing(ctx, 0);
   const spaceW = measureWord(ctx, " ", rs.letterSpacingPx);
-  const widths = tokens.map((t) => measureWord(ctx, t, rs.letterSpacingPx));
+  const widths = tokens.map((t, i) => {
+    const w = measureWord(ctx, t, rs.letterSpacingPx);
+    return i === keyIndex ? w * KEY_WORD_SCALE : w;
+  });
 
   const lines: { idx: number[]; w: number }[] = [];
   let cur: number[] = [];
@@ -252,18 +257,29 @@ function drawWordPass(
   pass: "stroke" | "fill",
   activeScale = 1,
   include?: (index: number) => boolean,
+  keyIndex = -1,
 ) {
   const preset = rs.preset;
   for (const line of layout.lines) {
     for (const word of line.words) {
       if (include && !include(word.index)) continue;
       const active = word.index === activeIndex && rs.highlight !== null;
-      const scaled = active && Math.abs(activeScale - 1) > 0.001;
+      const isKey = word.index === keyIndex && keyIndex >= 0;
+      const cx = word.x + word.w / 2;
+      let scale = 1;
+      let textX = word.x;
+      if (isKey) {
+        scale = KEY_WORD_SCALE;
+        if (active) scale = KEY_WORD_SCALE * Math.min(activeScale, 1.05);
+        textX = cx - word.w / KEY_WORD_SCALE / 2;
+      } else if (active && Math.abs(activeScale - 1) > 0.001) {
+        scale = activeScale;
+      }
+      const scaled = Math.abs(scale - 1) > 0.001;
       ctx.save();
       if (scaled) {
-        const cx = word.x + word.w / 2;
         ctx.translate(cx, word.y);
-        ctx.scale(activeScale, activeScale);
+        ctx.scale(scale, scale);
         ctx.translate(-cx, -word.y);
       }
       if (pass === "stroke" && preset.stroke) {
@@ -271,11 +287,11 @@ function drawWordPass(
         ctx.miterLimit = 2;
         ctx.lineWidth = preset.stroke.width * rs.fontPx;
         ctx.strokeStyle = preset.stroke.color;
-        ctx.strokeText(word.text, word.x, word.y);
+        ctx.strokeText(word.text, textX, word.y);
       } else if (pass === "fill") {
-        const useAccent = active && rs.highlight !== "box";
+        const useAccent = (active && rs.highlight !== "box") || (isKey && !(active && rs.highlight === "box"));
         ctx.fillStyle = useAccent ? rs.accent : rs.color;
-        ctx.fillText(word.text, word.x, word.y);
+        ctx.fillText(word.text, textX, word.y);
         if (active && rs.highlight === "underline") {
           clearShadow(ctx);
           ctx.fillStyle = rs.accent;
@@ -320,6 +336,7 @@ export function drawCue(
   const raw = cueDisplayText(cue, opts.showTranslated);
   let tokens = tokenize(rs.uppercase ? raw.toUpperCase() : raw);
   if (!tokens.length) return null;
+  const keyIndex = keyWordIndex(tokens, cue.keyWord);
   const emojiOn = style.emoji ?? rs.preset.emoji ?? false;
   if (emojiOn) tokens = tokens.map((t) => `${t}${emojiFor(t) ?? ""}`);
   const anchor = cue.anchor ?? { x: style.x, y: style.y };
@@ -328,7 +345,7 @@ export function drawCue(
   ctx.save();
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
-  const layout = layoutWords(ctx, tokens, rs, anchorPx);
+  const layout = layoutWords(ctx, tokens, rs, anchorPx, keyIndex);
   const timings = wordTimingsFor(cue, tokens);
   const inside = time >= cue.start && time <= cue.end;
   const activeIndex = inside && rs.highlight ? activeWordIndex(timings, time) : -1;
@@ -385,19 +402,19 @@ export function drawCue(
     ctx.shadowBlur = preset.glow.blur * rs.fontPx;
     ctx.shadowOffsetX = 0;
     ctx.shadowOffsetY = 0;
-    drawWordPass(ctx, layout, rs, activeIndex, "fill", activeScale, include);
-    drawWordPass(ctx, layout, rs, activeIndex, "fill", activeScale, include);
+    drawWordPass(ctx, layout, rs, activeIndex, "fill", activeScale, include, keyIndex);
+    drawWordPass(ctx, layout, rs, activeIndex, "fill", activeScale, include, keyIndex);
     ctx.restore();
   }
 
   if (preset.stroke) {
     applyShadow(ctx, rs);
-    drawWordPass(ctx, layout, rs, activeIndex, "stroke", activeScale, include);
+    drawWordPass(ctx, layout, rs, activeIndex, "stroke", activeScale, include, keyIndex);
     clearShadow(ctx);
-    drawWordPass(ctx, layout, rs, activeIndex, "fill", activeScale, include);
+    drawWordPass(ctx, layout, rs, activeIndex, "fill", activeScale, include, keyIndex);
   } else {
     applyShadow(ctx, rs);
-    drawWordPass(ctx, layout, rs, activeIndex, "fill", activeScale, include);
+    drawWordPass(ctx, layout, rs, activeIndex, "fill", activeScale, include, keyIndex);
   }
   ctx.restore();
   return layout;

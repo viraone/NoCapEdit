@@ -21,6 +21,7 @@ import { captionRequest, captionFromReply } from "./lib/captionAi.mjs";
 import { coverFromReply, coverRequest, validCoverFrames } from "./lib/coverAi.mjs";
 import { styleFromReply, styleRequest, validStyleAsk } from "./lib/styleAi.mjs";
 import { titleMessages, titlesFromReply, validTitleAsk } from "./lib/clipTitles.mjs";
+import { keyWordsRequest, readKeyWords } from "./lib/keyWords.mjs";
 import { chatMessages, chatReply, spareRequest, validChatAsk } from "./lib/reelChat.mjs";
 import { isTikTokFacts } from "./lib/tiktokCoach.mjs";
 import { playbookNote } from "./lib/playbook.mjs";
@@ -154,6 +155,35 @@ async function titleClips(texts) {
   const titles = titlesFromReply(/** @type {any} */ (reply)?.candidates?.[0]?.content?.parts?.[0]?.text, texts.length);
   if (!titles) throw new Error("DeepSeek's answer could not be used.");
   return { titles, by: "DeepSeek" };
+}
+
+/**
+ * A keyword for each caption: the Mac Studio first, DeepSeek when it does not answer.
+ * @param {string[]} texts the caption strings
+ * @returns {Promise<{ words: ({text: string, index: number} | null)[], by: "Mac Studio" | "DeepSeek" }>}
+ */
+async function keyWords(texts) {
+  const [system, user] = keyWordsRequest(texts);
+  try {
+    const content = await studioChat({ messages: [system, user], temperature: 0.6, max_tokens: 6000 }, 60_000);
+    const words = readKeyWords(content, texts);
+    if (words.some((w) => w !== null)) return { words, by: "Mac Studio" };
+    console.error("[keywords] the Mac Studio's answer could not be used");
+  } catch (e) {
+    console.error("[keywords]", e instanceof Error ? e.message : e);
+  }
+  const spare = await loadSpare();
+  if (!spare) throw new Error("The Mac Studio did not answer, and DeepSeek is not set up on this Mac.");
+  const reply = await askDeepseek(spare, {
+    systemInstruction: { parts: [{ text: system.content }] },
+    contents: [{ parts: [{ text: user.content }] }],
+    generationConfig: { responseMimeType: "application/json", temperature: 0.6, maxOutputTokens: 6000 },
+  }).catch((e) => {
+    throw new Error(`The Mac Studio did not answer. ${e.message}`);
+  });
+  const words = readKeyWords(/** @type {any} */ (reply)?.candidates?.[0]?.content?.parts?.[0]?.text, texts);
+  if (!words.some((w) => w !== null)) throw new Error("DeepSeek's answer could not be used.");
+  return { words, by: "DeepSeek" };
 }
 
 /**
@@ -522,6 +552,12 @@ export function registerCaptionAi() {
   handle("caption:titles", (texts) => {
     if (!validTitleAsk(texts)) throw new Error("The moments' words could not be used.");
     return titleClips(/** @type {string[]} */ (texts));
+  });
+  handle("caption:keywords", (texts) => {
+    if (!Array.isArray(texts) || texts.length < 1 || texts.length > 300 || !texts.every((t) => typeof t === "string")) {
+      throw new Error("The captions could not be used.");
+    }
+    return keyWords(/** @type {string[]} */ (texts));
   });
   handle("caption:chat", async (ask) => {
     if (!validChatAsk(ask)) throw new Error("That message could not be sent.");

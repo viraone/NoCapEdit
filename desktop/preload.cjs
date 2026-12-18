@@ -134,6 +134,8 @@ contextBridge.exposeInMainWorld("nocapDesktop", {
     style: (look) => ipcRenderer.invoke("caption:style", look),
     // Names for the Recap panel's moments: the Mac Studio, or DeepSeek when it does not answer.
     titles: (texts) => ipcRenderer.invoke("caption:titles", texts),
+    // One word per caption to show big (Studio first, DeepSeek as spare); sends the caption text on that click.
+    keyWords: (texts) => ipcRenderer.invoke("caption:keywords", texts),
     // The trailer's opening line and first moment, asked of DeepSeek only when the user presses Suggest.
     hook: (moments) => ipcRenderer.invoke("caption:hook", moments),
     // The AI chat about the open video: the Mac Studio, or DeepSeek when it does not answer.

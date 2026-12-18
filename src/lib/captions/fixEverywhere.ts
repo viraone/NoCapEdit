@@ -1,4 +1,5 @@
 import type { CaptionCue } from "@/lib/models/project";
+import { keyWordAfterEdit } from "./keyWord";
 
 export interface WordFix {
   from: string;
@@ -209,6 +210,7 @@ export function applyFixHits(cues: CaptionCue[], hits: FixHit[], field: Field): 
     }
     const oldText = cue[field];
     cue[field] = hit.fixed;
+    if (cue.keyWord && typeof oldText === "string") cue.keyWord = keyWordAfterEdit(oldText, hit.fixed, cue.keyWord);
     if (field === "text" && cue.words && typeof oldText === "string") {
       const oldTokens = oldText.split(/\s+/).filter((t) => t.length > 0);
       const newTokens = hit.fixed.split(/\s+/).filter((t) => t.length > 0);

@@ -99,6 +99,7 @@ export function mergeCues(a: CaptionCue, b: CaptionCue): CaptionCue {
         : undefined,
     words: first.words && second.words ? [...first.words, ...second.words] : undefined,
     anchor: first.anchor ?? null,
+    keyWord: first.keyWord ?? second.keyWord ?? null,
   };
 }
 
