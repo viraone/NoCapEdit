@@ -20,6 +20,7 @@ import { saveExportFile } from "@/lib/utils/exportFolder";
 import { aiName } from "@/lib/chat/chatBridge";
 import { fontFamily } from "@/lib/captions/fonts";
 import { usePublishProgress } from "@/lib/coach/publishProgress";
+import { CoverReport } from "@/components/chat/CoverReport";
 import { WordStyleSwatches } from "./WordStyleSwatches";
 
 export { TEXT_STYLE_KEYS, OUTLINE_STYLE_KEYS, GLOW_STYLE_KEYS, GRADIENT_STYLE_KEYS, SHADOW_STYLE_KEYS, THREED_STYLE_KEYS, BOX_STYLE_KEYS } from "./WordStyleSwatches";
@@ -366,6 +367,8 @@ export function CoverPicker() {
               </div>
             </div>
           )}
+
+          <CoverReport />
 
           <div className="space-y-1">
             <input
