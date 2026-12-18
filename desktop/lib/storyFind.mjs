@@ -77,7 +77,7 @@ export function findStory(marked, opening) {
   }
 
   // Find Proof
-  const isPromise = /\b(should|will|would|gonna|going to)\b|\b\w+'ll\b/i;
+  const isPromise = /\b(?:you(?:'ll| will| should| would| are going to|'re going to|'re gonna| can expect)|it(?:'ll| will| should| is going to|'s going to|'s gonna))\b|\bshould (?:notice|see|smell)\b/i;
 
   const proofCandidates1 = candidates.filter(s => {
     if (used.has(s)) return false;
@@ -104,6 +104,27 @@ export function findStory(marked, opening) {
       proofCandidates2.sort((a, b) => a.start - b.start);
       Proof = proofCandidates2[0];
       used.add(Proof);
+    } else {
+      const proofCandidates3 = candidates.filter(s => {
+        if (used.has(s)) return false;
+        const text = s.text;
+        if (isPromise.test(text)) return false;
+        const patterns = [
+          /\b(?:was|were) (?:very |really |so )?surprised\b/i,
+          /\b(?:can't|cannot|couldn't|can not) (?:even )?(?:smell|tell)\b/i,
+          /\b(?:smell|odou?r|stink) (?:is|was|has) (?:completely )?gone\b/i,
+          /\bused to (?:stink|smell)\b/i,
+          /\bno (?:more |longer )?(?:a )?(?:smell|odou?r)\b/i,
+          /\bit(?:'s| has) been .*\b(?:days?|weeks?|months?)\b/i,
+          /\bwe(?:'ve| have) had it\b/i
+        ];
+        return patterns.some(p => p.test(text));
+      });
+      if (proofCandidates3.length > 0) {
+        proofCandidates3.sort((a, b) => a.start - b.start);
+        Proof = proofCandidates3[0];
+        used.add(Proof);
+      }
     }
   }
 

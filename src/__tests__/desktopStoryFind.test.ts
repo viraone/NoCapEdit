@@ -54,4 +54,60 @@ describe("storyFind", () => {
     expect(result.Proof).not.toBeNull();
     expect(result.Proof!.text).toContain("It was extremely noticeable to everyone in the house.");
   });
+
+  it("finds Proof for 'was very surprised'", () => {
+    const clauses = [
+      { n: 1, start: 50, end: 53, text: "I wasn't sure how well it would work, but within the first day I was very surprised by the results.", allowed: true, canOpen: true },
+    ];
+    const result = findStory(clauses, null);
+    expect(result.Proof).not.toBeNull();
+  });
+
+  it("finds Proof for 'can't smell'", () => {
+    const clauses = [
+      { n: 1, start: 50, end: 53, text: "I can't smell the litter box anymore.", allowed: true, canOpen: true },
+    ];
+    const result = findStory(clauses, null);
+    expect(result.Proof).not.toBeNull();
+  });
+
+  it("finds Proof for 'couldn't tell'", () => {
+    const clauses = [
+      { n: 1, start: 50, end: 53, text: "Our guests couldn't tell we have cats.", allowed: true, canOpen: true },
+    ];
+    const result = findStory(clauses, null);
+    expect(result.Proof).not.toBeNull();
+  });
+
+  it("finds Proof for 'smell is gone' with 'we've had it'", () => {
+    const clauses = [
+      { n: 1, start: 50, end: 53, text: "We've had it two weeks and the smell is gone.", allowed: true, canOpen: true },
+    ];
+    const result = findStory(clauses, null);
+    expect(result.Proof).not.toBeNull();
+  });
+
+  it("rejects promise 'you should notice'", () => {
+    const clauses = [
+      { n: 1, start: 50, end: 53, text: "After an hour you should notice a big difference in odor reduction.", allowed: true, canOpen: true },
+    ];
+    const result = findStory(clauses, null);
+    expect(result.Proof).toBeNull();
+  });
+
+  it("rejects promise 'you're going to be surprised'", () => {
+    const clauses = [
+      { n: 1, start: 50, end: 53, text: "You're going to be surprised by the difference.", allowed: true, canOpen: true },
+    ];
+    const result = findStory(clauses, null);
+    expect(result.Proof).toBeNull();
+  });
+
+  it("rejects promise 'it will make'", () => {
+    const clauses = [
+      { n: 1, start: 50, end: 53, text: "It will make a noticeable difference for everyone.", allowed: true, canOpen: true },
+    ];
+    const result = findStory(clauses, null);
+    expect(result.Proof).toBeNull();
+  });
 });

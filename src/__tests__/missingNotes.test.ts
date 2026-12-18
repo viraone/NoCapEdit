@@ -14,7 +14,7 @@ describe("missingNotes", () => {
       36
     );
     expect(result).toEqual([
-      "No Proof: I found no line where someone says they noticed a difference.",
+      "No Proof: I found no line telling of something that already happened, such as a smell that went away.",
     ]);
   });
 
@@ -131,7 +131,7 @@ describe("missingNotes", () => {
     );
     expect(result).toEqual([
       "No How it works: I found no line that explains how it works.",
-      "No Proof: I found no line where someone says they noticed a difference.",
+      "No Proof: I found no line telling of something that already happened, such as a smell that went away.",
       "No Ending: I found no closing line that fits.",
     ]);
   });

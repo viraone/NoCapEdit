@@ -28,7 +28,7 @@ export function storyAskMessages(marked, pieces, missing) {
 
   const defs = {
     Why: "Why = a line that explains how it works or what is inside (filter, fan, how it is used)",
-    Proof: "Proof = a result someone has already noticed or seen; a promise such as 'you should notice' or 'it will' is NOT proof, use null then",
+    Proof: "Proof = a line telling of something that ALREADY HAPPENED that shows it works, however it is worded: a result the speaker saw or smelled ('I was very surprised by the results', 'I can't smell it anymore'), something others noticed ('nobody could tell we have cats'), a change ('it used to stink and now it doesn't') or time in use ('we've had it two weeks and it still works'). A promise ('you should notice', 'it will'), an instruction or a description of the product is NOT proof; use null then",
     Ending: "Ending = a closing line: the verdict, the result, or what to expect; never a downside, a doubt, a price or a shop-now push",
   };
 

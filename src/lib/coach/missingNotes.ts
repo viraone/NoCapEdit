@@ -9,7 +9,7 @@ const shownNameMap: Record<string, string> = {
 const reasonText: Record<string, Record<string, string>> = {
   none: {
     Why: "I found no line that explains how it works.",
-    Proof: "I found no line where someone says they noticed a difference.",
+    Proof: "I found no line telling of something that already happened, such as a smell that went away.",
     Ending: "I found no closing line that fits.",
   },
   noRoom: {

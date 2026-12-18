@@ -78,6 +78,15 @@ describe("sectionChoices", () => {
     expect(choicesWithoutBan.length).toBe(1);
     expect(choicesWithoutBan[0].words).toContain("miracle");
   });
+
+  it("Proof prefers past tense over promise", () => {
+    const w1 = makeWords(0, 5, "You should notice a difference.");
+    const w2 = makeWords(6, 11, "I can't smell it anymore.");
+    const words = [...w1, ...w2];
+    const choices = sectionChoices(words, "Proof", [], 1);
+    expect(choices.length).toBe(1);
+    expect(choices[0].words).toContain("can't smell");
+  });
 });
 
 describe("swapPiece", () => {

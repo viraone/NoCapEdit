@@ -11,11 +11,12 @@
 // only when the Studio does not answer: what is sent is the transcript text of each moment.
 // The trailer's hook (opening line and which moment to start with) goes to DeepSeek first, only when the
 // user presses Suggest, and to the Studio when DeepSeek cannot answer.
-import { ipcMain } from "electron";
+import { app, ipcMain } from "electron";
 import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { isAppUrl } from "./lib/appUrl.mjs";
+import { coachEntry, appendCoachLog } from "./lib/coachLog.mjs";
 import { captionRequest, captionFromReply } from "./lib/captionAi.mjs";
 import { coverFromReply, coverRequest, validCoverFrames } from "./lib/coverAi.mjs";
 import { styleFromReply, styleRequest, validStyleAsk } from "./lib/styleAi.mjs";
@@ -204,6 +205,7 @@ async function withHook(result, a, marked) {
     const reply = applyHook(result.reply, asked.reply.n, marked);
     if (reply === result.reply) return result;
     console.error("[bestpart] hook: piece", asked.reply.n);
+    a.notes?.push(`hook: piece ${asked.reply.n}`);
     let final = reply;
     const setup = findSetup(reply, asked.reply.n, marked);
     if (setup) {
@@ -217,10 +219,12 @@ async function withHook(result, a, marked) {
       if (heard.ok && heard.reply.yes) {
         final = extendHook(reply, asked.reply.n, setup);
         console.error("[bestpart] hook starts on its setup line");
+        a.notes?.push("hook starts on its setup line");
       }
     }
     return { ...result, reply: final };
-  } catch {
+  } catch (e) {
+    a.notes?.push(`hook step failed: ${e instanceof Error ? e.message : String(e)}`);
     return result;
   }
 }
@@ -242,6 +246,7 @@ async function completeStory(result, a, marked) {
       if (line) {
         reply = openOnWorksLine(reply, clauses, a.max, line);
         console.error("[bestpart] opening: a line that names the product");
+        a.notes?.push("opening: a line that names the product");
       }
     }
     const pieces = reply.pieces;
@@ -259,10 +264,12 @@ async function completeStory(result, a, marked) {
       if (asked.ok) fill = asked.reply;
       else askFailed = true;
       console.error("[bestpart] story: missing", missing.join(", "), "->", Object.keys(fill).join(", ") || "nothing");
+      a.notes?.push(`story: missing ${missing.join(", ")} -> ${Object.keys(fill).join(", ") || "nothing"}`);
     }
     const full = ensureStory(reply, clauses, a.max, fill);
     return { ...result, reply: { ...full, missing: storyMissing({ pieces: full.pieces, found, fill, askFailed }) } };
-  } catch {
+  } catch (e) {
+    a.notes?.push(`section step failed: ${e instanceof Error ? e.message : String(e)}`);
     return result;
   }
 }
@@ -573,17 +580,20 @@ export function registerCaptionAi() {
     if (look !== undefined && (typeof look !== "string" || look.length > 300)) throw new Error("That could not be sent.");
     return studioThenSpare(productMessages(frame, look), { temperature: 0, maxTokens: 150, parse: parseProductBox, tag: "product" });
   });
-  handle("caption:bestpart", async (ask) => {
+  const pickBestPart = async (ask, seen) => {
     if (!validBestPartAsk(ask)) throw new Error("That could not be sent.");
     const pb = await readPlaybook();
     // noOpen and extraBanned are filled here, never taken from the page.
     const a = /** @type {any} */ ({ ...ask, noOpen: pb.values.neverOpenOn, extraBanned: pb.values.extraBanned });
+    a.notes = []; seen.a = a;
     const messages = withPlaybookMessages(piecesMessages(a), pb);
     const how = { temperature: 0.3, maxTokens: 300, parse: (/** @type {string} */ content) => parsePiecesReply(content, a), tag: "bestpart" };
     const first = await studioThenSpare(messages, how);
     if (!first.ok) return first;
+    seen.first = first.reply;
     const marked = markedClauses(a.lines, a.noOpen, a.extraBanned);
     if (!a.scenes?.length) {
+      a.notes.push(a.max <= 15 ? "cat clip: no sections" : "no picture notes: sections from the words only");
       // No picture notes. The sections come from the words alone; a cat clip (15 s or less) has none.
       if (a.max <= 15) return first;
       return completeStory(worksLine(marked) ? await withHook(first, a, marked) : first, a, marked);
@@ -592,11 +602,19 @@ export function registerCaptionAi() {
     const gaps = storyGaps(first.reply.pieces, marked, a.scenes);
     if (gaps.length === 0) return completeStory(await withHook(first, a, marked), a, marked);
     console.error("[bestpart] asking again:", gaps.map((g) => g.id).join(", "));
+    a.notes.push(`asked again: ${gaps.map((g) => g.id).join(", ")}`);
     for (let i = 0; i < 2; i++) {
       const again = await studioThenSpare(againMessages(messages, gaps, first.reply.pieces, marked), how);
       if (again.ok && betterPick(first.reply, again.reply, marked, a.scenes)) return completeStory(await withHook(again, a, marked), a, marked);
     }
     return completeStory(await withHook(first, a, marked), a, marked);
+  };
+  handle("caption:bestpart", async (ask) => {
+    const seen = { notes: [], a: undefined, first: undefined };
+    const result = await pickBestPart(ask, seen);
+    const a = /** @type {any} */ (seen.a);
+    await appendCoachLog(path.join(app.getPath("userData"), "coach.log"), coachEntry({ at: Date.now(), pictures: a.scenes?.length ?? 0, min: a.min, max: a.max, lines: a.lines.length, notes: a.notes, first: seen.first, result: result.ok ? result.reply : { why: result.why } }));
+    return result;
   });
   handle("caption:coverpick", async (ask) => {
     if (!validCoverAsk(ask)) throw new Error("That could not be sent.");

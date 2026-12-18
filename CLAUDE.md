@@ -48,6 +48,11 @@ Dec 17: 129 tasks here, 67% passed first time, 14% never passed. First-time pass
 - A warning on the form applies to every other path that changes the video.
 - Loading anything from another site (audio, pictures) must be checked in the desktop app, not only in unit tests.
 
+## TikTok coach changes (since 2026-12-18)
+- After any change to the coach, its prompts or the playbook, run in `reelflowWeb-qa`: `node coach-set.mjs` (real videos), `node coach-proof.mjs` (proof against promise) and `node coach-words.mjs`. A new kind of video that trips the coach joins the set (`coach-capture.mjs`).
+- A pick that leaves a part out says why; a check that says "To fix" must have something the user can fix.
+- Read `coach.log` in the app's data folder first when a pick looks wrong.
+
 ## App tests and installing
 - Every app test has a time limit and answers the quit box before closing. `launch` in `reelflowWeb-qa/lib.mjs` does both; a script with its own launch code must too.
 - Run a new test once with a short limit and read the result before running it again.

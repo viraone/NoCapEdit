@@ -129,12 +129,14 @@ export function sectionChoices(
       const matches = text.match(/\b(fan|filter|pre ?-?filter|filtration|media|carbon|zeolite|sack|plugs?)\b/gi);
       score = matches ? matches.length : 0;
     } else if (name === "Proof") {
-      if (/\b(noticeable|noticed)\b/i.test(text) && !/\bnot\b/i.test(text)) {
+      if (/\b(?:you(?:'ll| will| should| would| are going to|'re going to|'re gonna| can expect)|it(?:'ll| will| should| is going to|'s going to|'s gonna))\b|\bshould (?:notice|see|smell)\b/i.test(text)) {
+        score = 0;
+      } else if (/\b(noticeable|noticed)\b/i.test(text) && !/\bnot\b/i.test(text)) {
         score = 3;
       } else if (/eradicat/i.test(text)) {
         score = 3;
         notes.push("claim: promises total removal");
-      } else if (/\b(surprised|results|difference)\b/i.test(text)) {
+      } else if (/\b(surprised|results|difference)\b/i.test(text) || /\b(?:can't|cannot|couldn't) (?:even )?(?:smell|tell)\b|\b(?:smell|odou?r|stink) (?:is|was|has) (?:completely )?gone\b|\bused to (?:stink|smell)\b|\bwe(?:'ve| have) had it\b/i.test(text)) {
         score = 2;
       } else if (/\bcats?\b/i.test(text) && /\b(okay|fine|bothered)\b/i.test(text)) {
         score = 1;
