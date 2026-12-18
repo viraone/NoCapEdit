@@ -8,12 +8,13 @@ import type { VideoProject } from "@/lib/models/project";
 import { drawOverlayLayer, type ElementRect, type Frame } from "@/lib/captions/renderer";
 import { computePlacement } from "@/lib/models/placement";
 import { layoutClips, locateFrame, toSourceTime, type ClipLayout } from "@/lib/models/timeline";
+import { upperActiveAt, upperLayout, upperRange, upperSourceTime } from "@/lib/models/upper";
 import { getSharedGlRenderer, isGlTransition } from "@/lib/gl/transitions";
 import { getPreset } from "@/lib/captions/presets";
 import { preloadLotties } from "@/lib/lottie/registry";
 import { getMatte } from "@/lib/matte/matte";
 import type { EngineFrame } from "./engine";
-import { drawVideoFrame } from "./draw";
+import { drawUpperLayer, drawVideoFrame } from "./draw";
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -55,7 +56,7 @@ export class Compositor {
   }
 
   /** Draws the video layer; GLSL transitions render through WebGL when available. */
-  drawVideo(ctx: Ctx, f: EngineFrame, behind?: (ctx: Ctx) => void) {
+  private drawBase(ctx: Ctx, f: EngineFrame, behind?: (ctx: Ctx) => void) {
     if (f.secondary && f.primary && isGlTransition(f.transition)) {
       const gl = getSharedGlRenderer(this.frame.width, this.frame.height);
       if (gl) {
@@ -74,6 +75,12 @@ export class Compositor {
       return;
     }
     drawVideoFrame(ctx, this.frame, f, behind);
+  }
+
+  /** Draws the video layer; GLSL transitions render through WebGL when available. */
+  drawVideo(ctx: Ctx, f: EngineFrame, behind?: (ctx: Ctx) => void) {
+    this.drawBase(ctx, f, behind);
+    if (f.upper) drawUpperLayer(ctx, this.frame, f.upper);
   }
 
   /** Full composite for one frame. Returns element rectangles for hit-testing. */
@@ -156,6 +163,8 @@ async function encode(canvas: HTMLCanvasElement | OffscreenCanvas, type: string,
 /** Renders every frame in [from, to) at `fps` and hands the encoded image to `onFrame`. */
 export async function captureFrames(o: CaptureOptions): Promise<number> {
   const layouts = layoutClips(o.project.clips);
+  const projectTotal = layouts.length ? layouts[layouts.length - 1].end : 0;
+  let upperVideo: HTMLVideoElement | null = null;
   const videos = new Map<string, HTMLVideoElement>();
   const compositor = new Compositor(o.frame);
   const { canvas, ctx } = makeCanvas(o.frame.width, o.frame.height);
@@ -171,6 +180,12 @@ export async function captureFrames(o: CaptureOptions): Promise<number> {
       const url = o.urls[l.clip.assetId];
       if (!url) throw new Error("A clip's media is missing");
       videos.set(l.clip.id, await loadVideo(url));
+    }
+    const ur = upperRange(o.project.upper, projectTotal);
+    if (o.project.upper && ur && ur.end > o.from && ur.start < o.to) {
+      const url = o.urls[o.project.upper.clip.assetId];
+      if (!url) throw new Error("A clip's media is missing");
+      upperVideo = await loadVideo(url);
     }
     const videoFor = (l: ClipLayout) => videos.get(l.clip.id) ?? null;
     for (let i = 0; i < total; i++) {
@@ -191,6 +206,10 @@ export async function captureFrames(o: CaptureOptions): Promise<number> {
           transition: loc.secondary ? loc.secondary.clip.transition.type : "none",
         };
       }
+      if (upperVideo && o.project.upper && upperActiveAt(o.project.upper, projectTotal, time)) {
+        await seekTo(upperVideo, upperSourceTime(o.project.upper, time));
+        f = { ...f, upper: { video: upperVideo, layout: upperLayout(o.project.upper) } };
+      }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       compositor.composite(ctx, o.project, f, { images: o.images, includeCaptions: o.includeCaptions, includeOverlays: o.includeOverlays });
       await o.onFrame(await encode(canvas, format, quality), i, time);
@@ -201,6 +220,10 @@ export async function captureFrames(o: CaptureOptions): Promise<number> {
     for (const v of videos.values()) {
       v.removeAttribute("src");
       v.load();
+    }
+    if (upperVideo) {
+      upperVideo.removeAttribute("src");
+      upperVideo.load();
     }
   }
 }

@@ -380,6 +380,14 @@ export interface ProjectDocumentary {
   style?: "documentary" | "animation";
 }
 
+/** The imported video that sits on top of the main video (VIDEO 02 / AUDIO 02 on the timeline). */
+export interface UpperClip {
+  /** Same shape as a main clip: source asset, in/out points, speed, volume. */
+  clip: Clip;
+  /** Where it starts on the project timeline, in seconds (0 or more). */
+  start: number;
+}
+
 export interface VideoProject {
   id: string;
   version: number;
@@ -392,6 +400,8 @@ export interface VideoProject {
   overlays: Overlay[];
   voiceovers: Voiceover[];
   music: MusicTrack | null;
+  /** Layer 2: a video shown over the main video, with its own sound. Absent or null: none. */
+  upper?: UpperClip | null;
   subtitleStyle: SubtitleStyle;
   captions: CaptionSettings;
   safeZone: SafeZoneKind;
@@ -473,6 +483,18 @@ export function remapAssetIds(project: VideoProject, fn: (id: string) => string)
     overlays: project.overlays.map((o) => ("assetId" in o ? { ...o, assetId: fn(o.assetId) } : o)),
     voiceovers: project.voiceovers.map((v) => ({ ...v, assetId: fn(v.assetId) })),
     music: project.music ? { ...project.music, assetId: fn(project.music.assetId) } : project.music,
+    ...(project.upper
+      ? {
+          upper: {
+            ...project.upper,
+            clip: {
+              ...project.upper.clip,
+              assetId: fn(project.upper.clip.assetId),
+              ...(project.upper.clip.audioAssetId ? { audioAssetId: fn(project.upper.clip.audioAssetId) } : {}),
+            },
+          },
+        }
+      : {}),
   };
 }
 
@@ -578,6 +600,7 @@ export function normalizeProject(raw: VideoProject): VideoProject {
     if (ok.length >= 2) project.music.pieces = ok;
     else delete project.music.pieces;
   }
+  project.upper = raw.upper ?? null;
   return project;
 }
 

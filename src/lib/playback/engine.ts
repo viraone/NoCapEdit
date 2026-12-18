@@ -3,10 +3,11 @@
  * music, all driven from a single project timeline. The engine only positions
  * media elements; drawing happens in the canvas component every frame.
  */
-import type { TransitionType, VideoProject } from "@/lib/models/project";
+import type { TransitionType, UpperClip, VideoProject } from "@/lib/models/project";
 import { layoutClips, locateFrame, toProjectTime, toSourceTime, type ClipLayout } from "@/lib/models/timeline";
 import { clamp } from "@/lib/utils/math";
 import { musicFadeEnd, musicLayout, musicLoops, musicPieceAt, musicSpan, type MusicPiece } from "@/lib/models/musicTrim";
+import { upperActiveAt, upperLength, upperSourceTime } from "@/lib/models/upper";
 import { audioFx, type AudioFxPreset } from "@/lib/audio/fx";
 import { MAX_NOTCHES, notchQ } from "@/lib/audio/feedback";
 
@@ -28,6 +29,7 @@ export interface EngineFrame {
   secondary: { video: HTMLVideoElement; layout: ClipLayout } | null;
   progress: number;
   transition: TransitionType;
+  upper?: { video: HTMLVideoElement; layout: ClipLayout } | null;
 }
 
 export class PlaybackEngine {
@@ -39,6 +41,8 @@ export class PlaybackEngine {
   private musicAssetId: string | null = null;
   /** The piece of a cut song that was playing at the last sync: a change means a jump in the file. */
   private musicPiece: number | null = null;
+  private upper: UpperClip | null = null;
+  private upperVideo: HTMLVideoElement | null = null;
   private audioCtx: AudioContext | null = null;
   private chains = new Map<HTMLMediaElement, FxChain>();
   private project: VideoProject | null = null;
@@ -160,6 +164,54 @@ export class PlaybackEngine {
     // elements are still positioned for the old layout, so point them at the new one.
     else if (this.playing && (!moved || moved.index !== this.primaryIndex || moved.start !== playingLayout?.start)) this.activate(true);
     if (!this.playing) this.activate(false);
+    this.setUpper(project.upper ?? null, urls);
+    // A layer that was just added or edited is put at the playhead at once (activate ran before it existed).
+    this.syncUpper(false);
+  }
+
+  private setUpper(u: UpperClip | null, urls: Record<string, string>) {
+    if (!u || !urls[u.clip.assetId]) {
+      if (this.upperVideo) {
+        this.upperVideo.pause();
+        this.upperVideo.removeAttribute("src");
+        this.upperVideo.load();
+      }
+      this.upperVideo = null;
+      this.upper = null;
+      return;
+    }
+    this.upper = u;
+    const url = urls[u.clip.assetId];
+    if (!this.upperVideo) {
+      this.upperVideo = document.createElement("video");
+      this.upperVideo.preload = "auto";
+      this.upperVideo.playsInline = true;
+      this.upperVideo.src = url;
+    } else if (this.upperVideo.src !== url) {
+      this.upperVideo.src = url;
+    }
+    const v = this.upperVideo;
+    v.playbackRate = clamp(u.clip.speed, 0.0625, 16);
+    try {
+      (v as HTMLVideoElement & { preservesPitch?: boolean }).preservesPitch = u.clip.preservePitch;
+    } catch {
+      /* unsupported */
+    }
+    v.volume = clamp(u.clip.volume, 0, 1);
+    v.muted = u.clip.volume <= 0 || !u.clip.hasAudio;
+  }
+
+  private syncUpper(force: boolean) {
+    if (!this.upper || !this.upperVideo) return;
+    const v = this.upperVideo;
+    if (!upperActiveAt(this.upper, this.duration, this.time)) {
+      if (!v.paused) v.pause();
+      return;
+    }
+    const st = upperSourceTime(this.upper, this.time);
+    if (force || Math.abs(v.currentTime - st) > (this.playing ? 0.15 : 0.002)) v.currentTime = st;
+    if (this.playing && v.paused) v.play().catch(() => undefined);
+    if (!this.playing && !v.paused) v.pause();
   }
 
   /** Routes a media element through the Web Audio preset chain (created on first play). */
@@ -258,6 +310,7 @@ export class PlaybackEngine {
     for (const a of this.clipAudio.values()) if (!a.paused) a.pause();
     for (const a of this.voices.values()) if (!a.paused) a.pause();
     this.music?.pause();
+    if (this.upperVideo && !this.upperVideo.paused) this.upperVideo.pause();
     this.onPlayingChange?.(false);
   }
 
@@ -326,6 +379,7 @@ export class PlaybackEngine {
     }
     this.syncMusic(true);
     this.syncVoiceovers(true);
+    this.syncUpper(true);
   }
 
   /**
@@ -404,15 +458,33 @@ export class PlaybackEngine {
         }
         this.syncMusic(false);
         this.syncVoiceovers(false);
+        this.syncUpper(false);
       }
       this.onTime?.(this.time);
     }
     return this.frame();
   }
 
+  private upperEntry(): { video: HTMLVideoElement; layout: ClipLayout } | null {
+    if (!this.upper || !this.upperVideo || !upperActiveAt(this.upper, this.duration, this.time)) return null;
+    return {
+      video: this.upperVideo,
+      layout: {
+        clip: this.upper.clip,
+        index: -1,
+        start: this.upper.start,
+        end: this.upper.start + upperLength(this.upper.clip),
+        duration: upperLength(this.upper.clip),
+        transitionIn: 0,
+        transitionOut: 0,
+      },
+    };
+  }
+
   frame(): EngineFrame {
     const loc = locateFrame(this.layouts, this.time);
-    if (!loc) return { time: this.time, primary: null, secondary: null, progress: 0, transition: "none" };
+    const upper = this.upperEntry();
+    if (!loc) return { time: this.time, primary: null, secondary: null, progress: 0, transition: "none", upper };
     const pv = this.videos.get(loc.primary.clip.id);
     const sv = loc.secondary ? this.videos.get(loc.secondary.clip.id) : undefined;
     return {
@@ -421,11 +493,13 @@ export class PlaybackEngine {
       secondary: sv && loc.secondary ? { video: sv, layout: loc.secondary } : null,
       progress: loc.progress,
       transition: loc.secondary ? loc.secondary.clip.transition.type : "none",
+      upper,
     };
   }
 
   dispose() {
     this.pause();
+    this.setUpper(null, {});
     for (const v of this.videos.values()) {
       v.removeAttribute("src");
       v.load();

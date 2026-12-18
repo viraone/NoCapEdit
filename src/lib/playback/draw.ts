@@ -165,3 +165,8 @@ export function drawVideoFrame(ctx: Ctx, frame: Frame, f: EngineFrame, behind?: 
     }
   }
 }
+
+/** Draws the upper (layer 2) video over the main video for one frame. */
+export function drawUpperLayer(ctx: Ctx, frame: Frame, upper: { video: HTMLVideoElement; layout: ClipLayout }) {
+  drawClip(ctx, upper.video, upper.layout, frame);
+}

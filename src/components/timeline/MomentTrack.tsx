@@ -17,6 +17,8 @@ interface MomentTrackProps {
   width: number;
   /** The video lane plus the audio lane under it (px). */
   height: number;
+  /** Top offset (px); defaults to RULER_H + CUE_H. */
+  top?: number;
   scrollRef: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -30,7 +32,7 @@ function samePieces(a: MomentEdit, b: MomentEdit): boolean {
  * lanes: the clips underneath take no pointer events, and the moment's pieces
  * can be dragged, selected and played over gaps. It never edits the project.
  */
-export function MomentTrack({ pxPerSec, duration, width, height, scrollRef }: MomentTrackProps) {
+export function MomentTrack({ pxPerSec, duration, width, height, top, scrollRef }: MomentTrackProps) {
   const moment = useActiveMoment();
   const selected = useRecap((s) => s.selectedPiece);
   const focusNonce = useRecap((s) => s.focusNonce);
@@ -172,7 +174,7 @@ export function MomentTrack({ pxPerSec, duration, width, height, scrollRef }: Mo
 
   return (
     // Same layer as the Playhead, which is drawn after this and so stays on top of it.
-    <div className="absolute z-20" style={{ left: 0, top: RULER_H + CUE_H, width, height }} data-moment-track>
+    <div className="absolute z-20" style={{ left: 0, top: top ?? RULER_H + CUE_H, width, height }} data-moment-track>
       {/* Everywhere outside the pieces is dimmed; a press here bubbles to the dock and scrubs as usual. */}
       <div className="absolute inset-0 bg-black/60" data-moment-dim />
       {pieces.map((piece, index) => {

@@ -24,6 +24,7 @@ import { safeFilename } from "@/lib/utils/download";
 import { captureFrames, needsCompositor } from "@/lib/playback/compositor";
 import { musicSourceTime } from "@/lib/playback/engine";
 import { musicFadeEnd, musicIsCut, musicLoops, musicSlices, musicSpan } from "@/lib/models/musicTrim";
+import { upperSegmentSlice, upperLayout } from "@/lib/models/upper";
 import {
   ffmpegEngine,
   encoderArgs,
@@ -42,7 +43,7 @@ import {
 } from "@/lib/ffmpegEngine";
 import type { FFmpegInfo } from "./loader";
 import { NATIVE_GAVE_UP } from "./nativeFfmpeg";
-import { AAC_PRIMING_SECONDS, buildFilterGraph, buildInputArgs, splitMusicSeek, type ClipInputPlan, type ExportFiles, type ExportPlan, type MusicPlan, type VoiceoverPlan } from "./filters";
+import { AAC_PRIMING_SECONDS, buildFilterGraph, buildInputArgs, splitMusicSeek, type ClipInputPlan, type ExportFiles, type ExportPlan, type MusicPlan, type UpperPlan, type VoiceoverPlan } from "./filters";
 import { planSegments, segmentGrid } from "./segments";
 import { createBlobSink, type OutputSink } from "./sinks";
 
@@ -288,6 +289,7 @@ async function runExport(
     await addInput(clip.assetId, "clip", "mp4");
     if (clip.audioAssetId) await addInput(clip.audioAssetId, "aud", "wav");
   }
+  if (project.upper) await addInput(project.upper.clip.assetId, "up", "mp4");
   if (project.music) await addInput(project.music.assetId, "music", "mp3");
   for (const vo of project.voiceovers) await addInput(vo.assetId, "vo", "wav");
   check();
@@ -460,6 +462,29 @@ async function runExport(
           voFiles.push(ctx.inputPath(name));
         }
 
+        let upperPlan: UpperPlan | null = null;
+        let upperFile: string | null = null;
+        const upperSlice = project.upper ? upperSegmentSlice(project.upper, duration, seg.start, seg.end) : null;
+        if (upperSlice && project.upper && nameOf.has(project.upper.clip.assetId)) {
+          const info = probes.get(project.upper.clip.assetId);
+          const uc = upperSlice.clip;
+          upperPlan = {
+            offset: upperSlice.offset,
+            clip: {
+              inputIndex: idx++,
+              layout: upperLayout({ clip: uc, start: 0 }),
+              placement: computePlacement({ width: uc.width, height: uc.height }, uc, frame),
+              source: { width: uc.width, height: uc.height },
+              hasAudio: info ? !!info.audio : uc.hasAudio,
+              audioInputIndex: null,
+              hdr: opts.hdr === "passthrough" ? false : opts.hdr === "tonemap" ? true : !!info?.video?.isHdr,
+              color: info?.video ? { colorTransfer: info.video.colorTransfer, colorPrimaries: info.video.colorPrimaries, bitDepth: info.video.bitDepth } : undefined,
+              lutPath: null,
+            },
+          };
+          upperFile = ctx.inputPath(nameOf.get(project.upper.clip.assetId)!);
+        }
+
         const isLast = seg.index === segments.length - 1;
         const plan: ExportPlan = {
           width: frame.width,
@@ -471,11 +496,12 @@ async function runExport(
           framesInput,
           music,
           voiceovers,
+          upper: upperPlan,
           tsOffset: fragmented ? seg.start : 0,
           audioTailTrim: fragmented && !isLast ? AAC_PRIMING_SECONDS : 0,
           enhance: opts.enhance,
         };
-        const files: ExportFiles = { clips: clipPaths, clipAudio, overlayList, framesPattern, music: musicFile, musicParts, voiceovers: voFiles, output: ctx.output };
+        const files: ExportFiles = { clips: clipPaths, clipAudio, overlayList, framesPattern, music: musicFile, musicParts, voiceovers: voFiles, upper: upperFile, output: ctx.output };
         const { graph, vout, aout } = buildFilterGraph(plan);
         args = [
           "-hide_banner",
@@ -504,7 +530,7 @@ async function runExport(
     duration,
     sink: out,
     beforeSegments: async (inputPath) => {
-      const clipAssets = [...new Set(project.clips.map((c) => c.assetId))];
+      const clipAssets = [...new Set([...project.clips.map((c) => c.assetId), ...(project.upper ? [project.upper.clip.assetId] : [])])];
       for (const assetId of clipAssets) {
         check();
         probes.set(assetId, await ffmpegEngine.probe(inputPath(nameOf.get(assetId)!)));

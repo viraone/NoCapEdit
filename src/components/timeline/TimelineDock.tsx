@@ -16,10 +16,12 @@ import { RULER_H, CUE_H, DOCK_CHROME_H, STRIP_OVERSCAN, drawRange, videoLaneHeig
 import { ClipBlock } from "./ClipBlock";
 import { useClipAudioMenu } from "./ClipAudioMenu";
 import { CueLane, AudioLane, MusicRow, Ruler, Playhead, HoverPreview } from "./lanes";
-import { CLIP_PAD, EDGE } from "./laneConstants";
+import { CLIP_PAD, EDGE, UPPER_LANE_H } from "./laneConstants";
 import { MomentTrack } from "./MomentTrack";
 import { ChatMarksLayer } from "./ChatMarksLayer";
 import { useMomentActive } from "./useActiveMoment";
+import { UpperLanes } from "./UpperLanes";
+import { useImportUpper } from "@/components/panels/useImportUpper";
 
 /** Whether a click at project time `t` (x px into the lane) would cut a clip: on a clip, clear of its trim handles. */
 function cuttableAt(layouts: ClipLayout[], t: number, pxPerSec: number): ClipLayout | null {
@@ -86,6 +88,8 @@ export function TimelineDock() {
     if (past) void stretch.start(past);
   }, [stretchRequest, stretch, project.clips]);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const importRef = useRef<HTMLInputElement>(null);
+  const upperImport = useImportUpper();
   const [viewW, setViewW] = useState(800);
   // Where the strips were last drawn from. They cover STRIP_OVERSCAN px past the viewport on each
   // side, so the dock re-renders only once the scroll has used up half of that margin.
@@ -119,7 +123,9 @@ export function TimelineDock() {
   const audioH = videoH;
   /** The music lane is as tall as the video lane, so its bar is the same size as a clip block. */
   const musicH = videoH;
-  const lanesH = RULER_H + CUE_H + videoH + audioH + musicH;
+  const upperH = project.upper ? UPPER_LANE_H * 2 : 0;
+  const laneTop = RULER_H + CUE_H + upperH;
+  const lanesH = RULER_H + CUE_H + upperH + videoH + audioH + musicH;
   // Fit the video; with no video yet, fit the song.
   const fit = () => {
     const len = duration > 0 ? duration : musicShown;
@@ -209,6 +215,8 @@ export function TimelineDock() {
         <div className="ml-auto flex items-center gap-1">
           {!collapsed && (
             <>
+              <button type="button" className="rounded px-2 py-0.5 text-[12px] font-semibold text-label-2 hover:text-white disabled:opacity-50" onClick={() => importRef.current?.click()} disabled={upperImport.busy} title="Import a video as VIDEO 02 / AUDIO 02, on top of VIDEO 01" data-import-upper>Import video</button>
+              <input ref={importRef} type="file" accept="video/*" className="hidden" data-import-upper-input onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upperImport.onFile(f); }} />
               <Button variant="ghost" size="iconSm" onClick={() => setZoom(zoom / 1.4)} title="Zoom out (−)" aria-label="Zoom out timeline">
                 <ZoomOut size={14} />
               </Button>
@@ -234,16 +242,26 @@ export function TimelineDock() {
         </div>
       </div>
       <div className="flex min-h-0 flex-1">
-        <div className="flex w-24 shrink-0 flex-col border-r border-sys-gray5 text-[12px] font-semibold uppercase tracking-wide text-label-2">
+        <div className="flex w-28 shrink-0 flex-col border-r border-sys-gray5 text-[12px] font-semibold uppercase tracking-wide text-label-2 whitespace-nowrap">
           <div style={{ height: RULER_H }} />
           <div className="flex items-center gap-1 px-2" style={{ height: CUE_H }}>
             <Captions size={13} /> Captions
           </div>
+          {project.upper && (
+            <>
+              <div className="flex items-center gap-1 px-2" style={{ height: UPPER_LANE_H }}>
+                <Film size={13} /> Video 02
+              </div>
+              <div className="flex items-center gap-1 px-2" style={{ height: UPPER_LANE_H }}>
+                <AudioLines size={13} /> Audio 02
+              </div>
+            </>
+          )}
           <div className="flex items-center gap-1 px-2" style={{ height: videoH }}>
-            <Film size={13} /> Video
+            <Film size={13} /> Video 01
           </div>
           <div className="flex items-center gap-1 px-2" style={{ height: audioH }}>
-            <AudioLines size={13} /> Audio
+            <AudioLines size={13} /> Audio 01
           </div>
           <div className="flex items-center gap-1 px-2" style={{ height: musicH }}>
             <Music size={13} /> Music
@@ -265,7 +283,7 @@ export function TimelineDock() {
             const r = el.getBoundingClientRect();
             const y = e.clientY - r.top;
             // The video lane and the audio lane under it: both show where a click would cut.
-            const inClipLanes = y >= RULER_H + CUE_H && y <= RULER_H + CUE_H + videoH + audioH;
+            const inClipLanes = y >= laneTop && y <= laneTop + videoH + audioH;
             if (!inClipLanes || e.pointerType === "touch") {
               if (hover) setHover(null);
               return;
@@ -291,7 +309,7 @@ export function TimelineDock() {
           }}
         >
           <div className="relative" style={{ width: contentW, height: lanesH }}>
-            <ChatMarksLayer pxPerSec={pxPerSec} duration={duration} top={RULER_H + CUE_H} height={videoH} />
+            <ChatMarksLayer pxPerSec={pxPerSec} duration={duration} top={laneTop} height={videoH} />
             <Ruler pxPerSec={pxPerSec} duration={duration} width={contentW} />
             <CueLane
               cues={project.cues}
@@ -302,6 +320,16 @@ export function TimelineDock() {
               showTranslated={project.captions.showTranslated}
               onOpenSubtitles={() => setTool("subtitles")}
             />
+            {project.upper && (
+              <UpperLanes
+                upper={project.upper}
+                total={duration}
+                pxPerSec={pxPerSec}
+                selected={false}
+                onSelect={() => {}}
+                onRemove={() => useEditor.getState().update((p) => void (p.upper = null))}
+              />
+            )}
             <div className="relative border-b border-sys-gray5/70" style={{ height: videoH }}>
               {hover && dropX === null && !momentActive && <HoverPreview x={hover.x} time={hover.time} layout={hover.layout} />}
               {layouts.map((layout) => (
@@ -355,7 +383,7 @@ export function TimelineDock() {
             />
             {/* Where a click would cut: a thin line through the video and audio lanes, notched at both ends. */}
             {hover?.cut && !momentActive && (
-              <div className="pointer-events-none absolute z-20 w-0" style={{ left: hover.x, top: RULER_H + CUE_H + CLIP_PAD, height: videoH + audioH - CLIP_PAD * 2 }} data-cut-indicator>
+              <div className="pointer-events-none absolute z-20 w-0" style={{ left: hover.x, top: laneTop + CLIP_PAD, height: videoH + audioH - CLIP_PAD * 2 }} data-cut-indicator>
                 <div className="absolute inset-y-0 -left-px w-px bg-white/90 shadow-[0_0_0_1px_rgba(0,0,0,0.45)]" />
                 <div className="absolute -left-[4px] top-0 h-0 w-0 border-x-[4px] border-t-[5px] border-x-transparent border-t-white" />
                 <div className="absolute -left-[4px] bottom-0 h-0 w-0 border-x-[4px] border-b-[5px] border-x-transparent border-b-white" />
@@ -363,14 +391,14 @@ export function TimelineDock() {
             )}
             {/* The cut just made: a bright line along it and a label, so a click is never silent. */}
             {cutFx && (
-              <div key={cutFx.n} className="pointer-events-none absolute z-30 w-0" style={{ left: cutFx.x, top: RULER_H + CUE_H + CLIP_PAD, height: videoH + audioH - CLIP_PAD * 2 }} data-cut-fx>
+              <div key={cutFx.n} className="pointer-events-none absolute z-30 w-0" style={{ left: cutFx.x, top: laneTop + CLIP_PAD, height: videoH + audioH - CLIP_PAD * 2 }} data-cut-fx>
                 <div className="rf-cut-flash absolute inset-y-0 -left-[2px] w-1 rounded-full bg-white shadow-[0_0_14px_3px_rgba(255,255,255,0.9),0_0_0_1px_rgba(0,0,0,0.5)]" data-cut-flash />
                 <div className="rf-cut-pop absolute left-0 flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/30 bg-black/85 px-3 py-1 text-[13px] font-semibold text-white shadow-xl" style={{ top: videoH / 2 }} data-cut-pill>
                   <span className="h-2 w-2 rounded-full bg-sys-red" /> Cut · <span className="tabular-nums">{formatTime(cutFx.time)}</span>
                 </div>
               </div>
             )}
-            <MomentTrack pxPerSec={pxPerSec} duration={duration} width={contentW} height={videoH + audioH} scrollRef={scrollRef} />
+            <MomentTrack pxPerSec={pxPerSec} duration={duration} width={contentW} height={videoH + audioH} scrollRef={scrollRef} top={laneTop} />
             <Playhead pxPerSec={pxPerSec} scrollRef={scrollRef} height={lanesH} />
             {audioMenu.element}
           </div>
