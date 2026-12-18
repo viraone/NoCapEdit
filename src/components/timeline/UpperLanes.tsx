@@ -1,7 +1,13 @@
 "use client";
 import { useRef, useState } from "react";
 import { X } from "lucide-react";
-import type { UpperClip } from "@/lib/models/project";
+import type { UpperClip, VideoProject } from "@/lib/models/project";
+import { useEditor } from "@/store/editorStore";
+import { UpperMenu } from "./UpperMenu";
+import { trimUpper } from "@/lib/edit/upperEdit";
+import { useSafeTrim } from "@/lib/edit/safeTrimStore";
+import { clipWords, safeEdge, type SourceWord } from "@/lib/edit/safeTrim";
+import { hasShotChange } from "@/lib/edit/shotChange";
 import { upperRange } from "@/lib/models/upper";
 import { formatTime } from "@/lib/utils/time";
 import { cx } from "@/lib/utils/cx";
@@ -22,11 +28,158 @@ export function UpperLanes(props: {
   const { pieces, total, pxPerSec, selectedId, onSelect, onRemove, onCut, onMove } = props;
   const dragRef = useRef<{ startX: number; startPieceStart: number; lastStart: number; dragging: boolean } | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(null);
+  const trimRef = useRef<{
+    id: string;
+    edge: "l" | "r";
+    startX: number;
+    uppers: UpperClip[];
+    inPoint: number;
+    outPoint: number;
+    words: SourceWord[] | null;
+    cuts: string | null;
+    speed: number;
+  } | null>(null);
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>, piece: UpperClip) => {
-    if (e.button !== 0) return;
+  const TRIM_EDGE_PX = 8;
+
+  const handleContextMenu = (e: React.MouseEvent<HTMLDivElement>, piece: UpperClip) => {
+    e.preventDefault();
     e.stopPropagation();
     onSelect(piece.clip.id);
+    setMenu({ x: e.clientX, y: e.clientY, id: piece.clip.id });
+  };
+
+  const startTrim = (
+    e: React.PointerEvent<HTMLDivElement>,
+    piece: UpperClip,
+    edge: "l" | "r",
+  ) => {
+    const project = useEditor.getState().project;
+    if (!project) return;
+    const uppers = project.uppers ?? [];
+    const words = useSafeTrim.getState().on
+      ? clipWords(project.cues, piece.start, piece.clip)
+      : null;
+    trimRef.current = {
+      id: piece.clip.id,
+      edge,
+      startX: e.clientX,
+      uppers,
+      inPoint: piece.clip.inPoint,
+      outPoint: piece.clip.outPoint,
+      words,
+      cuts: null,
+      speed: piece.clip.speed,
+    };
+    useEditor.getState().beginTransaction();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const handleTrimMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const t = trimRef.current;
+    if (!t) return;
+    const dx = e.clientX - t.startX;
+    const original = t.edge === "l" ? t.inPoint : t.outPoint;
+    let value = original + (dx / pxPerSec) * t.speed;
+    if (t.words && !e.altKey) {
+      const res = safeEdge(value, t.edge === "l" ? "in" : "out", t.words, original);
+      value = res.time;
+      if (res.cuts !== t.cuts) {
+        t.cuts = res.cuts;
+        if (res.cuts !== null) {
+          useEditor.getState().setNotice(`This cut goes through the word "${res.cuts}".`);
+        }
+      }
+    } else if (e.altKey) {
+      t.cuts = null;
+    }
+    useEditor.getState().update((p) => void (p.uppers = trimUpper(t.uppers, t.id, t.edge, value)), { history: false });
+  };
+
+  const handleTrimUp = (e: React.PointerEvent<HTMLDivElement>, piece: UpperClip) => {
+    const t = trimRef.current;
+    trimRef.current = null;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+    if (!t) return;
+    useEditor.getState().endTransaction();
+    if (t.cuts !== null) {
+      useEditor.getState().setNotice(`This cut goes through the word "${t.cuts}". Press Undo to take it back.`);
+    }
+    if (t.words !== null) {
+      const project = useEditor.getState().project;
+      if (!project) return;
+      const uppers = project.uppers ?? [];
+      const current = uppers.find((u) => u.clip.id === t.id);
+      if (!current) return;
+      const { assetUrls } = useEditor.getState();
+      if (t.edge === "l" && current.clip.inPoint < t.inPoint) {
+        hasShotChange(
+          { ...project, clips: [piece.clip] } as VideoProject,
+          assetUrls,
+          piece.clip.id,
+          current.clip.inPoint,
+          t.inPoint,
+        )
+          .then((changed) => {
+            if (changed) {
+              useEditor.getState().setNotice("The part you added shows a different shot. Press Undo to take it back.");
+            }
+          })
+          .catch(() => {});
+      } else if (t.edge === "r" && current.clip.outPoint > t.outPoint) {
+        hasShotChange(
+          { ...project, clips: [piece.clip] } as VideoProject,
+          assetUrls,
+          piece.clip.id,
+          t.outPoint,
+          current.clip.outPoint,
+        )
+          .then((changed) => {
+            if (changed) {
+              useEditor.getState().setNotice("The part you added shows a different shot. Press Undo to take it back.");
+            }
+          })
+          .catch(() => {});
+      }
+    }
+  };
+
+  const handleTrimCancel = (e: React.PointerEvent<HTMLDivElement>) => {
+    const t = trimRef.current;
+    trimRef.current = null;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+    if (t) {
+      useEditor.getState().endTransaction();
+    }
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>, piece: UpperClip) => {
+    if (e.button !== 0 || e.ctrlKey) return;
+    e.stopPropagation();
+    onSelect(piece.clip.id);
+    const rect = e.currentTarget.getBoundingClientRect();
+    const offset = e.clientX - rect.left;
+    if (offset <= TRIM_EDGE_PX) {
+      startTrim(e, piece, "l");
+      return;
+    }
+    if (offset >= rect.width - TRIM_EDGE_PX) {
+      startTrim(e, piece, "r");
+      return;
+    }
     dragRef.current = { startX: e.clientX, startPieceStart: piece.start, lastStart: piece.start, dragging: false };
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -36,6 +189,10 @@ export function UpperLanes(props: {
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>, piece: UpperClip) => {
+    if (trimRef.current) {
+      handleTrimMove(e);
+      return;
+    }
     const d = dragRef.current;
     if (!d) return;
     if (!d.dragging && Math.abs(e.clientX - d.startX) > CLICK_SLOP) {
@@ -50,6 +207,10 @@ export function UpperLanes(props: {
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>, piece: UpperClip) => {
+    if (trimRef.current) {
+      handleTrimUp(e, piece);
+      return;
+    }
     const d = dragRef.current;
     dragRef.current = null;
     try {
@@ -64,6 +225,10 @@ export function UpperLanes(props: {
   };
 
   const handlePointerCancel = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (trimRef.current) {
+      handleTrimCancel(e);
+      return;
+    }
     dragRef.current = null;
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
@@ -96,6 +261,7 @@ export function UpperLanes(props: {
               onPointerMove={(e) => handlePointerMove(e, piece)}
               onPointerUp={(e) => handlePointerUp(e, piece)}
               onPointerCancel={handlePointerCancel}
+              onContextMenu={(e) => handleContextMenu(e, piece)}
               onDoubleClick={(e) => {
                 e.stopPropagation();
                 const r = e.currentTarget.getBoundingClientRect();
@@ -116,6 +282,8 @@ export function UpperLanes(props: {
                 <span className="text-white/70">{formatTime(range.end - range.start)}</span>
                 {piece.clip.speed !== 1 && <span className="text-sys-yellow">{piece.clip.speed}×</span>}
               </div>
+              <div className="absolute inset-y-0 left-0 w-2 cursor-ew-resize" />
+              <div className="absolute inset-y-0 right-0 w-2 cursor-ew-resize" />
               <button
                 type="button"
                 aria-label="Remove VIDEO 02 piece"
@@ -157,6 +325,7 @@ export function UpperLanes(props: {
               onPointerMove={(e) => handlePointerMove(e, piece)}
               onPointerUp={(e) => handlePointerUp(e, piece)}
               onPointerCancel={handlePointerCancel}
+              onContextMenu={(e) => handleContextMenu(e, piece)}
               onDoubleClick={(e) => {
                 e.stopPropagation();
                 const r = e.currentTarget.getBoundingClientRect();
@@ -176,10 +345,13 @@ export function UpperLanes(props: {
               ) : (
                 <span className="absolute left-1.5 top-1/2 -translate-y-1/2 text-[12px] text-white/60">No sound</span>
               )}
+             <div className="absolute inset-y-0 left-0 w-2 cursor-ew-resize" />
+             <div className="absolute inset-y-0 right-0 w-2 cursor-ew-resize" />
             </div>
           );
         })}
       </div>
+      {menu && <UpperMenu x={menu.x} y={menu.y} pieceId={menu.id} onClose={() => setMenu(null)} />}
     </>
   );
 }
