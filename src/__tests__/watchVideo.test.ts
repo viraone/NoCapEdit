@@ -51,7 +51,7 @@ describe("transcriptText", () => {
 describe("lengthRange", () => {
   it("returns correct ranges", () => {
     expect(lengthRange("cat")).toEqual({ min: 7, max: 15 });
-    expect(lengthRange("review")).toEqual({ min: 15, max: 30 });
+    expect(lengthRange("review")).toEqual({ min: 15, max: 36 });
     expect(lengthRange(undefined)).toEqual({ min: 7, max: 30 });
   });
 });
@@ -63,7 +63,7 @@ describe("watchedLine", () => {
   });
   it("formats review video line", () => {
     const result = watchedLine({ about: "A demo.", kind: "review" });
-    expect(result).toBe("This video: A demo. Kind: review or demo, so aim for 15 to 30 seconds.");
+    expect(result).toBe("This video: A demo. Kind: review or demo, so aim for 15 to 36 seconds.");
   });
 });
 
@@ -82,6 +82,14 @@ describe("betweenTimes", () => {
     const spread = spreadTimes(duration);
     const between = betweenTimes(duration);
     expect(between.length).toBe(spread.length - 1);
+  });
+});
+
+describe("lengthRange review widened", () => {
+  it("review is 15 to 36, cat and fallback unchanged", () => {
+    expect(lengthRange("review")).toEqual({ min: 15, max: 36 });
+    expect(lengthRange("cat")).toEqual({ min: 7, max: 15 });
+    expect(lengthRange(undefined)).toEqual({ min: 7, max: 30 });
   });
 });
 

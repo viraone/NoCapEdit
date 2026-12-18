@@ -91,7 +91,7 @@ export function transcriptText(cues: { start: number; text: string }[], max = 14
 
 export function lengthRange(kind: VideoKind | undefined): { min: number; max: number } {
   if (kind === "cat") return { min: 7, max: 15 };
-  if (kind === "review") return { min: 15, max: 30 };
+  if (kind === "review") return { min: 15, max: 36 };
   return { min: 7, max: 30 };
 }
 
@@ -100,6 +100,6 @@ export function watchedLine(w: Watched): string {
   if (!about.endsWith(".")) about += ".";
   const kindText = w.kind === "cat"
     ? "Kind: cat clip, so aim for 7 to 15 seconds."
-    : "Kind: review or demo, so aim for 15 to 30 seconds.";
+    : "Kind: review or demo, so aim for 15 to 36 seconds.";
   return `This video: ${about} ${kindText}`;
 }

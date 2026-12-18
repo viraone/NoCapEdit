@@ -19,7 +19,7 @@ export const TIKTOK_RULES = [
   "If the clip is another person's review: credit her on screen (for example 'Review: All About Cats'), say in the caption if she was paid or gifted, and never repeat a price or guarantee unless it is confirmed current.",
   "Call a test made by the store \"our own test\", never a lab result. Smell cannot be seen, so never present a before and after as proof that a smell is gone.",
   "Never use fear, and never say that vets warn about something.",
-  "A cute or funny pet clip is 7 to 15 seconds; a demo or how-to is 15 to 30 seconds. Never pad.",
+  "A cute or funny pet clip is 7 to 15 seconds; a demo or how-to is 15 to 36 seconds. Never pad.",
   "End on the verdict or the result (a question is fine), never on a downside such as noise, and never a \"shop now\" card.",
   "Do not suggest adding music or a trending sound to the file: music is added inside TikTok from its Commercial Music Library.",
   "A caption is one short line that uses words people search for and ends with a question. Give 3 to 5 hashtags, such as #catsoftiktok #litterbox #catowner #cattok.",

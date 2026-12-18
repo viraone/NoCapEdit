@@ -249,9 +249,9 @@ describe("tiktokCheckDetails", () => {
   it("length review 175s note", () => {
     const d = tiktokCheckDetails(measures(), facts({ duration: 175, kind: "review" }));
     expect(byId(d, "length").status).toBe("bad");
-    expect(byId(d, "length").target).toBe("15 to 30 seconds (review or demo)");
-    expect(byId(d, "length").measured).toBe("175s long (aim for 15 to 30)");
-    expect(byId(d, "length").note).toBe("Cut about 2 min 25 s. Never pad.");
+    expect(byId(d, "length").target).toBe("15 to 36 seconds (review or demo)");
+    expect(byId(d, "length").measured).toBe("175s long (aim for 15 to 36)");
+    expect(byId(d, "length").note).toBe("Cut about 2 min 19 s. Never pad.");
   });
   it("length cat 20s bad", () => {
     const d = tiktokCheckDetails(measures(), facts({ duration: 20, kind: "cat" }));
