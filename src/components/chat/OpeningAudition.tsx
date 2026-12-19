@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useEffect, useState } from "react";
+import { RuleGate } from "./RuleGate";
 
 type Part = { start: number; end: number };
 
@@ -13,6 +14,7 @@ type Item = {
   badge: string;
   line: string;
   from: number;
+  opening: { words: string; start: number; end: number };
 };
 
 type Props = {
@@ -204,8 +206,8 @@ export function OpeningAudition({ items, sourceAt, disabled, onUse, onPlayStart,
         {items.map((item) => {
           const src = sourceAt(item.parts[0].start);
           const isPlaying = playingId === item.id;
-          return (
-            <div key={item.id} data-testid={`coach-audition-${item.id}`} className="flex flex-col gap-2">
+          const cardContent = (guard?: (run: () => void) => void) => (
+            <div data-testid={`coach-audition-${item.id}`} className="flex flex-col gap-2">
               <button
                 type="button"
                 aria-label={`Play ${item.title}`}
@@ -261,13 +263,35 @@ export function OpeningAudition({ items, sourceAt, disabled, onUse, onPlayStart,
                   type="button"
                   data-testid={`coach-audition-use-${item.id}`}
                   disabled={disabled}
-                  onClick={() => onUse(item.id)}
+                  onClick={() => guard ? guard(() => onUse(item.id)) : onUse(item.id)}
                   className="mt-auto px-3 py-1.5 rounded-md text-[15px] font-medium bg-sys-blue text-white hover:bg-sys-blue/90 transition-colors"
                 >
                   Use this
                 </button>
               )}
             </div>
+          );
+
+          if (item.id === "now") {
+            return (
+              <div key={item.id}>
+                {cardContent()}
+              </div>
+            );
+          }
+
+          return (
+            <RuleGate
+              key={item.id}
+              overlay
+              part="Opening"
+              words={item.opening.words}
+              start={item.opening.start}
+              end={item.opening.end}
+              className="flex flex-col gap-2"
+            >
+              {(guard) => cardContent(guard)}
+            </RuleGate>
           );
         })}
       </div>

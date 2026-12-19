@@ -15,6 +15,7 @@ export type AuditionItem<P> = {
   badge: string;
   line: string;
   from: number;
+  opening: { words: string; start: number; end: number };
 };
 
 function getLine(playedParts: Part[], words: Word[]): string {
@@ -91,6 +92,32 @@ function buildItem<P extends { start: number; end: number; words: string; label?
   const from = Math.round(playedParts[0].start);
   const finalTitle = getTitle(id, line);
 
+  let openingStart: number;
+  let openingEnd: number;
+  if (pieces.length > 0) {
+    const firstPiece = pieces[0];
+    openingStart = firstPiece.start;
+    openingEnd = firstPiece.end;
+  } else {
+    openingStart = playedParts[0].start;
+    openingEnd = playedParts[playedParts.length - 1].end;
+  }
+
+  const openingWords: string[] = [];
+  const openingSeen = new Set<Word>();
+  for (const w of words) {
+    const mid = (w.start + w.end) / 2;
+    if (mid >= openingStart && mid < openingEnd && !openingSeen.has(w)) {
+      openingSeen.add(w);
+      openingWords.push(w.text);
+    }
+  }
+  const opening = {
+    words: openingWords.join(" "),
+    start: openingStart,
+    end: openingEnd,
+  };
+
   return {
     id,
     title: finalTitle,
@@ -101,6 +128,7 @@ function buildItem<P extends { start: number; end: number; words: string; label?
     badge,
     line,
     from,
+    opening,
   };
 }
 

@@ -70,4 +70,30 @@ describe("openingItems", () => {
     const items = openingItems(pieces, words, gaps, true, []);
     expect(items.length).toBeLessThanOrEqual(4);
   });
+
+  it("line is truncated but opening.words holds every word when first sentence is longer than 14 words", () => {
+    const words: Word[] = [];
+    for (let i = 0; i < 20; i++) {
+      const text = i === 19 ? "end." : `word${i}`;
+      words.push(makeWord(text, i * 0.5, (i + 1) * 0.5));
+    }
+    const pieces = [makePiece(0, 10, "long sentence")];
+    const gaps: Part[] = [];
+    const items = openingItems(pieces, words, gaps, false, []);
+    const item = items[0];
+    expect(item.line.endsWith("…")).toBe(true);
+    expect(item.opening.words).toBe(words.map((w) => w.text).join(" "));
+  });
+
+  it("opening.end - opening.start is the whole piece length even when longer than 3s", () => {
+    const words: Word[] = [
+      makeWord("Start", 0, 0.5),
+      makeWord("here.", 0.5, 1.0),
+    ];
+    const pieces = [makePiece(0, 5, "Start here.")];
+    const gaps: Part[] = [];
+    const items = openingItems(pieces, words, gaps, false, []);
+    const item = items[0];
+    expect(item.opening.end - item.opening.start).toBe(5);
+  });
 });

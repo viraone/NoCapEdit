@@ -214,11 +214,11 @@ async function studioThenSpare(messages, { temperature, maxTokens, parse, tag })
   return { ok: false, why: `${why} DeepSeek did not help.` };
 }
 
-async function judgeParts(lines) {
+async function judgeParts(lines, off = []) {
   const out = {};
   let any = false;
   for (const part of PARTS) {
-    const asked = await studioThenSpare(partMessages(lines, part), {
+    const asked = await studioThenSpare(withRulesOff(partMessages(lines, part, off), off), {
       temperature: 0.1,
       maxTokens: 150,
       parse: (c) => parsePartReply(c, lines),
@@ -332,7 +332,7 @@ async function completeStory(result, a, marked) {
     });
     const finalReply = { ...full, missing: withClosest };
     try {
-      const asked = await judgeParts(a.lines);
+      const asked = await judgeParts(a.lines, a.rulesOff || []);
       if (asked.ok) {
         finalReply.partLines = asked.reply;
         const o = asked.reply.Opening?.length ?? "-";
@@ -711,7 +711,9 @@ export function registerCaptionAi() {
     if (!Array.isArray(lines) || lines.length === 0 || lines.length > 2000) {
       return { ok: false, why: "That could not be sent." };
     }
-    const result = await judgeParts(lines);
+    const offArg = /** @type {any} */ (ask)?.off;
+    const off = Array.isArray(offArg) ? offArg : [];
+    const result = await judgeParts(lines, off);
     if (result.ok) return { ok: true, reply: result.reply };
     return { ok: false, why: "noModel" };
   });

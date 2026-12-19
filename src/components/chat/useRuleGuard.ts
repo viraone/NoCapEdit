@@ -1,8 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { rulesOffFor, rulesOffEverywhere, allowForProject, turnOffEverywhere, turnOn } from "@/lib/coach/ruleAllow";
 import type { RuleId } from "@/lib/coach/ruleCheck";
+
+const RULE_GUARD_EVENT = "rule-guard-changed";
+
+function dispatchRuleGuardChange() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(RULE_GUARD_EVENT));
+  }
+}
 
 export function useRuleGuard(projectId: string | undefined): {
   off: RuleId[];
@@ -19,6 +27,19 @@ export function useRuleGuard(projectId: string | undefined): {
     setVersion((v) => v + 1);
   }
 
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const handler = () => {
+      setVersion((v) => v + 1);
+    };
+    window.addEventListener(RULE_GUARD_EVENT, handler);
+    return () => {
+      window.removeEventListener(RULE_GUARD_EVENT, handler);
+    };
+  }, []);
+
   const off = rulesOffFor(projectId ?? "");
   const everywhere = rulesOffEverywhere();
 
@@ -27,16 +48,19 @@ export function useRuleGuard(projectId: string | undefined): {
       return;
     }
     allowForProject(projectId, ids);
+    dispatchRuleGuardChange();
     setVersion((v) => v + 1);
   }
 
   function future(ids: RuleId[]) {
     turnOffEverywhere(ids);
+    dispatchRuleGuardChange();
     setVersion((v) => v + 1);
   }
 
   function turnOnRule(id: RuleId) {
     turnOn(id);
+    dispatchRuleGuardChange();
     setVersion((v) => v + 1);
   }
 

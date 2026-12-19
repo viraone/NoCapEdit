@@ -21,6 +21,31 @@ describe("partMessages", () => {
     const msgs = partMessages(lines, "Proof");
     expect(msgs[0].content).toContain("Proof");
   });
+
+  it("with off ['interviewer'] no message contains interviewer's sentences", () => {
+    const lines = [
+      { start: 0, end: 1, text: "Hello." },
+    ];
+    const msgs = partMessages(lines, "Opening", ["interviewer"]);
+    expect(msgs[0].content).not.toContain("interviewer's sentences");
+    expect(msgs[1].content).not.toContain("interviewer's sentences");
+  });
+
+  it("with no off argument it contains interviewer's sentences", () => {
+    const lines = [
+      { start: 0, end: 1, text: "Hello." },
+    ];
+    const msgs = partMessages(lines, "Opening");
+    expect(msgs[0].content).toContain("interviewer's sentences");
+  });
+
+  it("with off ['ending'] it contains interviewer's sentences", () => {
+    const lines = [
+      { start: 0, end: 1, text: "Hello." },
+    ];
+    const msgs = partMessages(lines, "Opening", ["ending"]);
+    expect(msgs[0].content).toContain("interviewer's sentences");
+  });
 });
 
 describe("parsePartReply", () => {

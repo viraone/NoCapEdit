@@ -1,6 +1,7 @@
 "use client";
 
 import type { CloseLine } from "@/lib/coach/openingRule";
+import { RuleGate } from "./RuleGate";
 
 function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -34,34 +35,44 @@ export default function OpeningRuleNote(props: {
       {closest.length > 0 && (
         <div className="flex flex-col gap-2">
           {closest.map((line, index) => (
-            <div
+            <RuleGate
               key={index}
-              data-testid="coach-rule-line"
-              className="flex flex-wrap items-center gap-2"
+              part="Opening"
+              words={line.words}
+              start={line.start}
+              end={line.end}
+              judged={[]}
             >
-              <div className="flex flex-col gap-1 flex-1 min-w-0">
-                <div className="text-[15px] text-amber-100">
-                  {"\u201c"}{line.words}{"\u201d"}
+              {(guard) => (
+                <div
+                  data-testid="coach-rule-line"
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  <div className="flex flex-col gap-1 flex-1 min-w-0">
+                    <div className="text-[15px] text-amber-100">
+                      {"\u201c"}{line.words}{"\u201d"}
+                    </div>
+                    <div className="text-[13px] text-amber-200/70">
+                      {formatTime(line.start)} · {line.breaks.join(" · ")}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onPlay(line.start, line.end)}
+                    className="px-3 py-1.5 rounded-md text-[15px] font-medium bg-white/10 text-amber-100 hover:bg-white/20 transition-colors"
+                  >
+                    ▶ Play
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => guard(() => onUse(line))}
+                    className="px-3 py-1.5 rounded-md text-[15px] font-medium bg-sys-blue text-white hover:bg-sys-blue/90 transition-colors"
+                  >
+                    Use as opening
+                  </button>
                 </div>
-                <div className="text-[13px] text-amber-200/70">
-                  {formatTime(line.start)} · {line.breaks.join(" · ")}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => onPlay(line.start, line.end)}
-                className="px-3 py-1.5 rounded-md text-[15px] font-medium bg-white/10 text-amber-100 hover:bg-white/20 transition-colors"
-              >
-                ▶ Play
-              </button>
-              <button
-                type="button"
-                onClick={() => onUse(line)}
-                className="px-3 py-1.5 rounded-md text-[15px] font-medium bg-sys-blue text-white hover:bg-sys-blue/90 transition-colors"
-              >
-                Use as opening
-              </button>
-            </div>
+              )}
+            </RuleGate>
           ))}
         </div>
       )}

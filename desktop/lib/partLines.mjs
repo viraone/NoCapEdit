@@ -20,12 +20,19 @@ const REPLY = 'Reply with JSON only: {"lines": [[first,last]]} — the first and
  * Builds the system and user messages for asking the model to sort lines into ad parts.
  * @param {Line[]} lines
  * @param {string} part
+ * @param {string[]} off
  * @returns {{ role: string, content: string }[]}
  */
-export function partMessages(lines, part) {
+export function partMessages(lines, part, off = []) {
   const sentences = sentenceLines(lines);
+  const forbidInterviewer = !off.includes("interviewer");
+  const base = `You judge the sentences of a video about a litter box air purifier. Which numbered sentences can serve as the ${part} of a short ad? Judge the meaning, not particular words.`;
+  const interviewerRule = " Never pick an interviewer's sentences: someone introducing the people or asking what they think.";
+  const rest = " Most sentences do not qualify, and an empty list is a correct answer.";
   const system =
-    `You judge the sentences of a video about a litter box air purifier. Which numbered sentences can serve as the ${part} of a short ad? Judge the meaning, not particular words. Never pick an interviewer's sentences: someone introducing the people or asking what they think. Most sentences do not qualify, and an empty list is a correct answer.` +
+    base +
+    (forbidInterviewer ? interviewerRule : "") +
+    rest +
     " " +
     JOB[part] +
     " " +

@@ -479,6 +479,8 @@ export function PickCard({
                     setEditingChoice({ index: i, key: ch.key, start: ch.start, end: ch.end, cuts: ch.cuts });
                   }
                 }}
+                part={names[i]}
+                judged={judged}
                 {...(reel ? {
                   added: choices.map(c => reel.added.some(a => a.key === c.key)),
                   onToggle: (c: number) => reel.toggle(choices[c].key, i, choices[c]),

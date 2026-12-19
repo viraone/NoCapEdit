@@ -1,3 +1,5 @@
+import { brokenRules } from "./ruleCheck";
+
 export function noneNote(
   name: string,
   index: number,
@@ -33,7 +35,22 @@ export function noneNote(
     return `This video has no line that ${does(name)}.`;
   }
 
-  for (const line of judged) {
+  const validLines = judged.filter((line) => {
+    const broken = brokenRules(
+      {
+        words: line.words,
+        seconds: line.end - line.start,
+        label: name,
+        start: line.start,
+        end: line.end,
+      },
+      ["long"],
+      judged
+    );
+    return broken.length === 0;
+  });
+
+  for (const line of validLines) {
     for (let j = 0; j < pieces.length; j++) {
       if (j !== index && overlaps(line, pieces[j])) {
         return `A line for this is already in your ${names[j]}: “${line.words}”`;

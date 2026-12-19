@@ -20,10 +20,10 @@ describe("noneNote", () => {
 
   it("returns 'A line for this is already in your ...' when a judged line overlaps another piece", () => {
     const judged = [
-      { start: 6.5, end: 9.5, words: "Test words" },
+      { start: 6.5, end: 9.5, words: "This purifier eliminates the odor." },
     ];
     const result = noneNote("Opening", 0, judged, pieces, names);
-    expect(result).toBe("A line for this is already in your Ending: “Test words”");
+    expect(result).toBe("A line for this is already in your Ending: “This purifier eliminates the odor.”");
   });
 
   it("returns 'No other line in this video ...' when no judged line overlaps another piece", () => {
@@ -32,5 +32,21 @@ describe("noneNote", () => {
     ];
     const result = noneNote("Opening", 0, judged, pieces, names);
     expect(result).toBe("No other line in this video works as an Opening.");
+  });
+
+  it("drops lines that break rules for the part", () => {
+    const judged = [
+      { start: 6.5, end: 9.5, words: "So I am a big fan." },
+    ];
+    const result = noneNote("Opening", 0, judged, pieces, names);
+    expect(result).toBe("No other line in this video works as an Opening.");
+  });
+
+  it("keeps lines that satisfy the part rules", () => {
+    const judged = [
+      { start: 6.5, end: 9.5, words: "This purifier eliminates the odor." },
+    ];
+    const result = noneNote("Opening", 0, judged, pieces, names);
+    expect(result).toBe("A line for this is already in your Ending: “This purifier eliminates the odor.”");
   });
 });

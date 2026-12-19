@@ -29,11 +29,13 @@ export function RuleBox({
   onProject,
   onFuture,
   onCancel,
+  use,
 }: {
   broken: Broken[];
   onProject: () => void;
   onFuture: () => void;
   onCancel: () => void;
+  use?: boolean;
 }) {
   const count = broken.length;
   const title =
@@ -70,18 +72,9 @@ export function RuleBox({
       </ol>
 
       {hasLocked && (
-        <>
-          <div className="text-[15px] text-amber-100">
-            A price can never be allowed.
-          </div>
-          <button
-            type="button"
-            onClick={onCancel}
-            className="w-full px-3 py-1.5 rounded-md text-[15px] font-medium bg-white/10 text-amber-100 hover:bg-white/20 transition-colors"
-          >
-            Cancel
-          </button>
-        </>
+        <div className="text-[15px] text-amber-100">
+          A price can never be allowed.
+        </div>
       )}
 
       {!hasLocked && (
@@ -91,24 +84,29 @@ export function RuleBox({
             onClick={onProject}
             className="w-full px-3 py-1.5 rounded-md text-[15px] font-medium bg-sys-blue text-white hover:bg-sys-blue/90 transition-colors"
           >
-            I understand. Allow it for this project only, and don&apos;t teach the coach
+            {use
+              ? "Use it, just for this project"
+              : "I understand. Allow it for this project only, and don't teach the coach"}
           </button>
           <button
             type="button"
             onClick={onFuture}
             className="w-full px-3 py-1.5 rounded-md text-[15px] font-medium bg-sys-blue text-white hover:bg-sys-blue/90 transition-colors"
           >
-            I understand. Allow it, and turn these rules off for future projects
-          </button>
-          <button
-            type="button"
-            onClick={onCancel}
-            className="w-full px-3 py-1.5 rounded-md text-[15px] font-medium bg-white/10 text-amber-100 hover:bg-white/20 transition-colors"
-          >
-            Cancel
+            {use
+              ? "Use it, and allow this in future projects"
+              : "I understand. Allow it, and turn these rules off for future projects"}
           </button>
         </div>
       )}
+
+      <button
+        type="button"
+        onClick={onCancel}
+        className="w-full px-3 py-1.5 rounded-md text-[15px] font-medium bg-white/10 text-amber-100 hover:bg-white/20 transition-colors"
+      >
+        Cancel
+      </button>
     </div>
   );
 }

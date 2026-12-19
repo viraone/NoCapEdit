@@ -49,7 +49,7 @@ export interface DesktopChatBridge {
   coverPick?(ask: { facts: string; frames: { time: number; jpeg: string }[] }): Promise<CoverAnswer>;
   postPackage?(ask: { facts: string; voice?: { speaker: "me" | "review"; brand?: string }; seen?: string }): Promise<PackageAnswer>;
   insights?(ask: { jpegs: string[] }): Promise<ShotAnswer>;
-  partLines?(ask: { lines: { start: number; end: number; text: string }[] }): Promise<{ ok: true; reply: PartLines } | { ok: false; why: string }>;
+  partLines?(ask: { lines: { start: number; end: number; text: string }[]; off?: string[] }): Promise<{ ok: true; reply: PartLines } | { ok: false; why: string }>;
 }
 
 let cachedWebBridge: DesktopChatBridge | undefined;

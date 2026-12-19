@@ -1,5 +1,6 @@
 "use client";
 
+import { rulesOffEverywhere } from "@/lib/coach/ruleAllow";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useCoach } from "@/lib/coach/coachStore";
 import { lengthRange, type Scene } from "@/lib/coach/watchVideo";
@@ -282,6 +283,7 @@ export function FixLength() {
 
     const ask = {
       lines: lines.map((l) => ({ start: l.start, end: l.end, text: l.text })),
+      off: rulesOffEverywhere(),
     };
 
     bridge.partLines(ask).then((res) => {
