@@ -27,6 +27,7 @@ import { MusicSearch } from "./MusicSearch";
 import { SongPicker } from "./SongPicker";
 import { creditLine, licenseLabel } from "@/lib/stock/openverse";
 import { projectDuration } from "@/lib/models/timeline";
+import { speechSpans } from "@/lib/audio/duck";
 import { useIsStill, useStillLength } from "./useStillLength";
 import { MIN_MUSIC_SECONDS, cutMusicAfter, cutMusicBefore, musicIsCut, musicLayout, musicLoops, musicMaxSpan, musicPieces, musicSpan, musicStart, setMusicSpan, setMusicStart, splitMusicAt } from "@/lib/models/musicTrim";
 
@@ -44,6 +45,7 @@ export function MusicPanel() {
   const lastStill = useIsStill(lastClip);
   const stillLen = useStillLength();
   const selection = useEditor((s) => s.selection);
+  const hasSpeech = speechSpans(project).length > 0;
   const voListRef = useRef<HTMLUListElement>(null);
   // A voice-over picked on the timeline scrolls its row into view.
   useEffect(() => {
@@ -200,6 +202,7 @@ export function MusicPanel() {
           )}
           <CalmRow id="music-mix" title="Mix" summary="Volume and fades">
             <Slider label="Volume" value={music.volume} min={0} max={1.5} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => edit((m) => void (m.volume = v), false)} {...tx} />
+            <Toggle checked={!!music.duck} onChange={(v) => edit((m) => void (m.duck = v))} label="Lower music when someone talks" description={hasSpeech ? "The music drops while there is speech, then comes back." : "Add captions or a voice recording first, so it knows when someone is talking."} />
             <Slider label="Fade in" value={music.fadeIn} min={0} max={10} step={0.1} format={(v) => `${v.toFixed(1)} s`} onChange={(v) => edit((m) => void (m.fadeIn = v), false)} {...tx} />
             <Slider label="Fade out" value={music.fadeOut} min={0} max={10} step={0.1} format={(v) => `${v.toFixed(1)} s`} onChange={(v) => edit((m) => void (m.fadeOut = v), false)} {...tx} />
           </CalmRow>

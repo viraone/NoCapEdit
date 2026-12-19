@@ -1,6 +1,7 @@
 import type { Clip } from "@/lib/models/project";
 import { getAsset, putAsset } from "@/lib/storage/db";
 import { enhanceAudio, ENHANCE_MODES } from "@/lib/audio/enhance";
+import type { AudioFxPreset } from "@/lib/audio/fx";
 import { uid } from "@/lib/utils/id";
 import { nowMs } from "@/lib/utils/time";
 import { useEditor } from "@/store/editorStore";
@@ -51,6 +52,7 @@ export function planCleanup(clips: Clip[], ids: string[]): CleanPlan {
 
 export interface CleanResult {
   cleaned: number;
+  levelled: number;
   skipped: CleanPlan["skipped"];
 }
 
@@ -63,7 +65,7 @@ export interface CleanResult {
 export async function cleanClipsAudio(
   project: { id: string; clips: Clip[] },
   ids: string[],
-  opts?: { onProgress?: (message: string, progress: number | null) => void; signal?: AbortSignal },
+  opts?: { onProgress?: (message: string, progress: number | null) => void; signal?: AbortSignal; level?: AudioFxPreset },
 ): Promise<CleanResult> {
   return whileBusy(async () => {
     const plan = planCleanup(project.clips, ids);
@@ -107,7 +109,21 @@ export async function cleanClipsAudio(
       }
     }
 
-    if (cleaned.length > 0) {
+    const level = opts?.level;
+    const levelledIds = new Set<string>();
+    if (level) {
+      const clipMap = new Map(project.clips.map((c) => [c.id, c]));
+      const seen = new Set<string>();
+      for (const id of ids) {
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const clip = clipMap.get(id);
+        if (!clip || !clip.hasAudio) continue;
+        if (clip.audioFx !== level) levelledIds.add(id);
+      }
+    }
+
+    if (cleaned.length > 0 || levelledIds.size > 0) {
       useEditor.getState().update(
         (p) => {
           for (const { clipId, assetId } of cleaned) {
@@ -118,12 +134,19 @@ export async function cleanClipsAudio(
               c.hasAudio = true;
             }
           }
+          for (const id of levelledIds) {
+            const c = p.clips.find((cl) => cl.id === id);
+            if (c) {
+              c.audioFx = level;
+            }
+          }
         },
         { history: true, ripple: false },
       );
+      return { cleaned: cleaned.length, levelled: levelledIds.size, skipped: plan.skipped };
     }
 
-    return { cleaned: cleaned.length, skipped: plan.skipped };
+    return { cleaned: cleaned.length, levelled: 0, skipped: plan.skipped };
   });
 }
 

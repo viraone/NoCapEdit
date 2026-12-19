@@ -129,6 +129,61 @@ export function removeUpperPiece(uppers: UpperClip[], id: string): UpperClip[] {
 }
 
 /**
+ * Adds a new upper piece for `clip` starting at `at` (negative counts as 0),
+ * moving it to the next free space that is long enough when `at` is taken or
+ * the space before the next piece is too short. Pieces never overlap.
+ * If there is at least one existing piece and every existing piece is muted,
+ * the new piece is muted too. Returns a new array sorted by start containing
+ * the old pieces and the new one. The input array and its objects are not
+ * changed.
+ */
+export function addUpperPiece(
+  uppers: UpperClip[] | null | undefined,
+  clip: Clip,
+  at: number,
+): { uppers: UpperClip[]; piece: UpperClip } {
+  const sorted = sortedUppers(uppers);
+  const length = upperLength(clip);
+  const allMuted = sorted.length > 0 && sorted.every((u) => u.muted === true);
+  const piece: UpperClip = {
+    ...makeUpper(clip),
+    start: 0,
+    ...(allMuted ? { muted: true } : {}),
+  };
+
+  const candidates: number[] = [];
+  candidates.push(Math.max(0, at));
+  for (const u of sorted) {
+    candidates.push(upperEnd(u));
+  }
+  candidates.sort((a, b) => a - b);
+
+  let start = candidates[0];
+  for (const c of candidates) {
+    if (c < Math.max(0, at) - 1e-6) {
+      continue;
+    }
+    const end = c + length;
+    let fits = true;
+    for (const u of sorted) {
+      const uEnd = upperEnd(u);
+      if (c < uEnd - 1e-6 && end > u.start + 1e-6) {
+        fits = false;
+        break;
+      }
+    }
+    if (fits) {
+      start = c;
+      break;
+    }
+  }
+
+  piece.start = start;
+  const result = [...sorted, piece].sort((a, b) => a.start - b.start);
+  return { uppers: result, piece };
+}
+
+/**
  * Clamp a wanted start for the piece with clip.id === id so it never overlaps
  * its neighbours and never starts before 0. If the piece is missing, returns
  * `wanted`. If there is no room in the allowed interval, returns the piece's

@@ -241,7 +241,7 @@ export function TimelineDock() {
         <div className="ml-auto flex items-center gap-1">
           {!collapsed && (
             <>
-              <button type="button" className="rounded px-2 py-0.5 text-[12px] font-semibold text-label-2 hover:text-white disabled:opacity-50" onClick={() => importRef.current?.click()} disabled={upperImport.busy} title="Import a video as VIDEO 02 / AUDIO 02, on top of VIDEO 01" data-import-upper>Import video</button>
+              <button type="button" className="rounded px-2 py-0.5 text-[12px] font-semibold text-label-2 hover:text-white disabled:opacity-50" onClick={() => importRef.current?.click()} disabled={upperImport.busy} title="Add a video to VIDEO 02 / AUDIO 02 at the playhead, on top of VIDEO 01" data-import-upper>Import video</button>
               <input ref={importRef} type="file" accept="video/*" className="hidden" data-import-upper-input onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upperImport.onFile(f); }} />
               <Button variant="ghost" size="iconSm" onClick={() => setZoom(zoom / 1.4)} title="Zoom out (−)" aria-label="Zoom out timeline">
                 <ZoomOut size={14} />

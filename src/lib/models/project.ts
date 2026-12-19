@@ -297,6 +297,8 @@ export interface MusicTrack {
   endTrim?: number;
   /** Set once the song is cut: the stretches of the file that play back to back (see lib/models/musicTrim.ts). Absent: one stretch. */
   pieces?: MusicPiece[];
+  /** Lower the music while someone talks (see lib/audio/duck.ts). Absent: off. */
+  duck?: boolean;
   loop: boolean;
   /** Attribution for a track found through a Creative Commons library (optional, absent for the user's own files). */
   credit?: { title: string; artist: string; license: string; licenseUrl: string | null; pageUrl: string; source: "openverse" } | null;

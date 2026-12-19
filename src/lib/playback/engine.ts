@@ -10,6 +10,7 @@ import { musicFadeEnd, musicLayout, musicLoops, musicPieceAt, musicSpan, type Mu
 import { upperLayout, upperEnd, upperPieceAt, upperSourceTime } from "@/lib/models/upper";
 import { audioFx, type AudioFxPreset } from "@/lib/audio/fx";
 import { MAX_NOTCHES, notchQ } from "@/lib/audio/feedback";
+import { duckGain, speechSpans, type SpeechSpan } from "@/lib/audio/duck";
 
 interface FxChain {
   source: MediaElementAudioSourceNode;
@@ -51,6 +52,7 @@ export class PlaybackEngine {
   private layouts: ClipLayout[] = [];
   private primaryIndex = -1;
   private mainEnd = 0;
+  private speechSpans: SpeechSpan[] = [];
 
   time = 0;
   playing = false;
@@ -69,6 +71,7 @@ export class PlaybackEngine {
     this.layouts = layoutClips(project.clips);
     this.mainEnd = this.layouts.length ? this.layouts[this.layouts.length - 1].end : 0;
     this.duration = projectDuration(project.clips, project.uppers ?? []);
+    this.speechSpans = project.music?.duck ? speechSpans(project) : [];
 
     const ids = new Set(project.clips.map((c) => c.id));
     for (const [id, video] of this.videos) {
@@ -437,6 +440,7 @@ export class PlaybackEngine {
     if (m.fadeIn > 0 && t < m.fadeIn) g = Math.min(g, t / m.fadeIn);
     const end = musicFadeEnd(m, this.duration);
     if (m.fadeOut > 0 && t > end - m.fadeOut) g = Math.min(g, Math.max(0, (end - t) / m.fadeOut));
+    g *= duckGain(this.speechSpans, t);
     return clamp(g * m.volume, 0, 1);
   }
 

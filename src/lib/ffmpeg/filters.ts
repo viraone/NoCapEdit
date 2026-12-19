@@ -9,6 +9,7 @@ import { hdrToSdrChain, type SourceColor } from "@/lib/ffmpegEngine";
 import { audioFx } from "@/lib/audio/fx";
 import { notchFilters } from "@/lib/audio/feedback";
 import { isNeutralLook } from "@/lib/models/project";
+import { duckFilters, type SpeechSpan } from "@/lib/audio/duck";
 
 /** Maps a transition id to an ffmpeg xfade name (GPU shaders fall back to the nearest native effect). */
 export function xfadeName(type: string): string {
@@ -49,6 +50,8 @@ export interface MusicPlan {
   volume: number;
   fadeIn: number;
   fadeOut: number;
+  /** Stretches of speech (project time) to lower the music under. Absent: the music keeps its level. */
+  duck?: SpeechSpan[];
   /** Project time at which this segment starts (fades are global). */
   segmentStart: number;
   /** Project time at which the fade-out ends (the video's end, or an earlier cut of the song). */
@@ -315,6 +318,7 @@ export function buildFilterGraph(plan: ExportPlan): { graph: string; vout: strin
   const mixInputs = [a];
   if (plan.music) {
     const m = plan.music;
+    const duck = duckFilters(m.duck ?? [], m.segmentStart, plan.duration).map((d) => `,${d}`).join("");
     if (m.parts?.length) {
       m.parts.forEach((p, k) => {
         const head = p.headTrim > 0 ? `,atrim=start=${num(p.headTrim)}` : "";
@@ -322,10 +326,10 @@ export function buildFilterGraph(plan: ExportPlan): { graph: string; vout: strin
       });
       const joined = m.parts.length > 1 ? `${m.parts.map((_, k) => `[mp${k}]`).join("")}concat=n=${m.parts.length}:v=0:a=1[mjoin]` : null;
       if (joined) parts.push(joined);
-      parts.push(`[${joined ? "mjoin" : "mp0"}]volume=volume='${musicGainExpression(m)}':eval=frame,atrim=duration=${dur},asetpts=PTS-STARTPTS[mus]`);
+      parts.push(`[${joined ? "mjoin" : "mp0"}]volume=volume='${musicGainExpression(m)}':eval=frame${duck},atrim=duration=${dur},asetpts=PTS-STARTPTS[mus]`);
     } else {
       const headTrim = m.headTrim > 0 ? `,atrim=start=${num(m.headTrim)}` : "";
-      parts.push(`[${m.inputIndex}:a]aresample=${AUDIO_RATE},${AFORMAT}${headTrim},asetpts=PTS-STARTPTS,volume=volume='${musicGainExpression(m)}':eval=frame,atrim=duration=${m.playLength !== undefined ? num(Math.min(plan.duration, m.playLength)) : dur},asetpts=PTS-STARTPTS[mus]`);
+      parts.push(`[${m.inputIndex}:a]aresample=${AUDIO_RATE},${AFORMAT}${headTrim},asetpts=PTS-STARTPTS,volume=volume='${musicGainExpression(m)}':eval=frame${duck},atrim=duration=${m.playLength !== undefined ? num(Math.min(plan.duration, m.playLength)) : dur},asetpts=PTS-STARTPTS[mus]`);
     }
     mixInputs.push("mus");
   }

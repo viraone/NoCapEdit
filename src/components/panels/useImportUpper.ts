@@ -4,12 +4,14 @@ import { importVideo } from "@/lib/media/import";
 import { isImageFile, toClipFile } from "@/lib/media/stillVideo";
 import { uid } from "@/lib/utils/id";
 import { importErrorText } from "@/lib/media/importFeedback";
-import { makeUpper } from "@/lib/models/upper";
+import { addUpperPiece } from "@/lib/models/upper";
+import { layoutClips } from "@/lib/models/timeline";
 
 /**
  * Import ONE video file as the project's second video layer (VIDEO 02 / AUDIO 02).
- * A previous layer 2 is simply replaced. The busy/progress state lives in the
- * store, so every entry point sees an import started from any other one.
+ * A new piece is added to the upper layer instead of replacing what is there.
+ * The busy/progress state lives in the store, so every entry point sees an
+ * import started from any other one.
  */
 export function useImportUpper() {
   const status = useEditor((s) => s.importStatus);
@@ -63,12 +65,20 @@ export function useImportUpper() {
           if (!current()) return;
         }
         state.registerAsset(assetId, blob);
-        // A previous layer 2 is simply replaced; the layer starts at 0:00.
+        // Add a new piece to the upper layer instead of replacing what is there.
+        const layouts = layoutClips(project.clips);
+        const mainEnd = layouts.length ? layouts[layouts.length - 1].end : 0;
+        const playhead = useEditor.getState().currentTime;
+        const at = mainEnd > 0 && playhead >= mainEnd - 0.5 ? 0 : playhead;
+        let newPieceStart = 0;
         state.update((p) => {
-          p.uppers = [makeUpper(clip)];
+          const { uppers, piece } = addUpperPiece(p.uppers, clip, at);
+          p.uppers = uppers;
+          newPieceStart = piece.start;
         });
         added++;
         if (added) state.setNotice(`Added VIDEO 02: ${clip.name}.`);
+        state.setTime(newPieceStart);
       } catch (e) {
         failures.push({ name: raw.name, reason: e instanceof Error ? e.message : String(e) });
       } finally {
