@@ -37,6 +37,9 @@ import { usePickTools } from "@/components/chat/usePickTools";
 import { PickTools } from "@/components/chat/PickTools";
 import { usePlaybook } from "@/lib/coach/playbook";
 import { OpeningLab } from "@/components/chat/OpeningLab";
+import OpeningRuleNote from "@/components/chat/OpeningRuleNote";
+import { openingRule } from "@/lib/coach/openingRule";
+import { lineAsOpening } from "@/lib/coach/lineAsOpening";
 
 export function FixLength() {
   const [restored] = useState(() => {
@@ -104,6 +107,9 @@ export function FixLength() {
   }, [answer, spans, fixedLines, min, max, shown, reference]);
 
   const openingIndex = final ? playOrder(final.pieces, hookFirst)[0] : 0;
+
+  const rule = useMemo(() => openingRule(fixedLines), [fixedLines]);
+  const videoChanged = project ? clipsKey(project) !== snapshot : false;
 
   const tools = usePickTools({
     answer,
@@ -358,7 +364,8 @@ export function FixLength() {
           const pieces = swapPiece(final.pieces, index, choice, isOpening);
           // editedPick only recomputes words and checks for a piece whose edges differ, so give the new one a different end first
           const base = { ...final, pieces: pieces.map((p) => (p.start === choice.start ? { ...p, end: p.end + 1 } : p)) };
-          setAnswer(editedPick(base, pieces.map((p) => ({ start: p.start, end: p.end, cuts: p.cuts })), allWords(fixedLines), { min, max }));
+          const edited = editedPick(base, pieces.map((p) => ({ start: p.start, end: p.end, cuts: p.cuts })), allWords(fixedLines), { min, max });
+          setAnswer(tools.cleanChoice(edited, choice.start));
           setSpans(null);
         }}
         tools={<PickTools tools={tools} pieces={final.pieces} hookFirst={hookFirst} videoSeconds={currentSeconds} disabled={project ? clipsKey(project) !== snapshot : false} onChangeSpans={(next) => setSpans(next)} />}
@@ -366,18 +373,34 @@ export function FixLength() {
         opening={{
           index: openingIndex,
           node: (
-            <OpeningLab
-              pick={final}
-              index={openingIndex}
-              words={allWords(fixedLines)}
-              heard={reference?.[openingIndex]?.heard ?? undefined}
-              hookFirst={hookFirst}
-              levels={tools.levels}
-              gaps={tools.gaps}
-              banned={extraBanned}
-              disabled={project ? clipsKey(project) !== snapshot : false}
-              tools={tools}
-            />
+            <>
+              {!rule.met && (
+                <OpeningRuleNote
+                  closest={rule.closest}
+                  onPlay={(start, end) => {
+                    if (videoChanged) return;
+                    playParts(PLAYER, [{ start, end }], () => {});
+                  }}
+                  onUse={(line) => {
+                    if (videoChanged || !final) return;
+                    const next = lineAsOpening(final.pieces, openingIndex, line);
+                    tools.applyPieces(final, next, { pair: false, cleanStart: line.start });
+                  }}
+                />
+              )}
+              <OpeningLab
+                pick={final}
+                index={openingIndex}
+                words={allWords(fixedLines)}
+                heard={reference?.[openingIndex]?.heard ?? undefined}
+                hookFirst={hookFirst}
+                levels={tools.levels}
+                gaps={tools.gaps}
+                banned={extraBanned}
+                disabled={videoChanged}
+                tools={tools}
+              />
+            </>
           ),
         }}
       />

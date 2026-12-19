@@ -28,7 +28,7 @@ export function OpeningLab(props: {
     applyPieces: (
       current: BestPart,
       next: BestPart["pieces"],
-      opts: { pair: boolean; keepOut?: { start: number; end: number }[] }
+      opts: { pair: boolean; keepOut?: { start: number; end: number }[]; cleanStart?: number }
     ) => void;
     undoEdit: () => void;
     canUndoEdit: boolean;
@@ -73,7 +73,9 @@ export function OpeningLab(props: {
   const onUse = (id: string) => {
     const item = items.find((it) => it.id === id);
     if (item && item.pieces) {
-      tools.applyPieces(pick, item.pieces, { pair: false });
+      // Only a line that was not already in the pick needs cleaning.
+      const cleanStart = item.pieces.find((p) => !pick.pieces.some((q) => q.start === p.start))?.start;
+      tools.applyPieces(pick, item.pieces, { pair: false, cleanStart });
     }
   };
 

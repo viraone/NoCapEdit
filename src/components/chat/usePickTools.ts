@@ -4,6 +4,7 @@ import { useState, useMemo, useRef } from "react";
 import { useEditor } from "@/store/editorStore";
 import { useTimelineSound } from "@/lib/coach/useQuietGaps";
 import { cleanPick } from "@/lib/coach/cleanCuts";
+import { cleanOne } from "@/lib/coach/cleanOne";
 import { lengthVersions, type LengthVersion } from "@/lib/coach/lengthVersions";
 import type { Swap } from "@/lib/coach/captionFix";
 import { swapWords } from "@/lib/coach/captionFix";
@@ -131,6 +132,20 @@ export function usePickTools<L extends { start: number; end: number; text: strin
     }
   };
 
+  const cleanChoice = (before: BestPart, start: number): BestPart => {
+    const result = cleanOne(before, start, gaps, videoSeconds, range);
+    if (!result.changed) return before;
+    fit(before, result.pick);
+    setDone({
+      produced: result.pick,
+      before,
+      startsMoved: result.startsMoved,
+      endsMoved: result.endsMoved,
+      secondsSaved: result.secondsSaved,
+    });
+    return result.pick;
+  };
+
   const undo = () => {
     if (cleaned) {
       setAnswer(cleaned.before);
@@ -246,7 +261,7 @@ export function usePickTools<L extends { start: number; end: number; text: strin
   const applyPieces = (
     current: BestPart,
     nextPieces: BestPart["pieces"],
-    opts: { pair: boolean; keepOut?: { start: number; end: number }[] }
+    opts: { pair: boolean; keepOut?: { start: number; end: number }[]; cleanStart?: number }
   ) => {
     const stBefore = useEditor.getState();
     const cuesBefore = stBefore.project ? stBefore.project.cues : [];
@@ -293,7 +308,18 @@ export function usePickTools<L extends { start: number; end: number; text: strin
 
     const produced = editedPick(base, spans, fittedWords, range);
 
-    setAnswer(produced);
+    let finalProduced = produced;
+    if (opts.cleanStart !== undefined) {
+      if (entry.lines === null) {
+        setLines((prev) => {
+          entry.lines = entry.lines ?? prev;
+          return prev;
+        });
+      }
+      finalProduced = cleanChoice(produced, opts.cleanStart);
+    }
+
+    setAnswer(finalProduced);
     setSpans(null);
     resetOrder();
   };
@@ -329,6 +355,7 @@ export function usePickTools<L extends { start: number; end: number; text: strin
     secondsToSave,
     cleaned,
     clean,
+    cleanChoice,
     undo,
     versions,
     chosen,
