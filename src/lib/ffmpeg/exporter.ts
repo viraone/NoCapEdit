@@ -12,7 +12,7 @@
  *  - sidecar SRT / TXT / WebVTT files are generated from the cues
  */
 import { getFormat } from "@/lib/models/formats";
-import type { VideoProject } from "@/lib/models/project";
+import type { MusicTrack, VideoProject } from "@/lib/models/project";
 import { layoutClips, projectDuration } from "@/lib/models/timeline";
 import { computePlacement } from "@/lib/models/placement";
 import { drawOverlayLayer, isActive, tokenize, wordTimingsFor, cueDisplayText, type Frame } from "@/lib/captions/renderer";
@@ -47,6 +47,7 @@ import { AAC_PRIMING_SECONDS, buildFilterGraph, buildInputArgs, splitMusicSeek, 
 import { planSegments, segmentGrid } from "./segments";
 import { createBlobSink, type OutputSink } from "./sinks";
 import { speechSpans } from "@/lib/audio/duck";
+import { trackStart } from "@/lib/audio/trackClock";
 
 /** The numbers are the short side in pixels; "360" and "480" are for the GIF export and are not offered as video presets. */
 export type ExportResolution = "native" | "360" | "480" | "720" | "1080" | "1440" | "2160";
@@ -278,7 +279,7 @@ async function runExport(
       try {
         await Promise.all([blob.slice(0, 1).arrayBuffer(), blob.slice(blob.size - 1).arrayBuffer()]);
       } catch {
-        const label = project.clips.find((c) => c.assetId === assetId || c.audioAssetId === assetId)?.name ?? (project.music?.assetId === assetId ? "the music track" : "a media file");
+        const label = project.clips.find((c) => c.assetId === assetId || c.audioAssetId === assetId)?.name ?? (project.music?.assetId === assetId || project.music2?.assetId === assetId ? "the music track" : "a media file");
         throw new Error(`"${label}" can't be read from this browser's storage any more. Remove it from the project and add the original file again.`);
       }
     }
@@ -293,8 +294,9 @@ async function runExport(
   }
   for (const assetId of new Set((project.uppers ?? []).map((u) => u.clip.assetId))) await addInput(assetId, "up", "mp4");
   if (project.music) await addInput(project.music.assetId, "music", "mp3");
+  if (project.music2) await addInput(project.music2.assetId, "music", "mp3");
   for (const vo of project.voiceovers) await addInput(vo.assetId, "vo", "wav");
-  const duck = project.music?.duck ? speechSpans(project) : undefined;
+  const speech = project.music?.duck || project.music2?.duck ? speechSpans(project) : undefined;
   check();
 
   const renderProject: VideoProject = { ...project, captions: { ...project.captions, showTranslated: opts.captionSource === "translated" } };
@@ -435,26 +437,52 @@ async function runExport(
           ctx.temp.push(overlayList);
         }
 
-        let music: MusicPlan | null = null;
-        let musicFile: ExportFiles["music"] = null;
-        let musicParts: ExportFiles["musicParts"];
-        if (project.music && musicIsCut(project.music) && nameOf.has(project.music.assetId)) {
-          // A cut song: one input per stretch of the file that falls in this segment, joined in the filter graph.
-          const path = ctx.inputPath(nameOf.get(project.music.assetId)!);
-          const slices = musicSlices(project.music, seg.start, seg.end);
-          if (slices.length) {
+        const planMusic = (track: MusicTrack | null | undefined): { plan: MusicPlan | null; file: ExportFiles["music"]; parts?: ExportFiles["musicParts"] } => {
+          if (!track || !nameOf.has(track.assetId)) return { plan: null, file: null };
+          const start = trackStart(track);
+          if (start >= seg.end) return { plan: null, file: null };
+          // A song with startAt runs on its own clock: its time 0 is project time `start`.
+          const from = Math.max(0, seg.start - start);
+          const to = seg.end - start;
+          const ownDuration = duration - start;
+          const base = {
+            duck: track.duck ? speech : undefined,
+            volume: track.volume,
+            fadeIn: track.fadeIn,
+            fadeOut: track.fadeOut,
+            segmentStart: from,
+            totalDuration: musicFadeEnd(track, ownDuration),
+            ...(start > 0 ? { delay: Math.max(0, start - seg.start), projectStart: seg.start } : {}),
+          };
+          if (musicIsCut(track)) {
+            // A cut song: one input per stretch of the file that falls in this segment, joined in the filter graph.
+            const path = ctx.inputPath(nameOf.get(track.assetId)!);
+            const slices = musicSlices(track, from, to);
+            if (!slices.length) return { plan: null, file: null };
             const parts = slices.map((sl) => ({ ...splitMusicSeek(sl.source), length: sl.length }));
-            music = { duck, inputIndex: idx, volume: project.music.volume, fadeIn: project.music.fadeIn, fadeOut: project.music.fadeOut, segmentStart: seg.start, totalDuration: musicFadeEnd(project.music, duration), headTrim: parts[0].headTrim, parts: parts.map((p) => ({ inputIndex: idx++, headTrim: p.headTrim, length: p.length })) };
-            musicParts = parts.map((p) => ({ path, seek: p.inputSeek }));
+            const plan: MusicPlan = { ...base, inputIndex: idx, headTrim: parts[0].headTrim, parts: parts.map((p) => ({ inputIndex: idx++, headTrim: p.headTrim, length: p.length })) };
+            return { plan, file: null, parts: parts.map((p) => ({ path, seek: p.inputSeek })) };
           }
-        } else if (project.music && nameOf.has(project.music.assetId)) {
-          const seek = musicSourceTime(project.music, seg.start);
-          if (seek !== null) {
-            const { inputSeek, headTrim } = splitMusicSeek(seek);
-            music = { duck, inputIndex: idx++, volume: project.music.volume, fadeIn: project.music.fadeIn, fadeOut: project.music.fadeOut, segmentStart: seg.start, totalDuration: musicFadeEnd(project.music, duration), headTrim, ...((project.music.endTrim ?? 0) > 0 ? { playLength: Math.max(0, musicSpan(project.music) - seg.start) } : {}) };
-            musicFile = { path: ctx.inputPath(nameOf.get(project.music.assetId)!), seek: inputSeek, loop: musicLoops(project.music) };
-          }
-        }
+          const seek = musicSourceTime(track, from);
+          if (seek === null) return { plan: null, file: null };
+          const { inputSeek, headTrim } = splitMusicSeek(seek);
+          const plan: MusicPlan = {
+            ...base,
+            inputIndex: idx++,
+            headTrim,
+            ...((track.endTrim ?? 0) > 0 ? { playLength: Math.max(0, musicSpan(track) - from) } : {}),
+          };
+          const file = { path: ctx.inputPath(nameOf.get(track.assetId)!), seek: inputSeek, loop: musicLoops(track) };
+          return { plan, file };
+        };
+        const firstSong = planMusic(project.music);
+        const secondSong = planMusic(project.music2);
+        const music = firstSong.plan;
+        const musicFile = firstSong.file;
+        const musicParts = firstSong.parts;
+        const music2 = secondSong.plan;
+        const music2File = secondSong.file;
+        const music2Parts = secondSong.parts;
         const voiceovers: VoiceoverPlan[] = [];
         const voFiles: string[] = [];
         for (const vo of project.voiceovers) {
@@ -501,13 +529,14 @@ async function runExport(
           overlayInput,
           framesInput,
           music,
+          music2,
           voiceovers,
           uppers: upperPlans,
           tsOffset: fragmented ? seg.start : 0,
           audioTailTrim: fragmented && !isLast ? AAC_PRIMING_SECONDS : 0,
           enhance: opts.enhance,
         };
-        const files: ExportFiles = { clips: clipPaths, clipAudio, overlayList, framesPattern, music: musicFile, musicParts, voiceovers: voFiles, uppers: upperFiles, output: ctx.output };
+        const files: ExportFiles = { clips: clipPaths, clipAudio, overlayList, framesPattern, music: musicFile, musicParts, music2: music2File, music2Parts, voiceovers: voFiles, uppers: upperFiles, output: ctx.output };
         const { graph, vout, aout } = buildFilterGraph(plan);
         args = [
           "-hide_banner",

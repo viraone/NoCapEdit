@@ -2,10 +2,11 @@
 // This reads "Artist - Title.mp3" off the music file for the Song and Artist boxes. Instagram adds only
 // an exact match, and anything that does not read clearly is left for the user to type.
 
-/** The name of the music the open project plays, or null when it plays none. */
-export function projectMusicName(project: { music?: { name: string; volume: number } | null } | null | undefined): string | null {
-  const music = project?.music;
-  return music && music.volume > 0 ? music.name : null;
+type Song = { name: string; volume: number } | null | undefined;
+
+/** The name of the music the open project plays, or null when it plays none. The first track wins when both play. */
+export function projectMusicName(project: { music?: Song; music2?: Song } | null | undefined): string | null {
+  return [project?.music, project?.music2].find((m) => m && m.volume > 0)?.name ?? null;
 }
 
 /** "Kanye West - Home (Official Audio).mp3" gives that artist and "Home"; a remix or live tag is kept. */

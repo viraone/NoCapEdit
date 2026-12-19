@@ -302,6 +302,8 @@ export interface MusicTrack {
   loop: boolean;
   /** Attribution for a track found through a Creative Commons library (optional, absent for the user's own files). */
   credit?: { title: string; artist: string; license: string; licenseUrl: string | null; pageUrl: string; source: "openverse" } | null;
+  /** Seconds on the timeline where this track begins (absent: 0). Only set on the second track. */
+  startAt?: number;
 }
 
 export interface SubtitleStyle {
@@ -406,6 +408,8 @@ export interface VideoProject {
   overlays: Overlay[];
   voiceovers: Voiceover[];
   music: MusicTrack | null;
+  /** A second song with its own start, level and fades. Absent: none. */
+  music2?: MusicTrack | null;
   /** Layer 2 pieces (VIDEO 02 / AUDIO 02), each a cut of one imported video placed on the timeline; gaps between them show VIDEO 01. */
   uppers?: UpperClip[];
   /** Mutes the sound of every clip in the main VIDEO 01 / AUDIO 01 lane (music and voiceovers are unaffected). */
@@ -491,6 +495,7 @@ export function remapAssetIds(project: VideoProject, fn: (id: string) => string)
     overlays: project.overlays.map((o) => ("assetId" in o ? { ...o, assetId: fn(o.assetId) } : o)),
     voiceovers: project.voiceovers.map((v) => ({ ...v, assetId: fn(v.assetId) })),
     music: project.music ? { ...project.music, assetId: fn(project.music.assetId) } : project.music,
+    ...(project.music2 ? { music2: { ...project.music2, assetId: fn(project.music2.assetId) } } : {}),
     ...(project.uppers
       ? {
           uppers: project.uppers.map((u) => ({
@@ -602,11 +607,15 @@ export function normalizeProject(raw: VideoProject): VideoProject {
   project.overlays = raw.overlays ?? [];
   project.voiceovers = raw.voiceovers ?? [];
   project.music = raw.music ?? null;
-  if (project.music?.pieces) {
-    const d = project.music.duration;
-    const ok = project.music.pieces.filter((p) => Number.isFinite(p.from) && Number.isFinite(p.to) && p.from >= 0 && p.to > p.from && p.to <= d + 0.01);
-    if (ok.length >= 2) project.music.pieces = ok;
-    else delete project.music.pieces;
+  cleanMusicPieces(project.music);
+  if (raw.music2 !== undefined) {
+    project.music2 = raw.music2;
+    cleanMusicPieces(project.music2);
+    if (project.music2 && project.music2.startAt !== undefined) {
+      if (!Number.isFinite(project.music2.startAt) || project.music2.startAt <= 0) {
+        delete project.music2.startAt;
+      }
+    }
   }
   const legacyUpper = (raw as { upper?: UpperClip | null }).upper;
   project.uppers = Array.isArray(raw.uppers) ? raw.uppers : legacyUpper ? [legacyUpper] : [];
@@ -614,6 +623,14 @@ export function normalizeProject(raw: VideoProject): VideoProject {
   if (raw.muteMain === true) project.muteMain = true;
   else delete project.muteMain;
   return project;
+}
+
+function cleanMusicPieces(track: MusicTrack | null | undefined): void {
+  if (!track?.pieces) return;
+  const d = track.duration;
+  const ok = track.pieces.filter((p) => Number.isFinite(p.from) && Number.isFinite(p.to) && p.from >= 0 && p.to > p.from && p.to <= d + 0.01);
+  if (ok.length >= 2) track.pieces = ok;
+  else delete track.pieces;
 }
 
 /** Linear interpolation along keyframes (clamped at both ends). */

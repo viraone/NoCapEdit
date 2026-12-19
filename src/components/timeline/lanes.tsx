@@ -16,6 +16,8 @@ import { EDGE, CLICK_SLOP } from "./laneConstants";
 import { StretchGhost, stretchGeometry } from "./ClipBlock";
 import { useChatPreview } from "@/lib/chat/previewDraft";
 import { editCaptionInCoach } from "@/lib/coach/coachCaption";
+import { musicLoops, musicSpan } from "@/lib/models/musicTrim";
+import { trackStart } from "@/lib/audio/trackClock";
 
 /** Below this width (px) a caption chip has no room for words: it is drawn as a plain bar. */
 const CUE_LABEL_MIN_W = 30;
@@ -357,6 +359,42 @@ export function MusicRow({
         </div>
       ))}
       {music && <MusicLane music={music} pxPerSec={pxPerSec} shown={shown} used={used} duration={duration} height={height - 10} view={view} />}
+    </div>
+  );
+}
+
+/** Display-only slim lane for the second music track (project.music2). */
+export function Music2Row({
+  music2,
+  pxPerSec,
+  height,
+  duration,
+}: {
+  music2: MusicTrack;
+  pxPerSec: number;
+  height: number;
+  duration: number;
+}) {
+  const start = trackStart(music2);
+  const startX = start * pxPerSec;
+  let barLen: number;
+  if (musicLoops(music2)) {
+    barLen = Math.max(0, duration - start);
+  } else {
+    const span = musicSpan(music2);
+    barLen = Math.min(span, Math.max(0, duration - start));
+  }
+  const w = Math.max(6, barLen * pxPerSec);
+  return (
+    <div className="relative border-b border-sys-gray5/70" style={{ height }} data-music2-lane>
+      <div
+        className="absolute top-1 flex items-center overflow-hidden rounded-md border border-sys-purple/40 bg-sys-purple/20 px-1.5 text-[12px] text-white"
+        style={{ left: startX, width: w, height: height - 8 }}
+        data-music2-bar
+        title={music2.name}
+      >
+        <span className="truncate">{music2.name}</span>
+      </div>
     </div>
   );
 }

@@ -66,6 +66,13 @@ export interface MusicPlan {
    * reservoir so the segment's first samples are not silence.
    */
   headTrim: number;
+  /** Seconds of silence before the song begins inside this render (the song starts mid-segment). */
+  delay?: number;
+  /**
+   * Project time where this render starts, for ducking when `segmentStart` is on
+   * the track's own clock (a song with startAt).
+   */
+  projectStart?: number;
 }
 
 export interface VoiceoverPlan {
@@ -96,6 +103,8 @@ export interface ExportPlan {
   /** Input index of a pre-composited frame sequence (compositor path). */
   framesInput: number | null;
   music: MusicPlan | null;
+  /** The second song (music2), same shape as `music`. Absent or null: none. */
+  music2?: MusicPlan | null;
   voiceovers: VoiceoverPlan[];
   /** Layer 2: a video shown over the main video, with its own sound. */
   uppers?: UpperPlan[];
@@ -250,6 +259,35 @@ export function musicGainExpression(m: MusicPlan): string {
   return `${num(m.volume, 3)}*clip(${inner},0,1)`;
 }
 
+/** One song's filters, ending in [mus] or [mus2]. The two songs keep separate labels. */
+function musicChain(m: MusicPlan, duration: number, out: "mus" | "mus2"): string[] {
+  const parts: string[] = [];
+  const delay = m.delay ?? 0;
+  const room = Math.max(0, duration - delay);
+  const duck = duckFilters(m.duck ?? [], m.projectStart ?? m.segmentStart, duration).map((d) => `,${d}`).join("");
+  const gain = `volume=volume='${musicGainExpression(m)}':eval=frame`;
+  // A song that starts inside this render is pushed back with silence, and only then ducked: speech is timed on the render's clock.
+  const tail = (length: number) =>
+    delay > 0
+      ? `${gain},atrim=duration=${num(length)},asetpts=PTS-STARTPTS,adelay=delays=${Math.round(delay * 1000)}:all=1${duck},atrim=duration=${num(duration)}[${out}]`
+      : `${gain}${duck},atrim=duration=${num(length)},asetpts=PTS-STARTPTS[${out}]`;
+  if (m.parts?.length) {
+    const piece = out === "mus" ? "mp" : "m2p";
+    const join = out === "mus" ? "mjoin" : "m2join";
+    m.parts.forEach((p, k) => {
+      const head = p.headTrim > 0 ? `,atrim=start=${num(p.headTrim)}` : "";
+      parts.push(`[${p.inputIndex}:a]aresample=${AUDIO_RATE},${AFORMAT}${head},asetpts=PTS-STARTPTS,atrim=duration=${num(p.length)},asetpts=PTS-STARTPTS[${piece}${k}]`);
+    });
+    const joined = m.parts.length > 1;
+    if (joined) parts.push(`${m.parts.map((_, k) => `[${piece}${k}]`).join("")}concat=n=${m.parts.length}:v=0:a=1[${join}]`);
+    parts.push(`[${joined ? join : `${piece}0`}]${tail(room)}`);
+  } else {
+    const headTrim = m.headTrim > 0 ? `,atrim=start=${num(m.headTrim)}` : "";
+    parts.push(`[${m.inputIndex}:a]aresample=${AUDIO_RATE},${AFORMAT}${headTrim},asetpts=PTS-STARTPTS,${tail(m.playLength !== undefined ? Math.min(room, m.playLength) : room)}`);
+  }
+  return parts;
+}
+
 export function buildFilterGraph(plan: ExportPlan): { graph: string; vout: string; aout: string } {
   const parts: string[] = [];
   const dur = num(plan.duration);
@@ -317,21 +355,12 @@ export function buildFilterGraph(plan: ExportPlan): { graph: string; vout: strin
 
   const mixInputs = [a];
   if (plan.music) {
-    const m = plan.music;
-    const duck = duckFilters(m.duck ?? [], m.segmentStart, plan.duration).map((d) => `,${d}`).join("");
-    if (m.parts?.length) {
-      m.parts.forEach((p, k) => {
-        const head = p.headTrim > 0 ? `,atrim=start=${num(p.headTrim)}` : "";
-        parts.push(`[${p.inputIndex}:a]aresample=${AUDIO_RATE},${AFORMAT}${head},asetpts=PTS-STARTPTS,atrim=duration=${num(p.length)},asetpts=PTS-STARTPTS[mp${k}]`);
-      });
-      const joined = m.parts.length > 1 ? `${m.parts.map((_, k) => `[mp${k}]`).join("")}concat=n=${m.parts.length}:v=0:a=1[mjoin]` : null;
-      if (joined) parts.push(joined);
-      parts.push(`[${joined ? "mjoin" : "mp0"}]volume=volume='${musicGainExpression(m)}':eval=frame${duck},atrim=duration=${dur},asetpts=PTS-STARTPTS[mus]`);
-    } else {
-      const headTrim = m.headTrim > 0 ? `,atrim=start=${num(m.headTrim)}` : "";
-      parts.push(`[${m.inputIndex}:a]aresample=${AUDIO_RATE},${AFORMAT}${headTrim},asetpts=PTS-STARTPTS,volume=volume='${musicGainExpression(m)}':eval=frame${duck},atrim=duration=${m.playLength !== undefined ? num(Math.min(plan.duration, m.playLength)) : dur},asetpts=PTS-STARTPTS[mus]`);
-    }
+    parts.push(...musicChain(plan.music, plan.duration, "mus"));
     mixInputs.push("mus");
+  }
+  if (plan.music2) {
+    parts.push(...musicChain(plan.music2, plan.duration, "mus2"));
+    mixInputs.push("mus2");
   }
   plan.voiceovers.forEach((vo, k) => {
     const chain = [`[${vo.inputIndex}:a]aresample=${AUDIO_RATE}`, AFORMAT];
@@ -370,6 +399,10 @@ export interface ExportFiles {
   music: { path: string; seek: number; loop: boolean } | null;
   /** A cut song: the file read once per stretch, seeking to `seek` (aligned with the plan's `parts`). */
   musicParts?: { path: string; seek: number }[];
+  /** The second song, same shape as `music`. */
+  music2?: { path: string; seek: number; loop: boolean } | null;
+  /** A cut second song, aligned with the plan's `music2.parts`. */
+  music2Parts?: { path: string; seek: number }[];
   voiceovers: string[];
   /** Path of the layer-2 file. */
   uppers?: string[];
@@ -395,6 +428,12 @@ export function buildInputArgs(plan: ExportPlan, files: ExportFiles): string[] {
     if (files.music.loop) args.push("-stream_loop", "-1");
     // Reads from headTrim seconds before the real start (dropped in the filter graph above) so the decoder is warm.
     args.push("-ss", num(files.music.seek), "-t", num(plan.duration + 1 + (plan.music.headTrim ?? 0)), "-i", files.music.path);
+  }
+  if (plan.music2?.parts?.length && files.music2Parts) {
+    plan.music2.parts.forEach((p, i) => args.push("-ss", num(files.music2Parts![i].seek), "-t", num(p.length + p.headTrim + 1), "-i", files.music2Parts![i].path));
+  } else if (plan.music2 && files.music2) {
+    if (files.music2.loop) args.push("-stream_loop", "-1");
+    args.push("-ss", num(files.music2.seek), "-t", num(plan.duration + 1 + (plan.music2.headTrim ?? 0)), "-i", files.music2.path);
   }
   for (const vo of files.voiceovers) args.push("-i", vo);
   (plan.uppers ?? []).forEach((u, k) => {

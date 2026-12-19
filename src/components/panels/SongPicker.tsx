@@ -12,7 +12,7 @@ const HEIGHT = 56;
  * The whole song as a waveform, with a window the length of the video. Click or drag to slide the
  * window to any part of the song; the music then starts there.
  */
-export function SongPicker({ music, videoLen }: { music: MusicTrack; videoLen: number }) {
+export function SongPicker({ music, videoLen, track }: { music: MusicTrack; videoLen: number; track: "music" | "music2" }) {
   const root = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
   const [width, setWidth] = useState(280);
@@ -31,7 +31,10 @@ export function SongPicker({ music, videoLen }: { music: MusicTrack; videoLen: n
     const box = root.current!.getBoundingClientRect();
     const t = ((clientX - box.left) / box.width) * music.duration - windowLen / 2;
     const next = Math.min(maxStart, Math.max(0, t));
-    useEditor.getState().update((p) => void (p.music && setMusicStart(p.music, next)), { history });
+    useEditor.getState().update((p) => {
+      const m = track === "music" ? p.music : p.music2;
+      if (m) setMusicStart(m, next);
+    }, { history });
   };
 
   const left = (start / music.duration) * 100;

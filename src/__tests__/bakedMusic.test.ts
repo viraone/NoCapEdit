@@ -49,4 +49,10 @@ describe("shouldWarnBakedMusic", () => {
   it("does not warn when there is no baked music", () => {
     expect(shouldWarnBakedMusic(null, false, false)).toBe(false);
   });
+  it("counts the second track too", () => {
+    const song = (name: string, volume: number) => ({ name, volume }) as never;
+    expect(bakedMusicName({ music: null, music2: song("Valerie", 0.3) }, true)).toBe("Valerie");
+    expect(bakedMusicName({ music: song("Timber", 0.3), music2: song("Valerie", 0.3) }, true)).toBe("Timber and Valerie");
+    expect(bakedMusicName({ music: song("Timber", 0), music2: song("Valerie", 0) }, true)).toBeNull();
+  });
 });

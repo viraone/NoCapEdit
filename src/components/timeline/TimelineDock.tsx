@@ -16,7 +16,7 @@ import { useReelStretch } from "./useReelStretch";
 import { RULER_H, CUE_H, DOCK_CHROME_H, STRIP_OVERSCAN, drawRange, videoLaneHeight, dockHeightFor } from "./dockLayout";
 import { ClipBlock } from "./ClipBlock";
 import { useClipAudioMenu } from "./ClipAudioMenu";
-import { CueLane, AudioLane, MusicRow, Ruler, Playhead, HoverPreview } from "./lanes";
+import { CueLane, AudioLane, MusicRow, Music2Row, Ruler, Playhead, HoverPreview } from "./lanes";
 import { CLIP_PAD, EDGE, UPPER_LANE_H } from "./laneConstants";
 import { MomentTrack } from "./MomentTrack";
 import { DropOffLayer } from "./DropOffLayer";
@@ -138,6 +138,7 @@ export function TimelineDock() {
 
   const pxPerSec = zoom;
   const music = project.music;
+  const music2 = project.music2;
   /** The whole song from its start offset: drawn in full, even past the end of the video. */
   const songLen = music ? musicSpan(music) : 0;
   /** What the export uses: the song stops where the video ends (looped to fill it when Loop is on). */
@@ -148,9 +149,10 @@ export function TimelineDock() {
   const audioH = videoH;
   /** The music lane is as tall as the video lane, so its bar is the same size as a clip block. */
   const musicH = videoH;
+  const music2H = music2 ? 36 : 0;
   const upperH = (project.uppers?.length ?? 0) > 0 ? UPPER_LANE_H * 2 : 0;
   const laneTop = RULER_H + CUE_H + upperH;
-  const lanesH = RULER_H + CUE_H + upperH + videoH + audioH + musicH;
+  const lanesH = RULER_H + CUE_H + upperH + videoH + audioH + musicH + music2H;
   // Fit the video; with no video yet, fit the song.
   const fit = () => {
     const len = duration > 0 ? duration : musicShown;
@@ -304,6 +306,11 @@ export function TimelineDock() {
           <div className="flex items-center gap-1 px-2" style={{ height: musicH }}>
             <Music size={13} /> Music
           </div>
+          {music2 && (
+            <div className="flex items-center gap-1 px-2" style={{ height: music2H }}>
+              <Music size={13} /> Music 2
+            </div>
+          )}
         </div>
         <div
           ref={scrollRef}
@@ -453,6 +460,14 @@ export function TimelineDock() {
                 setTool("music");
               }}
             />
+            {music2 && (
+              <Music2Row
+                music2={music2}
+                pxPerSec={pxPerSec}
+                height={music2H}
+                duration={duration}
+              />
+            )}
             {/* Where a click would cut: a thin line through the video and audio lanes, notched at both ends. */}
             {hover?.cut && !momentActive && (
               <div className="pointer-events-none absolute z-20 w-0" style={{ left: hover.x, top: laneTop + CLIP_PAD, height: videoH + audioH - CLIP_PAD * 2 }} data-cut-indicator>

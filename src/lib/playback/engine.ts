@@ -11,6 +11,7 @@ import { upperLayout, upperEnd, upperPieceAt, upperSourceTime } from "@/lib/mode
 import { audioFx, type AudioFxPreset } from "@/lib/audio/fx";
 import { MAX_NOTCHES, notchQ } from "@/lib/audio/feedback";
 import { duckGain, speechSpans, type SpeechSpan } from "@/lib/audio/duck";
+import { trackClock } from "@/lib/audio/trackClock";
 
 interface FxChain {
   source: MediaElementAudioSourceNode;
@@ -42,6 +43,9 @@ export class PlaybackEngine {
   private musicAssetId: string | null = null;
   /** The piece of a cut song that was playing at the last sync: a change means a jump in the file. */
   private musicPiece: number | null = null;
+  private music2: HTMLAudioElement | null = null;
+  private music2AssetId: string | null = null;
+  private music2Piece: number | null = null;
   private uppers: UpperClip[] = [];
   private upperVideos = new Map<string, HTMLVideoElement>();
   private activeUpper: UpperClip | null = null;
@@ -161,6 +165,19 @@ export class PlaybackEngine {
       this.music = new Audio(musicUrl);
       this.music.preload = "auto";
       this.musicAssetId = music.assetId;
+    }
+
+    const music2 = project.music2;
+    const music2Url = music2 ? urls[music2.assetId] : undefined;
+    if (!music2 || !music2Url) {
+      this.music2?.pause();
+      this.music2 = null;
+      this.music2AssetId = null;
+    } else if (this.music2AssetId !== music2.assetId) {
+      this.music2?.pause();
+      this.music2 = new Audio(music2Url);
+      this.music2.preload = "auto";
+      this.music2AssetId = music2.assetId;
     }
 
     const moved = playingLayout ? this.layouts.find((l) => l.clip.id === playingLayout.clip.id) : undefined;
@@ -336,6 +353,7 @@ export class PlaybackEngine {
     for (const a of this.clipAudio.values()) if (!a.paused) a.pause();
     for (const a of this.voices.values()) if (!a.paused) a.pause();
     this.music?.pause();
+    this.music2?.pause();
     for (const v of this.upperVideos.values()) if (!v.paused) v.pause();
     this.tailWall = null;
     this.onPlayingChange?.(false);
@@ -402,6 +420,7 @@ export class PlaybackEngine {
       for (const a of this.clipAudio.values()) if (!a.paused) a.pause();
       this.primaryIndex = -1;
       this.syncMusic(true);
+      this.syncMusic2(true);
       this.syncVoiceovers(true);
       this.syncUpper(true);
       return;
@@ -419,6 +438,7 @@ export class PlaybackEngine {
       if (nv && Math.abs(nv.currentTime - next.clip.inPoint) > 0.25) nv.currentTime = next.clip.inPoint;
     }
     this.syncMusic(true);
+    this.syncMusic2(true);
     this.syncVoiceovers(true);
     this.syncUpper(true);
   }
@@ -457,6 +477,45 @@ export class PlaybackEngine {
     this.musicPiece = piece;
     if (force || jumped || Math.abs(music.currentTime - mt) > 0.3) music.currentTime = mt;
     music.volume = this.musicGain(this.time);
+    if (this.playing && music.paused) music.play().catch(() => undefined);
+    if (!this.playing && !music.paused) music.pause();
+  }
+
+  private music2Time(t: number): number | null {
+    const m = this.project?.music2;
+    if (!m) return null;
+    const clock = trackClock(m, t, this.duration);
+    if (!clock) return null;
+    return musicSourceTime(m, clock.time);
+  }
+
+  private music2Gain(t: number): number {
+    const m = this.project?.music2;
+    if (!m) return 0;
+    const clock = trackClock(m, t, this.duration);
+    if (!clock) return 0;
+    let g = 1;
+    if (m.fadeIn > 0 && clock.time < m.fadeIn) g = Math.min(g, clock.time / m.fadeIn);
+    const end = musicFadeEnd(m, clock.duration);
+    if (m.fadeOut > 0 && clock.time > end - m.fadeOut) g = Math.min(g, Math.max(0, (end - clock.time) / m.fadeOut));
+    if (m.duck) g *= duckGain(this.speechSpans, t);
+    return clamp(g * m.volume, 0, 1);
+  }
+
+  private syncMusic2(force: boolean) {
+    const music = this.music2;
+    if (!music) return;
+    const mt = this.music2Time(this.time);
+    if (mt === null) {
+      if (!music.paused) music.pause();
+      return;
+    }
+    const clock = this.project?.music2 ? trackClock(this.project.music2, this.time, this.duration) : null;
+    const piece = this.project?.music2 && clock ? musicPieceAt(this.project.music2, clock.time) : null;
+    const jumped = piece !== this.music2Piece;
+    this.music2Piece = piece;
+    if (force || jumped || Math.abs(music.currentTime - mt) > 0.3) music.currentTime = mt;
+    music.volume = this.music2Gain(this.time);
     if (this.playing && music.paused) music.play().catch(() => undefined);
     if (!this.playing && !music.paused) music.pause();
   }
@@ -505,6 +564,7 @@ export class PlaybackEngine {
           }
         }
         this.syncMusic(false);
+        this.syncMusic2(false);
         this.syncVoiceovers(false);
         this.syncUpper(false);
       }
@@ -537,6 +597,7 @@ export class PlaybackEngine {
       return;
     }
     this.syncMusic(false);
+    this.syncMusic2(false);
     this.syncVoiceovers(false);
     this.syncUpper(false);
     this.onTime?.(this.time);
@@ -590,6 +651,8 @@ export class PlaybackEngine {
     this.audioCtx = null;
     this.music = null;
     this.musicAssetId = null;
+    this.music2 = null;
+    this.music2AssetId = null;
     this.project = null;
     this.layouts = [];
   }

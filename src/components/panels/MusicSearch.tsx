@@ -11,6 +11,7 @@ import { useProject } from "./shared";
 import { importAudio } from "@/lib/media/import";
 import { projectDuration } from "@/lib/models/timeline";
 import { creditFor, downloadTrack, licenseLabel, searchMusic, type MusicResult } from "@/lib/stock/openverse";
+import type { MusicTrack } from "@/lib/models/project";
 import { formatTime } from "@/lib/utils/time";
 import { cx } from "@/lib/utils/cx";
 import { Button } from "@/components/ui/Button";
@@ -18,7 +19,7 @@ import { Input } from "@/components/ui/Field";
 import { Toggle } from "@/components/ui/Toggle";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 
-export function MusicSearch() {
+export function MusicSearch({ track }: { track: "music" | "music2" }) {
   const project = useProject();
   const { update, registerAsset, setNotice } = useEditor.getState();
   const [query, setQuery] = useState("");
@@ -77,21 +78,43 @@ export function MusicSearch() {
     audio.play().catch(() => stopPreview());
   };
 
-  const add = async (track: MusicResult) => {
+  const add = async (result: MusicResult) => {
     stopPreview();
     setError(null);
-    setAdding({ id: track.id, progress: null });
+    setAdding({ id: result.id, progress: null });
     try {
-      const blob = await downloadTrack(track, (p) => setAdding({ id: track.id, progress: p }));
-      const safe = `${track.title} - ${track.artist}`.replace(/[\\/:*?"<>|]+/g, " ").trim();
+      const blob = await downloadTrack(result, (p) => setAdding({ id: result.id, progress: p }));
+      const safe = `${result.title} - ${result.artist}`.replace(/[\\/:*?"<>|]+/g, " ").trim();
       const file = new File([blob], `${safe}.mp3`, { type: "audio/mpeg" });
       const { assetId, duration, blob: stored } = await importAudio(file, project.id);
       registerAsset(assetId, stored);
       const videoLength = projectDuration(useEditor.getState().project?.clips ?? []);
-      // Sized to the video: a longer track is cut at the video's end, a
-      // shorter one loops to fill it, with a short fade-out at the end.
-      update((p) => void (p.music = { assetId, name: safe, duration: duration || track.duration, volume: 0.35, fadeIn: 0, fadeOut: 1, startOffset: 0, loop: true, credit: creditFor(track) }));
-      setNotice(`Added "${track.title}" by ${track.artist}, trimmed to ${formatTime(videoLength)} to match the video.`);
+      const playhead = useEditor.getState().currentTime;
+      
+      update((p) => {
+        const newTrack: MusicTrack = { 
+          assetId, 
+          name: safe, 
+          duration: duration || result.duration, 
+          volume: 0.35, 
+          fadeIn: 0, 
+          fadeOut: 1, 
+          startOffset: 0, 
+          loop: true, 
+          credit: creditFor(result) 
+        };
+        
+        if (track === "music2") {
+          if (playhead < videoLength - 1) {
+            newTrack.startAt = playhead;
+          }
+          p.music2 = newTrack;
+        } else {
+          p.music = newTrack;
+        }
+      });
+      
+      setNotice(`Added "${result.title}" by ${result.artist}, trimmed to ${formatTime(videoLength)} to match the video.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
