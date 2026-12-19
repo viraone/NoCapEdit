@@ -26,6 +26,7 @@ import { usePlaybook } from "@/lib/coach/playbook";
 import { wordSwaps, type Swap } from "@/lib/coach/captionFix";
 import { RuleWarning, RuleBox } from "./RuleWarning";
 import { brokenRules, type RuleId } from "@/lib/coach/ruleCheck";
+import { noneNote } from "@/lib/coach/noneNote";
 
 const COLORS = ["#8fb8ff", "#5fe0a8", "#c99bff", "#ffc14d"];
 
@@ -269,9 +270,10 @@ export function PickCard({
         const isPlaying = playingIdx === i;
         const canPlay = !videoChanged;
         const label = piece.label ? ` · ${piece.label}` : "";
-        const choices = onUseChoice ? applyChoiceEdits(sectionChoices(words, names[i], pick.pieces, 2, extraBanned, original.proofLines), reel?.edits ?? {}, words) : [];
+        const judged = original.partLines?.[names[i] as "Opening" | "How it works" | "Proof" | "Ending"];
+        const choices = onUseChoice ? applyChoiceEdits(sectionChoices(words, names[i], pick.pieces, 2, extraBanned, judged), reel?.edits ?? {}, words) : [];
         const broken = rules
-          ? brokenRules({ words: rawWords, seconds: lengthOf(piece), start: piece.start, end: piece.end, label: names[i] === "Proof" ? "Proof" : names[i] === "Opening" ? "Opening" : piece.label }, rules.off, original.proofLines)
+          ? brokenRules({ words: rawWords, seconds: lengthOf(piece), start: piece.start, end: piece.end, label: (names[i] === "Opening" || names[i] === "How it works" || names[i] === "Proof" || names[i] === "Ending") ? names[i] : piece.label }, rules.off, judged)
           : [];
 
         return (
@@ -341,9 +343,16 @@ export function PickCard({
                 }
                 if (!role) return null;
                 return (
-                  <div data-testid="coach-piece-role" className="text-[15px] text-coach-mute">
-                    {role}
-                  </div>
+                  <>
+                    <div data-testid="coach-piece-role" className="text-[15px] text-coach-mute">
+                      {role}
+                    </div>
+                    {piece.closest && (
+                      <div data-testid="coach-closest-only" className="text-[13px] text-coach-mute">
+                        Closest only: it {piece.closest}.
+                      </div>
+                    )}
+                  </>
                 );
               })()}
               <RuleWarning broken={broken} />
@@ -445,23 +454,11 @@ export function PickCard({
                   {opening.node}
                 </div>
               )}
-              {names[i] === "Proof" && choices.length === 0 && (() => {
-                for (const pl of original.proofLines ?? []) {
-                  const j = pick.pieces.findIndex((p, idx) => idx !== i && Math.min(pl.end, p.end) - Math.max(pl.start, p.start) > 0.6);
-                  if (j !== -1) {
-                    return (
-                      <div data-testid="coach-no-proof" className="text-[13px] text-coach-mute">
-                        The result line is already in your {names[j]}: &ldquo;{pl.words}&rdquo;
-                      </div>
-                    );
-                  }
-                }
-                return (
-                  <div data-testid="coach-no-proof" className="text-[13px] text-coach-mute">
-                    No other line in this video states a result.
-                  </div>
-                );
-              })()}
+              {onUseChoice && choices.length === 0 && (
+                <div data-testid="coach-no-choice" className="text-[13px] text-coach-mute">
+                  {noneNote(names[i], i, judged, pick.pieces, names)}
+                </div>
+              )}
               <OtherChoices
                 choices={choices}
                 disabled={videoChanged}

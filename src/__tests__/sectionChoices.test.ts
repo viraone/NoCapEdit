@@ -202,6 +202,33 @@ describe("swapPiece", () => {
   });
 });
 
+describe("sectionChoices judged edge cases", () => {
+  it("judged [] for 'How it works' gives []", () => {
+    const words = makeWords(0, 5, "The fan and filter are great.");
+    const choices = sectionChoices(words, "How it works", [], 2, [], []);
+    expect(choices).toEqual([]);
+  });
+
+  it("two judged lines for 'Ending' come back in the given order", () => {
+    const words = makeWords(0, 5, "This is a test sentence.");
+    const judged = [
+      { start: 10, end: 15, words: "Second line." },
+      { start: 20, end: 25, words: "First line." },
+    ];
+    const choices = sectionChoices(words, "Ending", [], 2, [], judged);
+    expect(choices.length).toBe(2);
+    expect(choices[0].words).toBe("Second line.");
+    expect(choices[1].words).toBe("First line.");
+  });
+
+  it("with no judged, 'How it works' does not offer 'we have three cats.'", () => {
+    const words = makeWords(0, 5, "we have three cats.");
+    const choices = sectionChoices(words, "How it works", [], 2);
+    const found = choices.find(c => c.words.includes("we have three cats."));
+    expect(found).toBeUndefined();
+  });
+});
+
 describe("applyChoiceEdits", () => {
   it("applies edits to matching keys and keeps others unchanged", () => {
     const words: Word[] = [

@@ -72,7 +72,7 @@ async function runPicture<T>(
   return { ok: true, reply: parsed as T, by };
 }
 
-export function webBridge(deps: { askPictures: (company: CompanyId) => Promise<boolean>; fetcher?: Fetcher }): Required<Omit<DesktopChatBridge, "watch" | "bestPart" | "product">> {
+export function webBridge(deps: { askPictures: (company: CompanyId) => Promise<boolean>; fetcher?: Fetcher }): Required<Omit<DesktopChatBridge, "watch" | "bestPart" | "product" | "partLines">> {
   return {
     async chat(ask): Promise<ChatAnswer> {
       const saved = loadKey();

@@ -19,7 +19,7 @@ export function sectionChoices(
   used: { start: number; end: number }[],
   limit = 2,
   extraBanned: string[] = [],
-  proofLines?: { start: number; end: number; words: string }[]
+  judged?: { start: number; end: number; words: string }[]
 ): Choice[] {
   if (words.length === 0) return [];
 
@@ -112,15 +112,11 @@ export function sectionChoices(
   }
 
   const proofSet = new Set<string>();
-  if (name === "Proof" && proofLines && proofLines.length > 0) {
-    for (const pl of proofLines) {
+  if (judged) {
+    candidates = candidates.filter(c => CLAIM.test(c.words));
+    for (const pl of judged) {
       if (pl.end - pl.start <= 16) {
         proofSet.add(`${pl.start}-${pl.end}`);
-        candidates = candidates.filter(c => {
-          const overlap = Math.min(c.end, pl.end) - Math.max(c.start, pl.start);
-          const shorter = Math.min(c.end - c.start, pl.end - pl.start);
-          return overlap <= shorter / 2;
-        });
         candidates.push({ start: pl.start, end: pl.end, words: pl.words, note: "" });
       }
     }
@@ -161,7 +157,10 @@ export function sectionChoices(
     const text = c.words;
     const P = /purifier|purified air|purrified air/i.test(text);
     
-    if (name === "Opening") {
+    if (proofSet.has(`${c.start}-${c.end}`)) {
+      const idx = judged!.findIndex(j => j.start === c.start && j.end === c.end);
+      score = 100 - idx;
+    } else if (name === "Opening") {
       if (P && /\b(works|eliminate\w*|removes|stops)\b/i.test(text)) {
         score = 3;
       } else if (/\b(surprised|results)\b/i.test(text)) {
@@ -175,9 +174,7 @@ export function sectionChoices(
       const matches = text.match(/\b(fan|filter|pre ?-?filter|filtration|media|carbon|zeolite|sack|plugs?)\b/gi);
       score = matches ? matches.length : 0;
     } else if (name === "Proof") {
-      if (proofSet.has(`${c.start}-${c.end}`)) {
-        score = 4;
-      } else if (/\b(?:you(?:'ll| will| should| would| are going to|'re going to|'re gonna| can expect)|it(?:'ll| will| should| is going to|'s going to|'s gonna))\b|\bshould (?:notice|see|smell)\b/i.test(text)) {
+      if (/\b(?:you(?:'ll| will| should| would| are going to|'re going to|'re gonna| can expect)|it(?:'ll| will| should| is going to|'s going to|'s gonna))\b|\bshould (?:notice|see|smell)\b/i.test(text)) {
         score = 0;
       } else if (/\b(noticeable|noticed)\b/i.test(text) && !/\bnot\b/i.test(text)) {
         score = 3;
@@ -208,7 +205,7 @@ export function sectionChoices(
   });
 
   let finalScored = scored;
-  if (name === "Proof") {
+  if (name === "Proof" || name === "How it works" || name === "Ending") {
     finalScored = scored.filter(c => c.score > 0 || CLAIM.test(c.words));
   }
 

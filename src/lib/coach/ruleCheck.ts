@@ -1,7 +1,7 @@
 import { looksLikeInterviewer } from "./closestLine";
 import { statesResult } from "./statesResult";
 
-export type RuleId = "interviewer" | "opening" | "long" | "price" | "health" | "proof";
+export type RuleId = "interviewer" | "opening" | "long" | "price" | "health" | "proof" | "works" | "ending";
 
 export type Broken = {
   id: RuleId;
@@ -19,12 +19,14 @@ export const ruleName: Record<RuleId, string> = {
   price: "names a price",
   health: "health or banned word",
   proof: "Proof states no result",
+  works: "How it works does not say how it works",
+  ending: "Ending gives no verdict",
 };
 
 export function brokenRules(
   piece: { words: string; seconds: number; label?: string; start?: number; end?: number },
   off?: readonly RuleId[],
-  proofLines?: { start: number; end: number }[]
+  judged?: { start: number; end: number }[]
 ): Broken[] {
   const result: Broken[] = [];
   const words = piece.words;
@@ -84,8 +86,9 @@ export function brokenRules(
     const states = statesResult(words);
     let overlaps = false;
 
-    if (!states && proofLines) {
-      for (const line of proofLines) {
+    const linesToCheck = judged;
+    if (!states && linesToCheck) {
+      for (const line of linesToCheck) {
         const overlapStart = Math.max(pieceStart, line.start);
         const overlapEnd = Math.min(pieceEnd, line.end);
         const overlapLen = Math.max(0, overlapEnd - overlapStart);
@@ -108,6 +111,45 @@ export function brokenRules(
         here: "It states no result (judged by Qwen and by the wording).",
         locked: false,
       });
+    }
+  }
+
+  // works and ending
+  if (
+    (label === "How it works" || label === "Ending") &&
+    typeof piece.start === "number" &&
+    typeof piece.end === "number" &&
+    judged !== undefined
+  ) {
+    const id: RuleId = label === "How it works" ? "works" : "ending";
+    if (!offSet.has(id)) {
+      const pieceStart = piece.start;
+      const pieceEnd = piece.end;
+      let overlaps = false;
+
+      for (const line of judged) {
+        const overlapStart = Math.max(pieceStart, line.start);
+        const overlapEnd = Math.min(pieceEnd, line.end);
+        const overlapLen = Math.max(0, overlapEnd - overlapStart);
+        const pieceLen = pieceEnd - pieceStart;
+        const lineLen = line.end - line.start;
+        const shorter = Math.min(pieceLen, lineLen);
+        if (shorter > 0 && overlapLen > shorter / 2) {
+          overlaps = true;
+          break;
+        }
+      }
+
+      if (!overlaps) {
+        result.push({
+          id,
+          from: "yours",
+          short: ruleName[id],
+          rule: "Each part does its own job. If no line does it, say so.",
+          here: "Qwen did not find that this line does it.",
+          locked: false,
+        });
+      }
     }
   }
 

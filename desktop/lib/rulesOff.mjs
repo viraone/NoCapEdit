@@ -1,4 +1,4 @@
-const KNOWN_IDS = ["interviewer", "opening", "long", "health", "proof"];
+const KNOWN_IDS = ["interviewer", "opening", "long", "health", "proof", "works", "ending"];
 
 const NOTES = {
   interviewer: "You may use lines spoken by the interviewer, including their introduction.",
@@ -6,6 +6,8 @@ const NOTES = {
   long: "Pieces may be longer than 10 seconds.",
   health: "Lines that mention health words may be used.",
   proof: "Proof does not have to state a result.",
+  works: "How it works may use any line.",
+  ending: "The Ending does not have to give a verdict.",
 };
 
 /**

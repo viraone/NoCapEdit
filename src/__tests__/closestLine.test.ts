@@ -134,4 +134,13 @@ describe("addPart", () => {
     const result = addPart(pieces, line, "Why");
     expect(result.map((p) => p.label)).toEqual(["Hook", "Why", "Proof"]);
   });
+
+  it("sets closest to the line's lacks when lacks is non-empty", () => {
+    const pieces: { start: number; end: number; words: string; label?: string; closest?: string }[] = [
+      { start: 0, end: 1, words: "hook", label: "Hook" },
+    ];
+    const line = { start: 5, end: 6, words: "why", lacks: "says where or how it is used, not how it works" };
+    const result = addPart(pieces, line, "Why");
+    expect(result[1].closest).toBe("says where or how it is used, not how it works");
+  });
 });

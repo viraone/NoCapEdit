@@ -180,7 +180,7 @@ function partIndex(label?: string): number {
   return idx;
 }
 
-export function addPart<T extends { start: number; end: number; words: string; label?: string }>(
+export function addPart<T extends { start: number; end: number; words: string; label?: string; closest?: string }>(
   pieces: T[],
   line: Closest,
   part: Part
@@ -190,6 +190,7 @@ export function addPart<T extends { start: number; end: number; words: string; l
     end: line.end,
     words: line.words,
     label: part,
+    ...(line.lacks ? { closest: line.lacks } : {}),
   } as unknown as T;
 
   const targetIdx = partIndex(part);

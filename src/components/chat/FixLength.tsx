@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useCoach } from "@/lib/coach/coachStore";
 import { lengthRange, type Scene } from "@/lib/coach/watchVideo";
 import { listenVideo, clipsKey } from "@/lib/coach/listenVideo";
-import { askBestPart, type BestPart } from "@/lib/chat/chatBridge";
+import { askBestPart, type BestPart, type DesktopChatBridge } from "@/lib/chat/chatBridge";
 import { useEditor } from "@/store/editorStore";
 import { activeMoment } from "@/components/timeline/useActiveMoment";
 import { keepPieces } from "@/lib/coach/keepPieces";
@@ -60,6 +60,7 @@ export function FixLength() {
   const [frames, setFrames] = useState<Record<number, string>>({});
   const [joins, setJoins] = useState<{ key: string; parts: { start: number; end: number }[]; count: number } | null>(null);
   const [hookFirst, setHookFirst] = useState(true);
+  const askedPartLinesRef = useRef<string | null>(null);
 
   const kind = useCoach((s) => s.watched?.kind);
   const about = useCoach((s) => s.watched?.about) ?? "";
@@ -268,6 +269,31 @@ export function FixLength() {
     if (!answer || !project) return;
     savePick(project.id, { snapshot: snapshot ?? "", answer, spans, lines, videoSeconds });
   }, [answer, spans, lines, videoSeconds, snapshot, project]);
+
+  useEffect(() => {
+    if (!answer || answer.partLines !== undefined || lines.length === 0) return;
+    
+    const pickKey = JSON.stringify(answer.pieces);
+    if (askedPartLinesRef.current === pickKey) return;
+    askedPartLinesRef.current = pickKey;
+
+    const bridge = window.nocapDesktop?.caption as unknown as DesktopChatBridge | undefined;
+    if (!bridge || typeof bridge.partLines !== "function") return;
+
+    const ask = {
+      lines: lines.map((l) => ({ start: l.start, end: l.end, text: l.text })),
+    };
+
+    bridge.partLines(ask).then((res) => {
+      if (res.ok) {
+        setAnswer((current) => {
+          if (!current) return current;
+          if (JSON.stringify(current.pieces) !== pickKey) return current;
+          return { ...current, partLines: res.reply };
+        });
+      }
+    }).catch(() => {});
+  }, [answer, lines]);
 
   useEffect(() => {
     if (!shown) return;

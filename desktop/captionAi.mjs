@@ -46,7 +46,7 @@ import { ensureStory } from "./lib/storyAdd.mjs";
 import { findStory } from "./lib/storyFind.mjs";
 import { storyAskMessages, parseStoryReply, parseClosest } from "./lib/storyAsk.mjs";
 import { storyMissing } from "./lib/storyMissing.mjs";
-import { proofMessages, parseProofReply } from "./lib/proofLines.mjs";
+import { PARTS, partMessages, parsePartReply } from "./lib/partLines.mjs";
 import { studioChat } from "./studioProxy.mjs";
 import { asGeminiReply, keyFromFile, parseDeepseekConfig, toDeepseekRequest } from "./lib/deepseek.mjs";
 import { spareVisionRequest } from "./lib/spareVision.mjs";
@@ -214,6 +214,25 @@ async function studioThenSpare(messages, { temperature, maxTokens, parse, tag })
   return { ok: false, why: `${why} DeepSeek did not help.` };
 }
 
+async function judgeParts(lines) {
+  const out = {};
+  let any = false;
+  for (const part of PARTS) {
+    const asked = await studioThenSpare(partMessages(lines, part), {
+      temperature: 0.1,
+      maxTokens: 150,
+      parse: (c) => parsePartReply(c, lines),
+      tag: "parts",
+    });
+    if (asked.ok) {
+      out[part] = asked.reply;
+      any = true;
+    }
+  }
+  if (any) return { ok: true, reply: out };
+  return { ok: false };
+}
+
 /**
  * Asks the model which piece is the hook and labels it. Any failure leaves the result as it was.
  * @param {{ ok: boolean, reply?: { pieces: any[] } }} result
@@ -313,20 +332,19 @@ async function completeStory(result, a, marked) {
     });
     const finalReply = { ...full, missing: withClosest };
     try {
-      const asked = await studioThenSpare(proofMessages(a.lines), {
-        temperature: 0.1,
-        maxTokens: 120,
-        parse: (content) => parseProofReply(content, a.lines),
-        tag: "proof",
-      });
+      const asked = await judgeParts(a.lines);
       if (asked.ok) {
-        finalReply.proofLines = asked.reply;
-        a.notes?.push(`proof lines: ${asked.reply.length}`);
+        finalReply.partLines = asked.reply;
+        const o = asked.reply.Opening?.length ?? "-";
+        const w = asked.reply["How it works"]?.length ?? "-";
+        const p = asked.reply.Proof?.length ?? "-";
+        const e = asked.reply.Ending?.length ?? "-";
+        a.notes?.push(`part lines: opening ${o}, works ${w}, proof ${p}, ending ${e}`);
       } else {
-        a.notes?.push("proof lines: no answer");
+        a.notes?.push("part lines: no answer");
       }
     } catch {
-      a.notes?.push("proof lines: no answer");
+      a.notes?.push("part lines: no answer");
     }
     return { ...result, reply: finalReply };
   } catch (e) {
@@ -687,6 +705,15 @@ export function registerCaptionAi() {
     const a = /** @type {any} */ (seen.a);
     await appendCoachLog(path.join(app.getPath("userData"), "coach.log"), coachEntry({ at: Date.now(), pictures: a.scenes?.length ?? 0, min: a.min, max: a.max, lines: a.lines.length, notes: a.notes, first: seen.first, result: result.ok ? result.reply : { why: result.why } }));
     return result;
+  });
+  handle("caption:partlines", async (ask) => {
+    const lines = /** @type {any} */ (ask)?.lines;
+    if (!Array.isArray(lines) || lines.length === 0 || lines.length > 2000) {
+      return { ok: false, why: "That could not be sent." };
+    }
+    const result = await judgeParts(lines);
+    if (result.ok) return { ok: true, reply: result.reply };
+    return { ok: false, why: "noModel" };
   });
   handle("caption:coverpick", async (ask) => {
     if (!validCoverAsk(ask)) throw new Error("That could not be sent.");

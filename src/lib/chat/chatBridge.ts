@@ -33,9 +33,11 @@ export type WatchAnswer = { ok: true; by: string; reply: Watched } | { ok: false
 export type ProductAnswer = { ok: true; reply: ProductSight; by: string } | { ok: false; why: string };
 
 export type BestPartAsk = { lines: { start: number; end: number; text: string; words?: { start: number; end: number; text: string }[] }[]; min: number; max: number; about: string; approved?: { label: string; seconds: number; words: string }[]; scenes?: Scene[]; rulesOff?: string[] };
-export interface CutPieceInfo { start: number; end: number; words: string; label?: string; cuts?: { start: number; end: number }[] }
+export interface CutPieceInfo { start: number; end: number; words: string; label?: string; closest?: string; cuts?: { start: number; end: number }[] }
 export interface CutCheck { id: string; label: string; state: "pass" | "check" | "fail" | "notChecked"; note: string }
-export type BestPart = { start: number; end: number; why: string; words: string; pieces: CutPieceInfo[]; checks: CutCheck[]; screenWords?: string; missing?: { name: string; reason: string }[]; proofLines?: { start: number; end: number; words: string }[] };
+export type PartLine = { start: number; end: number; words: string };
+export type PartLines = Partial<Record<"Opening" | "How it works" | "Proof" | "Ending", PartLine[]>>;
+export type BestPart = { start: number; end: number; why: string; words: string; pieces: CutPieceInfo[]; checks: CutCheck[]; screenWords?: string; missing?: { name: string; reason: string }[]; partLines?: PartLines };
 export type BestPartAnswer = { ok: true; by: string; reply: BestPart } | { ok: false; why: string };
 
 export interface DesktopChatBridge {
@@ -47,6 +49,7 @@ export interface DesktopChatBridge {
   coverPick?(ask: { facts: string; frames: { time: number; jpeg: string }[] }): Promise<CoverAnswer>;
   postPackage?(ask: { facts: string; voice?: { speaker: "me" | "review"; brand?: string }; seen?: string }): Promise<PackageAnswer>;
   insights?(ask: { jpegs: string[] }): Promise<ShotAnswer>;
+  partLines?(ask: { lines: { start: number; end: number; text: string }[] }): Promise<{ ok: true; reply: PartLines } | { ok: false; why: string }>;
 }
 
 let cachedWebBridge: DesktopChatBridge | undefined;
