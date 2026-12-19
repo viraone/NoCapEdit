@@ -10,6 +10,7 @@ import {
   clampUpperStart,
   moveUpperPiece,
   closeGapBefore,
+  addUpperPiece,
 } from "@/lib/models/upper";
 
 const clip = (id: string, duration: number, extra = {}) => ({
@@ -239,6 +240,78 @@ describe("closeGapBefore", () => {
     expect(a.start).toBe(0);
     expect(b.start).toBe(6);
     expect(result![1]).not.toBe(b);
+  });
+});
+
+describe("addUpperPiece", () => {
+  const a = piece("A", 0, 5);
+  const b = piece("B", 8, 2);
+  const input = [a, b];
+
+  it("length 3, at 2 -> start 5 (fits exactly between A and B)", () => {
+    const newClip = clip("C", 3);
+    const result = addUpperPiece(input, newClip, 2);
+    expect(result.piece.start).toBe(5);
+    expect(result.uppers.map((u) => u.clip.id)).toEqual(["A", "C", "B"]);
+  });
+
+  it("length 4, at 5 -> start 10", () => {
+    const newClip = clip("C", 4);
+    const result = addUpperPiece(input, newClip, 5);
+    expect(result.piece.start).toBe(10);
+    expect(result.uppers.map((u) => u.clip.id)).toEqual(["A", "B", "C"]);
+  });
+
+  it("length 2, at 20 -> start 20", () => {
+    const newClip = clip("C", 2);
+    const result = addUpperPiece(input, newClip, 20);
+    expect(result.piece.start).toBe(20);
+    expect(result.uppers.map((u) => u.clip.id)).toEqual(["A", "B", "C"]);
+  });
+
+  it("length 3, at 8.5 -> start 10", () => {
+    const newClip = clip("C", 3);
+    const result = addUpperPiece(input, newClip, 8.5);
+    expect(result.piece.start).toBe(10);
+    expect(result.uppers.map((u) => u.clip.id)).toEqual(["A", "B", "C"]);
+  });
+
+  it("no pieces, at 4 -> start 4", () => {
+    const newClip = clip("C", 3);
+    const result = addUpperPiece([], newClip, 4);
+    expect(result.piece.start).toBe(4);
+    expect(result.uppers).toHaveLength(1);
+  });
+
+  it("does not mutate the input array", () => {
+    const newClip = clip("C", 3);
+    const inputCopy = [...input];
+    addUpperPiece(input, newClip, 2);
+    expect(input).toEqual(inputCopy);
+    expect(input[0]).toBe(a);
+    expect(input[1]).toBe(b);
+  });
+
+  it("mutes the new piece when all existing pieces are muted", () => {
+    const mutedA = { ...a, muted: true };
+    const mutedB = { ...b, muted: true };
+    const newClip = clip("C", 3);
+    const result = addUpperPiece([mutedA, mutedB], newClip, 2);
+    expect(result.piece.muted).toBe(true);
+  });
+
+  it("does not mute the new piece when not all existing pieces are muted", () => {
+    const mutedA = { ...a, muted: true };
+    const newClip = clip("C", 3);
+    const result = addUpperPiece([mutedA, b], newClip, 2);
+    expect(result.piece.muted).toBeUndefined();
+  });
+
+  it("result is sorted by start", () => {
+    const newClip = clip("C", 3);
+    const result = addUpperPiece(input, newClip, 2);
+    const starts = result.uppers.map((u) => u.start);
+    expect(starts).toEqual([...starts].sort((x, y) => x - y));
   });
 });
 
