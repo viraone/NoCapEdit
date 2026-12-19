@@ -4,6 +4,7 @@
  * export (`lut3d` + `eq`) matches what the canvas shows.
  */
 import type { Lut3D } from "@/lib/color/cube";
+import { warmthGains } from "@/lib/color/warmth";
 
 const VS = `#version 300 es
 in vec2 aPos; out vec2 vUv;
@@ -14,8 +15,10 @@ precision highp float; precision highp sampler3D;
 in vec2 vUv; out vec4 o;
 uniform sampler2D uImg; uniform sampler3D uLut;
 uniform float uUseLut, uLutSize, uBright, uContrast, uSat;
+uniform vec3 uGain;
 void main(){
-  vec3 c = texture(uImg, vUv).rgb;
+  // White balance first, then the look: same order as the export's filters.
+  vec3 c = clamp(texture(uImg, vUv).rgb * uGain, 0.0, 1.0);
   if (uUseLut > 0.5) {
     vec3 coord = c * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize;
     c = texture(uLut, coord).rgb;
@@ -30,6 +33,7 @@ export interface GradeParams {
   brightness: number;
   contrast: number;
   saturation: number;
+  warmth: number;
   lut: Lut3D | null;
 }
 
@@ -71,7 +75,7 @@ export class ColorGrader {
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.useProgram(program);
-    for (const name of ["uImg", "uLut", "uUseLut", "uLutSize", "uBright", "uContrast", "uSat"]) this.u[name] = gl.getUniformLocation(program, name);
+    for (const name of ["uImg", "uLut", "uUseLut", "uLutSize", "uBright", "uContrast", "uSat", "uGain"]) this.u[name] = gl.getUniformLocation(program, name);
     gl.uniform1i(this.u.uImg, 0);
     gl.uniform1i(this.u.uLut, 1);
     this.imgTex = gl.createTexture()!;
@@ -136,6 +140,8 @@ export class ColorGrader {
     gl.uniform1f(this.u.uBright, p.brightness);
     gl.uniform1f(this.u.uContrast, p.contrast);
     gl.uniform1f(this.u.uSat, p.saturation);
+    const gain = warmthGains(p.warmth);
+    gl.uniform3f(this.u.uGain, gain.r, gain.g, gain.b);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     return this.canvas as CanvasImageSource;
   }

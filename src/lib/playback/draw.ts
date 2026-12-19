@@ -69,7 +69,7 @@ function drawClip(ctx: Ctx, video: HTMLVideoElement, layout: ClipLayout, frame: 
       sw = Math.max(2, Math.round(vw * scale));
       sh = Math.max(2, Math.round(vh * scale));
       try {
-        source = grader.render(video, sw, sh, { brightness: look!.brightness, contrast: look!.contrast, saturation: look!.saturation, lut });
+        source = grader.render(video, sw, sh, { brightness: look!.brightness, contrast: look!.contrast, saturation: look!.saturation, warmth: look!.warmth ?? 0, lut });
       } catch {
         source = video;
         sw = vw;

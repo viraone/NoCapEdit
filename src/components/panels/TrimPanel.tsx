@@ -382,6 +382,7 @@ export function TrimPanel() {
             <RotateCcw size={11} /> Reset
           </Button>
         )}
+        <Slider label="Warmth" value={clip.look?.warmth ?? 0} min={-1} max={1} step={0.01} format={(v) => (v >= 0 ? "+" : "") + v.toFixed(2)} onChange={(v) => edit((c) => void (c.look = { ...(c.look ?? NEUTRAL_LOOK), warmth: v }), false)} {...tx} />
         <Slider label="Brightness" value={clip.look?.brightness ?? 0} min={-0.5} max={0.5} step={0.01} format={(v) => (v >= 0 ? "+" : "") + v.toFixed(2)} onChange={(v) => edit((c) => void (c.look = { ...(c.look ?? NEUTRAL_LOOK), brightness: v }), false)} {...tx} />
         <Slider label="Contrast" value={clip.look?.contrast ?? 1} min={0.5} max={1.5} step={0.01} format={(v) => v.toFixed(2)} onChange={(v) => edit((c) => void (c.look = { ...(c.look ?? NEUTRAL_LOOK), contrast: v }), false)} {...tx} />
         <Slider label="Saturation" value={clip.look?.saturation ?? 1} min={0} max={2} step={0.01} format={(v) => v.toFixed(2)} onChange={(v) => edit((c) => void (c.look = { ...(c.look ?? NEUTRAL_LOOK), saturation: v }), false)} {...tx} />

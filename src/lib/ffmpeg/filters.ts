@@ -9,6 +9,7 @@ import { hdrToSdrChain, type SourceColor } from "@/lib/ffmpegEngine";
 import { audioFx } from "@/lib/audio/fx";
 import { notchFilters } from "@/lib/audio/feedback";
 import { isNeutralLook } from "@/lib/models/project";
+import { warmthGains } from "@/lib/color/warmth";
 import { duckFilters, type SpeechSpan } from "@/lib/audio/duck";
 
 /** Maps a transition id to an ffmpeg xfade name (GPU shaders fall back to the nearest native effect). */
@@ -33,11 +34,15 @@ export interface ClipInputPlan {
   lutPath?: string | null;
 }
 
-/** `eq` (and optional `lut3d`) filters for a clip's colour grade. */
+/** Warmth, optional `lut3d` and `eq` filters for a clip's colour grade. */
 export function lookFilters(c: ClipInputPlan): string[] {
   const look = c.layout.clip.look;
   if (isNeutralLook(look)) return [];
   const out: string[] = [];
+  if (Math.abs(look?.warmth ?? 0) > 1e-3) {
+    const gain = warmthGains(look?.warmth);
+    out.push(`colorchannelmixer=rr=${num(gain.r, 3)}:bb=${num(gain.b, 3)}`);
+  }
   if (look?.lutAssetId && c.lutPath) out.push(`lut3d=file=${c.lutPath}:interp=trilinear`);
   if (look && (Math.abs(look.brightness) > 1e-3 || Math.abs(look.contrast - 1) > 1e-3 || Math.abs(look.saturation - 1) > 1e-3)) {
     out.push(`eq=brightness=${num(look.brightness, 3)}:contrast=${num(look.contrast, 3)}:saturation=${num(look.saturation, 3)}`);
