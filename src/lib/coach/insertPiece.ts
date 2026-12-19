@@ -115,6 +115,14 @@ export function insertPiece(
   for (const v of draft.voiceovers) {
     if (v.start >= at - 0.05) v.start += L;
   }
+  if (draft.uppers) {
+    for (const u of draft.uppers) {
+      if (u.start >= at - 0.05) u.start += L;
+    }
+  }
+  if (draft.music2 && draft.music2.startAt !== undefined && draft.music2.startAt >= at - 0.05) {
+    draft.music2.startAt += L;
+  }
 
   // Step 9: captions for the inserted words
   if (hadCues && words.length > 0) {

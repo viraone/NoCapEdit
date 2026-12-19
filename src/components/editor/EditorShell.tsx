@@ -303,7 +303,8 @@ export function EditorShell() {
             if (sel.kind === "clip") cleared = removeClip(p, sel.id).clearedCaptions;
             if (sel.kind === "voiceover") p.voiceovers = p.voiceovers.filter((v) => v.id !== sel.id);
             if (sel.kind === "upper") p.uppers = removeUpperPiece(p.uppers ?? [], sel.id);
-          });
+            // Only a main clip changes the video's length; rippling other deletes would put the item back.
+          }, { ripple: sel.kind === "clip" });
           s.select(null);
           if (music) s.setNotice(removedMusicNotice(music));
           if (cleared) s.setNotice(captionsClearedNotice(cleared));
