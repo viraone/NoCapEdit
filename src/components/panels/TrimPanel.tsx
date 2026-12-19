@@ -10,6 +10,7 @@ import { getFormat } from "@/lib/models/formats";
 import { getAsset, putAsset, getPeaks } from "@/lib/storage/db";
 import { applyRemovals, findFillerWords, findSilences, mergeRanges, totalDuration, DEFAULT_FILLERS, OPTIONAL_FILLERS, DEFAULT_SILENCE, type TimeRange } from "@/lib/edit/magicCut";
 import { enhanceAudio, ENHANCE_MODES, type EnhanceMode } from "@/lib/audio/enhance";
+import { cleanClipsAudio } from "@/lib/audio/cleanClips";
 import { autoReframe } from "@/lib/tracking/autoReframe";
 import { AUDIO_FX } from "@/lib/audio/fx";
 import { NEUTRAL_LOOK, isNeutralLook } from "@/lib/models/project";
@@ -186,6 +187,28 @@ export function TrimPanel() {
         c.hasAudio = true;
       });
       setNotice("Cleaned up the clip audio.");
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "AbortError")) setJobError(e instanceof Error ? e.message : String(e));
+    } finally {
+      abortRef.current = null;
+      setJob(null);
+    }
+  };
+
+  const runCleanAll = async () => {
+    setJobError(null);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setJob({ kind: "enhance", message: "Starting", progress: null });
+    try {
+      const level = clip.audioFx === "loud" ? "loud" : "podcast";
+      const ids = project.clips.map((c) => c.id);
+      const { cleaned, levelled } = await cleanClipsAudio(project, ids, {
+        level,
+        signal: controller.signal,
+        onProgress: (message, progress) => setJob({ kind: "enhance", message, progress }),
+      });
+      setNotice(`Cleaned ${cleaned} clip(s) and set ${levelled} to ${level === "loud" ? "Loud" : "Podcast"}. Undo puts it all back.`);
     } catch (e) {
       if (!(e instanceof DOMException && e.name === "AbortError")) setJobError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -470,6 +493,14 @@ export function TrimPanel() {
                   <Button variant="secondary" size="sm" className="w-full" onClick={runEnhance} disabled={!!job || !clip.hasAudio}>
                     <Wand2 size={13} /> Clean up audio
                   </Button>
+                )}
+                {job?.kind !== "enhance" && project.clips.length > 1 && (
+                  <>
+                    <Button variant="secondary" size="sm" className="w-full" onClick={runCleanAll} disabled={!!job || !project.clips.some((c) => c.hasAudio)}>
+                      <Wand2 size={13} /> Clean and level all clips
+                    </Button>
+                    <p className="rf-read-note">Removes noise from every clip and gives them one volume preset. The exact levels are heard in the exported video.</p>
+                  </>
                 )}
               </>
             )}
