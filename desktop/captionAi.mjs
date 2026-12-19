@@ -41,6 +41,7 @@ import { piecesMessages, parsePiecesReply, markedClauses } from "./lib/pickPiece
 import { storyGaps, againMessages, betterPick } from "./lib/storyGaps.mjs";
 import { hookMessages as hookPickMessages, parseHookReply as parseHookPick, applyHook, findSetup, setupMessages as hookSetupMessages, parseSetupReply as parseHookSetup, extendHook } from "./lib/hookPick.mjs";
 import { openOnWorksLine, worksLine, nameLine, namesProduct } from "./lib/openingLine.mjs";
+import { offIds, withRulesOff } from "./lib/rulesOff.mjs";
 import { ensureStory } from "./lib/storyAdd.mjs";
 import { findStory } from "./lib/storyFind.mjs";
 import { storyAskMessages, parseStoryReply, parseClosest } from "./lib/storyAsk.mjs";
@@ -271,7 +272,7 @@ async function completeStory(result, a, marked) {
     const clauses = marked?.length ? marked : markedClauses(a.lines, a.noOpen, a.extraBanned);
     let reply = result.reply;
     const first = reply.pieces.find((p) => p.label === "Hook") || reply.pieces[0];
-    if (first && !worksLine(clauses) && !namesProduct(first.words || "")) {
+    if (first && !worksLine(clauses) && !namesProduct(first.words || "") && !(a.rulesOff || []).includes("opening")) {
       const line = nameLine(clauses);
       if (line) {
         reply = openOnWorksLine(reply, clauses, a.max, line);
@@ -631,10 +632,15 @@ export function registerCaptionAi() {
   const pickBestPart = async (ask, seen) => {
     if (!validBestPartAsk(ask)) throw new Error("That could not be sent.");
     const pb = await readPlaybook();
+    const off = offIds(ask.rulesOff);
     // noOpen and extraBanned are filled here, never taken from the page.
     const a = /** @type {any} */ ({ ...ask, noOpen: pb.values.neverOpenOn, extraBanned: pb.values.extraBanned });
+    a.rulesOff = off;
     a.notes = []; seen.a = a;
-    const messages = withPlaybookMessages(piecesMessages(a), pb);
+    if (off.length > 0) {
+      a.notes.push(`rules off: ${off.join(", ")}`);
+    }
+    const messages = withRulesOff(withPlaybookMessages(piecesMessages(a), pb), off);
     const how = { temperature: 0.3, maxTokens: 300, parse: (/** @type {string} */ content) => parsePiecesReply(content, a), tag: "bestpart" };
     const first = await studioThenSpare(messages, how);
     if (!first.ok) return first;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { closestFor, addPart, aboutSomeoneElse } from "@/lib/coach/closestLine";
+import { closestFor, addPart, aboutSomeoneElse, looksLikeInterviewer } from "@/lib/coach/closestLine";
 import type { RuleLine } from "@/lib/coach/openingRule";
 
 describe("closestFor", () => {
@@ -41,11 +41,11 @@ describe("closestFor", () => {
 
 describe("aboutSomeoneElse", () => {
   it("returns true for a line starting with two names", () => {
-    expect(aboutSomeoneElse("Helen and Bill have purchased and used a filter for Trudy's litter box.")).toBe(true);
+    expect(aboutSomeoneElse("Nora and Sam have purchased and used a filter for Pickles's litter box.")).toBe(true);
   });
 
   it("returns false for a line with first-person words", () => {
-    expect(aboutSomeoneElse("Today we are at Trudy's home.")).toBe(false);
+    expect(aboutSomeoneElse("Today we are at Pickles's home.")).toBe(false);
   });
 
   it("returns false for a neutral line", () => {
@@ -95,18 +95,32 @@ describe("closestFor", () => {
 
   it("ignores a given line that is about someone else", () => {
     const linesWithIntro: RuleLine[] = [
-      { start: 0, end: 2, text: "Helen and Bill have purchased and used a filter for Trudy's litter box." },
+      { start: 0, end: 2, text: "Nora and Sam have purchased and used a filter for Pickles's litter box." },
       { start: 10, end: 12, text: "It is used for three cats." },
     ];
     const given = {
       start: 0,
       end: 2,
-      words: "Helen and Bill have purchased and used a filter for Trudy's litter box.",
+      words: "Nora and Sam have purchased and used a filter for Pickles's litter box.",
       lacks: "test",
     };
     const result = closestFor("Why", linesWithIntro, [], given);
     expect(result).not.toBeNull();
     expect(result?.words).toBe("It is used for three cats.");
+  });
+});
+
+describe("looksLikeInterviewer", () => {
+  it("returns true for intro with names and cat", () => {
+    expect(looksLikeInterviewer("We're in the home of Nora and Sam and their cat Pickles, but Nora and Sam have purchased a filter.")).toBe(true);
+  });
+
+  it("returns true for 'I'm here with'", () => {
+    expect(looksLikeInterviewer("I'm here with Nora today.")).toBe(true);
+  });
+
+  it("returns false for a normal statement", () => {
+    expect(looksLikeInterviewer("Odor has always been a problem here. And now when I use the filter, I forget to change the litter.")).toBe(false);
   });
 });
 

@@ -24,6 +24,8 @@ import { textOf } from "@/lib/coach/editPiece";
 import { useReelChoices } from "@/components/chat/useReelChoices";
 import { usePlaybook } from "@/lib/coach/playbook";
 import { wordSwaps, type Swap } from "@/lib/coach/captionFix";
+import { RuleWarning, RuleBox } from "./RuleWarning";
+import { brokenRules, type RuleId } from "@/lib/coach/ruleCheck";
 
 const COLORS = ["#8fb8ff", "#5fe0a8", "#c99bff", "#ffc14d"];
 
@@ -84,6 +86,7 @@ export function PickCard({
   onFixCaption,
   opening,
   afterStory,
+  rules,
 }: {
   pick: BestPart;
   original: BestPart;
@@ -106,6 +109,7 @@ export function PickCard({
   onFixCaption?: (index: number, swaps: Swap[]) => void;
   opening?: { index: number; node: ReactNode };
   afterStory?: ReactNode;
+  rules?: { off: RuleId[]; allow: (ids: RuleId[]) => void; future: (ids: RuleId[]) => void };
 }) {
   const totalSec = pick.pieces.reduce((sum, p) => sum + lengthOf(p), 0);
   const hookAt = hookIndex(pick.pieces);
@@ -123,6 +127,7 @@ export function PickCard({
   const [doneIdxs, setDoneIdxs] = useState<Set<number>>(new Set());
   const [playingChoice, setPlayingChoice] = useState<string | null>(null);
   const [editingChoice, setEditingChoice] = useState<{ index: number; key: string; start: number; end: number; cuts?: Span["cuts"] } | null>(null);
+  const [boxFor, setBoxFor] = useState<number | null>(null);
   const stopRef = useRef<(() => void) | null>(null);
 
   const story = useMemo(() => storyPlan(viewPieces(pick.pieces, hookOn), scenes), [pick.pieces, scenes, hookOn]);
@@ -265,6 +270,9 @@ export function PickCard({
         const canPlay = !videoChanged;
         const label = piece.label ? ` · ${piece.label}` : "";
         const choices = onUseChoice ? applyChoiceEdits(sectionChoices(words, names[i], pick.pieces, 2, extraBanned), reel?.edits ?? {}, words) : [];
+        const broken = rules
+          ? brokenRules({ words: rawWords, seconds: lengthOf(piece), label: names[i] === "Opening" ? "Opening" : piece.label }, rules.off)
+          : [];
 
         return (
           <div
@@ -338,6 +346,7 @@ export function PickCard({
                   </div>
                 );
               })()}
+              <RuleWarning broken={broken} />
               <div className="text-[15px]">
                 &ldquo;{rawWords}&rdquo;
               </div>
@@ -364,7 +373,11 @@ export function PickCard({
                     aria-pressed={reference[i]!.ok}
                     onClick={(e) => {
                       e.stopPropagation();
-                      onToggleOk?.(i);
+                      if (!reference[i]!.ok && broken.length > 0) {
+                        setBoxFor(i);
+                      } else {
+                        onToggleOk?.(i);
+                      }
                     }}
                     className={`rounded-lg px-3.5 py-2.5 text-[16px] mt-1 self-start ${
                       reference[i]!.ok ? "text-sys-green" : "text-coach-mute"
@@ -372,6 +385,23 @@ export function PickCard({
                   >
                     {reference[i]!.ok ? "✓ Liked" : "I like this line"}
                   </button>
+                  {boxFor === i && broken.length > 0 && (
+                    <RuleBox
+                      broken={broken}
+                      onProject={() => {
+                        const ids = broken.map((b) => b.id);
+                        rules!.allow(ids);
+                        setBoxFor(null);
+                      }}
+                      onFuture={() => {
+                        const ids = broken.map((b) => b.id);
+                        rules!.future(ids);
+                        setBoxFor(null);
+                        onToggleOk?.(i);
+                      }}
+                      onCancel={() => setBoxFor(null)}
+                    />
+                  )}
                   {opening?.index === i && (
                     <div className="text-[15px] text-coach-mute">
                       Press it and the coach remembers this line for your next videos.

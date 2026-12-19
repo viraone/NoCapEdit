@@ -32,7 +32,7 @@ export type WatchAnswer = { ok: true; by: string; reply: Watched } | { ok: false
 
 export type ProductAnswer = { ok: true; reply: ProductSight; by: string } | { ok: false; why: string };
 
-export type BestPartAsk = { lines: { start: number; end: number; text: string; words?: { start: number; end: number; text: string }[] }[]; min: number; max: number; about: string; approved?: { label: string; seconds: number; words: string }[]; scenes?: Scene[] };
+export type BestPartAsk = { lines: { start: number; end: number; text: string; words?: { start: number; end: number; text: string }[] }[]; min: number; max: number; about: string; approved?: { label: string; seconds: number; words: string }[]; scenes?: Scene[]; rulesOff?: string[] };
 export interface CutPieceInfo { start: number; end: number; words: string; label?: string; cuts?: { start: number; end: number }[] }
 export interface CutCheck { id: string; label: string; state: "pass" | "check" | "fail" | "notChecked"; note: string }
 export type BestPart = { start: number; end: number; why: string; words: string; pieces: CutPieceInfo[]; checks: CutCheck[]; screenWords?: string; missing?: { name: string; reason: string }[] };

@@ -41,6 +41,8 @@ import OpeningRuleNote from "@/components/chat/OpeningRuleNote";
 import { openingRule } from "@/lib/coach/openingRule";
 import { lineAsOpening } from "@/lib/coach/lineAsOpening";
 import MissingPartNote from "./MissingPartNote";
+import { RulesOffList } from "./RuleWarning";
+import { useRuleGuard } from "./useRuleGuard";
 import { closestFor, addPart, type Part, type Closest } from "@/lib/coach/closestLine";
 
 export function FixLength() {
@@ -69,6 +71,7 @@ export function FixLength() {
   const reel = useReelChoices(project?.id ?? "", snapshot ?? "");
   const { values } = usePlaybook();
   const extraBanned = values.extraBanned;
+  const guard = useRuleGuard(project?.id);
 
   const watched = useCoach((s) => s.watched);
   const watchedClips = useCoach((s) => s.watchedClips);
@@ -175,6 +178,7 @@ export function FixLength() {
         about: about.slice(0, 600),
         approved: approvedSamples(),
         scenes,
+        rulesOff: guard.everywhere,
       });
       if (!res.ok) {
         setError(res.why);
@@ -392,11 +396,12 @@ export function FixLength() {
         }}
         tools={<PickTools tools={tools} pieces={final.pieces} hookFirst={hookFirst} videoSeconds={currentSeconds} disabled={project ? clipsKey(project) !== snapshot : false} onChangeSpans={(next) => setSpans(next)} />}
         onFixCaption={tools.fixCaption}
+        rules={{ off: guard.off, allow: guard.allow, future: guard.future }}
         opening={{
           index: openingIndex,
           node: (
             <>
-              {!rule.met && (
+              {!rule.met && !guard.off.includes("opening") && (
                 <OpeningRuleNote
                   closest={rule.closest}
                   onPlay={(start, end) => {
@@ -425,7 +430,12 @@ export function FixLength() {
             </>
           ),
         }}
-        afterStory={final ? <MissingPartNote items={missingItems} onPlay={(start, end) => { if (videoChanged) return; playParts(PLAYER, [{ start, end }], () => {}); }} onAdd={(part, line) => { if (videoChanged || !final) return; tools.applyPieces(final, addPart(final.pieces, line, part), { pair: false, cleanStart: line.start }); }} /> : null}
+        afterStory={final ? (
+          <>
+            <MissingPartNote items={missingItems} onPlay={(start, end) => { if (videoChanged) return; playParts(PLAYER, [{ start, end }], () => {}); }} onAdd={(part, line) => { if (videoChanged || !final) return; tools.applyPieces(final, addPart(final.pieces, line, part), { pair: false, cleanStart: line.start }); }} />
+            <RulesOffList off={guard.everywhere} onTurnOn={guard.turnOn} />
+          </>
+        ) : null}
       />
       {project && clipsKey(project) === snapshot && (
         <ReelOrderList items={items} min={min} max={max} onOrder={reel.setOrder} onRemove={reel.remove} />

@@ -2,6 +2,8 @@ import type { VideoProject } from "@/lib/models/project";
 import { keepPieces } from "@/lib/coach/keepPieces";
 import { partsOf } from "@/lib/coach/spanParts";
 import type { Span } from "@/lib/coach/editPiece";
+import { brokenRules } from "@/lib/coach/ruleCheck";
+import { rulesOffEverywhere } from "@/lib/coach/ruleAllow";
 
 export type Part = { assetId: string; inPoint: number; outPoint: number; speed: number };
 export type Section = {
@@ -176,6 +178,8 @@ export function approvedSamples(max = 8): ApprovedSample[] {
         words = section.written;
       }
       words = words.slice(0, 200);
+
+      if (brokenRules({ words, seconds, label }, rulesOffEverywhere()).length > 0) continue;
 
       if (seenWords.has(words)) continue;
       seenWords.add(words);

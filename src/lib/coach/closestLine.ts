@@ -61,6 +61,34 @@ export function aboutSomeoneElse(words: string): boolean {
   return false;
 }
 
+export function looksLikeInterviewer(words: string): boolean {
+  const normalized = words.replace(/’/g, "'");
+  
+  const clauses = normalized.split(/[.!?]|,\s*but\s+|,\s*and\s+/i);
+  for (const clause of clauses) {
+    if (aboutSomeoneElse(clause)) {
+      return true;
+    }
+  }
+
+  const lower = normalized.toLowerCase();
+  
+  const introRegex = /(?:we're|we are|i'm|i am)\s+(?:here\s+)?(?:in the home of|at the home of)/i;
+  if (introRegex.test(lower)) {
+    return true;
+  }
+
+  if (lower.includes("we're here with") || lower.includes("i'm here with")) {
+    return true;
+  }
+
+  if (lower.includes("tell us about") || lower.includes("tell me about") || lower.includes("how long have you")) {
+    return true;
+  }
+
+  return false;
+}
+
 export function closestFor(
   part: Part,
   lines: RuleLine[],
@@ -69,7 +97,7 @@ export function closestFor(
 ): Closest | null {
   if (given) {
     if (given.end - given.start <= 10 && !overlaps(given.start, given.end, pieces)) {
-      if (!aboutSomeoneElse(given.words)) {
+      if (!looksLikeInterviewer(given.words)) {
         return given;
       }
     }
@@ -83,7 +111,7 @@ export function closestFor(
     if (wordCount < 3) return false;
     if (s.end - s.start > 10) return false;
     if (overlaps(s.start, s.end, pieces)) return false;
-    if (aboutSomeoneElse(s.words)) return false;
+    if (looksLikeInterviewer(s.words)) return false;
     return true;
   });
 
