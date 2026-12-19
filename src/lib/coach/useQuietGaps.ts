@@ -6,7 +6,7 @@ import { getPeaks, type PeaksRecord } from "@/lib/storage/db";
 import { layoutClips, locateFrame, toSourceTime } from "@/lib/models/timeline";
 import { quietGaps } from "@/lib/coach/quietGaps";
 
-export function useQuietGaps(from: number, to: number): { start: number; end: number }[] {
+export function useTimelineSound(from: number, to: number): { levels: number[]; gaps: { start: number; end: number }[] } {
   const project = useEditor((s) => s.project);
   const clips = project?.clips;
   const layouts = useMemo(() => (clips ? layoutClips(clips) : []), [clips]);
@@ -28,18 +28,29 @@ export function useQuietGaps(from: number, to: number): { start: number; end: nu
     return () => { alive = false; };
   }, [assetKey]);
 
-  return useMemo(() => {
+  const levels = useMemo(() => {
     if (to <= from) return [];
     const count = Math.max(0, Math.round((to - from) * 50));
-    const levels: number[] = [];
+    const result: number[] = [];
     for (let i = 0; i < count; i++) {
       const t = from + i / 50;
       const loc = locateFrame(layouts, t);
       const p = loc ? peaks[loc.primary.clip.assetId] : undefined;
       const idx = p ? Math.floor(toSourceTime(loc!.primary, t) * p.perSecond) : -1;
       const v = p && idx >= 0 && idx < p.peaks.length ? p.peaks[idx] : 0;
-      levels.push(v);
+      result.push(v);
     }
-    return quietGaps(levels, 50, from);
+    return result;
   }, [layouts, peaks, from, to]);
+
+  const gaps = useMemo(() => {
+    if (to <= from) return [];
+    return quietGaps(levels, 50, from);
+  }, [levels, from, to]);
+
+  return { levels, gaps };
+}
+
+export function useQuietGaps(from: number, to: number): { start: number; end: number }[] {
+  return useTimelineSound(from, to).gaps;
 }

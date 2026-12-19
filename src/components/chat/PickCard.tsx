@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo, type ReactNode } from "react";
 import { BestPart } from "@/lib/chat/chatBridge";
 import { clock, goalLine, pieceHeading, checkGroups } from "@/lib/coach/pickCard";
 import { PICK_RULE_NOTE } from "@/lib/coach/auditRule";
@@ -23,6 +23,7 @@ import { OtherChoices } from "@/components/chat/OtherChoices";
 import { textOf } from "@/lib/coach/editPiece";
 import { useReelChoices } from "@/components/chat/useReelChoices";
 import { usePlaybook } from "@/lib/coach/playbook";
+import { wordSwaps, type Swap } from "@/lib/coach/captionFix";
 
 const COLORS = ["#8fb8ff", "#5fe0a8", "#c99bff", "#ffc14d"];
 
@@ -79,6 +80,8 @@ export function PickCard({
   onHookFirst,
   onUseChoice,
   reel,
+  tools,
+  onFixCaption,
 }: {
   pick: BestPart;
   original: BestPart;
@@ -97,6 +100,8 @@ export function PickCard({
   onHookFirst?: (on: boolean) => void;
   onUseChoice?: (index: number, choice: Choice, isOpening: boolean) => void;
   reel?: ReturnType<typeof useReelChoices>;
+  tools?: ReactNode;
+  onFixCaption?: (index: number, swaps: Swap[]) => void;
 }) {
   const totalSec = pick.pieces.reduce((sum, p) => sum + lengthOf(p), 0);
   const hookAt = hookIndex(pick.pieces);
@@ -207,21 +212,25 @@ export function PickCard({
         </div>
       )}
 
-      <div className="flex gap-[3px] h-[10px]">
-        {order.map((i, pos) => {
-          const p = pick.pieces[i];
-          return (
-            <div
-              key={i}
-              className="rounded"
-              style={{
-                flexGrow: lengthOf(p),
-                backgroundColor: COLORS[pos % COLORS.length],
-              }}
-            />
-          );
-        })}
-      </div>
+      {tools ? (
+        tools
+      ) : (
+        <div className="flex gap-[3px] h-[10px]">
+          {order.map((i, pos) => {
+            const p = pick.pieces[i];
+            return (
+              <div
+                key={i}
+                className="rounded"
+                style={{
+                  flexGrow: lengthOf(p),
+                  backgroundColor: COLORS[pos % COLORS.length],
+                }}
+              />
+            );
+          })}
+        </div>
+      )}
 
       {pick.screenWords && pick.screenWords.trim() !== "" && (
         <div data-testid="coach-screen-words" className="rounded-[10px] bg-black/25 p-2.5">
@@ -332,6 +341,23 @@ export function PickCard({
                   >
                     {reference[i]!.ok ? "✓ Sounds good" : "Sounds good?"}
                   </button>
+                  {onFixCaption && !videoChanged && (() => {
+                    const swaps = wordSwaps(rawWords, reference[i]!.heard);
+                    if (swaps.length === 0) return null;
+                    return (
+                      <button
+                        type="button"
+                        data-testid="coach-fix-caption"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onFixCaption(i, swaps);
+                        }}
+                        className="self-start rounded-lg border border-white/25 px-3.5 py-2 text-[13px] text-white mt-1"
+                      >
+                        Fix caption: {swaps.map((s) => `${s.from} → ${s.to}`).join(", ")}
+                      </button>
+                    );
+                  })()}
                 </>
               )}
               {doneIdxs.has(i) && (

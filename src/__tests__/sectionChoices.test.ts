@@ -87,6 +87,13 @@ describe("sectionChoices", () => {
     expect(choices.length).toBe(1);
     expect(choices[0].words).toContain("can't smell");
   });
+
+  it("drops candidates shorter than 1.5 seconds", () => {
+    const words = [...makeWords(0, 0.2, "Well,"), ...makeWords(3, 7, "This is a longer sentence.")];
+    const choices = sectionChoices(words, "Opening", [], 2);
+    expect(choices.length).toBe(1);
+    expect(choices[0].words).toBe("This is a longer sentence.");
+  });
 });
 
 describe("swapPiece", () => {

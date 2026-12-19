@@ -33,6 +33,9 @@ import { useReelChoices } from "@/components/chat/useReelChoices";
 import { reelItems, reelPlan, reelSeconds } from "@/lib/coach/reelOrder";
 import { pieceNames } from "@/lib/coach/pieceNames";
 import { ReelOrderList } from "@/components/chat/ReelOrderList";
+import { usePickTools } from "@/components/chat/usePickTools";
+import { PickTools } from "@/components/chat/PickTools";
+import { usePlaybook } from "@/lib/coach/playbook";
 
 export function FixLength() {
   const [restored] = useState(() => {
@@ -58,6 +61,8 @@ export function FixLength() {
   const currentSeconds = project ? videoLength(project) : 0;
 
   const reel = useReelChoices(project?.id ?? "", snapshot ?? "");
+  const { values } = usePlaybook();
+  const extraBanned = values.extraBanned;
 
   const watched = useCoach((s) => s.watched);
   const watchedClips = useCoach((s) => s.watchedClips);
@@ -67,6 +72,50 @@ export function FixLength() {
     const s = watched.scenes?.slice(0, 40);
     return s && s.length > 0 ? s : undefined;
   }, [watched, watchedClips, project]);
+
+  const words = useMemo(() => allWords(lines), [lines]);
+  const shown = useMemo(() => {
+    if (!answer) return null;
+    return spans ? editedPick(answer, spans, words, { min, max }) : answer;
+  }, [answer, spans, words, min, max]);
+
+  const shownPieces = useMemo(() => {
+    if (!shown) return null;
+    return shown.pieces.map((p) => ({
+      start: p.start,
+      end: p.end,
+      label: p.label ?? "",
+      words: p.words ?? "",
+    }));
+  }, [shown]);
+
+  const enabled = !!(shown && project && snapshot && clipsKey(project) === snapshot);
+  const { rows: reference, hearing, toggleOk } = useReference(project, shownPieces, enabled);
+
+  const fixedLines = useMemo(() => {
+    if (!shown) return lines;
+    return shown.pieces.reduce((ls, p, i) => keepHeardWords(ls, p, reference[i]?.heard), lines);
+  }, [shown, reference, lines]);
+
+  const final = useMemo(() => {
+    if (!answer) return null;
+    return spans ? editedPick(answer, spans, allWords(fixedLines), { min, max }, shown?.pieces.map((_, i) => reference[i]?.ok === true)) : answer;
+  }, [answer, spans, fixedLines, min, max, shown, reference]);
+
+  const tools = usePickTools({
+    answer,
+    spans,
+    shown: final,
+    setAnswer,
+    setSpans,
+    setLines,
+    words: allWords(fixedLines),
+    range: { min, max },
+    videoSeconds: currentSeconds,
+    extraBanned,
+    hookFirst,
+    resetOrder: () => reel.setOrder(null),
+  });
 
   async function onPick() {
     setError(null);
@@ -103,7 +152,7 @@ export function FixLength() {
       const live = useEditor.getState().project;
       setVideoSeconds(live ? videoLength(live) : 0);
       setLines(l);
-      setAnswer(res.reply);
+      setAnswer(tools.cleanFresh(res.reply));
       setSpans(null);
       reel.clear();
     } catch (e) {
@@ -112,35 +161,6 @@ export function FixLength() {
       setPicking(false);
     }
   }
-
-  const words = useMemo(() => allWords(lines), [lines]);
-  const shown = useMemo(() => {
-    if (!answer) return null;
-    return spans ? editedPick(answer, spans, words, { min, max }) : answer;
-  }, [answer, spans, words, min, max]);
-
-  const shownPieces = useMemo(() => {
-    if (!shown) return null;
-    return shown.pieces.map((p) => ({
-      start: p.start,
-      end: p.end,
-      label: p.label ?? "",
-      words: p.words ?? "",
-    }));
-  }, [shown]);
-
-  const enabled = !!(shown && project && snapshot && clipsKey(project) === snapshot);
-  const { rows: reference, hearing, toggleOk } = useReference(project, shownPieces, enabled);
-
-  const fixedLines = useMemo(() => {
-    if (!shown) return lines;
-    return shown.pieces.reduce((ls, p, i) => keepHeardWords(ls, p, reference[i]?.heard), lines);
-  }, [shown, reference, lines]);
-
-  const final = useMemo(() => {
-    if (!answer) return null;
-    return spans ? editedPick(answer, spans, allWords(fixedLines), { min, max }, shown?.pieces.map((_, i) => reference[i]?.ok === true)) : answer;
-  }, [answer, spans, fixedLines, min, max, shown, reference]);
 
   const wanted = useMemo(() => {
     if (!final) return [];
@@ -338,6 +358,8 @@ export function FixLength() {
           setAnswer(editedPick(base, pieces.map((p) => ({ start: p.start, end: p.end, cuts: p.cuts })), allWords(fixedLines), { min, max }));
           setSpans(null);
         }}
+        tools={<PickTools tools={tools} pieces={final.pieces} hookFirst={hookFirst} videoSeconds={currentSeconds} disabled={project ? clipsKey(project) !== snapshot : false} onChangeSpans={(next) => setSpans(next)} />}
+        onFixCaption={tools.fixCaption}
       />
       {project && clipsKey(project) === snapshot && (
         <ReelOrderList items={items} min={min} max={max} onOrder={reel.setOrder} onRemove={reel.remove} />

@@ -58,8 +58,8 @@ export function sectionChoices(
     const duration = sent.end - sent.start;
     const text = sent.words.map(w => w.text).join(" ");
     
-    // Whole sentence candidate (max 10s)
-    if (duration <= 10.0) {
+    // Whole sentence candidate (max 10s, min 1.5s)
+    if (duration <= 10.0 && duration >= 1.5) {
       candidates.push({ start: sent.start, end: sent.end, words: text, note: "" });
     }
     
@@ -80,7 +80,7 @@ export function sectionChoices(
         const tailEnd = tailWords[tailWords.length - 1].end;
         const tailText = tailWords.map(w => w.text).join(" ");
         
-        if (tailEnd - tailStart <= 10.0) {
+        if (tailEnd - tailStart <= 10.0 && tailEnd - tailStart >= 1.5) {
           candidates.push({ start: tailStart, end: tailEnd, words: tailText, note: "starts mid-sentence" });
         }
       }
