@@ -9,6 +9,22 @@ export function upperLength(c: Clip): number {
   return Number.isFinite(d) ? Math.max(0, d) : 0;
 }
 
+/**
+ * A copy of `u` starting at Math.max(0, start). Footage never grows: the new
+ * length is min(old length, max(0, end - start)); when shorter, the clip's
+ * outPoint is trimmed to inPoint + length * speed. The input is never mutated.
+ */
+export function retimeUpper(u: UpperClip, start: number, end: number): UpperClip {
+  const newStart = Math.max(0, start);
+  const oldLength = upperLength(u.clip);
+  const newLength = Math.min(oldLength, Math.max(0, end - start));
+  if (newLength >= oldLength) {
+    return { ...u, start: newStart };
+  }
+  const clip = { ...u.clip, outPoint: u.clip.inPoint + newLength * u.clip.speed };
+  return { ...u, clip, start: newStart };
+}
+
 export function makeUpper(clip: Clip): UpperClip {
   return { clip, start: 0 };
 }

@@ -6,6 +6,7 @@
 import type { CaptionCue, Clip, VideoProject } from "@/lib/models/project";
 import { layoutClips, toProjectTime, toSourceTime, type ClipLayout } from "@/lib/models/timeline";
 import { uid } from "@/lib/utils/id";
+import { retimeUpper, upperLength } from "@/lib/models/upper";
 
 export interface TimeRange {
   start: number;
@@ -181,6 +182,26 @@ export function applyRemovals(project: VideoProject, ranges: TimeRange[]): Remov
     .map((o) => ({ ...o, start: map(o.start), end: map(o.end) }))
     .filter((o) => o.end - o.start >= 0.05);
   project.voiceovers = project.voiceovers.filter((v) => !inRemoved(v.start)).map((v) => ({ ...v, start: map(v.start) }));
+
+  if (project.uppers) {
+    const uppers = [];
+    for (const u of project.uppers) {
+      const s = map(u.start);
+      const e = map(u.start + upperLength(u.clip));
+      if (e - s < 0.05) continue;
+      uppers.push(retimeUpper(u, s, e));
+    }
+    project.uppers = uppers;
+  }
+
+  if (project.music2 && project.music2.startAt !== undefined) {
+    const startAt = map(project.music2.startAt);
+    if (startAt === 0) {
+      delete project.music2.startAt;
+    } else {
+      project.music2.startAt = startAt;
+    }
+  }
 
   return { removedSeconds: removed.reduce((s, r) => s + (r.end - r.start), 0), clipsBefore, clipsAfter: clips.length, cuesDropped };
 }

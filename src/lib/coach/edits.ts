@@ -85,6 +85,8 @@ export function cutRange(draft: VideoProject, from: number, to: number): boolean
   draft.cues = work.cues;
   draft.overlays = work.overlays;
   draft.voiceovers = work.voiceovers;
+  if (work.uppers) draft.uppers = work.uppers;
+  if (work.music2) draft.music2 = work.music2;
   
   return true;
 }

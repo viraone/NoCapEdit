@@ -9,9 +9,10 @@
  * moments that were cut away go with them; text, stickers and voice-overs
  * slide to the nearest surviving moment instead of vanishing.
  */
-import type { CaptionCue, Clip, Keyframe, Overlay, VideoProject, Voiceover, WordTiming } from "./project";
+import type { CaptionCue, Clip, Keyframe, Overlay, UpperClip, VideoProject, Voiceover, WordTiming } from "./project";
 import { findLayout, layoutClips, locateFrame, toProjectTime, toSourceTime, type ClipLayout } from "./timeline";
 import { clamp } from "@/lib/utils/math";
+import { retimeUpper, upperLength } from "./upper";
 
 const EPS = 1e-6;
 /** Shortest caption kept after a cut, seconds. */
@@ -127,6 +128,55 @@ function rippleVoiceover(from: ClipLayout[], to: ClipLayout[], v: Voiceover): Vo
   return m ? { ...v, start: m.time } : { ...v };
 }
 
+function slide(from: ClipLayout[], to: ClipLayout[], t: number, side: "start" | "end"): number {
+  const m = mapTime(from, to, t, side);
+  if (m) return m.time;
+  const layouts = [...from].sort((a, b) => b.end - a.end);
+  for (const l of layouts) {
+    if (l.end <= t + EPS) {
+      const m2 = mapTime(from, to, l.end, "end");
+      if (m2) return m2.time;
+    }
+  }
+  return 0;
+}
+
+function rippleUppers(from: ClipLayout[], to: ClipLayout[], baseUppers: UpperClip[], nextUppers: UpperClip[]): UpperClip[] {
+  const result = nextUppers.map((u) => {
+    const b = baseUppers.find((bu) => bu.clip.id === u.clip.id);
+    if (!b) return u;
+    const len = upperLength(b.clip);
+    const newStart = slide(from, to, b.start, "start");
+    const newEnd = slide(from, to, b.start + len, "end");
+    let end: number;
+    if (0.05 <= newEnd - newStart && newEnd - newStart < len - 0.01) {
+      end = newEnd;
+    } else {
+      end = newStart + len;
+    }
+    const merged: UpperClip = {
+      ...u,
+      clip: {
+        ...u.clip,
+        inPoint: b.clip.inPoint,
+        outPoint: b.clip.outPoint,
+      },
+    };
+    return retimeUpper(merged, newStart, end);
+  });
+  const sorted = [...result].sort((a, b) => a.start - b.start);
+  for (let i = 0; i < sorted.length - 1; i++) {
+    const cur = sorted[i];
+    const next = sorted[i + 1];
+    const curEnd = cur.start + upperLength(cur.clip);
+    if (curEnd > next.start + EPS && next.start >= cur.start + 0.1) {
+      const idx = result.indexOf(cur);
+      if (idx !== -1) result[idx] = retimeUpper(cur, cur.start, next.start);
+    }
+  }
+  return result;
+}
+
 /**
  * Moves captions timed for the `from` clips onto the `to` clips: what a
  * caption job needs when the video was trimmed or cut while it ran, since
@@ -179,6 +229,21 @@ export function rippleTimeline(base: VideoProject, next: VideoProject): boolean 
     next.cues = structuredClone(base.cues);
     next.overlays = structuredClone(base.overlays);
     next.voiceovers = structuredClone(base.voiceovers);
+    if (base.uppers && next.uppers) {
+      const baseIds = new Set(base.uppers.map((u) => u.clip.id));
+      const nextIds = new Set(next.uppers.map((u) => u.clip.id));
+      const sameIds = baseIds.size === nextIds.size && [...baseIds].every((id) => nextIds.has(id));
+      if (sameIds) {
+        next.uppers = structuredClone(base.uppers);
+      }
+    }
+    if (base.music2 && next.music2 && base.music2.assetId === next.music2.assetId) {
+      if (base.music2.startAt !== undefined) {
+        next.music2.startAt = base.music2.startAt;
+      } else {
+        delete next.music2.startAt;
+      }
+    }
     return false;
   }
   next.cues = base.cues
@@ -189,5 +254,16 @@ export function rippleTimeline(base: VideoProject, next: VideoProject): boolean 
     .sort((x, y) => x.start - y.start);
   next.overlays = base.overlays.map((o) => rippleOverlay(from, to, o));
   next.voiceovers = base.voiceovers.map((v) => rippleVoiceover(from, to, v));
+  if (base.uppers && next.uppers) {
+    next.uppers = rippleUppers(from, to, base.uppers, next.uppers);
+  }
+  if (base.music2 && next.music2 && base.music2.assetId === next.music2.assetId && base.music2.startAt !== undefined) {
+    const newStart = slide(from, to, base.music2.startAt, "start");
+    if (newStart === 0) {
+      delete next.music2.startAt;
+    } else {
+      next.music2.startAt = newStart;
+    }
+  }
   return true;
 }
