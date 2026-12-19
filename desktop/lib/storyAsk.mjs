@@ -1,6 +1,9 @@
 /**
  * @typedef {{ start: number, end: number, text: string, allowed: boolean }} Clause
  * @typedef {{ start: number, end: number }} Piece
+ * @typedef {{ Why?: Clause, Proof?: Clause, Ending?: Clause }} StoryReply
+ * @typedef {{ start: number, end: number, words: string, lacks: string }} ClosestEntry
+ * @typedef {{ Why?: ClosestEntry, Proof?: ClosestEntry, Ending?: ClosestEntry }} ClosestResult
  */
 
 /**
@@ -33,7 +36,7 @@ export function storyAskMessages(marked, pieces, missing) {
   };
 
   const defLines = missing.map((name) => defs[name]).filter(Boolean);
-  const system = `You pick lines for a short TikTok about a litter box air purifier; reply with JSON only, e.g. {"Proof": 3, "Ending": 7}; the keys are the missing section names asked for, each value is the NUMBER of one listed line, or null when no line fits; use each number at most once; never invent numbers. ${defLines.join(". ")}.`;
+  const system = `You pick lines for a short TikTok about a litter box air purifier; reply with JSON only, e.g. {"Proof": 3, "closest": {"Why": {"line": 12, "lacks": "says where it is used, not how it works"}}}; the keys are the missing section names asked for, each value is the NUMBER of one listed line, or null when no line fits; use each number at most once; never invent numbers. If no line truly fits a part, leave that part out, and give the nearest line under "closest" with a few plain words saying what it lacks. Prefer a short line the customer says themselves; never a question, never an interviewer's introduction. For Why, a line about how or where it is used is near enough. ${defLines.join(". ")}.`;
 
   const user = `Missing sections: ${missing.join(", ")}\n${candidates.map((c, i) => `${i + 1}. ${c.text}`).join("\n")}`;
 
@@ -51,15 +54,23 @@ export function storyAskMessages(marked, pieces, missing) {
  * @param {string | undefined} content
  * @param {Clause[]} candidates
  * @param {string[]} missing
- * @returns {{ Why?: Clause, Proof?: Clause, Ending?: Clause }}
+ * @returns {StoryReply}
  */
+function extractJson(content) {
+  if (!content || typeof content !== "string") return null;
+  const first = content.indexOf("{");
+  const last = content.lastIndexOf("}");
+  if (first === -1 || last === -1 || last <= first) return null;
+  return content.slice(first, last + 1);
+}
+
 export function parseStoryReply(content, candidates, missing) {
+  /** @type {StoryReply} */
   const result = {};
-  if (!content || typeof content !== "string") return result;
-  const match = content.match(/\{[^{}]*\}/);
-  if (!match) return result;
+  const json = extractJson(content);
+  if (!json) return result;
   try {
-    const obj = JSON.parse(match[0]);
+    const obj = JSON.parse(json);
     const used = new Set();
     const order = ["Why", "Proof", "Ending"];
     for (const name of order) {
@@ -73,6 +84,46 @@ export function parseStoryReply(content, candidates, missing) {
       if (used.has(n)) continue;
       used.add(n);
       result[name] = candidates[n - 1];
+    }
+  } catch {
+    return {};
+  }
+  return result;
+}
+
+export function parseClosest(content, candidates, missing) {
+  /** @type {ClosestResult} */
+  const result = {};
+  const json = extractJson(content);
+  if (!json) return result;
+  try {
+    const obj = JSON.parse(json);
+    const closest = obj.closest;
+    if (!closest || typeof closest !== "object") return result;
+    const order = ["Why", "Proof", "Ending"];
+    for (const name of order) {
+      if (!missing.includes(name)) continue;
+      const entry = closest[name];
+      if (entry === undefined || entry === null) continue;
+      let line = null;
+      let lacks = "";
+      if (typeof entry === "number") {
+        line = entry;
+      } else if (typeof entry === "object") {
+        line = entry.line;
+        if (typeof entry.lacks === "string") {
+          lacks = entry.lacks.trim().slice(0, 80);
+        }
+      }
+      if (typeof line !== "number" || !Number.isInteger(line)) continue;
+      if (line < 1 || line > candidates.length) continue;
+      const c = candidates[line - 1];
+      result[name] = {
+        start: c.start,
+        end: c.end,
+        words: c.text,
+        lacks,
+      };
     }
   } catch {
     return {};

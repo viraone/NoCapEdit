@@ -43,7 +43,7 @@ import { hookMessages as hookPickMessages, parseHookReply as parseHookPick, appl
 import { openOnWorksLine, worksLine, nameLine, namesProduct } from "./lib/openingLine.mjs";
 import { ensureStory } from "./lib/storyAdd.mjs";
 import { findStory } from "./lib/storyFind.mjs";
-import { storyAskMessages, parseStoryReply } from "./lib/storyAsk.mjs";
+import { storyAskMessages, parseStoryReply, parseClosest } from "./lib/storyAsk.mjs";
 import { storyMissing } from "./lib/storyMissing.mjs";
 import { studioChat } from "./studioProxy.mjs";
 import { asGeminiReply, keyFromFile, parseDeepseekConfig, toDeepseekRequest } from "./lib/deepseek.mjs";
@@ -286,10 +286,17 @@ async function completeStory(result, a, marked) {
     const missing = ["Why", "Proof", "Ending"].filter((name) => !found[name] && !have.has(name));
     let fill = {};
     let askFailed = false;
+    let closest = {};
     const q = missing.length ? storyAskMessages(clauses, pieces, missing) : null;
     if (q) {
       const asked = await studioThenSpare(q.messages, {
-        temperature: 0.1, maxTokens: 60, parse: (content) => parseStoryReply(content, q.candidates, missing), tag: "story",
+        temperature: 0.1,
+        maxTokens: 250,
+        parse: (content) => {
+          closest = parseClosest(content, q.candidates, missing);
+          return parseStoryReply(content, q.candidates, missing);
+        },
+        tag: "story",
       });
       if (asked.ok) fill = asked.reply;
       else askFailed = true;
@@ -297,7 +304,12 @@ async function completeStory(result, a, marked) {
       a.notes?.push(`story: missing ${missing.join(", ")} -> ${Object.keys(fill).join(", ") || "nothing"}`);
     }
     const full = ensureStory(reply, clauses, a.max, fill);
-    return { ...result, reply: { ...full, missing: storyMissing({ pieces: full.pieces, found, fill, askFailed }) } };
+    const missingList = storyMissing({ pieces: full.pieces, found, fill, askFailed });
+    const withClosest = missingList.map((entry) => {
+      const c = closest[entry.name];
+      return c ? { ...entry, closest: c } : entry;
+    });
+    return { ...result, reply: { ...full, missing: withClosest } };
   } catch (e) {
     a.notes?.push(`section step failed: ${e instanceof Error ? e.message : String(e)}`);
     return result;

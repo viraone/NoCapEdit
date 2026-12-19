@@ -40,6 +40,8 @@ import { OpeningLab } from "@/components/chat/OpeningLab";
 import OpeningRuleNote from "@/components/chat/OpeningRuleNote";
 import { openingRule } from "@/lib/coach/openingRule";
 import { lineAsOpening } from "@/lib/coach/lineAsOpening";
+import MissingPartNote from "./MissingPartNote";
+import { closestFor, addPart, type Part, type Closest } from "@/lib/coach/closestLine";
 
 export function FixLength() {
   const [restored] = useState(() => {
@@ -110,6 +112,26 @@ export function FixLength() {
 
   const rule = useMemo(() => openingRule(fixedLines), [fixedLines]);
   const videoChanged = project ? clipsKey(project) !== snapshot : false;
+
+  const missingItems = useMemo(() => {
+    if (!final) return [];
+    const items: { part: Part; closest: Closest }[] = [];
+    for (const part of ["Why", "Proof", "Ending"] as Part[]) {
+      const entry = (final.missing ?? []).find((m) => m.name === part);
+      if (!entry) continue;
+      const hasPiece = final.pieces.some((p) => {
+        if (part === "Proof") {
+          return p.label === "Proof";
+        }
+        return p.label === part;
+      });
+      if (hasPiece) continue;
+      const closest = closestFor(part, fixedLines, final.pieces, (entry as { closest?: Closest }).closest);
+      if (!closest) continue;
+      items.push({ part, closest });
+    }
+    return items;
+  }, [final, fixedLines]);
 
   const tools = usePickTools({
     answer,
@@ -403,6 +425,7 @@ export function FixLength() {
             </>
           ),
         }}
+        afterStory={final ? <MissingPartNote items={missingItems} onPlay={(start, end) => { if (videoChanged) return; playParts(PLAYER, [{ start, end }], () => {}); }} onAdd={(part, line) => { if (videoChanged || !final) return; tools.applyPieces(final, addPart(final.pieces, line, part), { pair: false, cleanStart: line.start }); }} /> : null}
       />
       {project && clipsKey(project) === snapshot && (
         <ReelOrderList items={items} min={min} max={max} onOrder={reel.setOrder} onRemove={reel.remove} />

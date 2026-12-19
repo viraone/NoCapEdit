@@ -1,7 +1,7 @@
 export type RuleLine = { start: number; end: number; text: string; words?: { start: number; end: number; text: string }[] };
 export type CloseLine = { start: number; end: number; words: string; breaks: string[] };
 
-export function openingRule(lines: RuleLine[], max = 3): { met: boolean; closest: CloseLine[] } {
+export function sentencesOf(lines: RuleLine[]): { start: number; end: number; words: string }[] {
   const sentences: { start: number; end: number; words: string }[] = [];
   let currentTokens: { start: number; end: number; text: string }[] = [];
 
@@ -29,6 +29,11 @@ export function openingRule(lines: RuleLine[], max = 3): { met: boolean; closest
     const words = currentTokens.map((t) => t.text.trim()).join(" ");
     sentences.push({ start, end, words });
   }
+  return sentences;
+}
+
+export function openingRule(lines: RuleLine[], max = 3): { met: boolean; closest: CloseLine[] } {
+  const sentences = sentencesOf(lines);
 
   const worksVerbRegex = /\b(works|worked|stops|stopped|removes|removed|eliminates|eliminated|eliminate|remove|stop|gets rid of|got rid of|takes care of|took care of|neutralizes|neutralized)\b/i;
   const hedgeRegex = /\b(intended|designed|meant|supposed|if|not|never|whether|might|may|hope|hopefully|wasn't|doesn't|didn't|isn't|won't|can't)\b/i;

@@ -83,6 +83,7 @@ export function PickCard({
   tools,
   onFixCaption,
   opening,
+  afterStory,
 }: {
   pick: BestPart;
   original: BestPart;
@@ -104,6 +105,7 @@ export function PickCard({
   tools?: ReactNode;
   onFixCaption?: (index: number, swaps: Swap[]) => void;
   opening?: { index: number; node: ReactNode };
+  afterStory?: ReactNode;
 }) {
   const totalSec = pick.pieces.reduce((sum, p) => sum + lengthOf(p), 0);
   const hookAt = hookIndex(pick.pieces);
@@ -249,6 +251,8 @@ export function PickCard({
       )}
 
       {story && <StoryPlanBox plan={story} pieceNames={order.map((i) => names[i])} />}
+
+      {afterStory}
 
       {order.map((i, pos) => {
         const piece = pick.pieces[i];

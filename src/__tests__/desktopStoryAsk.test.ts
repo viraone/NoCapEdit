@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { storyAskMessages, parseStoryReply } from "../../desktop/lib/storyAsk.mjs";
+import { storyAskMessages, parseStoryReply, parseClosest } from "../../desktop/lib/storyAsk.mjs";
 
 const clauses = [
   { start: 0, end: 5, text: "It has a fan and a filter.", allowed: true },
@@ -106,5 +106,36 @@ describe("parseStoryReply", () => {
   it("accepts string number", () => {
     const result = parseStoryReply('{"Why": "2"}', clauses, ["Why"]);
     expect(result.Why).toBe(clauses[1]);
+  });
+
+  it("still finds Proof when closest is present", () => {
+    const result = parseStoryReply('{"Proof": 2, "closest": {"Why": {"line": 1, "lacks": "x"}}}', clauses, ["Proof"]);
+    expect(result.Proof).toBe(clauses[1]);
+  });
+});
+
+describe("parseClosest", () => {
+  it("reads object entry", () => {
+    const result = parseClosest('{"closest":{"Why":{"line":1,"lacks":"x"}}}', clauses, ["Why"]);
+    expect(result.Why).toEqual({ start: 0, end: 5, words: "It has a fan and a filter.", lacks: "x" });
+  });
+
+  it("reads bare number entry", () => {
+    const result = parseClosest('{"closest":{"Why":1}}', clauses, ["Why"]);
+    expect(result.Why).toEqual({ start: 0, end: 5, words: "It has a fan and a filter.", lacks: "" });
+  });
+
+  it("ignores part not in missing", () => {
+    const result = parseClosest('{"closest":{"Why":{"line":1,"lacks":"x"}}}', clauses, ["Proof"]);
+    expect(result.Why).toBeUndefined();
+  });
+
+  it("ignores out-of-range line", () => {
+    const result = parseClosest('{"closest":{"Why":{"line":99,"lacks":"x"}}}', clauses, ["Why"]);
+    expect(result.Why).toBeUndefined();
+  });
+
+  it("returns {} for bad JSON", () => {
+    expect(parseClosest("no json here", clauses, ["Why"])).toEqual({});
   });
 });
