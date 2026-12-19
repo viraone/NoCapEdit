@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { Music, Trash2 } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
 import type { MusicTrack } from "@/lib/models/project";
+import { projectDuration } from "@/lib/models/timeline";
 import { applyMusicPieces, headTo, musicLayout, musicPieces, musicSpan, removeMusicPiece, removedMusicNotice, splitMusicAt, tailTo, type MusicPiece } from "@/lib/models/musicTrim";
 import { playCutSound } from "@/lib/audio/uiSounds";
 import { formatTime } from "@/lib/utils/time";
@@ -12,19 +13,21 @@ import { visibleWindow } from "./dockLayout";
 
 const EDGE = 7;
 const CLICK_SLOP = 3;
+const MOVE_SLOP = 4;
 
 /**
  * The music on the timeline: one green block per piece of the song, with the song's waveform drawn in it. Drag the outer edges to trim,
  * click a piece to select it and click it again to cut it there, and use its trash button to remove it.
  */
-export function MusicLane({ music, pxPerSec, shown, used, duration, height, view }: { music: MusicTrack; pxPerSec: number; shown: number; used: number; duration: number; height: number; view: { from: number; to: number } }) {
+export function MusicLane({ music, pxPerSec, shown, used, duration, height, view, slot = "music" }: { music: MusicTrack; pxPerSec: number; shown: number; used: number; duration: number; height: number; view: { from: number; to: number }; slot?: "music" | "music2" }) {
   const root = useRef<HTMLDivElement>(null);
-  const sel = useEditor((s) => (s.selection?.kind === "music" ? Number(s.selection.id) : null));
-  const setSel = (i: number | null) => useEditor.getState().select(i === null ? null : { kind: "music", id: String(i) });
+  const sel = useEditor((s) => (s.selection?.kind === slot ? Number(s.selection.id) : null));
+  const setSel = (i: number | null) => useEditor.getState().select(i === null ? null : { kind: slot, id: String(i) });
   /** Pointer x within the lane while over the selected piece: where a click would cut. */
   const [cutX, setCutX] = useState<number | null>(null);
   const drag = useRef<{ mode: "l" | "r"; startX: number; pieces: MusicPiece[]; shown: number } | null>(null);
   const press = useRef<{ index: number; wasSelected: boolean; startX: number } | null>(null);
+  const move = useRef<{ startX: number; startAt: number; started: boolean } | null>(null);
 
   const layout = musicLayout(music);
   const last = layout.length - 1;
@@ -42,15 +45,23 @@ export function MusicLane({ music, pxPerSec, shown, used, duration, height, view
     const { update, setNotice } = useEditor.getState();
     const probe = structuredClone(music);
     if (!splitMusicAt(probe, t)) return;
-    update((p) => void (p.music && splitMusicAt(p.music, t)));
+    update((p) => {
+      const m = p[slot];
+      if (!m) return;
+      splitMusicAt(m, t);
+    });
     playCutSound();
     setCutX(null);
-    setNotice(`Cut the music at ${formatTime(t)}. To remove a piece, click it and press its trash button. Undo takes the cut back.`);
+    setNotice(`Cut the music at ${formatTime(t + (music.startAt ?? 0))}. To remove a piece, click it and press its trash button. Undo takes the cut back.`);
   };
 
   const removePiece = (index: number) => {
     const { update, setNotice } = useEditor.getState();
-    update((p) => void (p.music && removeMusicPiece(p.music, index)));
+    update((p) => {
+      const m = p[slot];
+      if (!m) return;
+      removeMusicPiece(m, index);
+    });
     setSel(null);
     setNotice(removedMusicNotice("piece"));
   };
@@ -84,6 +95,10 @@ export function MusicLane({ music, pxPerSec, shown, used, duration, height, view
                 useEditor.getState().beginTransaction();
                 return;
               }
+              if (slot === "music2") {
+                move.current = { startX: e.clientX, startAt: music.startAt ?? 0, started: false };
+                return;
+              }
               // The first click selects the piece, the next one cuts it.
               press.current = { index: i, wasSelected: selected === i, startX: e.clientX };
               setSel(i);
@@ -94,12 +109,36 @@ export function MusicLane({ music, pxPerSec, shown, used, duration, height, view
                 const dt = (e.clientX - d.startX) / pxPerSec;
                 useEditor.getState().update(
                   (p) => {
-                    const m = p.music;
+                    const m = p[slot];
                     if (!m) return;
                     applyMusicPieces(m, d.mode === "l" ? headTo(d.pieces, d.pieces[0].from + dt) : tailTo(d.pieces, m.duration, d.shown + dt));
                   },
                   { history: false },
                 );
+                return;
+              }
+              const mv = move.current;
+              if (mv) {
+                const dx = e.clientX - mv.startX;
+                if (!mv.started && Math.abs(dx) >= MOVE_SLOP) {
+                  mv.started = true;
+                  useEditor.getState().beginTransaction();
+                }
+                if (mv.started) {
+                  const clips = useEditor.getState().project?.clips ?? [];
+                  const maxStart = Math.max(0, projectDuration(clips) - 1);
+                  const next = Math.min(maxStart, Math.max(0, mv.startAt + dx / pxPerSec));
+                  const rounded = Math.round(next * 10) / 10;
+                  useEditor.getState().update(
+                    (p) => {
+                      const m = p[slot];
+                      if (!m) return;
+                      if (rounded === 0) delete m.startAt;
+                      else m.startAt = rounded;
+                    },
+                    { history: false },
+                  );
+                }
                 return;
               }
               if (isSel && e.pointerType !== "touch" && e.buttons === 0) setCutX(e.clientX - root.current!.getBoundingClientRect().left);
@@ -116,6 +155,21 @@ export function MusicLane({ music, pxPerSec, shown, used, duration, height, view
                 useEditor.getState().endTransaction();
                 return;
               }
+              const mv = move.current;
+              move.current = null;
+              if (mv) {
+                if (mv.started) {
+                  useEditor.getState().endTransaction();
+                  return;
+                }
+                // A press that moved less than 4 px is a click: select, or cut when it was already selected.
+                if (selected === i && e.pointerType !== "touch" && e.button === 0 && !e.shiftKey && !e.altKey && !e.metaKey) {
+                  cutAt(timeAt(e.clientX));
+                } else {
+                  setSel(i);
+                }
+                return;
+              }
               const p = press.current;
               press.current = null;
               if (!p || !p.wasSelected || e.pointerType === "touch" || e.button !== 0 || e.shiftKey || e.altKey || e.metaKey || Math.abs(e.clientX - p.startX) > CLICK_SLOP) return;
@@ -123,6 +177,12 @@ export function MusicLane({ music, pxPerSec, shown, used, duration, height, view
             }}
             onPointerCancel={() => {
               press.current = null;
+              const mv = move.current;
+              move.current = null;
+              if (mv?.started) {
+                useEditor.getState().endTransaction();
+                return;
+              }
               if (!drag.current) return;
               drag.current = null;
               useEditor.getState().endTransaction();

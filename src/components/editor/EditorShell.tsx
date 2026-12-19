@@ -296,7 +296,8 @@ export function EditorShell() {
           let cleared = 0;
           let music = null as "piece" | "song" | null;
           s.update((p) => {
-            if (sel.kind === "music") music = removeMusicSelection(p, Number(sel.id));
+            if (sel.kind === "music") music = removeMusicSelection(p, Number(sel.id), "music");
+            if (sel.kind === "music2") music = removeMusicSelection(p, Number(sel.id), "music2");
             if (sel.kind === "cue") p.cues = p.cues.filter((c) => c.id !== sel.id);
             if (sel.kind === "overlay") p.overlays = p.overlays.filter((o) => o.id !== sel.id);
             if (sel.kind === "clip") cleared = removeClip(p, sel.id).clearedCaptions;

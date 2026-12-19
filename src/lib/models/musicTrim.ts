@@ -176,10 +176,19 @@ export function removeMusicPiece(m: TrimmedMusic, index: number): boolean {
  * What Remove and Delete do to the selected part of the music: take out that piece when the song is cut
  * into several, otherwise the whole song. Says which it did.
  */
-export function removeMusicSelection<T extends TrimmedMusic>(project: { music: T | null }, pieceIndex: number): "piece" | "song" | null {
-  if (!project.music) return null;
-  if (removeMusicPiece(project.music, pieceIndex)) return "piece";
-  project.music = null;
+export function removeMusicSelection<T extends TrimmedMusic>(
+  project: { music: T | null; music2?: T | null },
+  pieceIndex: number,
+  slot: "music" | "music2" = "music"
+): "piece" | "song" | null {
+  const m = project[slot];
+  if (!m) return null;
+  if (removeMusicPiece(m, pieceIndex)) return "piece";
+  if (slot === "music") {
+    project.music = null;
+  } else {
+    delete project.music2;
+  }
   return "song";
 }
 

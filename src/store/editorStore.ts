@@ -14,7 +14,7 @@ import type { AssetOffline } from "@/lib/storage/assetHandle";
 export type ToolId = "clips" | "trim" | "subtitles" | "transcript" | "style" | "text" | "picture" | "music" | "reels" | "tiktok" | "recap" | "post" | "reframe" | "export" | "instagram" | "multiclip";
 
 export interface Selection {
-  kind: "clip" | "cue" | "overlay" | "voiceover" | "music" | "upper";
+  kind: "clip" | "cue" | "overlay" | "voiceover" | "music" | "music2" | "upper";
   /** For music: the number of the selected piece of the song (0 when it is in one piece). */
   id: string;
 }

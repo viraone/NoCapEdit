@@ -9,14 +9,13 @@ import { removeUpperPiece, splitUpperAt, moveUpperPiece } from "@/lib/models/upp
 import { playCutSound } from "@/lib/audio/uiSounds";
 import { formatTime } from "@/lib/utils/time";
 import { clamp } from "@/lib/utils/math";
-import { musicLoops, musicSpan } from "@/lib/models/musicTrim";
 import { Button } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { useReelStretch } from "./useReelStretch";
 import { RULER_H, CUE_H, DOCK_CHROME_H, STRIP_OVERSCAN, drawRange, videoLaneHeight, dockHeightFor } from "./dockLayout";
 import { ClipBlock } from "./ClipBlock";
 import { useClipAudioMenu } from "./ClipAudioMenu";
-import { CueLane, AudioLane, MusicRow, Music2Row, Ruler, Playhead, HoverPreview } from "./lanes";
+import { CueLane, AudioLane, MusicRow, Music2Row, Ruler, Playhead, HoverPreview, musicShownUsed } from "./lanes";
 import { CLIP_PAD, EDGE, UPPER_LANE_H } from "./laneConstants";
 import { MomentTrack } from "./MomentTrack";
 import { DropOffLayer } from "./DropOffLayer";
@@ -139,11 +138,9 @@ export function TimelineDock() {
   const pxPerSec = zoom;
   const music = project.music;
   const music2 = project.music2;
-  /** The whole song from its start offset: drawn in full, even past the end of the video. */
-  const songLen = music ? musicSpan(music) : 0;
   /** What the export uses: the song stops where the video ends (looped to fill it when Loop is on). */
-  const musicUsed = music ? (musicLoops(music) ? duration : Math.min(duration, songLen)) : 0;
-  const musicShown = music ? Math.max(musicUsed, songLen) : 0;
+  const musicUsed = music ? musicShownUsed(music, duration).used : 0;
+  const musicShown = music ? musicShownUsed(music, duration).shown : 0;
   const contentW = Math.max(viewW, Math.max(duration, musicShown) * pxPerSec + 160);
   // The audio lane matches the video lane, so waveforms read at the same scale as the filmstrip.
   const audioH = videoH;
@@ -466,6 +463,7 @@ export function TimelineDock() {
                 pxPerSec={pxPerSec}
                 height={music2H}
                 duration={duration}
+                view={view}
               />
             )}
             {/* Where a click would cut: a thin line through the video and audio lanes, notched at both ends. */}

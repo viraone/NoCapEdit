@@ -347,7 +347,7 @@ export function VideoCanvas() {
     e.stopPropagation();
     const sel = selectionRef.current;
     const r = selRectRef.current;
-    if (!sel || !r || sel.kind === "clip" || sel.kind === "voiceover" || sel.kind === "music" || sel.kind === "upper") return;
+    if (!sel || !r || sel.kind === "clip" || sel.kind === "voiceover" || sel.kind === "music" || sel.kind === "music2" || sel.kind === "upper") return;
     const proj = projectRef.current;
     let sizeValue = proj.subtitleStyle.sizeScale;
     if (sel.kind === "overlay") {

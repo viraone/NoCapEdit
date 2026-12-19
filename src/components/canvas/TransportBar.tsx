@@ -36,6 +36,8 @@ export function TransportBar() {
   const clip = useTargetClip();
   const music = useEditor((s) => (s.selection?.kind === "music" ? s.project?.music ?? null : null));
   const musicPiece = useEditor((s) => (s.selection?.kind === "music" ? Number(s.selection.id) : 0));
+  const music2 = useEditor((s) => (s.selection?.kind === "music2" ? s.project?.music2 ?? null : null));
+  const music2Piece = useEditor((s) => (s.selection?.kind === "music2" ? Number(s.selection.id) : 0));
   const index = useEditor((s) => (clip ? s.project!.clips.findIndex((c) => c.id === clip.id) : -1));
   const upper = useEditor((s) =>
     s.selection?.kind === "upper" ? s.project?.uppers?.find((u) => u.clip.id === s.selection!.id) ?? null : null,
@@ -150,7 +152,7 @@ export function TransportBar() {
               className="shrink-0"
               onClick={() => {
                 let what = null as "piece" | "song" | null;
-                update((p) => void (what = removeMusicSelection(p, musicPiece)));
+                update((p) => void (what = removeMusicSelection(p, musicPiece, "music")));
                 select(null);
                 if (what) setNotice(removedMusicNotice(what));
               }}
@@ -158,6 +160,30 @@ export function TransportBar() {
               data-remove-music
             >
               <Trash2 size={15} /> {musicIsCut(music) ? "Remove piece" : "Remove music"}
+            </Button>
+          </>
+        )}
+        {music2 && (
+          // The second music bar is selected: Remove takes out the second music (or the piece of it), never the first track.
+          <>
+            <span className="mr-1 flex min-w-0 items-center gap-1.5 text-[13px] text-white/75" title={music2.name}>
+              <Music size={14} className="shrink-0" />
+              <span className="truncate">{music2.name}</span>
+            </span>
+            <Button
+              variant="danger"
+              size="md"
+              className="shrink-0"
+              onClick={() => {
+                let what = null as "piece" | "song" | null;
+                update((p) => void (what = removeMusicSelection(p, music2Piece, "music2")));
+                select(null);
+                if (what) setNotice(removedMusicNotice(what));
+              }}
+              title={musicIsCut(music2) ? "Remove this piece of the music (Delete)" : "Remove the music (Delete)"}
+              data-remove-music
+            >
+              <Trash2 size={15} /> {musicIsCut(music2) ? "Remove piece" : "Remove music"}
             </Button>
           </>
         )}
