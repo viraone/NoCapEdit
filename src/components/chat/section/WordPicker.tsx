@@ -53,8 +53,8 @@ export function WordPicker({ words, span, disabledBefore, disabledAfter, onPick,
   }, [span.start, span.end]);
 
   return (
-    <div className="text-[13px]">
-      <div className="mb-1 text-[11px] text-label-3">Click a word to start or end there</div>
+    <div className="text-[15px]">
+      <div className="mb-1 text-[13px] text-label-3">Click a word to start or end there</div>
       <div
         ref={blockRef}
         data-testid="word-picker"

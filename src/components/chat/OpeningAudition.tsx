@@ -186,15 +186,15 @@ export function OpeningAudition({ items, sourceAt, disabled, onUse, onPlayStart,
   return (
     <div data-testid="coach-audition" className="flex flex-col gap-3 bg-coach-dark p-4 rounded-lg">
       <div className="flex flex-col gap-1">
-        <h3 className="text-sm font-medium text-white">Choose how your video starts</h3>
-        <p className="text-xs text-coach-mute">Each clip is a different first line. Tap one to watch its first 3 seconds.</p>
+        <h3 className="text-[15px] font-medium text-white">Choose how your video starts</h3>
+        <p className="text-[13px] text-coach-mute">Each clip is a different first line. Tap one to watch its first 3 seconds.</p>
       </div>
       <div className="flex items-center justify-end">
         <button
           type="button"
           disabled={disabled}
           onClick={handlePlayAll}
-          className="px-3 py-1.5 rounded-md text-sm font-medium bg-white/10 text-white hover:bg-white/20 transition-colors"
+          className="px-3 py-1.5 rounded-md text-[15px] font-medium bg-white/10 text-white hover:bg-white/20 transition-colors"
         >
           {playingId !== null ? "■ Stop" : "▶ Play all"}
         </button>
@@ -233,36 +233,36 @@ export function OpeningAudition({ items, sourceAt, disabled, onUse, onPlayStart,
                 )}
                 <div
                   data-testid={`coach-audition-badge-${item.id}`}
-                  className={`absolute top-1 left-1 px-1.5 py-0.5 rounded-full text-xs font-medium ${
+                  className={`absolute top-1 left-1 px-1.5 py-0.5 rounded-full text-[13px] font-medium ${
                     item.id === "now" ? "bg-green-500 text-black" : "bg-black/70 text-white"
                   }`}
                 >
                   {item.badge}
                 </div>
-                <div className="absolute inset-x-0 bottom-0 bg-black/60 px-1 py-0.5 text-center text-xs font-bold text-white">
+                <div className="absolute inset-x-0 bottom-0 bg-black/60 px-1 py-0.5 text-center text-[13px] font-bold text-white">
                   {item.caption}
                 </div>
               </button>
 
-              <div className="text-sm font-medium text-white">{item.title}</div>
-              <div className="text-xs text-white">“{item.line}”</div>
-              <div className="text-xs text-coach-mute">
+              <div className="text-[15px] font-medium text-white">{item.title}</div>
+              <div className="text-[13px] text-white">“{item.line}”</div>
+              <div className="text-[13px] text-coach-mute">
                 From {Math.floor(item.from / 60)}:{String(Math.floor(item.from % 60)).padStart(2, "0")} in your video
               </div>
               {item.facts.map((fact, i) => (
-                <div key={i} className="text-xs text-coach-mute">
+                <div key={i} className="text-[13px] text-coach-mute">
                   {fact}
                 </div>
               ))}
               {item.id === "now" ? (
-                <div className="mt-auto text-xs text-green-500">✓ In use</div>
+                <div className="mt-auto text-[13px] text-green-500">✓ In use</div>
               ) : (
                 <button
                   type="button"
                   data-testid={`coach-audition-use-${item.id}`}
                   disabled={disabled}
                   onClick={() => onUse(item.id)}
-                  className="mt-auto px-3 py-1.5 rounded-md text-sm font-medium bg-sys-blue text-white hover:bg-sys-blue/90 transition-colors"
+                  className="mt-auto px-3 py-1.5 rounded-md text-[15px] font-medium bg-sys-blue text-white hover:bg-sys-blue/90 transition-colors"
                 >
                   Use this
                 </button>

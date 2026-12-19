@@ -121,7 +121,7 @@ export function PickTools({
       />
 
       {tools.cleaned ? (
-        <div data-testid="coach-clean-note" className="text-sm text-coach-mute flex items-center gap-2">
+        <div data-testid="coach-clean-note" className="text-[15px] text-coach-mute flex items-center gap-2">
           <span>
             ✓ Cleaned on the sound: {tools.cleaned.startsMoved} starts and {tools.cleaned.endsMoved} ends moved,{" "}
             {tools.cleaned.secondsSaved} s removed.

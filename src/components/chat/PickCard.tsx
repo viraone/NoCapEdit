@@ -240,9 +240,9 @@ export function PickCard({
             <div className="text-[13px] text-coach-mute">Your title stays.</div>
           ) : (
             <>
-              <div className="text-[13px] text-coach-mute">Words on screen</div>
-              <div className="text-[13px]">&ldquo;{pick.screenWords}&rdquo;</div>
-              <div className="text-[13px] text-coach-mute">shown for the first 5 seconds</div>
+              <div className="text-[15px] text-coach-mute">Words on screen</div>
+              <div className="text-[15px]">&ldquo;{pick.screenWords}&rdquo;</div>
+              <div className="text-[15px] text-coach-mute">shown for the first 5 seconds</div>
             </>
           )}
         </div>
@@ -281,7 +281,7 @@ export function PickCard({
             )}
             <div className="flex flex-col flex-1">
               <div className="flex justify-between items-center">
-                <div className="text-[13px]" style={{ color }}>
+                <div className="text-[15px]" style={{ color }}>
                   {heading}{movedFirst ? " · moved first" : ""}
                 </div>
                 <div className="flex items-center gap-2">
@@ -294,7 +294,7 @@ export function PickCard({
                       e.stopPropagation();
                       handlePlayClick(i);
                     }}
-                    className="rounded-lg px-3.5 py-2.5 text-[14px] text-coach-mute hover:text-white"
+                    className="rounded-lg px-3.5 py-2.5 text-[16px] text-coach-mute hover:text-white"
                   >
                     {isPlaying ? "■ Stop" : "▶ Play"}
                   </button>
@@ -307,7 +307,7 @@ export function PickCard({
                       e.stopPropagation();
                       openEditor(i);
                     }}
-                    className="rounded-lg px-3.5 py-2.5 text-[14px] text-coach-mute hover:text-white"
+                    className="rounded-lg px-3.5 py-2.5 text-[16px] text-coach-mute hover:text-white"
                   >
                     Edit
                   </button>
@@ -329,18 +329,18 @@ export function PickCard({
                 }
                 if (!role) return null;
                 return (
-                  <div data-testid="coach-piece-role" className="text-[13px] text-coach-mute">
+                  <div data-testid="coach-piece-role" className="text-[15px] text-coach-mute">
                     {role}
                   </div>
                 );
               })()}
-              <div className="text-[13px]">
+              <div className="text-[15px]">
                 &ldquo;{rawWords}&rdquo;
               </div>
               {reference?.[i] && (
                 <>
                   {opening?.index !== i && (
-                    <div data-testid="coach-heard" className="text-[13px] text-coach-mute">
+                    <div data-testid="coach-heard" className="text-[15px] text-coach-mute">
                       {reference[i]!.heard === null
                         ? hearing
                           ? "Listening…"
@@ -362,14 +362,14 @@ export function PickCard({
                       e.stopPropagation();
                       onToggleOk?.(i);
                     }}
-                    className={`rounded-lg px-3.5 py-2.5 text-[14px] mt-1 self-start ${
+                    className={`rounded-lg px-3.5 py-2.5 text-[16px] mt-1 self-start ${
                       reference[i]!.ok ? "text-sys-green" : "text-coach-mute"
                     }`}
                   >
                     {reference[i]!.ok ? "✓ Liked" : "I like this line"}
                   </button>
                   {opening?.index === i && (
-                    <div className="text-[13px] text-coach-mute">
+                    <div className="text-[15px] text-coach-mute">
                       Press it and the coach remembers this line for your next videos.
                     </div>
                   )}

@@ -93,7 +93,7 @@ export function VideoMap(props: {
 
   return (
     <div data-testid="coach-video-map" className="rounded-[10px] bg-black/25 p-2.5 flex flex-col gap-2">
-      <div className="text-[13px] text-coach-mute">
+      <div className="text-[15px] text-coach-mute">
         Your whole video. Lit parts are kept. Drag an edge to change one.
       </div>
       <div className="relative">
@@ -201,7 +201,7 @@ export function VideoMap(props: {
           );
         })}
       </div>
-      <div className="flex justify-between text-[13px] text-coach-mute">
+      <div className="flex justify-between text-[15px] text-coach-mute">
         <span>0:00</span>
         <span>{clock(videoSeconds)}</span>
       </div>
