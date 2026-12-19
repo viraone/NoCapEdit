@@ -36,6 +36,7 @@ import { ReelOrderList } from "@/components/chat/ReelOrderList";
 import { usePickTools } from "@/components/chat/usePickTools";
 import { PickTools } from "@/components/chat/PickTools";
 import { usePlaybook } from "@/lib/coach/playbook";
+import { OpeningLab } from "@/components/chat/OpeningLab";
 
 export function FixLength() {
   const [restored] = useState(() => {
@@ -101,6 +102,8 @@ export function FixLength() {
     if (!answer) return null;
     return spans ? editedPick(answer, spans, allWords(fixedLines), { min, max }, shown?.pieces.map((_, i) => reference[i]?.ok === true)) : answer;
   }, [answer, spans, fixedLines, min, max, shown, reference]);
+
+  const openingIndex = final ? playOrder(final.pieces, hookFirst)[0] : 0;
 
   const tools = usePickTools({
     answer,
@@ -360,6 +363,23 @@ export function FixLength() {
         }}
         tools={<PickTools tools={tools} pieces={final.pieces} hookFirst={hookFirst} videoSeconds={currentSeconds} disabled={project ? clipsKey(project) !== snapshot : false} onChangeSpans={(next) => setSpans(next)} />}
         onFixCaption={tools.fixCaption}
+        opening={{
+          index: openingIndex,
+          node: (
+            <OpeningLab
+              pick={final}
+              index={openingIndex}
+              words={allWords(fixedLines)}
+              heard={reference?.[openingIndex]?.heard ?? undefined}
+              hookFirst={hookFirst}
+              levels={tools.levels}
+              gaps={tools.gaps}
+              banned={extraBanned}
+              disabled={project ? clipsKey(project) !== snapshot : false}
+              tools={tools}
+            />
+          ),
+        }}
       />
       {project && clipsKey(project) === snapshot && (
         <ReelOrderList items={items} min={min} max={max} onOrder={reel.setOrder} onRemove={reel.remove} />

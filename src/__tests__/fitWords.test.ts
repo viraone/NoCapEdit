@@ -184,4 +184,31 @@ describe("fitWords", () => {
     const result = fitWords(cues, before, after);
     expect(result).toBe(cues);
   });
+
+  it("keeps out words inside keepOut ranges", () => {
+    const before = { start: 10, end: 20 };
+    const after = { start: 10, end: 20, cuts: [{ start: 12, end: 13 }] };
+    
+    const cues = [
+      {
+        start: 10,
+        end: 20,
+        text: "hello world",
+        words: [
+          { start: 12.2, end: 12.5, text: "hello" },
+          { start: 13.2, end: 13.5, text: "world" }
+        ]
+      }
+    ];
+
+    const resultWithKeepOut = fitWords(cues, before, after, [{ start: 12.2, end: 12.5 }]);
+    expect(resultWithKeepOut[0].words![0].start).toBe(12.2);
+    expect(resultWithKeepOut[0].words![0].end).toBe(12.5);
+    expect(resultWithKeepOut[0].words![1].start).toBe(13.2);
+    expect(resultWithKeepOut[0].words![1].end).toBe(13.5);
+
+    const resultWithoutKeepOut = fitWords(cues, before, after);
+    expect(resultWithoutKeepOut[0].words![0].start).not.toBe(12.2);
+    expect(resultWithoutKeepOut[0].words![0].end).not.toBe(12.5);
+  });
 });

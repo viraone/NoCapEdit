@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { useEditor } from "@/store/editorStore";
 import { useTimelineSound } from "@/lib/coach/useQuietGaps";
 import { cleanPick } from "@/lib/coach/cleanCuts";
@@ -13,6 +13,7 @@ import { hookIndex } from "@/lib/coach/hookView";
 import { fitWords } from "@/lib/coach/fitWords";
 import type { BestPart } from "@/lib/chat/chatBridge";
 import type { Span, Word } from "@/lib/coach/editPiece";
+import type { CaptionCue } from "@/lib/models/project";
 
 export function usePickTools<L extends { start: number; end: number; text: string; words?: Word[] }>(args: {
   answer: BestPart | null;
@@ -53,6 +54,13 @@ export function usePickTools<L extends { start: number; end: number; text: strin
     secondsSaved: number;
   } | null>(null);
 
+  const editStack = useRef<{
+    answer: BestPart;
+    lines: L[] | null;
+    cues: CaptionCue[];
+  }[]>([]);
+  const [canUndoEdit, setCanUndoEdit] = useState(false);
+
   const cleaned = useMemo(() => {
     if (!done) return null;
     if (answer === done.produced && spans === null) return done;
@@ -81,6 +89,8 @@ export function usePickTools<L extends { start: number; end: number; text: strin
   };
 
   const cleanFresh = (reply: BestPart): BestPart => {
+    editStack.current = [];
+    setCanUndoEdit(false);
     const result = cleanPick(reply, gaps, videoSeconds, range);
     if (result.changed) {
       fit(reply, result.pick);
@@ -233,6 +243,84 @@ export function usePickTools<L extends { start: number; end: number; text: strin
     }
   };
 
+  const applyPieces = (
+    current: BestPart,
+    nextPieces: BestPart["pieces"],
+    opts: { pair: boolean; keepOut?: { start: number; end: number }[] }
+  ) => {
+    const stBefore = useEditor.getState();
+    const cuesBefore = stBefore.project ? stBefore.project.cues : [];
+
+    const entry: { answer: BestPart; lines: L[] | null; cues: CaptionCue[] } = { answer: current, lines: null, cues: cuesBefore };
+    editStack.current.push(entry);
+    setCanUndoEdit(true);
+
+    let fittedWords = words;
+    if (opts.pair) {
+      const pairs: [Span, Span][] = [];
+      const len = Math.min(current.pieces.length, nextPieces.length);
+      for (let i = 0; i < len; i++) {
+        pairs.push([current.pieces[i], nextPieces[i]]);
+      }
+      
+      const apply = <T extends { start: number; end: number; text: string; words?: Word[] }>(cues: T[]) =>
+        pairs.reduce((c, [b, a]) => fitWords(c, b, a, opts.keepOut), cues);
+
+      setLines((prev) => { entry.lines = prev; return apply(prev); });
+
+      const st = useEditor.getState();
+      if (st.project && apply(st.project.cues) !== st.project.cues) {
+        st.beginTransaction();
+        st.update((p) => {
+          p.cues = apply(p.cues);
+        });
+        st.endTransaction();
+      }
+      
+      fittedWords = pairs.reduce(
+        (ws, [b, a]) => fitWords(ws, b, a, opts.keepOut),
+        words
+      );
+    }
+
+    const base = { ...current, pieces: nextPieces.map((p) => ({ ...p, end: p.end + 1 })) };
+    
+    const spans = nextPieces.map((p) => ({
+      start: p.start,
+      end: p.end,
+      cuts: p.cuts,
+    }));
+
+    const produced = editedPick(base, spans, fittedWords, range);
+
+    setAnswer(produced);
+    setSpans(null);
+    resetOrder();
+  };
+
+  const undoEdit = () => {
+    if (editStack.current.length === 0) return;
+    const last = editStack.current.pop();
+    if (!last) return;
+    
+    setCanUndoEdit(editStack.current.length > 0);
+
+    setAnswer(last.answer);
+    setSpans(null);
+    
+    const saved = last.lines;
+    if (saved) setLines(() => saved);
+
+    const st = useEditor.getState();
+    if (st.project && last.cues !== st.project.cues) {
+      st.beginTransaction();
+      st.update((p) => {
+        p.cues = last.cues;
+      });
+      st.endTransaction();
+    }
+  };
+
   return {
     levels,
     gaps,
@@ -246,5 +334,8 @@ export function usePickTools<L extends { start: number; end: number; text: strin
     chosen,
     choose,
     fixCaption,
+    applyPieces,
+    undoEdit,
+    canUndoEdit,
   };
 }

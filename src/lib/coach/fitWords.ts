@@ -1,9 +1,17 @@
 import { partsOf } from "@/lib/coach/spanParts";
 import type { Span } from "@/lib/coach/editPiece";
 
-export function fitWords<T extends { start: number; end: number; text: string; words?: { start: number; end: number; text: string }[] }>(cues: T[], before: Span, after: Span): T[] {
+export function fitWords<T extends { start: number; end: number; text: string; words?: { start: number; end: number; text: string }[] }>(cues: T[], before: Span, after: Span, keepOut?: {start:number;end:number}[]): T[] {
   const beforeParts = partsOf(before);
   const afterParts = partsOf(after);
+
+  const isKeptOut = (start: number, end: number) => {
+    if (!keepOut || keepOut.length === 0) {
+      return false;
+    }
+    const mid = (start + end) / 2;
+    return keepOut.some(k => mid >= k.start && mid <= k.end);
+  };
 
   const spansEqual = (a: Span, b: Span) => {
     if (a.start !== b.start || a.end !== b.end) {
@@ -87,6 +95,9 @@ export function fitWords<T extends { start: number; end: number; text: string; w
   const result = cues.map(cue => {
     if (!cue.words || cue.words.length === 0) {
       // Unit is the cue itself
+      if (isKeptOut(cue.start, cue.end)) {
+        return cue;
+      }
       if (!belongsToBefore(cue.start, cue.end)) {
         const adj = adjustNonBelonging(cue.start, cue.end);
         if (adj.start === cue.start && adj.end === cue.end) {
@@ -147,6 +158,9 @@ export function fitWords<T extends { start: number; end: number; text: string; w
       // Units are the words
       let cueChanged = false;
       const newWords = cue.words.map(word => {
+        if (isKeptOut(word.start, word.end)) {
+          return word;
+        }
         if (!belongsToBefore(word.start, word.end)) {
           const adj = adjustNonBelonging(word.start, word.end);
           if (adj.start === word.start && adj.end === word.end) {

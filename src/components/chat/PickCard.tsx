@@ -82,6 +82,7 @@ export function PickCard({
   reel,
   tools,
   onFixCaption,
+  opening,
 }: {
   pick: BestPart;
   original: BestPart;
@@ -102,6 +103,7 @@ export function PickCard({
   reel?: ReturnType<typeof useReelChoices>;
   tools?: ReactNode;
   onFixCaption?: (index: number, swaps: Swap[]) => void;
+  opening?: { index: number; node: ReactNode };
 }) {
   const totalSec = pick.pieces.reduce((sum, p) => sum + lengthOf(p), 0);
   const hookAt = hookIndex(pick.pieces);
@@ -309,24 +311,28 @@ export function PickCard({
                   </button>
                 </div>
               </div>
-              <div className="text-[13px]">
-                &ldquo;{rawWords}&rdquo;
-              </div>
+              {opening?.index !== i && (
+                <div className="text-[13px]">
+                  &ldquo;{rawWords}&rdquo;
+                </div>
+              )}
               {reference?.[i] && (
                 <>
-                  <div data-testid="coach-heard" className="text-[13px] text-coach-mute">
-                    {reference[i]!.heard === null
-                      ? hearing
-                        ? "Listening…"
-                        : "Not listened to yet"
-                      : sameWords(rawWords, reference[i]!.heard!)
-                        ? "Heard: the same words"
-                        : (
-                          <span className="text-coach-warn">
-                            Heard: &ldquo;{reference[i]!.heard || "nothing"}&rdquo;
-                          </span>
-                        )}
-                  </div>
+                  {opening?.index !== i && (
+                    <div data-testid="coach-heard" className="text-[13px] text-coach-mute">
+                      {reference[i]!.heard === null
+                        ? hearing
+                          ? "Listening…"
+                          : "Not listened to yet"
+                        : sameWords(rawWords, reference[i]!.heard!)
+                          ? "Heard: the same words"
+                          : (
+                            <span className="text-coach-warn">
+                              Heard: &ldquo;{reference[i]!.heard || "nothing"}&rdquo;
+                            </span>
+                          )}
+                    </div>
+                  )}
                   <button
                     type="button"
                     data-testid="coach-sounds-good"
@@ -339,7 +345,7 @@ export function PickCard({
                       reference[i]!.ok ? "text-sys-green" : "text-coach-mute"
                     }`}
                   >
-                    {reference[i]!.ok ? "✓ Sounds good" : "Sounds good?"}
+                    {reference[i]!.ok ? "✓ Liked" : "I like this line"}
                   </button>
                   {onFixCaption && !videoChanged && (() => {
                     const swaps = wordSwaps(rawWords, reference[i]!.heard);
@@ -373,6 +379,11 @@ export function PickCard({
                 >
                   {isPlaying ? "■ Stop" : "▶ Preview"}
                 </button>
+              )}
+              {opening?.index === i && (
+                <div className="w-full cursor-default" onClick={(e) => e.stopPropagation()}>
+                  {opening.node}
+                </div>
               )}
               <OtherChoices
                 choices={choices}

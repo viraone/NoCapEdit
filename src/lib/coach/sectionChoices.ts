@@ -21,6 +21,9 @@ export function sectionChoices(
 ): Choice[] {
   if (words.length === 0) return [];
 
+  // Check if any word in the list ends with punctuation (optionally followed by a closing quote)
+  const hasEndPunctuation = words.some(w => /[.!?]["']?$/.test(w.text));
+
   // 1. Group words into sentences
   const sentences: { start: number; end: number; words: Word[] }[] = [];
   let current: Word[] = [];
@@ -91,6 +94,13 @@ export function sectionChoices(
   const filtered = candidates.filter(c => {
     if (PRICE.test(c.words)) return false;
     if (HEALTH.test(c.words)) return false;
+    
+    if (hasEndPunctuation) {
+      const lastWord = c.words.trim().split(/\s+/).pop() || "";
+      if (!/[.!?]["']?$/.test(lastWord)) {
+        return false;
+      }
+    }
     
     for (const banned of extraBanned) {
       if (!banned) continue;

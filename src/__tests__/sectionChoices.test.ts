@@ -48,6 +48,42 @@ describe("sectionChoices", () => {
     expect(eradicated!.note).toContain("claim: promises total removal");
   });
 
+  it("drops unfinished candidates when list has end punctuation", () => {
+    // Create a list where one sentence has end punctuation (making hasEndPunctuation true)
+    // but the candidate sentence does not end with punctuation.
+    const w1 = makeWords(0, 5, "This is a finished sentence.");
+    const w2 = makeWords(6, 11, "It eradicates everything but this is the tail");
+    const words = [...w1, ...w2];
+    
+    // w1 ends with period, so hasEndPunctuation is true.
+    // w2 matches CLAIM. Tail is "this is the tail".
+    // Tail ends with "tail" (no punctuation).
+    // It should be dropped.
+    const choices = sectionChoices(words, "Proof", [], 5);
+    const tail = choices.find(c => c.words.includes("this is the tail"));
+    expect(tail).toBeUndefined();
+  });
+
+  it("keeps unfinished candidates when list has no end punctuation", () => {
+    // Create a list with no end punctuation
+    const w1 = makeWords(0, 5, "This is a test sentence");
+    const w2 = makeWords(6, 11, "But this part is important");
+    const words = [...w1, ...w2];
+    
+    // CLAIM regex matches "important"? No, CLAIM is /eradicat|any equal/i.
+    // Let's use a sentence that triggers CLAIM to generate a tail.
+    const w3 = makeWords(0, 5, "It eradicates everything");
+    const w4 = makeWords(6, 11, "But this is the tail");
+    const wordsClaim = [...w3, ...w4];
+    
+    // "It eradicates everything" matches CLAIM.
+    // "But" is found. Tail is "this is the tail".
+    // No end punctuation in list.
+    const choices = sectionChoices(wordsClaim, "Proof", [], 5);
+    const tail = choices.find(c => c.words.includes("this is the tail"));
+    expect(tail).toBeDefined();
+  });
+
   it("Ending gives a tail containing 'any equal' then the 'goes wrong' one and never '$139'", () => {
     const choices = sectionChoices(allWords, "Ending", [], 2);
     expect(choices.length).toBe(2);
