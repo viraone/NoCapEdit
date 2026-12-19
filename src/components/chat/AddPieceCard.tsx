@@ -34,7 +34,51 @@ export function AddPieceCard(props: {
         </p>
       )}
       {a.segments === null && (
-        <p className="text-[11px] text-label-3">Getting the picture ready…</p>
+        <div className="mt-2">
+          <div
+            role="status"
+            data-testid="coach-add-waiting"
+            className="flex items-center gap-2 text-[12px] text-label-1"
+          >
+            <svg
+              className="h-4 w-4 animate-spin text-label-1"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+            >
+              <circle
+                className="opacity-25"
+                cx="12"
+                cy="12"
+                r="10"
+                stroke="currentColor"
+                strokeWidth="4"
+              />
+              <path
+                className="opacity-75"
+                fill="currentColor"
+                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+              />
+            </svg>
+            <span>
+              {props.auto === "add"
+                ? "Adding to your reel… "
+                : props.auto === "preview"
+                  ? "Getting the preview ready… "
+                  : "Getting the picture ready… "}
+              {a.step?.stage === "reading"
+                ? `reading the picture ${Math.round(a.step.done * 100)}%`
+                : a.step?.stage === "framing"
+                  ? "framing the shot"
+                  : ""}
+            </span>
+          </div>
+          <p className="mt-1 text-[11px] text-label-3">
+            {props.auto
+              ? "This can take up to a minute. It will carry on by itself."
+              : "This can take up to a minute."}
+          </p>
+        </div>
       )}
       {a.segments !== null && !a.framed && a.phase !== "added" && (
         <p className="text-[11px] text-label-3">
@@ -45,14 +89,14 @@ export function AddPieceCard(props: {
         <p data-testid="coach-add-status" className="text-[11px] text-label-2">{a.note}</p>
       )}
       <div className="mt-2 flex items-center gap-2">
-        {a.phase === "ready" && (
+        {a.phase === "ready" && !(props.auto && a.segments === null) && (
           <>
             <button
               type="button"
               data-testid="coach-add-preview"
               onClick={a.preview}
               disabled={a.segments === null}
-              className="rounded bg-sys-gray4 px-2 py-1 text-[12px] font-medium text-label-1 hover:bg-sys-gray4/80"
+              className="rounded bg-sys-gray4 px-2 py-1 text-[12px] font-medium text-label-1 hover:bg-sys-gray4/80 disabled:opacity-40 disabled:cursor-wait"
             >
               Preview whole video
             </button>
@@ -61,7 +105,7 @@ export function AddPieceCard(props: {
               data-testid="coach-add-use"
               onClick={a.add}
               disabled={a.segments === null}
-              className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90"
+              className="rounded bg-sys-blue px-2 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-40 disabled:cursor-wait"
             >
               Add to my reel
             </button>

@@ -12,6 +12,8 @@ import { captureFrames } from "@/lib/playback/compositor";
 
 const FPS = 30;
 
+export type AddStep = { stage: "reading"; done: number } | { stage: "framing" };
+
 function meanAbsDiff(a: Uint8Array, b: Uint8Array): number {
   let sum = 0;
   for (let i = 0; i < a.length; i++) {
@@ -25,6 +27,7 @@ export async function prepareAdd(
   urls: Record<string, string>,
   stretch: { start: number; end: number },
   signal?: AbortSignal,
+  onStep?: (step: AddStep) => void,
 ): Promise<{ segments: AddSegment[]; framed: boolean }> {
   const fallback = (): { segments: AddSegment[]; framed: boolean } => ({
     segments: [{ start: stretch.start, end: stretch.end, pan: { x: 0, y: 0 } }],
@@ -68,8 +71,14 @@ export async function prepareAdd(
     if (w < 2) w = 2;
     if (h < 2) h = 2;
 
-    const greysBetween = async (from: number, to: number, fps: number): Promise<Uint8Array[]> => {
+    const greysBetween = async (
+      from: number,
+      to: number,
+      fps: number,
+      onProgress?: (done: number) => void,
+    ): Promise<Uint8Array[]> => {
       const greys: Uint8Array[] = [];
+      const expected = Math.max(1, Math.round((to - from) * fps));
       try {
         const canvas = new OffscreenCanvas(w, h);
         const ctx = canvas.getContext("2d");
@@ -102,6 +111,9 @@ export async function prepareAdd(
               grey[j] = (data[i] + data[i + 1] + data[i + 2]) / 3;
             }
             greys.push(grey);
+            if (onProgress) {
+              onProgress(Math.min(1, greys.length / expected));
+            }
           },
         });
       } catch {
@@ -110,7 +122,9 @@ export async function prepareAdd(
       return greys;
     };
 
-    const greys = await greysBetween(stretch.start, stretch.end, FPS);
+    const greys = await greysBetween(stretch.start, stretch.end, FPS, (done) => {
+      onStep?.({ stage: "reading", done });
+    });
     const cuts: number[] = [];
     
     if (greys.length >= 2) {
@@ -153,6 +167,7 @@ export async function prepareAdd(
     }));
 
     let framed = false;
+    onStep?.({ stage: "framing" });
     if (productAvailable()) {
       const frameAspect = format.width / format.height;
       const candidates = parts.filter((p) => p.end - p.start >= 1).slice(0, 3);

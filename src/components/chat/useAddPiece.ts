@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import { insertPiece, type AddSegment } from "@/lib/coach/insertPiece";
-import { prepareAdd } from "@/lib/coach/prepareAdd";
+import { prepareAdd, type AddStep } from "@/lib/coach/prepareAdd";
 import { previewPiece } from "@/lib/coach/previewPiece";
 import { layoutClips } from "@/lib/models/timeline";
 import { getPreset } from "@/lib/captions/presets";
@@ -26,6 +26,7 @@ export function useAddPiece(plan: Extract<AddPlan, { ok: true }>, snapshot: stri
   phase: AddPhase;
   note: string;
   seconds: number;
+  step: AddStep | null;
   preview: () => void;
   stopPreview: () => void;
   add: () => void;
@@ -35,6 +36,7 @@ export function useAddPiece(plan: Extract<AddPlan, { ok: true }>, snapshot: stri
   const [framed, setFramed] = useState(false);
   const [phase, setPhase] = useState<AddPhase>("ready");
   const [note, setNote] = useState("");
+  const [step, setStep] = useState<AddStep | null>(null);
   const stopRef = useRef<(() => void) | null>(null);
   const restoreRef = useRef<(() => void) | null>(null);
 
@@ -46,7 +48,17 @@ export function useAddPiece(plan: Extract<AddPlan, { ok: true }>, snapshot: stri
     const controller = new AbortController();
     const s = useEditor.getState();
     if (s.project) {
-      prepareAdd(s.project, s.assetUrls, { start: plan.start, end: plan.end }, controller.signal)
+      prepareAdd(
+        s.project,
+        s.assetUrls,
+        { start: plan.start, end: plan.end },
+        controller.signal,
+        (next) => {
+          if (!controller.signal.aborted) {
+            setStep(next);
+          }
+        },
+      )
         .then((res) => {
           if (!controller.signal.aborted) {
             setSegments(res.segments);
@@ -128,5 +140,5 @@ export function useAddPiece(plan: Extract<AddPlan, { ok: true }>, snapshot: stri
     previewPiece(PLAYER, range(), () => {});
   };
 
-  return { segments, framed, phase, note, seconds, preview, stopPreview, add, play };
+  return { segments, framed, phase, note, seconds, step, preview, stopPreview, add, play };
 }
