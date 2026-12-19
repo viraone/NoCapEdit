@@ -23,6 +23,8 @@ describe("openingItems", () => {
     expect(items.length).toBeGreaterThanOrEqual(1);
     expect(items[0].id).toBe("now");
     expect(items[0].pieces).toBeNull();
+    expect(items[0].badge).toBe("Now");
+    expect(items[0].title).toBe("Your opening now");
   });
 
   it("payoff item present when hookFirst is true and payoffSplit matches", () => {
@@ -47,6 +49,11 @@ describe("openingItems", () => {
     const itemsTrue = openingItems(pieces, words, gaps, true, []);
     const hasPayoff = itemsTrue.some((i) => i.id === "payoff");
     expect(hasPayoff).toBe(true);
+
+    const payoffItem = itemsTrue.find((i) => i.id === "payoff");
+    expect(payoffItem?.badge).toBe("Option 1");
+    expect(payoffItem?.title).toBe("Start with the result");
+    expect(payoffItem?.line).toBe("I forget to change it.");
 
     const itemsFalse = openingItems(pieces, words, gaps, false, []);
     const hasPayoffFalse = itemsFalse.some((i) => i.id === "payoff");

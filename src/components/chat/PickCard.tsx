@@ -288,6 +288,7 @@ export function PickCard({
                   <button
                     type="button"
                     data-testid="coach-piece-play"
+                    title="Hear this part"
                     disabled={!canPlay}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -300,6 +301,7 @@ export function PickCard({
                   <button
                     type="button"
                     data-testid="coach-piece-edit"
+                    title="Change where this part starts and ends"
                     disabled={!canPlay}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -311,11 +313,30 @@ export function PickCard({
                   </button>
                 </div>
               </div>
-              {opening?.index !== i && (
-                <div className="text-[13px]">
-                  &ldquo;{rawWords}&rdquo;
-                </div>
-              )}
+              {(() => {
+                const name = names[i];
+                let role = "";
+                if (name === "Opening") {
+                  role = "The first thing viewers hear. It decides if they keep watching.";
+                } else if (name === "How it works") {
+                  role = "Shows what the product does.";
+                } else if (name === "Worry") {
+                  role = "An honest downside, or a doubt viewers may have.";
+                } else if (name === "Proof") {
+                  role = "Why viewers should believe it.";
+                } else if (name === "Ending") {
+                  role = "The last thing they hear.";
+                }
+                if (!role) return null;
+                return (
+                  <div data-testid="coach-piece-role" className="text-[13px] text-coach-mute">
+                    {role}
+                  </div>
+                );
+              })()}
+              <div className="text-[13px]">
+                &ldquo;{rawWords}&rdquo;
+              </div>
               {reference?.[i] && (
                 <>
                   {opening?.index !== i && (
@@ -347,6 +368,11 @@ export function PickCard({
                   >
                     {reference[i]!.ok ? "✓ Liked" : "I like this line"}
                   </button>
+                  {opening?.index === i && (
+                    <div className="text-[13px] text-coach-mute">
+                      Press it and the coach remembers this line for your next videos.
+                    </div>
+                  )}
                   {onFixCaption && !videoChanged && (() => {
                     const swaps = wordSwaps(rawWords, reference[i]!.heard);
                     if (swaps.length === 0) return null;

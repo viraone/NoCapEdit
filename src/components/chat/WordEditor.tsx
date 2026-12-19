@@ -182,6 +182,7 @@ export function WordEditor(props: {
       <div className="text-sm text-coach-mute">
         {props.seconds.toFixed(1)} s opening
         {hasUnclean && " · Dotted words run together, so listen after cutting one."}
+        {(props.marks.changed.some(Boolean) || props.marks.tail.length > 0 || props.marks.before.some((b) => b.length > 0)) && " · Amber shows what the coach heard where your captions differ."}
       </div>
     </div>
   );
