@@ -46,6 +46,7 @@ import { NATIVE_GAVE_UP } from "./nativeFfmpeg";
 import { AAC_PRIMING_SECONDS, buildFilterGraph, buildInputArgs, splitMusicSeek, type ClipInputPlan, type ExportFiles, type ExportPlan, type MusicPlan, type UpperPlan, type VoiceoverPlan } from "./filters";
 import { planSegments, segmentGrid } from "./segments";
 import { createBlobSink, type OutputSink } from "./sinks";
+import { speechSpans } from "@/lib/audio/duck";
 
 /** The numbers are the short side in pixels; "360" and "480" are for the GIF export and are not offered as video presets. */
 export type ExportResolution = "native" | "360" | "480" | "720" | "1080" | "1440" | "2160";
@@ -293,6 +294,7 @@ async function runExport(
   for (const assetId of new Set((project.uppers ?? []).map((u) => u.clip.assetId))) await addInput(assetId, "up", "mp4");
   if (project.music) await addInput(project.music.assetId, "music", "mp3");
   for (const vo of project.voiceovers) await addInput(vo.assetId, "vo", "wav");
+  const duck = project.music?.duck ? speechSpans(project) : undefined;
   check();
 
   const renderProject: VideoProject = { ...project, captions: { ...project.captions, showTranslated: opts.captionSource === "translated" } };
@@ -442,14 +444,14 @@ async function runExport(
           const slices = musicSlices(project.music, seg.start, seg.end);
           if (slices.length) {
             const parts = slices.map((sl) => ({ ...splitMusicSeek(sl.source), length: sl.length }));
-            music = { inputIndex: idx, volume: project.music.volume, fadeIn: project.music.fadeIn, fadeOut: project.music.fadeOut, segmentStart: seg.start, totalDuration: musicFadeEnd(project.music, duration), headTrim: parts[0].headTrim, parts: parts.map((p) => ({ inputIndex: idx++, headTrim: p.headTrim, length: p.length })) };
+            music = { duck, inputIndex: idx, volume: project.music.volume, fadeIn: project.music.fadeIn, fadeOut: project.music.fadeOut, segmentStart: seg.start, totalDuration: musicFadeEnd(project.music, duration), headTrim: parts[0].headTrim, parts: parts.map((p) => ({ inputIndex: idx++, headTrim: p.headTrim, length: p.length })) };
             musicParts = parts.map((p) => ({ path, seek: p.inputSeek }));
           }
         } else if (project.music && nameOf.has(project.music.assetId)) {
           const seek = musicSourceTime(project.music, seg.start);
           if (seek !== null) {
             const { inputSeek, headTrim } = splitMusicSeek(seek);
-            music = { inputIndex: idx++, volume: project.music.volume, fadeIn: project.music.fadeIn, fadeOut: project.music.fadeOut, segmentStart: seg.start, totalDuration: musicFadeEnd(project.music, duration), headTrim, ...((project.music.endTrim ?? 0) > 0 ? { playLength: Math.max(0, musicSpan(project.music) - seg.start) } : {}) };
+            music = { duck, inputIndex: idx++, volume: project.music.volume, fadeIn: project.music.fadeIn, fadeOut: project.music.fadeOut, segmentStart: seg.start, totalDuration: musicFadeEnd(project.music, duration), headTrim, ...((project.music.endTrim ?? 0) > 0 ? { playLength: Math.max(0, musicSpan(project.music) - seg.start) } : {}) };
             musicFile = { path: ctx.inputPath(nameOf.get(project.music.assetId)!), seek: inputSeek, loop: musicLoops(project.music) };
           }
         }
