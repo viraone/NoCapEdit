@@ -2,7 +2,7 @@ import type { RuleId } from "./ruleCheck";
 
 const EVERYWHERE_KEY = "nocap.coachRulesOff";
 const PROJECTS_KEY = "nocap.coachRulesAllowed";
-const ALLOWED_IDS: RuleId[] = ["interviewer", "opening", "long", "health"];
+const ALLOWED_IDS: RuleId[] = ["interviewer", "opening", "long", "health", "proof"];
 const MAX_PROJECTS = 100;
 
 function isAllowedId(id: string): id is RuleId {

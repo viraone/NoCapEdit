@@ -73,14 +73,14 @@ describe("sectionChoices", () => {
     // CLAIM regex matches "important"? No, CLAIM is /eradicat|any equal/i.
     // Let's use a sentence that triggers CLAIM to generate a tail.
     const w3 = makeWords(0, 5, "It eradicates everything");
-    const w4 = makeWords(6, 11, "But this is the tail");
+    const w4 = makeWords(6, 11, "But the smell is gone");
     const wordsClaim = [...w3, ...w4];
     
     // "It eradicates everything" matches CLAIM.
-    // "But" is found. Tail is "this is the tail".
+    // "But" is found. Tail is "the smell is gone".
     // No end punctuation in list.
     const choices = sectionChoices(wordsClaim, "Proof", [], 5);
-    const tail = choices.find(c => c.words.includes("this is the tail"));
+    const tail = choices.find(c => c.words.includes("smell is gone"));
     expect(tail).toBeDefined();
   });
 
@@ -129,6 +129,33 @@ describe("sectionChoices", () => {
     const choices = sectionChoices(words, "Opening", [], 2);
     expect(choices.length).toBe(1);
     expect(choices[0].words).toBe("This is a longer sentence.");
+  });
+
+  it("groups words into one sentence when gap is 1.6s and last word has punctuation", () => {
+    const w1 = makeWords(0, 2, "And now when I use");
+    const w2 = makeWords(3.6, 6, "the filter it does not smell.");
+    const words = [...w1, ...w2];
+    const choices = sectionChoices(words, "Opening", [], 2);
+    expect(choices.length).toBe(1);
+    expect(choices[0].start).toBeCloseTo(0);
+    expect(choices[0].words).toBe("And now when I use the filter it does not smell.");
+  });
+
+  it("Proof returns only the first when second has no result", () => {
+    const w1 = makeWords(0, 5, "I use the box and it does not smell anymore.");
+    const w2 = makeWords(6, 11, "we have three cats.");
+    const words = [...w1, ...w2];
+    const choices = sectionChoices(words, "Proof", [], 2);
+    expect(choices.length).toBe(1);
+    expect(choices[0].words).toContain("does not smell");
+  });
+
+  it("Proof returns proof line first", () => {
+    const w1 = makeWords(0, 5, "we have three cats.");
+    const proofLines = [{ start: 6, end: 11, words: "Nobody asks about the box now." }];
+    const choices = sectionChoices(w1, "Proof", [], 2, [], proofLines);
+    expect(choices.length).toBe(1);
+    expect(choices[0].words).toBe("Nobody asks about the box now.");
   });
 });
 

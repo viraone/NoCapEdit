@@ -1,6 +1,7 @@
 import { looksLikeInterviewer } from "./closestLine";
+import { statesResult } from "./statesResult";
 
-export type RuleId = "interviewer" | "opening" | "long" | "price" | "health";
+export type RuleId = "interviewer" | "opening" | "long" | "price" | "health" | "proof";
 
 export type Broken = {
   id: RuleId;
@@ -17,11 +18,13 @@ export const ruleName: Record<RuleId, string> = {
   long: "longer than 10 s",
   price: "names a price",
   health: "health or banned word",
+  proof: "Proof states no result",
 };
 
 export function brokenRules(
-  piece: { words: string; seconds: number; label?: string },
-  off?: readonly RuleId[]
+  piece: { words: string; seconds: number; label?: string; start?: number; end?: number },
+  off?: readonly RuleId[],
+  proofLines?: { start: number; end: number }[]
 ): Broken[] {
   const result: Broken[] = [];
   const words = piece.words;
@@ -66,6 +69,45 @@ export function brokenRules(
           locked: false,
         });
       }
+    }
+  }
+
+  // proof
+  if (
+    !offSet.has("proof") &&
+    label === "Proof" &&
+    typeof piece.start === "number" &&
+    typeof piece.end === "number"
+  ) {
+    const pieceStart = piece.start;
+    const pieceEnd = piece.end;
+    const states = statesResult(words);
+    let overlaps = false;
+
+    if (!states && proofLines) {
+      for (const line of proofLines) {
+        const overlapStart = Math.max(pieceStart, line.start);
+        const overlapEnd = Math.min(pieceEnd, line.end);
+        const overlapLen = Math.max(0, overlapEnd - overlapStart);
+        const pieceLen = pieceEnd - pieceStart;
+        const lineLen = line.end - line.start;
+        const shorter = Math.min(pieceLen, lineLen);
+        if (shorter > 0 && overlapLen > shorter / 2) {
+          overlaps = true;
+          break;
+        }
+      }
+    }
+
+    if (!states && !overlaps) {
+      result.push({
+        id: "proof",
+        from: "yours",
+        short: ruleName.proof,
+        rule: "Proof says the result out loud. A chore, worry or complaint is not Proof, even if it is happening now.",
+        here: "It states no result (judged by Qwen and by the wording).",
+        locked: false,
+      });
     }
   }
 

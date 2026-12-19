@@ -1,4 +1,5 @@
 import { Word, Span, textOf } from "./editPiece";
+import { statesResult } from "./statesResult";
 
 export interface Choice {
   start: number;
@@ -17,7 +18,8 @@ export function sectionChoices(
   name: string,
   used: { start: number; end: number }[],
   limit = 2,
-  extraBanned: string[] = []
+  extraBanned: string[] = [],
+  proofLines?: { start: number; end: number; words: string }[]
 ): Choice[] {
   if (words.length === 0) return [];
 
@@ -35,7 +37,18 @@ export function sectionChoices(
     const isEnd = /[.!?]$/.test(w.text);
     const nextGap = i < words.length - 1 ? words[i + 1].start - w.end : Infinity;
     
-    if (isEnd || nextGap >= 1.0) {
+    let endsSentence = false;
+    if (hasEndPunctuation) {
+      if (isEnd || nextGap >= 2.5) {
+        endsSentence = true;
+      }
+    } else {
+      if (isEnd || nextGap >= 1.0) {
+        endsSentence = true;
+      }
+    }
+    
+    if (endsSentence) {
       if (current.length > 0) {
         sentences.push({
           start: current[0].start,
@@ -55,14 +68,22 @@ export function sectionChoices(
   }
 
   // 2. Generate candidates
-  const candidates: { start: number; end: number; words: string; note: string }[] = [];
+  let candidates: { start: number; end: number; words: string; note: string }[] = [];
   
   for (const sent of sentences) {
-    const duration = sent.end - sent.start;
+    const rawDuration = sent.end - sent.start;
+    let gapSum = 0;
+    for (let i = 0; i < sent.words.length - 1; i++) {
+      const gap = sent.words[i + 1].start - sent.words[i].end;
+      if (gap >= 1.0) {
+        gapSum += gap - 0.3;
+      }
+    }
+    const duration = rawDuration - gapSum;
     const text = sent.words.map(w => w.text).join(" ");
     
-    // Whole sentence candidate (max 10s, min 1.5s)
-    if (duration <= 10.0 && duration >= 1.5) {
+    // Whole sentence candidate (max 10s, min 1.5s, raw max 16s)
+    if (duration <= 10.0 && duration >= 1.5 && rawDuration <= 16.0) {
       candidates.push({ start: sent.start, end: sent.end, words: text, note: "" });
     }
     
@@ -90,12 +111,27 @@ export function sectionChoices(
     }
   }
 
+  const proofSet = new Set<string>();
+  if (name === "Proof" && proofLines && proofLines.length > 0) {
+    for (const pl of proofLines) {
+      if (pl.end - pl.start <= 16) {
+        proofSet.add(`${pl.start}-${pl.end}`);
+        candidates = candidates.filter(c => {
+          const overlap = Math.min(c.end, pl.end) - Math.max(c.start, pl.start);
+          const shorter = Math.min(c.end - c.start, pl.end - pl.start);
+          return overlap <= shorter / 2;
+        });
+        candidates.push({ start: pl.start, end: pl.end, words: pl.words, note: "" });
+      }
+    }
+  }
+
   // 3. Filter candidates
   const filtered = candidates.filter(c => {
     if (PRICE.test(c.words)) return false;
     if (HEALTH.test(c.words)) return false;
     
-    if (hasEndPunctuation) {
+    if (hasEndPunctuation && !proofSet.has(`${c.start}-${c.end}`)) {
       const lastWord = c.words.trim().split(/\s+/).pop() || "";
       if (!/[.!?]["']?$/.test(lastWord)) {
         return false;
@@ -139,7 +175,9 @@ export function sectionChoices(
       const matches = text.match(/\b(fan|filter|pre ?-?filter|filtration|media|carbon|zeolite|sack|plugs?)\b/gi);
       score = matches ? matches.length : 0;
     } else if (name === "Proof") {
-      if (/\b(?:you(?:'ll| will| should| would| are going to|'re going to|'re gonna| can expect)|it(?:'ll| will| should| is going to|'s going to|'s gonna))\b|\bshould (?:notice|see|smell)\b/i.test(text)) {
+      if (proofSet.has(`${c.start}-${c.end}`)) {
+        score = 4;
+      } else if (/\b(?:you(?:'ll| will| should| would| are going to|'re going to|'re gonna| can expect)|it(?:'ll| will| should| is going to|'s going to|'s gonna))\b|\bshould (?:notice|see|smell)\b/i.test(text)) {
         score = 0;
       } else if (/\b(noticeable|noticed)\b/i.test(text) && !/\bnot\b/i.test(text)) {
         score = 3;
@@ -151,6 +189,8 @@ export function sectionChoices(
       } else if (/\bcats?\b/i.test(text) && /\b(okay|fine|bothered)\b/i.test(text)) {
         score = 1;
         notes.push("not about the smell");
+      } else if (statesResult(text)) {
+        score = 2;
       }
     } else if (name === "Ending") {
       if (/\boverall\b/i.test(text) && /\b(impressed|recommend)\b/i.test(text)) {
@@ -167,14 +207,19 @@ export function sectionChoices(
     return { ...c, score, note: notes.join(", ") };
   });
 
+  let finalScored = scored;
+  if (name === "Proof") {
+    finalScored = scored.filter(c => c.score > 0 || CLAIM.test(c.words));
+  }
+
   // 5. Sort and select
-  scored.sort((a, b) => {
+  finalScored.sort((a, b) => {
     if (b.score !== a.score) return b.score - a.score;
     return a.start - b.start;
   });
 
   const result: Choice[] = [];
-  for (const c of scored) {
+  for (const c of finalScored) {
     if (result.length >= limit) break;
     
     let overlaps = false;

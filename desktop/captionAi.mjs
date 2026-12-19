@@ -46,6 +46,7 @@ import { ensureStory } from "./lib/storyAdd.mjs";
 import { findStory } from "./lib/storyFind.mjs";
 import { storyAskMessages, parseStoryReply, parseClosest } from "./lib/storyAsk.mjs";
 import { storyMissing } from "./lib/storyMissing.mjs";
+import { proofMessages, parseProofReply } from "./lib/proofLines.mjs";
 import { studioChat } from "./studioProxy.mjs";
 import { asGeminiReply, keyFromFile, parseDeepseekConfig, toDeepseekRequest } from "./lib/deepseek.mjs";
 import { spareVisionRequest } from "./lib/spareVision.mjs";
@@ -310,7 +311,24 @@ async function completeStory(result, a, marked) {
       const c = closest[entry.name];
       return c ? { ...entry, closest: c } : entry;
     });
-    return { ...result, reply: { ...full, missing: withClosest } };
+    const finalReply = { ...full, missing: withClosest };
+    try {
+      const asked = await studioThenSpare(proofMessages(a.lines), {
+        temperature: 0.1,
+        maxTokens: 120,
+        parse: (content) => parseProofReply(content, a.lines),
+        tag: "proof",
+      });
+      if (asked.ok) {
+        finalReply.proofLines = asked.reply;
+        a.notes?.push(`proof lines: ${asked.reply.length}`);
+      } else {
+        a.notes?.push("proof lines: no answer");
+      }
+    } catch {
+      a.notes?.push("proof lines: no answer");
+    }
+    return { ...result, reply: finalReply };
   } catch (e) {
     a.notes?.push(`section step failed: ${e instanceof Error ? e.message : String(e)}`);
     return result;

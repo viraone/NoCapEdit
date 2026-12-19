@@ -269,9 +269,9 @@ export function PickCard({
         const isPlaying = playingIdx === i;
         const canPlay = !videoChanged;
         const label = piece.label ? ` · ${piece.label}` : "";
-        const choices = onUseChoice ? applyChoiceEdits(sectionChoices(words, names[i], pick.pieces, 2, extraBanned), reel?.edits ?? {}, words) : [];
+        const choices = onUseChoice ? applyChoiceEdits(sectionChoices(words, names[i], pick.pieces, 2, extraBanned, original.proofLines), reel?.edits ?? {}, words) : [];
         const broken = rules
-          ? brokenRules({ words: rawWords, seconds: lengthOf(piece), label: names[i] === "Opening" ? "Opening" : piece.label }, rules.off)
+          ? brokenRules({ words: rawWords, seconds: lengthOf(piece), start: piece.start, end: piece.end, label: names[i] === "Proof" ? "Proof" : names[i] === "Opening" ? "Opening" : piece.label }, rules.off, original.proofLines)
           : [];
 
         return (
@@ -445,6 +445,23 @@ export function PickCard({
                   {opening.node}
                 </div>
               )}
+              {names[i] === "Proof" && choices.length === 0 && (() => {
+                for (const pl of original.proofLines ?? []) {
+                  const j = pick.pieces.findIndex((p, idx) => idx !== i && Math.min(pl.end, p.end) - Math.max(pl.start, p.start) > 0.6);
+                  if (j !== -1) {
+                    return (
+                      <div data-testid="coach-no-proof" className="text-[13px] text-coach-mute">
+                        The result line is already in your {names[j]}: &ldquo;{pl.words}&rdquo;
+                      </div>
+                    );
+                  }
+                }
+                return (
+                  <div data-testid="coach-no-proof" className="text-[13px] text-coach-mute">
+                    No other line in this video states a result.
+                  </div>
+                );
+              })()}
               <OtherChoices
                 choices={choices}
                 disabled={videoChanged}
