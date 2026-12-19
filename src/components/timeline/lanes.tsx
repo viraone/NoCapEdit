@@ -249,6 +249,7 @@ export function AudioLane({
   pxPerSec,
   height,
   selection,
+  clipRun,
   view,
   cutSideOf,
   onSelect,
@@ -260,6 +261,8 @@ export function AudioLane({
   /** Height of the audio lane (px). */
   height: number;
   selection: Selection | null;
+  /** IDs of clips in a Shift-selected run. */
+  clipRun: string[];
   view: { from: number; to: number };
   /** Which way a cut half pulls apart, matching its video block. */
   cutSideOf: (id: string) => string | undefined;
@@ -286,7 +289,7 @@ export function AudioLane({
             data-cut={cutSideOf(layout.clip.id)}
             className={cx(
               "absolute top-1 cursor-pointer overflow-hidden rounded-md border bg-sys-yellow/10",
-              selection?.kind === "clip" && selection.id === layout.clip.id ? "border-sys-blue" : "border-sys-yellow/30",
+              (selection?.kind === "clip" && selection.id === layout.clip.id) || clipRun.includes(layout.clip.id) ? "border-sys-blue" : "border-sys-yellow/30",
               muted && "opacity-40",
             )}
             style={{ left: layout.start * pxPerSec, width: w, height: height - 8 }}

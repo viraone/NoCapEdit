@@ -42,6 +42,8 @@ export interface EditorState {
   currentTime: number;
   isPlaying: boolean;
   selection: Selection | null;
+  /** Ids of a multi-clip run selected via Shift-click; [] = none. */
+  clipRun: string[];
   assetUrls: Record<string, string>;
   /** Linked videos that could not be opened right now, by asset id. */
   offlineAssets: Record<string, AssetOffline>;
@@ -98,6 +100,8 @@ export interface EditorState {
   seek(t: number): void;
   setPlaying(playing: boolean): void;
   select(sel: Selection | null): void;
+  /** Sets the multi-clip run (Shift-click); does not change the selection. */
+  selectRun(ids: string[]): void;
   setTimelineZoom(z: number): void;
   setTimelineHeight(h: number): void;
   setTimelineCollapsed: (collapsed: boolean) => void;
@@ -267,6 +271,7 @@ export const useEditor = create<EditorState>()(
     currentTime: 0,
     isPlaying: false,
     selection: null,
+    clipRun: [],
     assetUrls: {},
     offlineAssets: {},
     timelineZoom: 80,
@@ -309,7 +314,7 @@ export const useEditor = create<EditorState>()(
         const sourceProject = project.sourceProjectId ? ((await getProject(project.sourceProjectId)) ?? null) : null;
         // The source may have been trimmed since the reel was cut; its ranges follow.
         if (project.reel && sourceProject) project.reel = reelOnSource(project.reel, sourceProject.clips);
-        set({ project, sourceProject, assetUrls, offlineAssets, loading: false, past: [], future: [], currentTime: 0, isPlaying: false, selection: null, tool: "clips", panelOpen: true });
+        set({ project, sourceProject, assetUrls, offlineAssets, loading: false, past: [], future: [], currentTime: 0, isPlaying: false, selection: null, clipRun: [], tool: "clips", panelOpen: true });
         return true;
       } catch (e) {
         set({ loading: false, error: e instanceof Error ? e.message : String(e) });
@@ -327,7 +332,7 @@ export const useEditor = create<EditorState>()(
         clearTimeout(noticeTimer);
         noticeTimer = null;
       }
-      set({ project: null, sourceProject: null, assetUrls: {}, offlineAssets: {}, past: [], future: [], txSnapshot: null, selection: null, currentTime: 0, isPlaying: false, editRequest: null, stretchRequest: null, reelRun: false, importStatus: null, importError: null, pendingAssetIds: [], importSaving: null, notice: null, saveState: "saved", journalFailed: false, otherTab: false });
+      set({ project: null, sourceProject: null, assetUrls: {}, offlineAssets: {}, past: [], future: [], txSnapshot: null, selection: null, clipRun: [], currentTime: 0, isPlaying: false, editRequest: null, stretchRequest: null, reelRun: false, importStatus: null, importError: null, pendingAssetIds: [], importSaving: null, notice: null, saveState: "saved", journalFailed: false, otherTab: false });
     },
 
     update(fn, opts = {}) {
@@ -412,7 +417,8 @@ export const useEditor = create<EditorState>()(
       set({ currentTime: engine.time });
     },
     setPlaying: (isPlaying) => set({ isPlaying }),
-    select: (selection) => set({ selection }),
+    select: (selection) => set({ selection, clipRun: [] }),
+    selectRun: (clipRun) => set({ clipRun }),
     setTimelineZoom: (timelineZoom) => set({ timelineZoom: Math.min(600, Math.max(1, timelineZoom)) }),
     fitTimelineHeightToWindow: () => {
       const timelineHeight = readStoredDockHeight(get().timelineHeight);
@@ -454,7 +460,7 @@ export const useEditor = create<EditorState>()(
         tool = kind === "image" || kind === "lottie" ? "picture" : "text";
       } else if (sel.kind === "clip") tool = "trim";
       else if (sel.kind === "voiceover") tool = "music";
-      set({ selection: sel, tool, panelOpen: true, editRequest: { ...sel, nonce: Date.now() } });
+      set({ selection: sel, clipRun: [], tool, panelOpen: true, editRequest: { ...sel, nonce: Date.now() } });
     },
 
     registerAsset(assetId, blob) {

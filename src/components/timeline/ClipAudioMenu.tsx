@@ -5,6 +5,7 @@ import { Wand2, Undo2 } from "lucide-react";
 import type { VideoProject } from "@/lib/models/project";
 import { ClipInfoSection } from "./ClipInfoPanel";
 import { TrimSubmenu } from "./TrimSubmenu";
+import { RunMenuItems } from "./RunMenuItems";
 import { clipPair } from "@/lib/audio/clipPair";
 import { planCleanup, restoreOriginalAudio } from "@/lib/audio/cleanClips";
 import { useEditor } from "@/store/editorStore";
@@ -15,6 +16,7 @@ interface MenuState {
   y: number;
   clipId: string;
   nearStart: boolean;
+  runMode: boolean;
 }
 
 export function useClipAudioMenu(project: VideoProject): {
@@ -32,11 +34,17 @@ export function useClipAudioMenu(project: VideoProject): {
       if (job) return;
       e.preventDefault();
       e.stopPropagation();
-      useEditor.getState().select({ kind: "clip", id: clipId });
+      const clipRun = useEditor.getState().clipRun;
+      const runMode =
+        clipRun.includes(clipId) &&
+        clipRun.filter((id) => project.clips.some((c) => c.id === id)).length >= 2;
+      if (!runMode) {
+        useEditor.getState().select({ kind: "clip", id: clipId });
+      }
       const nearStart = e.clientX - e.currentTarget.getBoundingClientRect().left < 14;
-      setMenu({ x: e.clientX, y: e.clientY, clipId, nearStart });
+      setMenu({ x: e.clientX, y: e.clientY, clipId, nearStart, runMode });
     },
-    [job],
+    [job, project],
   );
 
   // Close menu on Escape, pointerdown outside, window blur, resize, wheel/scroll
@@ -78,6 +86,22 @@ export function useClipAudioMenu(project: VideoProject): {
       : createPortal(
           <>
             {menu && (() => {
+              if (menu.runMode) {
+                const menuLeft = Math.max(4, Math.min(menu.x, window.innerWidth - 270));
+                const menuTop = Math.max(4, Math.min(menu.y, window.innerHeight - 170));
+                return (
+                  <div
+                    ref={menuRef}
+                    role="menu"
+                    className="fixed z-50 rounded-lg border border-white/20 bg-black/90 py-1 text-[13px] text-white shadow-xl w-[260px] flex flex-col"
+                    style={{ left: menuLeft, top: menuTop, maxHeight: window.innerHeight - menuTop - 8 }}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onContextMenu={(e) => e.preventDefault()}
+                  >
+                    <RunMenuItems run={useEditor.getState().clipRun} onDone={close} />
+                  </div>
+                );
+              }
               const pair = clipPair(project.clips, menu.clipId, menu.nearStart);
               const plan = planCleanup(project.clips, pair.ids);
               const singlePlan = planCleanup(project.clips, [menu.clipId]);

@@ -64,6 +64,7 @@ export function TimelineDock() {
   const collapsed = useEditor((s) => s.timelineCollapsed);
   const setCollapsed = useEditor((s) => s.setTimelineCollapsed);
   const selection = useEditor((s) => s.selection);
+  const clipRun = useEditor((s) => s.clipRun);
   const seek = useEditor((s) => s.seek);
   const select = useEditor((s) => s.select);
   const setTool = useEditor((s) => s.setTool);
@@ -435,6 +436,7 @@ export function TimelineDock() {
               pxPerSec={pxPerSec}
               height={audioH}
               selection={selection}
+              clipRun={clipRun}
               view={view}
               cutSideOf={cutSideOf}
               onSelect={(id) => select({ kind: "clip", id })}

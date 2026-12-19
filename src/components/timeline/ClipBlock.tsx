@@ -2,6 +2,7 @@
 import { useRef, useState } from "react";
 import { ArrowLeftRight, Trash2 } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
+import { runBetween } from "@/lib/edit/clipRun";
 import type { Clip } from "@/lib/models/project";
 import type { ClipLayout } from "@/lib/models/timeline";
 import { reorderClip } from "@/lib/models/clipOps";
@@ -130,8 +131,10 @@ export function ClipBlock({
   /** Right-click on the block: opens the sound menu for this clip. */
   onContextMenu?: (e: React.MouseEvent<HTMLElement>, clipId: string) => void;
 }) {
-  const { update, beginTransaction, endTransaction, select, setTool } = useEditor.getState();
+  const { update, beginTransaction, endTransaction, select, selectRun, setTool } = useEditor.getState();
+  const clipRun = useEditor((s) => s.clipRun);
   const { clip } = layout;
+  const looksSelected = selected || clipRun.includes(clip.id);
   const width = Math.max(6, layout.duration * pxPerSec);
   const blockH = laneH - CLIP_PAD * 2;
   const geo = stretchGeometry(clip, width, pxPerSec);
@@ -146,7 +149,7 @@ export function ClipBlock({
     return onTrimEnd({ clipId: clip.id, from, to: { inPoint: now.inPoint, outPoint: now.outPoint } });
   };
   // The waveform keeps its 28-of-68 share of the block as the lane grows, within sane bounds.
-  const drag = useRef<{ mode: "l" | "r" | "none" | "reorder"; startX: number; inPoint: number; outPoint: number; slot: number | null; onTag: boolean; wasSelected: boolean; words?: SourceWord[]; cuts: string | null } | null>(null);
+  const drag = useRef<{ mode: "l" | "r" | "none" | "reorder"; startX: number; inPoint: number; outPoint: number; slot: number | null; onTag: boolean; wasSelected: boolean; hadRun: boolean; words?: SourceWord[]; cuts: string | null } | null>(null);
   const [dragging, setDragging] = useState(false);
   /** Project time under the pointer, measured against the lane so scrolling is accounted for. */
   const laneTime = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -160,14 +163,14 @@ export function ClipBlock({
         "group absolute top-1 overflow-hidden rounded-lg border-2 bg-sys-gray6 select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
         dragging ? "cursor-grabbing opacity-60" : cutHover ? "cursor-default" : "cursor-grab",
         // Blue means selected: what Remove and Delete act on. The clip under the playhead only gets a faint outline.
-        selected ? "border-sys-blue ring-2 ring-sys-blue/40" : active ? "border-white/30" : "border-sys-gray4",
+        looksSelected ? "border-sys-blue ring-2 ring-sys-blue/40" : active ? "border-white/30" : "border-sys-gray4",
       )}
       style={{ left: layout.start * pxPerSec, width, height: blockH }}
       data-clip={clip.id}
       data-cut={cutSide}
       role="button"
       tabIndex={0}
-      aria-pressed={selected}
+      aria-pressed={looksSelected}
       aria-label={`Clip ${clip.name}, ${formatTime(layout.duration)} long`}
       onContextMenu={(e) => onContextMenu?.(e, clip.id)}
       onKeyDown={(e) => {
@@ -183,16 +186,28 @@ export function ClipBlock({
         // Right-click (and ctrl-click on a Mac) opens the sound menu: it must not start a drag, cut or trim.
         if (e.button !== 0 || e.ctrlKey) return;
         e.stopPropagation();
+        const st = useEditor.getState();
+        if (e.shiftKey) {
+          const sel = st.selection;
+          if (sel && sel.kind === "clip" && sel.id !== clip.id) {
+            const run = runBetween(st.project?.clips ?? [], sel.id, clip.id);
+            if (run.length) {
+              selectRun(run);
+              return;
+            }
+          }
+        }
         const r = e.currentTarget.getBoundingClientRect();
         const lx = e.clientX - r.left;
         const mode = lx < EDGE ? "l" : lx > r.width - EDGE ? "r" : "none";
         // Whether this press only selects: the first click on a clip selects it, the next one cuts.
         const wasSelected = selected;
+        const hadRun = st.clipRun.length > 0;
         select({ kind: "clip", id: clip.id });
         // Where the press began: the block captures the pointer, so the release no longer says.
         const cues = useEditor.getState().project?.cues ?? [];
         const words = (mode === "l" || mode === "r") && useSafeTrim.getState().on ? clipWords(cues, layout.start, clip) : undefined;
-        drag.current = { mode, startX: e.clientX, inPoint: clip.inPoint, outPoint: clip.outPoint, slot: null, onTag: (e.target as Element).closest("[data-clip-tag]") !== null, wasSelected, words, cuts: null };
+        drag.current = { mode, startX: e.clientX, inPoint: clip.inPoint, outPoint: clip.outPoint, slot: null, onTag: (e.target as Element).closest("[data-clip-tag]") !== null, wasSelected, hadRun, words, cuts: null };
         e.currentTarget.setPointerCapture(e.pointerId);
         if (mode !== "none") beginTransaction();
       }}
@@ -247,7 +262,8 @@ export function ClipBlock({
         if (d.mode === "none") {
           // A click, not a drag: on a clip that was already selected, cut here. The first click only selects it.
           // Touch has no hover to show where, so it only selects. The name tag and a Shift / Option / ⌘ click only select.
-          const selectOnly = !d.wasSelected || e.shiftKey || e.altKey || e.metaKey || d.onTag;
+          // A plain click while a run was active only selects the clicked clip (which clears the run), never cuts.
+          const selectOnly = !d.wasSelected || d.hadRun || e.shiftKey || e.altKey || e.metaKey || d.onTag;
           if (!selectOnly && e.pointerType !== "touch" && e.button === 0 && Math.abs(e.clientX - d.startX) <= CLICK_SLOP) onCut(laneTime(e));
           return;
         }
