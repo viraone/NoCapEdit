@@ -68,6 +68,7 @@ function assetNames(project: VideoProject): Map<string, string> {
     if (c.matte) names.set(c.matte.assetId, `${c.name} (subject cut-out)`);
   }
   if (project.music) names.set(project.music.assetId, project.music.name || "the music track");
+  if (project.music2) names.set(project.music2.assetId, project.music2.name || "the music track");
   for (const v of project.voiceovers) names.set(v.assetId, v.name || "a voice-over");
   for (const o of project.overlays) if ("assetId" in o) names.set(o.assetId, o.name || "a sticker");
   return names;

@@ -38,7 +38,19 @@ export function MusicPanel() {
   const tx = useSliderTx();
   const [error, setError] = useState<string | null>(null);
   const [selectedTrack, setSelectedTrack] = useState<"music" | "music2">("music");
+  const [prevSelectionKind, setPrevSelectionKind] = useState<string | null>(null);
   
+  const selection = useEditor((s) => s.selection);
+  const currentSelectionKind = selection?.kind ?? null;
+  if (currentSelectionKind !== prevSelectionKind) {
+    setPrevSelectionKind(currentSelectionKind);
+    if (currentSelectionKind === "music") {
+      setSelectedTrack("music");
+    } else if (currentSelectionKind === "music2") {
+      setSelectedTrack("music2");
+    }
+  }
+
   const music = selectedTrack === "music" ? project.music : project.music2;
   
   // A song longer than a picture-only video: offer to hold the last picture for the whole song.
@@ -51,7 +63,6 @@ export function MusicPanel() {
   const lastClip = project.clips[project.clips.length - 1];
   const lastStill = useIsStill(lastClip);
   const stillLen = useStillLength();
-  const selection = useEditor((s) => s.selection);
   const hasSpeech = speechSpans(project).length > 0;
   const voListRef = useRef<HTMLUListElement>(null);
   // A voice-over picked on the timeline scrolls its row into view.
@@ -255,7 +266,8 @@ export function MusicPanel() {
                   onClick={() => edit((m) => {
                     const ph = useEditor.getState().currentTime;
                     const vLen = projectDuration(project.clips);
-                    if (ph < vLen - 1) m.startAt = ph;
+                    const startAt = Math.max(0, Math.min(ph, Math.max(0, vLen - 1)));
+                    if (startAt > 0) m.startAt = startAt;
                     else delete m.startAt;
                   })}
                 >

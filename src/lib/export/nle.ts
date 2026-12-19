@@ -10,7 +10,8 @@
  * around it, so the cut goes to the middle of the overlap (see `planNle`).
  */
 import { getFormat } from "@/lib/models/formats";
-import { clipPanAt, type Clip, type VideoProject } from "@/lib/models/project";
+import { clipPanAt, type Clip, type MusicTrack, type VideoProject } from "@/lib/models/project";
+import { trackStart } from "@/lib/audio/trackClock";
 import { computePlacement } from "@/lib/models/placement";
 import { layoutClips } from "@/lib/models/timeline";
 import { getPreset } from "@/lib/captions/presets";
@@ -128,19 +129,24 @@ export function planNle(project: VideoProject, opts: NleOptions): NlePlan {
   });
 
   const sounds: NleSound[] = [];
-  const music = project.music;
-  if (music) {
+  const addSong = (music: MusicTrack | null | undefined, startAt: number) => {
+    if (!music) return;
     const m = need(music.assetId);
     const pieces = music.pieces?.length ?? 0;
     const from = music.pieces?.[0]?.from ?? music.startOffset;
     const fileLeft = Math.max(0, music.duration - from - (pieces ? 0 : (music.endTrim ?? 0)));
-    const length = Math.min(total, fileLeft);
+    const ownLength = Math.max(0, total - startAt);
+    const length = Math.min(ownLength, fileLeft);
     if (pieces > 1) notes.push("The song was cut into pieces; the editor gets its first piece only.");
-    else if (music.loop && fileLeft < total - 0.05 && !(music.endTrim ?? 0)) notes.push("The song loops in the app; in the editor it plays once.");
+    else if (music.loop && fileLeft < ownLength - 0.05 && !(music.endTrim ?? 0)) notes.push("The song loops in the app; in the editor it plays once.");
     if (length > 0.05) {
-      sounds.push({ kind: "music", name: music.name, assetId: music.assetId, media: m, startF: 0, endF: tf(length), srcIn: from, volume: music.volume, fadeIn: music.fadeIn, fadeOut: music.fadeOut });
+      const startF = tf(startAt);
+      const endF = Math.min(tf(total), startF + tf(length));
+      sounds.push({ kind: "music", name: music.name, assetId: music.assetId, media: m, startF, endF, srcIn: from, volume: music.volume, fadeIn: music.fadeIn, fadeOut: music.fadeOut });
     }
-  }
+  };
+  addSong(project.music, 0);
+  addSong(project.music2, project.music2 ? trackStart(project.music2) : 0);
   for (const vo of project.voiceovers) {
     const m = need(vo.assetId);
     const startF = tf(vo.start);

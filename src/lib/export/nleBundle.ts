@@ -55,6 +55,7 @@ export function timelineAssets(project: VideoProject): { id: string; kind: "vide
     if (c.audioAssetId) add({ id: c.audioAssetId, kind: "audio", name: c.audioLabel || `${c.name} (cleaned)`, duration: c.duration });
   }
   if (project.music) add({ id: project.music.assetId, kind: "audio", name: project.music.name, duration: project.music.duration });
+  if (project.music2) add({ id: project.music2.assetId, kind: "audio", name: project.music2.name, duration: project.music2.duration });
   for (const v of project.voiceovers) add({ id: v.assetId, kind: "audio", name: v.name || "Voice-over", duration: v.duration });
   return [...seen.values()];
 }
