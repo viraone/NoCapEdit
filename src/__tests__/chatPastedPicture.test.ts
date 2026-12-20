@@ -55,31 +55,109 @@ describe("imageFromPaste", () => {
 });
 
 describe("usePastedPicture", () => {
-  it("put replaces the waiting picture", () => {
-    usePastedPicture.getState().clear();
+  it("put replaces the waiting picture and leaves sent null", () => {
+    usePastedPicture.getState().forget();
     const png = new File(["x"], "shot.png", { type: "image/png" });
     const other = new File(["y"], "other.png", { type: "image/png" });
     usePastedPicture.getState().put(png);
     expect(usePastedPicture.getState().file).toBe(png);
+    expect(usePastedPicture.getState().sent).toBeNull();
     usePastedPicture.getState().put(other);
     expect(usePastedPicture.getState().file).toBe(other);
+    expect(usePastedPicture.getState().sent).toBeNull();
   });
 
-  it("take returns the waiting picture and forgets it", () => {
-    usePastedPicture.getState().clear();
+  it("sendWith returns the pasted picture and sets sent", () => {
+    usePastedPicture.getState().forget();
+    const png = new File(["x"], "shot.png", { type: "image/png" });
+    usePastedPicture.getState().put(png);
+    expect(usePastedPicture.getState().sendWith("p1")).toBe(png);
+    expect(usePastedPicture.getState().file).toBeNull();
+    expect(usePastedPicture.getState().sent).toEqual({ file: png, projectId: "p1" });
+  });
+
+  it("sendWith returns the same picture on follow-up", () => {
+    usePastedPicture.getState().forget();
+    const png = new File(["x"], "shot.png", { type: "image/png" });
+    usePastedPicture.getState().put(png);
+    usePastedPicture.getState().sendWith("p1");
+    expect(usePastedPicture.getState().sendWith("p1")).toBe(png);
+  });
+
+  it("a new paste replaces the sent picture", () => {
+    usePastedPicture.getState().forget();
+    const png = new File(["x"], "shot.png", { type: "image/png" });
     const other = new File(["y"], "other.png", { type: "image/png" });
+    usePastedPicture.getState().put(png);
+    usePastedPicture.getState().sendWith("p1");
+    usePastedPicture.getState().put(other);
+    expect(usePastedPicture.getState().sendWith("p1")).toBe(other);
+    expect(usePastedPicture.getState().sent?.file).toBe(other);
+  });
+
+  it("sendWith for another project clears sent and returns null", () => {
+    usePastedPicture.getState().forget();
+    const png = new File(["x"], "shot.png", { type: "image/png" });
+    usePastedPicture.getState().put(png);
+    usePastedPicture.getState().sendWith("p1");
+    expect(usePastedPicture.getState().sendWith("p2")).toBeNull();
+    expect(usePastedPicture.getState().sent).toBeNull();
+  });
+
+  it("sendWith with nothing pasted returns null", () => {
+    usePastedPicture.getState().forget();
+    expect(usePastedPicture.getState().sendWith("p1")).toBeNull();
+  });
+
+  it("clear removes waiting but keeps sent", () => {
+    usePastedPicture.getState().forget();
+    const png = new File(["x"], "shot.png", { type: "image/png" });
+    const other = new File(["y"], "other.png", { type: "image/png" });
+    usePastedPicture.getState().put(png);
+    usePastedPicture.getState().sendWith("p1");
+    usePastedPicture.getState().put(other);
+    usePastedPicture.getState().clear();
+    expect(usePastedPicture.getState().file).toBeNull();
+    expect(usePastedPicture.getState().sent?.file).toBe(png);
+  });
+
+  it("take returns waiting or sent and empties both", () => {
+    usePastedPicture.getState().forget();
+    const png = new File(["x"], "shot.png", { type: "image/png" });
+    const other = new File(["y"], "other.png", { type: "image/png" });
+    usePastedPicture.getState().put(png);
+    usePastedPicture.getState().sendWith("p1");
     usePastedPicture.getState().put(other);
     expect(usePastedPicture.getState().take()).toBe(other);
     expect(usePastedPicture.getState().file).toBeNull();
+    expect(usePastedPicture.getState().sent).toBeNull();
+
+    usePastedPicture.getState().put(png);
+    usePastedPicture.getState().sendWith("p1");
+    expect(usePastedPicture.getState().take("p1")).toBe(png);
+    expect(usePastedPicture.getState().file).toBeNull();
+    expect(usePastedPicture.getState().sent).toBeNull();
+
     expect(usePastedPicture.getState().take()).toBeNull();
   });
 
-  it("clear empties the store", () => {
-    usePastedPicture.getState().clear();
+  it("take never hands over a picture sent in another project", () => {
+    usePastedPicture.getState().forget();
     const png = new File(["x"], "shot.png", { type: "image/png" });
     usePastedPicture.getState().put(png);
-    usePastedPicture.getState().clear();
+    usePastedPicture.getState().sendWith("p1");
+    expect(usePastedPicture.getState().take("p2")).toBeNull();
+    expect(usePastedPicture.getState().sent).toBeNull();
+  });
+
+  it("forget empties both", () => {
+    usePastedPicture.getState().forget();
+    const png = new File(["x"], "shot.png", { type: "image/png" });
+    usePastedPicture.getState().put(png);
+    usePastedPicture.getState().sendWith("p1");
+    usePastedPicture.getState().forget();
     expect(usePastedPicture.getState().file).toBeNull();
+    expect(usePastedPicture.getState().sent).toBeNull();
   });
 });
 
@@ -90,7 +168,8 @@ describe("pastedFacts", () => {
 
   it("mentions the pasted picture and add_picture when waiting", () => {
     const facts = pastedFacts(true);
-    expect(facts).toContain("PASTED PICTURE");
+    expect(facts).toContain("PICTURE:");
+    expect(facts).toContain("Look at it");
     expect(facts).toContain("add_picture");
   });
 });

@@ -2,10 +2,11 @@
 // No imports; the desktop shell wires these into the Studio chat call.
 import { isTikTokFacts, TIKTOK_ROLE, TIKTOK_RULES } from "./tiktokCoach.mjs";
 import { MORE_CHANGES } from "./chatAbilities.mjs";
+import { attachPicture, validPicture } from "./chatPicture.mjs";
 
 /**
  * @typedef {{ role: "you" | "ai", text: string }} ChatTurn
- * @typedef {{ facts: string, turns: ChatTurn[], spare?: boolean, hint?: string }} ChatAsk
+ * @typedef {{ facts: string, turns: ChatTurn[], spare?: boolean, hint?: string, picture?: string }} ChatAsk
  */
 
 const SYSTEM_CONTENT =
@@ -82,6 +83,8 @@ export function validChatAsk(ask) {
     if (a.hint.trim().length > 600) return false;
   }
   if (a.spare !== undefined && typeof a.spare !== "boolean") return false;
+  // One pasted picture may travel with the newest message.
+  if (!validPicture(/** @type {{ picture?: unknown }} */ (ask).picture)) return false;
   return true;
 }
 
@@ -150,7 +153,7 @@ export function chatMessages(ask, now = new Date()) {
     content: turn.text,
   }));
   if (kept.length && kept[0].role === "assistant") kept.shift();
-  return withHint([system, ...kept], ask.hint);
+  return attachPicture(withHint([system, ...kept], ask.hint), ask.picture);
 }
 
 /**

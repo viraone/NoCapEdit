@@ -114,12 +114,13 @@ export function plainError(message: string): string {
   return message;
 }
 
-export async function askChat(ask: { facts: string; turns: ChatTurn[] }, extra?: { spare?: boolean; hint?: string }): Promise<ChatAnswer> {
+/** `picture`: one pasted picture as a data address, for the newest message (the Mac Studio looks at it). */
+export async function askChat(ask: { facts: string; turns: ChatTurn[]; picture?: string }, extra?: { spare?: boolean; hint?: string }): Promise<ChatAnswer> {
   if (!chatAvailable()) {
     throw new Error("The AI chat only works in the desktop app.");
   }
   const bridge = getBridge()!;
-  const payload: { facts: string; turns: ChatTurn[]; spare?: boolean; hint?: string } = { ...ask };
+  const payload: { facts: string; turns: ChatTurn[]; picture?: string; spare?: boolean; hint?: string } = { ...ask };
   if (extra?.spare !== undefined) payload.spare = extra.spare;
   if (extra?.hint !== undefined) payload.hint = extra.hint;
   try {

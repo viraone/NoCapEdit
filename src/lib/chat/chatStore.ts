@@ -19,6 +19,7 @@ import { useCoach } from "@/lib/coach/coachStore";
 import { coachPrint } from "@/lib/coach/banner";
 import { useEditor } from "@/store/editorStore";
 import { pastedFacts, usePastedPicture } from "@/lib/chat/pastedPicture";
+import { pictureForChat } from "@/lib/chat/pictureForChat";
 
 export interface Proposal {
   changes: PlannedChange[];
@@ -93,7 +94,11 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
     const reqId = (requestCounter[projectId] ?? 0) + 1;
     requestCounter[projectId] = reqId;
 
-    const youMsg: ChatMessage = { id: nextId++, role: "you", text: trimmed };
+    const hadPaste = usePastedPicture.getState().file !== null;
+    // Taken now, before anything is awaited, so a picture pasted while this one is on its way waits for the next message.
+    const pictureFile = usePastedPicture.getState().sendWith(projectId);
+    const youText = hadPaste ? trimmed + "\n[picture attached]" : trimmed;
+    const youMsg: ChatMessage = { id: nextId++, role: "you", text: youText };
     const thread = [...(get().threads[projectId] ?? []), youMsg];
 
     set((s) => ({
@@ -125,13 +130,14 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
       }
     }
     facts += hookFacts(hookReport);
-    // A picture pasted into the message box: the model is told it is waiting.
-    facts += pastedFacts(usePastedPicture.getState().file !== null);
+    // A picture pasted into the chat goes with the message, and the model is told it is there.
+    const picture = pictureFile ? await pictureForChat(pictureFile) : null;
+    facts += pastedFacts(picture !== null);
 
     const turns: ChatTurn[] = historyTurns(thread);
 
     try {
-      const answer = await askChat({ facts, turns });
+      const answer = await askChat(picture ? { facts, turns, picture } : { facts, turns });
       
       if (requestCounter[projectId] !== reqId) return;
 
@@ -152,7 +158,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
 
       if (plan && needsRetry(plan, answer.by)) {
         try {
-          const second = await askChat({ facts, turns }, { spare: true, hint: retryHint(plan.refused) });
+          const second = await askChat(picture ? { facts, turns, picture } : { facts, turns }, { spare: true, hint: retryHint(plan.refused) });
           
           if (requestCounter[projectId] !== reqId) return;
 
@@ -259,6 +265,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
 
   clear(projectId: string) {
     if (get().busy[projectId]) return;
+    usePastedPicture.getState().forget();
     set((s) => ({
       threads: { ...s.threads, [projectId]: [] },
       error: { ...s.error, [projectId]: "" },

@@ -23,6 +23,7 @@ import { styleFromReply, styleRequest, validStyleAsk } from "./lib/styleAi.mjs";
 import { titleMessages, titlesFromReply, validTitleAsk } from "./lib/clipTitles.mjs";
 import { keyWordsRequest, readKeyWords } from "./lib/keyWords.mjs";
 import { chatMessages, chatReply, spareRequest, validChatAsk } from "./lib/reelChat.mjs";
+import { askWithoutPicture } from "./lib/chatPicture.mjs";
 import { isTikTokFacts } from "./lib/tiktokCoach.mjs";
 import { playbookNote } from "./lib/playbook.mjs";
 import { readPlaybook } from "./lib/playbookFile.mjs";
@@ -507,7 +508,8 @@ async function checkPost(ask, reply) {
 
 /**
  * A free-form chat about the short highlight video: the Mac Studio first, DeepSeek when it does not answer.
- * @param {{ facts: string, turns: { role: "you" | "ai", text: string }[], spare?: boolean, hint?: string }} ask
+ * A pasted picture goes only to the Mac Studio (the user's own computer), never to DeepSeek.
+ * @param {{ facts: string, turns: { role: "you" | "ai", text: string }[], spare?: boolean, hint?: string, picture?: string }} ask
  * @returns {Promise<{ reply: string, by: "Mac Studio" | "DeepSeek" }>}
  */
 async function reelChat(ask) {
@@ -523,12 +525,13 @@ async function reelChat(ask) {
   }
   const spare = await loadSpare();
   if (!spare) throw new Error("The Mac Studio did not answer, and DeepSeek is not set up on this Mac.");
-  const reply = await askDeepseek(spare, spareRequest(chatMessages(ask))).catch((e) => {
+  const reply = await askDeepseek(spare, spareRequest(chatMessages(askWithoutPicture(ask)))).catch((e) => {
     throw new Error(`The Mac Studio did not answer. ${e.message}`);
   });
   const text = chatReply(/** @type {any} */ (reply)?.candidates?.[0]?.content?.parts?.[0]?.text, isTikTokFacts(ask.facts));
   if (!text) throw new Error("DeepSeek's answer could not be used.");
-  return { reply: text, by: "DeepSeek" };
+  const unseen = ask.picture ? "(DeepSeek answered this one. Your picture is never sent to it, so it was not looked at.)\n\n" : "";
+  return { reply: `${unseen}${text}`, by: "DeepSeek" };
 }
 
 /**

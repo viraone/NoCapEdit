@@ -46,7 +46,7 @@ export async function addPictureNow(c: { start: number; end: number; y: number |
   const project = state.project;
   if (!project) return;
 
-  const file = usePastedPicture.getState().take() ?? (await pickFile("image/*"));
+  const file = usePastedPicture.getState().take(useEditor.getState().project?.id) ?? (await pickFile("image/*"));
   if (!file) {
     useEditor.getState().setNotice("No picture was chosen.");
     return;

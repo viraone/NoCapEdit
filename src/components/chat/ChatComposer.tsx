@@ -111,7 +111,7 @@ export function ChatComposer(props: {
           <div data-pasted-picture className="mb-2 flex items-center gap-2 rounded-xl bg-white/5 p-1.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={pastedUrl ?? undefined} alt="" className="h-9 w-9 rounded-md object-cover" />
-            <span className="text-[12px] text-label-2">Pasted picture. Say where it goes, or:</span>
+            <span className="text-[12px] text-label-2">The AI will see this picture with your message.</span>
             <button
               type="button"
               data-pasted-add
@@ -120,9 +120,9 @@ export function ChatComposer(props: {
                 if (!project) return;
                 void addPictureNow({ start: 0, end: videoLength(project), y: null, width: null });
               }}
-              className="rounded-full bg-coach-blue px-2.5 py-1 text-[12px] font-medium text-white hover:opacity-90"
+              className="rounded-full border border-coach-edge px-2.5 py-1 text-[12px] text-label-2 hover:text-white"
             >
-              Add to my video
+              Put it on my video instead
             </button>
             <button
               type="button"
@@ -216,7 +216,10 @@ export function ChatComposer(props: {
               <button
                 type="button"
                 aria-label="Stop"
-                onClick={onStop}
+                onClick={() => {
+                  if (Date.now() - startedAt < 800) return;
+                  onStop();
+                }}
                 className="flex h-[34px] w-[34px] items-center justify-center rounded-[10px] bg-[#3a3a3e] text-white"
               >
                 <Square size={14} fill="currentColor" />
