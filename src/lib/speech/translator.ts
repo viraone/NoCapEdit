@@ -18,9 +18,31 @@ interface NativeTranslatorStatic {
   }): Promise<NativeTranslator>;
 }
 
+export const NATIVE_ANSWER_MS = 8000;
+
 function nativeTranslator(): NativeTranslatorStatic | null {
   const t = (globalThis as unknown as { Translator?: NativeTranslatorStatic }).Translator;
   return t && typeof t.create === "function" ? t : null;
+}
+
+function answerWithin<T>(p: Promise<T>, ms: number, stillWaiting: () => boolean): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      if (stillWaiting()) {
+        reject(new Error("The browser translator did not answer."));
+      }
+    }, ms);
+    p.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(timer);
+        reject(e);
+      },
+    );
+  });
 }
 
 export interface TranslateOptions {
@@ -47,18 +69,28 @@ export async function translateTexts(texts: string[], opts: TranslateOptions): P
   const native = opts.forceOnDeviceModel ? null : nativeTranslator();
   if (native) {
     try {
-      const availability = await native.availability({ sourceLanguage: opts.source, targetLanguage: opts.target });
+      const availability = await answerWithin(
+        native.availability({ sourceLanguage: opts.source, targetLanguage: opts.target }),
+        NATIVE_ANSWER_MS,
+        () => true,
+      );
       if (availability !== "unavailable") {
         opts.onProgress?.({ stage: "load", message: "Preparing browser translator", progress: null });
-        const translator = await native.create({
-          sourceLanguage: opts.source,
-          targetLanguage: opts.target,
-          monitor: (m) =>
-            m.addEventListener("downloadprogress", (e) => {
-              const loaded = (e as ProgressEvent).loaded;
-              opts.onProgress?.({ stage: "download", message: "Downloading language pack", progress: loaded ?? null });
-            }),
-        });
+        let sawProgress = false;
+        const translator = await answerWithin(
+          native.create({
+            sourceLanguage: opts.source,
+            targetLanguage: opts.target,
+            monitor: (m) =>
+              m.addEventListener("downloadprogress", (e) => {
+                sawProgress = true;
+                const loaded = (e as ProgressEvent).loaded;
+                opts.onProgress?.({ stage: "download", message: "Downloading language pack", progress: loaded ?? null });
+              }),
+          }),
+          NATIVE_ANSWER_MS,
+          () => !sawProgress,
+        );
         const out: string[] = [];
         for (let i = 0; i < texts.length; i++) {
           if (opts.signal?.aborted) throw new DOMException("Cancelled", "AbortError");
