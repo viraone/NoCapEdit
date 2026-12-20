@@ -255,6 +255,24 @@ function planOnce(project: VideoProject, raw: unknown[], opts: { promise?: strin
         summary: `Music volume ${current}% to ${percent}%`,
         percent,
       });
+    } else if (type === "voice_loud") {
+      const withSound = project.clips.filter((c) => c.hasAudio);
+      if (withSound.length === 0) {
+        refused.push("No clip has sound.");
+        continue;
+      }
+      if (withSound.every((c) => c.audioFx === "loud")) {
+        refused.push("The sound is already set to Loud on every clip.");
+        continue;
+      }
+      if (changes.some((c) => c.type === "voice_loud")) {
+        continue;
+      }
+      const n = withSound.length;
+      changes.push({
+        type: "voice_loud",
+        summary: `Louder, even sound: the Loud setting on ${n} clip${n === 1 ? "" : "s"}`,
+      });
     } else if (type === "fix_caption") {
       const at = e.at;
       const from = e.from;

@@ -272,3 +272,17 @@ describe("chatReply", () => {
     expect(chatReply("x".repeat(9000))).toHaveLength(8000);
   });
 });
+
+describe("voice_loud in the prompts", () => {
+  it("the comedy prompt offers voice_loud", () => {
+    const msgs = chatMessages({ facts: "a joke about airplanes", turns: [{ role: "you", text: "the sound is quiet" }] });
+    expect(msgs[0].content).toContain('{"type":"voice_loud"}');
+    expect(msgs[0].content).toContain("music_volume is only for the music");
+  });
+
+  it("the TikTok prompt offers voice_loud", () => {
+    const msgs = chatMessages({ facts: "AUDIENCE: TikTok\nfacts", turns: [{ role: "you", text: "the sound is quiet" }] });
+    expect(msgs[0].content).toContain('{"type":"voice_loud"}');
+    expect(msgs[0].content).toContain("music_volume is only for the music");
+  });
+});

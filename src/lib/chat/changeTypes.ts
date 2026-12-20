@@ -17,7 +17,8 @@ export type PlannedChange =
   | { type: "fit_length"; summary: string; ranges: Range[] }
   | { type: "open_with_laugh"; summary: string; from: number; to: number }
   | { type: "zoom_laugh"; summary: string; from: number; to: number }
-  | { type: "caption_size"; summary: string; scale: number };
+  | { type: "caption_size"; summary: string; scale: number }
+  | { type: "voice_loud"; summary: string };
 
 export interface Plan {
   changes: PlannedChange[];

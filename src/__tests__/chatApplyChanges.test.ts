@@ -374,3 +374,32 @@ describe("applyChanges", () => {
     expect(totalLength).toBeCloseTo(11.95, 1);
   });
 });
+
+describe("applyChanges voice_loud", () => {
+  it("sets the loud preset on every clip with sound", () => {
+    const p = makeProject();
+    applyChanges(p, [{ type: "voice_loud", summary: "x" }]);
+    for (const clip of p.clips) {
+      expect(clip.audioFx).toBe("loud");
+    }
+  });
+
+  it("replaces another preset and leaves volume alone", () => {
+    const p = makeProject();
+    p.clips[0].audioFx = "voice";
+    p.clips[1].volume = 0.5;
+    applyChanges(p, [{ type: "voice_loud", summary: "x" }]);
+    expect(p.clips[0].audioFx).toBe("loud");
+    expect(p.clips[1].volume).toBe(0.5);
+  });
+
+  it("skips a clip with no sound", () => {
+    const p = makeProject();
+    p.clips[2].hasAudio = false;
+    applyChanges(p, [{ type: "voice_loud", summary: "x" }]);
+    expect(p.clips[2].audioFx).toBeUndefined();
+    expect(p.clips[0].audioFx).toBe("loud");
+    expect(p.clips[1].audioFx).toBe("loud");
+    expect(p.clips[3].audioFx).toBe("loud");
+  });
+});

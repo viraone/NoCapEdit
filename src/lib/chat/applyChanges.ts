@@ -120,6 +120,14 @@ export function applyChanges(draft: VideoProject, changes: PlannedChange[]): num
     }
   }
 
+  if (byType("voice_loud").length > 0) {
+    for (const clip of draft.clips) {
+      if (clip.hasAudio) {
+        clip.audioFx = "loud";
+      }
+    }
+  }
+
   for (const c of byType("caption_size")) {
     if (c.type !== "caption_size") continue;
     draft.subtitleStyle = { ...draft.subtitleStyle, sizeScale: c.scale };

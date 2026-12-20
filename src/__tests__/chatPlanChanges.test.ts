@@ -868,3 +868,43 @@ describe("videoPrint", () => {
     expect(before).not.toBe(after);
   });
 });
+
+describe("planChanges voice_loud", () => {
+  it("plans it for clips with sound", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "voice_loud" }]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("voice_loud");
+    expect(plan.changes[0].summary).toBe("Louder, even sound: the Loud setting on 4 clips");
+    expect(plan.refused).toHaveLength(0);
+  });
+
+  it("says 1 clip without an s", () => {
+    const p = makeProject({ clips: [makeClip("a", 0, 1)] });
+    const plan = planChanges(p, [{ type: "voice_loud" }]);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].summary).toContain("on 1 clip");
+  });
+
+  it("refuses when already loud", () => {
+    const p = makeProject();
+    p.clips = p.clips.map((c) => ({ ...c, audioFx: "loud" as const }));
+    const plan = planChanges(p, [{ type: "voice_loud" }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toEqual(["The sound is already set to Loud on every clip."]);
+  });
+
+  it("refuses when no clip has sound", () => {
+    const p = makeProject();
+    p.clips = p.clips.map((c) => ({ ...c, hasAudio: false }));
+    const plan = planChanges(p, [{ type: "voice_loud" }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toEqual(["No clip has sound."]);
+  });
+
+  it("never plans it twice", () => {
+    const p = makeProject();
+    const plan = planChanges(p, [{ type: "voice_loud" }, { type: "voice_loud" }]);
+    expect(plan.changes).toHaveLength(1);
+  });
+});
