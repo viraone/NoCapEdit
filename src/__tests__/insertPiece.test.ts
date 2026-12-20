@@ -208,3 +208,176 @@ describe("insertPiece", () => {
     expect(idxThree).toBeLessThan(idxFour);
   });
 });
+
+function makeFadeProject() {
+  const p = createClip({ assetId: "a1", name: "P", duration: 100, width: 1920, height: 1080, hasAudio: true });
+  p.inPoint = 0;
+  p.outPoint = 30.13;
+  const a = createClip({ assetId: "a1", name: "A", duration: 100, width: 1920, height: 1080, hasAudio: true });
+  a.inPoint = 46.74;
+  a.outPoint = 49.8;
+  a.transition = { type: "fade", duration: 0.5 };
+  const b = createClip({ assetId: "a1", name: "B", duration: 100, width: 1920, height: 1080, hasAudio: true });
+  b.inPoint = 83.59;
+  b.outPoint = 85.28;
+  b.transition = { type: "fade", duration: 0.5 };
+  const e = createClip({ assetId: "a1", name: "E", duration: 100, width: 1920, height: 1080, hasAudio: true });
+  e.inPoint = 10;
+  e.outPoint = 13;
+  const cues = [
+    {
+      id: "c-a",
+      start: 32.63,
+      end: 33.05,
+      text: "three cats.",
+      words: [
+        { start: 32.63, end: 32.84, text: "three" },
+        { start: 32.84, end: 33.05, text: "cats." },
+      ],
+    },
+    {
+      id: "c-b1",
+      start: 33.05,
+      end: 34.08,
+      text: "It's like saved my",
+      words: [
+        { start: 33.05, end: 33.25, text: "It's" },
+        { start: 33.25, end: 33.5, text: "like" },
+        { start: 33.5, end: 33.8, text: "saved" },
+        { start: 33.8, end: 34.08, text: "my" },
+      ],
+    },
+    {
+      id: "c-b2",
+      start: 34.08,
+      end: 34.38,
+      text: "life.",
+      words: [{ start: 34.08, end: 34.38, text: "life." }],
+    },
+  ];
+  return createProject({ clips: [p, a, b, e], overlays: [], cues, voiceovers: [] });
+}
+
+const FADE_PIECE = {
+  segments: [{ start: 81.35, end: 83.16, pan: { x: 0, y: 0 } }],
+  words: [
+    { text: "So", start: 81.5, end: 81.66 },
+    { text: "I'm", start: 81.66, end: 82.18 },
+    { text: "a", start: 82.18, end: 82.34 },
+    { text: "big", start: 82.34, end: 82.66 },
+    { text: "fan.", start: 82.66, end: 83.42 },
+  ],
+};
+
+describe("insertPiece at a fade", () => {
+  it("inserts between A and B without splitting B or dropping the fade", () => {
+    const draft = makeFadeProject();
+    const res = insertPiece(draft, { at: 33.05, ...FADE_PIECE });
+    expect(res).toHaveLength(1);
+    expect(draft.clips).toHaveLength(5);
+
+    const a = draft.clips.find((c) => c.name === "A" && Math.abs(c.inPoint - 46.74) < 0.001)!;
+    expect(a.transition).toEqual({ type: "fade", duration: 0.5 });
+    const added = draft.clips.find((c) => Math.abs(c.inPoint - 81.35) < 0.001 && Math.abs(c.outPoint - 83.16) < 0.001)!;
+    expect(added).toBeDefined();
+    expect(added.transition).toEqual({ type: "fade", duration: 0.5 });
+    const aIndex = draft.clips.indexOf(a);
+    const newIndex = draft.clips.indexOf(added);
+    const bClips = draft.clips.filter((c) => c.name === "B");
+    expect(bClips).toHaveLength(1);
+    expect(newIndex).toBe(aIndex + 1);
+    expect(draft.clips.indexOf(bClips[0])).toBe(newIndex + 1);
+    expect(bClips[0].inPoint).toBeCloseTo(83.59, 2);
+    expect(bClips[0].outPoint).toBeCloseTo(85.28, 2);
+    const bLayout = layoutClips(draft.clips).find((l) => l.clip.name === "B")!;
+    expect(bLayout.start).toBeCloseTo(34.0, 2);
+
+    expect(draft.cues.find((c) => c.text === "It's like")).toBeUndefined();
+    const b1 = draft.cues.find((c) => c.text === "It's like saved my")!;
+    expect(b1).toBeDefined();
+    expect(b1.start).toBeCloseTo(34.36, 2);
+    expect(b1.end).toBeCloseTo(35.39, 2);
+    const b2 = draft.cues.find((c) => c.text === "life.")!;
+    expect(b2.start).toBeCloseTo(35.39, 2);
+    expect(b2.end).toBeCloseTo(35.69, 2);
+    const aCue = draft.cues.find((c) => c.text === "three cats.")!;
+    expect(aCue).toBeDefined();
+    expect(aCue.start).toBeCloseTo(32.63, 2);
+    expect(aCue.end).toBeLessThanOrEqual(33.05 + 0.001);
+
+    const pieceCues = draft.cues.filter((c) => c.text.includes("So I'm") || c.text.includes("fan."));
+    expect(pieceCues.length).toBeGreaterThan(0);
+    expect(pieceCues.map((c) => c.text).join(" ")).toContain("So I'm a big");
+    expect(pieceCues.map((c) => c.text).join(" ")).toContain("fan.");
+    for (const c of pieceCues) {
+      expect(c.start).toBeGreaterThanOrEqual(32.69 - 0.001);
+      expect(c.end).toBeLessThanOrEqual(34.5 + 0.001);
+    }
+
+    const sorted = [...draft.cues].sort((x, y) => x.start - y.start);
+    for (let i = 0; i < sorted.length - 1; i++) {
+      expect(sorted[i].end).toBeLessThanOrEqual(sorted[i + 1].start + 1e-6);
+    }
+  });
+
+  it("behaves the same when inserting at B's timeline start", () => {
+    const draft = makeFadeProject();
+    const res = insertPiece(draft, { at: 32.69, ...FADE_PIECE });
+    expect(res).toHaveLength(1);
+    expect(draft.clips).toHaveLength(5);
+    const a = draft.clips.find((c) => c.name === "A" && Math.abs(c.inPoint - 46.74) < 0.001)!;
+    expect(a.transition).toEqual({ type: "fade", duration: 0.5 });
+    const added = draft.clips.find((c) => Math.abs(c.inPoint - 81.35) < 0.001 && Math.abs(c.outPoint - 83.16) < 0.001)!;
+    expect(added.transition).toEqual({ type: "fade", duration: 0.5 });
+    const bClips = draft.clips.filter((c) => c.name === "B");
+    expect(bClips).toHaveLength(1);
+    const bLayout = layoutClips(draft.clips).find((l) => l.clip.name === "B")!;
+    expect(bLayout.start).toBeCloseTo(34.0, 2);
+    expect(draft.cues.find((c) => c.text === "It's like")).toBeUndefined();
+    expect(draft.cues.find((c) => c.text === "It's like saved my")!.start).toBeCloseTo(34.36, 2);
+    const sorted = [...draft.cues].sort((x, y) => x.start - y.start);
+    for (let i = 0; i < sorted.length - 1; i++) {
+      expect(sorted[i].end).toBeLessThanOrEqual(sorted[i + 1].start + 1e-6);
+    }
+  });
+
+  it("leaves a middle-of-clip insertion away from a fade as before", () => {
+    const draft = makeFadeProject();
+    const res = insertPiece(draft, {
+      at: 10,
+      segments: [{ start: 81.35, end: 83.16, pan: { x: 0, y: 0 } }],
+      words: [
+        { text: "So", start: 81.5, end: 81.66 },
+        { text: "I'm", start: 81.66, end: 82.18 },
+      ],
+    });
+    expect(res).toHaveLength(1);
+    expect(draft.clips).toHaveLength(6);
+    const layouts = layoutClips(draft.clips);
+    const pairs = layouts.map((l) => [l.clip.inPoint, l.clip.outPoint]);
+    expect(pairs).toHaveLength(6);
+    expect(pairs[0][0]).toBeCloseTo(0);
+    expect(pairs[0][1]).toBeCloseTo(10);
+    expect(pairs[1][0]).toBeCloseTo(81.35);
+    expect(pairs[1][1]).toBeCloseTo(83.16);
+    expect(pairs[2][0]).toBeCloseTo(10);
+    expect(pairs[2][1]).toBeCloseTo(30.13);
+    expect(pairs[3][0]).toBeCloseTo(46.74);
+    expect(pairs[3][1]).toBeCloseTo(49.8);
+    expect(pairs[4][0]).toBeCloseTo(83.59);
+    expect(pairs[4][1]).toBeCloseTo(85.28);
+    expect(pairs[5][0]).toBeCloseTo(10);
+    expect(pairs[5][1]).toBeCloseTo(13);
+    expect(draft.clips[1].transition.type).toBe("none");
+    expect(draft.clips[3].transition).toEqual({ type: "fade", duration: 0.5 });
+    const cats = draft.cues.find((c) => c.text === "three cats.")!;
+    expect(cats.start).toBeCloseTo(34.44);
+    expect(cats.end).toBeCloseTo(34.86);
+    const b1 = draft.cues.find((c) => c.text === "It's like saved my")!;
+    expect(b1.start).toBeCloseTo(34.86);
+    expect(b1.end).toBeCloseTo(35.89);
+    const newCue = draft.cues.find((c) => c.text === "So I'm")!;
+    expect(newCue).toBeDefined();
+    expect(newCue.start).toBeCloseTo(10.15);
+  });
+});
