@@ -8,7 +8,7 @@ The rules are the ones in `~/Developer/beezer/CLAUDE.md` ("Qwen Gateway — oper
 ## Mac Studio first
 - Claude plans, writes the spec and reviews the diff. The Studio does everything else it can.
 - Code questions: the Studio, not opening files: `~/qwen-gateway/.venv/bin/python ~/qwen-gateway/studio_ask.py --project . -q "<question>" FILE...` Use it for a first bug check of a finished diff too.
-- Typing: the `qwen-gateway` tools, one small task at a time (about 3 files). Paste the types and name an example file.
+- Typing: the `qwen-gateway` tools, one small task at a time (2 files; 3 only when they cannot be split). Paste the types and import paths, and name an example file.
 - Claude types only the files this document names as Claude's, and fixes of a line or two.
 - Cloud DeepSeek (paid) only after the same task fails twice, and say so.
 - Never switch the Studio model. Never commit `.gateway.toml`.
@@ -37,10 +37,10 @@ A test pass is Studio work too. Claude plans it, checks what the Studio hands ba
 Dec 17: 129 tasks here, 67% passed first time, 14% never passed. First-time pass rate was 71% for 1 to 3 files and about 50% for 4 or more. One bug (`cutRange`) went to the worker six times and failed each time; two thinking-mode tasks burned 16 minutes and wrote nothing.
 - **Same files failed twice in 3 hours → the third task is refused** (`route: "change"`). Claude does it (up to the hook's 60 lines) or uses cloud DeepSeek and says so. `force=true` on `delegate_code_task` sends it to the Studio anyway; use it only when the spec really changed in kind, not in wording.
 - **No change is not a pass** (2026-12-18): when the checks pass but every file is as the task found it (a retry undid the first try, or the only edit was an unused import the gateway removed), the result is `failed` with problem `no_change`, and it counts as a failure on those files. It usually means the spec and a test ask for opposite things: fix the spec, do not resend it.
-- **Thinking is capped** at 8,000 tokens and 120 s; if it wrote nothing, the same attempt is asked again with thinking off. Still ask for `thinking: "on"` only for date/time or algorithm work.
+- **Thinking is capped** at 8,000 tokens and 120 s; if it wrote nothing, the same attempt is asked again with thinking off. **Never ask for `thinking: "on"`** (audit 2026-12-20): since 11-27 those tasks passed first time 7% of the time and failed 76%, against 62% and 14% with it off.
 - **A stale gateway process runs the task in a fresh process** instead of refusing it. Restarting the session is no longer needed after `gateway.py` changes.
 - **Unused names:** an unused name in a one-line named import (usually `vi` in a test) is removed by the gateway without a retry. For a helper the next task will wire in, put `UNUSED OK: name, name` in the spec.
-- **Every spec:** 3 files or fewer and one change; a test task says "tests only, no source change" and names an example test file; edits are written as normal multi-line code (also in the gateway's own system prompt now).
+- **Every spec:** 2 files (3 only when they cannot be split; first-time pass since 11-27 was 79% for 1, 69% for 2, 58% for 3, 42% for 4 or more) and one change. Paste the real types and import paths it needs: since 12-18 about 70% of retries and failures were type errors or failing tests. A test task says "tests only, no source change", names an example test file and pastes its fixture setup; edits are written as normal multi-line code (also in the gateway's own system prompt now).
 
 ## Anything that posts, or saves a result about a post
 - For every saved result (a rehearsal, a warning, a copy), name what makes it out of date, and test it: do it, change the item, look again.
@@ -60,7 +60,7 @@ Dec 17: 129 tasks here, 67% passed first time, 14% never passed. First-time pass
 - Before installing: check when the next scheduled Story is due, ask the user to quit the app, then install.
 
 ## Who gets what
-- **Studio worker** (free, runs on the Mac Studio, about 35 s plus 45 s per 60 KB of listed files): about three files at a time, with a pattern to copy; split bigger work into several tasks. A test in
+- **Studio worker** (free, runs on the Mac Studio, about 35 s plus 45 s per 60 KB of listed files): about two files at a time, with a pattern to copy; split bigger work into several tasks. A test in
   `src/__tests__`, a pure helper in `src/lib`, a copy or string change, a CSS tweak in one component. Since
   2026-11-04 it edits files with SEARCH/REPLACE blocks instead of rewriting them, so a small, well-specified
   change in `src/components/mobile/MobileEditor.tsx` (67 KB) or `src/components/timeline/TimelineDock.tsx`
@@ -68,13 +68,15 @@ Dec 17: 129 tasks here, 67% passed first time, 14% never passed. First-time pass
   the retry automatically gets the files the errors name, and a failed task is undone by the gateway.
   Since 2026-11-27 the gateway runs all three gate commands before a retry (the retry sees every error), gives
   one free retry to a reply with no edit in it, and does not resend a task whose reply was cut off (split it
-  instead). Since 2026-11-28 a second task for the same project waits for the first, and a result can be "partial": the checks pass and the edits are kept, but the reply was cut off inside an edit or names it added are never used, so the work is not finished (key `unfinished`). `cd ~/qwen-gateway && .venv/bin/python stats.py --since <date>` tallies passes and causes. A spec
+  instead; since 2026-12-20 a looping or never-closed "runaway" reply with no usable edit is sent again once). Since 2026-11-28 a second task for the same project waits for the first, and a result can be "partial": the checks pass and the edits are kept, but the reply was cut off inside an edit or names it added are never used, so the work is not finished (key `unfinished`). `cd ~/qwen-gateway && .venv/bin/python stats.py --since <date>` tallies passes and causes. A spec
   pastes any type the worker must match but cannot be shown (for example from `src/lib/ffmpeg`) and lists one
   similar file to copy.
 - **Cloud DeepSeek** (`~/.claude/skills/pass-to-deepseek/run.sh`): the paid fallback, only after the same task fails twice on the Studio.
 - **Claude or cloud DeepSeek, never the Studio worker:** `src/lib/mobile` (WebCodecs export, colour, the GPU compositor: Safari
   behaviour learned on the phone, not in any model's training), `src/lib/gl`, `src/lib/export`, `src/lib/color`,
   `src/lib/ffmpeg`, the `e2e/` scripts, anything under `src/app`, and anything that must be checked on the iPhone.
+  Also a bug fix in the shared caption and timeline timing rules (`src/lib/models/ripple.ts`, `timeline.ts`): added
+  2026-12-20 after one case, so drop it if it gets in the way.
 
 ## What this repo expects (put it in every spec)
 - Tests live in `src/__tests__/<name>.test.ts`, use `import { describe, expect, it } from "vitest"`, import code
