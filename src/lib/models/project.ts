@@ -149,12 +149,14 @@ export interface ClipLook {
   contrast: number;
   /** 0..3, 1 = neutral. */
   saturation: number;
+  /** -1 cooler..1 warmer; 0 or missing = as filmed. */
+  warmth?: number;
 }
 
 export const NEUTRAL_LOOK: ClipLook = { lutAssetId: null, lutName: null, brightness: 0, contrast: 1, saturation: 1 };
 
 export function isNeutralLook(look: ClipLook | null | undefined): boolean {
-  return !look || (!look.lutAssetId && Math.abs(look.brightness) < 1e-3 && Math.abs(look.contrast - 1) < 1e-3 && Math.abs(look.saturation - 1) < 1e-3);
+  return !look || (!look.lutAssetId && Math.abs(look.brightness) < 1e-3 && Math.abs(look.contrast - 1) < 1e-3 && Math.abs(look.saturation - 1) < 1e-3 && Math.abs(look.warmth ?? 0) < 1e-3);
 }
 
 export interface WordTiming {
