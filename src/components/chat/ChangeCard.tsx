@@ -28,11 +28,16 @@ export function ChangeCard({ projectId, message }: { projectId: string; message:
   const now = videoPrint(project);
   const isMakeCaptions =
     proposal.changes.length === 1 && proposal.changes[0].type === "make_captions";
+  const isAllActions =
+    proposal.changes.length > 0 &&
+    actionsOf(proposal.changes).length === proposal.changes.length;
 
   let status: React.ReactNode = null;
   if (hasChanges) {
     if (isMakeCaptions && proposal.after) {
       status = <span className="text-[12px] text-label-2">Captions are ready.</span>;
+    } else if (isAllActions && proposal.after) {
+      status = <span className="text-[12px] text-label-2">Done.</span>;
     } else if (now === proposal.basis) {
       if (isMakeCaptions) {
         status = (

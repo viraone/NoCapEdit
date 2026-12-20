@@ -24,6 +24,26 @@ export const ABILITIES = {
     '{"type":"remove_captions"} deletes all the captions ; ' +
     '{"type":"translate_captions","to":"Spanish"} translates the captions into another language ; ' +
     '{"type":"original_captions"} shows the original words again after a translation',
+  text:
+    '{"type":"add_text","words":"SALE TODAY","from":"0:05","to":"0:10"} puts words on screen for that stretch of the video (leave out from and to for the whole video); add "style":"banner" for a banner strip and "where":"top", "middle" or "bottom" ; ' +
+    '{"type":"text_look","text":"T1","font":"bangers","color":"yellow"} changes how words on screen look; give any of: font (inter, montserrat, bangers, playfair, bebas, courier, marker, grotesk), color, background (a colour or none), size (small, normal, big), bold, italic, uppercase (true or false), animation (none, pop, typewriter, slide, bounce), where (top, middle, bottom) or x and y (0 to 100, percent across and down) ; ' +
+    '{"type":"text_time","text":"T1","from":"0:02","to":"0:08"} changes when those words show ; ' +
+    '{"type":"delete_text","text":"T1"} takes those words off the video',
+  pictures:
+    '{"type":"picture_look","picture":"P1","size":20,"where":"top"} changes a picture that is on the video (P1, P2 are the references under "Pictures on screen"); give any of: size (5 to 100, percent of the width), opacity (0 to 100), layer (front or behind), where (top, middle, bottom) or x and y (0 to 100) ; ' +
+    '{"type":"picture_time","picture":"P1","from":"0:02","to":"0:08"} changes when that picture shows ; ' +
+    '{"type":"delete_picture","picture":"P1"} takes that picture off ; ' +
+    '{"type":"cut_out_picture","picture":"P1"} removes the background of that picture',
+  frame:
+    '{"type":"zoom_piece","zoom":1.3} zooms the picture in (1 to 4; 1 is no zoom) on the whole video, or add "piece":3 for one piece; add "toward":"left", "right", "up", "down" or "center" to choose which part stays in view ; ' +
+    '{"type":"frame_fit","mode":"whole"} shows the whole picture with bars around it, and "mode":"fill" fills the frame again (add "piece":3 for one piece) ; ' +
+    '{"type":"format","shape":"square"} changes the shape of the video: vertical (9:16), square (1:1), widescreen (16:9), ig-portrait (4:5), tiktok, ig-story, yt-shorts or yt-landscape ; ' +
+    '{"type":"follow_person"} moves the picture to keep the person in view through each piece (add "piece":3 for one piece)',
+  finish:
+    '{"type":"save_version","name":"before the trims"} saves a version of the video as it is now, to come back to ; ' +
+    '{"type":"export_video"} makes the finished video file with the usual settings ; ' +
+    '{"type":"open","what":"instagram"} opens a tool for the user: clips, trim, captions, transcript, style, text, pictures, music, reels, tiktok, recap, post, reframe, export, instagram or schedule. You cannot post, share, schedule or add a new picture or song file yourself: open the tool and say the user does that step there',
 };
 
-export const MORE_CHANGES = "The array may also hold these objects: " + Object.values(ABILITIES).join(" ; ") + ". ";
+const CAN_DO = "From the chat you CAN also: set fades and cuts between pieces, split, change speed, duplicate; change sound settings and volume, clean up noise, fade the music; restyle, recolour, move, regroup and translate captions; add and change words on screen; change pictures; zoom, fit, change the video's shape, follow a person; save a version, export the video and open a tool. ";
+export const MORE_CHANGES = CAN_DO + "For these the array may also hold the objects below, always inside the one changes block like every other change (for example a changes block holding [{\"type\":\"open\",\"what\":\"export\"}]), never in a block of their own: " + Object.values(ABILITIES).join(" ; ") + ". ";

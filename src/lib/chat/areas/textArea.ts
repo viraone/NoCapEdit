@@ -1,0 +1,345 @@
+import {
+  type VideoProject,
+  type TextOverlay,
+  type FontKey,
+  type TextAnimation,
+  createTextOverlay,
+} from "@/lib/models/project";
+import { FONT_KEYS } from "@/lib/captions/fonts";
+import {
+  type AreaResult,
+  NOT_POSSIBLE,
+  parseClock,
+  fmtClock,
+  videoLength,
+} from "@/lib/chat/areas/shared";
+
+export const TEXT_TYPES: readonly string[] = [
+  "add_text",
+  "text_look",
+  "text_time",
+  "delete_text",
+];
+
+export type TextSet = {
+  fontFamily?: FontKey;
+  color?: string;
+  background?: string | null;
+  fontSize?: number;
+  bold?: boolean;
+  italic?: boolean;
+  uppercase?: boolean;
+  animation?: TextAnimation;
+  x?: number;
+  y?: number;
+};
+
+export type TextChange =
+  | {
+      type: "add_text";
+      summary: string;
+      variant: "title" | "banner";
+      text: string;
+      start: number;
+      end: number;
+      y: number | null;
+    }
+  | { type: "text_look"; summary: string; overlayId: string; set: TextSet }
+  | { type: "text_time"; summary: string; overlayId: string; start: number; end: number }
+  | { type: "delete_text"; summary: string; overlayId: string };
+
+export function screenTexts(project: VideoProject): TextOverlay[] {
+  return project.overlays
+    .filter((o): o is TextOverlay => o.kind === "text" && o.text.trim() !== "")
+    .sort((a, b) => a.start - b.start);
+}
+
+function whereY(v: unknown): number | null {
+  if (v === "top") {
+    return 0.15;
+  }
+  if (v === "middle") {
+    return 0.5;
+  }
+  if (v === "bottom") {
+    return 0.85;
+  }
+  return null;
+}
+
+function readColour(v: unknown): { ok: true; value: string } | { ok: false } {
+  if (typeof v !== "string") {
+    return { ok: false };
+  }
+  const names: Record<string, string> = {
+    white: "#ffffff",
+    black: "#000000",
+    yellow: "#ffd60a",
+    red: "#ff3b30",
+    green: "#34c759",
+    blue: "#0a84ff",
+    orange: "#ff9f0a",
+    pink: "#ff2d92",
+    purple: "#bf5af2",
+  };
+  const lower = v.toLowerCase();
+  if (names[lower]) {
+    return { ok: true, value: names[lower] };
+  }
+  if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+    return { ok: true, value: v.toLowerCase() };
+  }
+  return { ok: false };
+}
+
+type TimeResult = { start: number; end: number } | { refused: string };
+
+function timeRange(
+  e: Record<string, unknown>,
+  defaultStart: number,
+  defaultEnd: number,
+  len: number
+): TimeResult {
+  let start = defaultStart;
+  let end = defaultEnd;
+  if (e.from !== undefined) {
+    const from = parseClock(e.from);
+    if (from === null) {
+      return { refused: NOT_POSSIBLE };
+    }
+    start = from;
+  }
+  if (e.to !== undefined) {
+    const to = parseClock(e.to);
+    if (to === null) {
+      return { refused: NOT_POSSIBLE };
+    }
+    end = Math.min(to, len);
+  }
+  if (end - start < 0.5) {
+    return { refused: "That is too short to read." };
+  }
+  return { start, end };
+}
+
+function findOverlay(
+  project: VideoProject,
+  e: Record<string, unknown>
+): { overlay: TextOverlay } | { refused: string } {
+  if (typeof e.text !== "string" || !/^T\d+$/.test(e.text)) {
+    return { refused: "There is no text with that number." };
+  }
+  const index = parseInt(e.text.slice(1), 10) - 1;
+  const list = screenTexts(project);
+  const overlay = list[index];
+  if (!overlay) {
+    return { refused: "There is no text with that number." };
+  }
+  return { overlay };
+}
+
+export function planText(
+  project: VideoProject,
+  e: Record<string, unknown>
+): AreaResult<TextChange> {
+  const type = e.type;
+  if (typeof type !== "string" || !TEXT_TYPES.includes(type)) {
+    return null;
+  }
+
+  if (type === "add_text") {
+    const words = typeof e.words === "string" ? e.words.trim() : "";
+    if (words.length < 1 || words.length > 80) {
+      return { refused: "Give the words to show, up to 80 characters." };
+    }
+    const variant = e.style === "banner" ? "banner" : "title";
+    const len = videoLength(project);
+    const range = timeRange(e, 0, len, len);
+    if ("refused" in range) {
+      return { refused: range.refused };
+    }
+    const y = whereY(e.where);
+    const summary = `Add "${words}" from ${fmtClock(range.start)} to ${fmtClock(range.end)}`;
+    return {
+      change: {
+        type: "add_text",
+        summary,
+        variant,
+        text: words,
+        start: range.start,
+        end: range.end,
+        y,
+      },
+    };
+  }
+
+  const found = findOverlay(project, e);
+  if ("refused" in found) {
+    return { refused: found.refused };
+  }
+  const overlay = found.overlay;
+
+  if (type === "text_look") {
+    const set: TextSet = {};
+    if (e.font !== undefined) {
+      if (typeof e.font !== "string") {
+        return { refused: "There is no font called that." };
+      }
+      const font = e.font.toLowerCase();
+      if (!(FONT_KEYS as readonly string[]).includes(font)) {
+        return { refused: "There is no font called that." };
+      }
+      set.fontFamily = font as FontKey;
+    }
+    if (e.color !== undefined) {
+      const colour = readColour(e.color);
+      if (!colour.ok) {
+        return { refused: "Use a colour name or a code like #ffcc00." };
+      }
+      set.color = colour.value;
+    }
+    if (e.background !== undefined) {
+      if (e.background === "none") {
+        set.background = null;
+      } else {
+        const colour = readColour(e.background);
+        if (!colour.ok) {
+          return { refused: "Use a colour name or a code like #ffcc00." };
+        }
+        set.background = colour.value;
+      }
+    }
+    if (e.size !== undefined) {
+      if (e.size === "small") {
+        set.fontSize = 0.03;
+      } else if (e.size === "normal") {
+        set.fontSize = 0.045;
+      } else if (e.size === "big") {
+        set.fontSize = 0.065;
+      } else {
+        return { refused: NOT_POSSIBLE };
+      }
+    }
+    if (e.bold !== undefined) {
+      if (typeof e.bold !== "boolean") {
+        return { refused: NOT_POSSIBLE };
+      }
+      set.bold = e.bold;
+    }
+    if (e.italic !== undefined) {
+      if (typeof e.italic !== "boolean") {
+        return { refused: NOT_POSSIBLE };
+      }
+      set.italic = e.italic;
+    }
+    if (e.uppercase !== undefined) {
+      if (typeof e.uppercase !== "boolean") {
+        return { refused: NOT_POSSIBLE };
+      }
+      set.uppercase = e.uppercase;
+    }
+    if (e.animation !== undefined) {
+      const anims: readonly string[] = ["none", "pop", "typewriter", "slide", "bounce"];
+      if (typeof e.animation !== "string" || !anims.includes(e.animation)) {
+        return { refused: NOT_POSSIBLE };
+      }
+      set.animation = e.animation as TextAnimation;
+    }
+    if (e.where !== undefined) {
+      const y = whereY(e.where);
+      if (y === null) {
+        return { refused: NOT_POSSIBLE };
+      }
+      set.y = y;
+    }
+    if (e.x !== undefined) {
+      if (typeof e.x !== "number" || e.x < 0 || e.x > 100) {
+        return { refused: NOT_POSSIBLE };
+      }
+      set.x = e.x / 100;
+    }
+    if (e.y !== undefined) {
+      if (typeof e.y !== "number" || e.y < 0 || e.y > 100) {
+        return { refused: NOT_POSSIBLE };
+      }
+      set.y = e.y / 100;
+    }
+    if (Object.keys(set).length === 0) {
+      return { refused: NOT_POSSIBLE };
+    }
+    const summary = `Change the look of ${e.text}`;
+    return {
+      change: {
+        type: "text_look",
+        summary,
+        overlayId: overlay.id,
+        set,
+      },
+    };
+  }
+
+  if (type === "text_time") {
+    if (e.from === undefined && e.to === undefined) {
+      return { refused: NOT_POSSIBLE };
+    }
+    const len = videoLength(project);
+    const range = timeRange(e, overlay.start, overlay.end, len);
+    if ("refused" in range) {
+      return { refused: range.refused };
+    }
+    const summary = `${e.text} shows from ${fmtClock(range.start)} to ${fmtClock(range.end)}`;
+    return {
+      change: {
+        type: "text_time",
+        summary,
+        overlayId: overlay.id,
+        start: range.start,
+        end: range.end,
+      },
+    };
+  }
+
+  const t = overlay.text.slice(0, 40);
+  const summary = `Remove the words "${t}"`;
+  return {
+    change: {
+      type: "delete_text",
+      summary,
+      overlayId: overlay.id,
+    },
+  };
+}
+
+export function applyText(draft: VideoProject, change: TextChange): boolean {
+  if (change.type === "add_text") {
+    const o = createTextOverlay(change.variant, change.start, change.end);
+    o.text = change.text;
+    if (change.y !== null) {
+      o.y = change.y;
+    }
+    draft.overlays.push(o);
+    return true;
+  }
+
+  const index = draft.overlays.findIndex(
+    (o) => o.id === change.overlayId && o.kind === "text"
+  );
+  if (index === -1) {
+    return false;
+  }
+  const overlay = draft.overlays[index];
+
+  if (change.type === "text_look") {
+    Object.assign(overlay, change.set);
+    return true;
+  }
+
+  if (change.type === "text_time") {
+    overlay.start = change.start;
+    overlay.end = change.end;
+    return true;
+  }
+
+  draft.overlays.splice(index, 1);
+  return true;
+}

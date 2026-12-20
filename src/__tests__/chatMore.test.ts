@@ -149,3 +149,44 @@ describe("captions through more", () => {
     expect(r).toEqual({ refused: "There are no captions yet." });
   });
 });
+
+describe("text, pictures and frame through more", () => {
+  it("plans and applies add_text", () => {
+    const p = makeProject([makeClip("A", 10), makeClip("B", 3)]);
+    const r = planMore(p, { type: "add_text", words: "HELLO" });
+    if (!r || !("change" in r)) throw new Error("no change");
+    const it = r.change;
+    expect(it.type).toBe("add_text");
+    const count = applyMore(p, [it]);
+    expect(count).toBe(1);
+    expect(p.overlays).toHaveLength(1);
+  });
+
+  it("plans and applies zoom_piece", () => {
+    const p = makeProject([makeClip("A", 10), makeClip("B", 3)]);
+    const r = planMore(p, { type: "zoom_piece", zoom: 2, piece: 1 });
+    if (!r || !("change" in r)) throw new Error("no change");
+    const it = r.change;
+    expect(it.type).toBe("zoom_piece");
+    const count = applyMore(p, [it]);
+    expect(count).toBe(1);
+    expect(p.clips[0].zoom).toBe(2);
+  });
+
+  it("plans follow_person but applyMore returns 0", () => {
+    const p = makeProject([makeClip("A", 10), makeClip("B", 3)]);
+    const r = planMore(p, { type: "follow_person" });
+    if (!r || !("change" in r)) throw new Error("no change");
+    const it = r.change;
+    expect(it.type).toBe("follow_person");
+    const count = applyMore(p, [it]);
+    expect(count).toBe(0);
+    expect(actionsOf([it])).toHaveLength(1);
+  });
+
+  it("refuses delete_picture when there is no picture", () => {
+    const p = makeProject([makeClip("A", 10), makeClip("B", 3)]);
+    const r = planMore(p, { type: "delete_picture", picture: "P1" });
+    expect(r).toEqual({ refused: "There is no picture with that number." });
+  });
+});

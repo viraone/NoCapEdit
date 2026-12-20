@@ -2,6 +2,9 @@ import { useEditor } from "@/store/editorStore";
 import { runCleanJob } from "@/lib/audio/cleanJob";
 import { restoreOriginalAudio } from "@/lib/audio/cleanClips";
 import { translateCaptionsNow } from "@/lib/chat/translateJob";
+import { followPersonNow } from "@/lib/chat/followJob";
+import { cutOutPictureNow } from "@/lib/chat/cutOutJob";
+import { saveVersionNow, exportNow, openNow } from "@/lib/chat/finishJobs";
 import type { ActionChange } from "@/lib/chat/more";
 
 export function doActions(actions: readonly ActionChange[]): void {
@@ -22,6 +25,16 @@ export function doActions(actions: readonly ActionChange[]): void {
       s.setNotice(n === 1 ? "Back to the original sound." : `Back to the original sound on ${n} clips.`);
     } else if (action.type === "translate_captions") {
       void translateCaptionsNow(action.to);
+    } else if (action.type === "follow_person") {
+      void followPersonNow(action.clipIds);
+    } else if (action.type === "cut_out_picture") {
+      void cutOutPictureNow(action.overlayId);
+    } else if (action.type === "save_version") {
+      void saveVersionNow(action.name);
+    } else if (action.type === "export_video") {
+      void exportNow();
+    } else if (action.type === "open") {
+      openNow(action.what);
     }
   }
 }
