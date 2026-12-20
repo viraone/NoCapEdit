@@ -5,6 +5,7 @@ import { useEditor } from "@/store/editorStore";
 import { useProject } from "./shared";
 import { CueRow } from "./subtitles/CueRow";
 import { DoubledWordsRow } from "./subtitles/DoubledWordsRow";
+import { OverlapRow } from "./subtitles/OverlapRow";
 import { CutWordsRow } from "./subtitles/CutWordsRow";
 import { engine } from "@/lib/playback/engine";
 import type { CaptionCue, WordTiming } from "@/lib/models/project";
@@ -544,6 +545,7 @@ export function SubtitlesPanel() {
       </CalmRow>
       <CalmRow id="subs-cues" title={`Captions (${project.cues.length})`} defaultOpen>
         <CutWordsRow />
+        <OverlapRow />
         <DoubledWordsRow maxWords={wordsPerCue} />
         <Button variant="secondary" size="xs" onClick={addCue} disabled={!project.clips.length}>
           <Plus size={12} /> Add at playhead
