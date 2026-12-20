@@ -74,6 +74,14 @@ export function mapSpan(from: ClipLayout[], to: ClipLayout[], start: number, end
   return { start: s, end: e };
 }
 
+/** Maps `t` through the outgoing clip of a fade, or null when that clip (or that moment of it) is gone. */
+function mapOutgoing(out: ClipLayout, to: ClipLayout[], t: number): MappedTime | null {
+  const s = toSourceTime(out, Math.max(0, t));
+  const dst = findLayout(to, out.clip.id);
+  if (!dst || s < dst.clip.inPoint - EPS || s > dst.clip.outPoint + EPS) return null;
+  return { time: round(toProjectTime(dst, clamp(s, dst.clip.inPoint, dst.clip.outPoint))), layout: dst };
+}
+
 function mapCaptionTime(
   from: ClipLayout[],
   to: ClipLayout[],
@@ -81,24 +89,24 @@ function mapCaptionTime(
   side: "start" | "end" = "start",
   cue?: CaptionCue,
 ): MappedTime | null {
-  const direct = mapTime(from, to, t, side);
-  if (direct) return direct;
   if (!from.length || !to.length) return null;
   const at = Math.max(0, side === "end" ? t - 1e-4 : t);
   const loc = locateFrame(from, at);
   const out = loc?.secondary;
+  const startAt = cue ? Math.max(0, cue.start) : 0;
+  // A moment inside a fade belongs to the clip that was playing alone when its cue started:
+  // a cue that began before the fade is the outgoing clip's, even when the incoming clip survives.
+  if (cue && loc && out && at >= loc.primary.start - EPS && at <= out.end + EPS && startAt < loc.primary.start - EPS) {
+    return mapOutgoing(out, to, t);
+  }
+  const direct = mapTime(from, to, t, side);
+  if (direct) return direct;
   if (!loc || !out) return null;
   if (at < loc.primary.start - EPS || at > out.end + EPS) return null;
-  if (cue) {
-    const startAt = Math.max(0, cue.start);
-    if (startAt >= loc.primary.start - EPS && startAt <= out.end + EPS && cue.end > out.end + FADE_TAIL) {
-      return null;
-    }
+  if (cue && startAt >= loc.primary.start - EPS && startAt <= out.end + EPS && cue.end > out.end + FADE_TAIL) {
+    return null;
   }
-  const s = toSourceTime(out, Math.max(0, t));
-  const dst = findLayout(to, out.clip.id);
-  if (!dst || s < dst.clip.inPoint - EPS || s > dst.clip.outPoint + EPS) return null;
-  return { time: round(toProjectTime(dst, clamp(s, dst.clip.inPoint, dst.clip.outPoint))), layout: dst };
+  return mapOutgoing(out, to, t);
 }
 
 function captionMapper(cue: CaptionCue): TimeMapper {

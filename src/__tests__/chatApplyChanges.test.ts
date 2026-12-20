@@ -4,6 +4,7 @@ import { createProject, createClip, createTextOverlay } from "@/lib/models/proje
 import type { VideoProject, Clip, CaptionCue, MusicTrack, TextOverlay } from "@/lib/models/project";
 import { layoutClips } from "@/lib/models/timeline";
 import { BANNER_ID } from "@/lib/coach/banner";
+import { countOverlaps } from "@/lib/captions/fixOverlaps";
 
 function makeClip(name: string, inPoint: number, outPoint: number, speed = 1): Clip {
   const c = createClip({
@@ -401,5 +402,44 @@ describe("applyChanges voice_loud", () => {
     expect(p.clips[0].audioFx).toBe("loud");
     expect(p.clips[1].audioFx).toBe("loud");
     expect(p.clips[3].audioFx).toBe("loud");
+  });
+});
+
+describe("applyChanges tidies new caption overlaps", () => {
+  it("removing a clip that leaves two captions overlapping fixes them", () => {
+    const a = makeClip("a", 0, 4);
+    a.transition = { type: "fade", duration: 0.5 };
+    const b = makeClip("b", 0, 2);
+    b.transition = { type: "fade", duration: 0.5 };
+    const c = makeClip("c", 0, 3);
+
+    const cues: CaptionCue[] = [
+      { id: "k1", start: 3.2, end: 3.9, text: "three cats." },
+      { id: "k2", start: 5.2, end: 6.0, text: "saved my life." },
+    ];
+
+    const p = makeProject({ clips: [a, b, c], cues });
+
+    expect(countOverlaps(p.cues)).toBe(0);
+
+    applyChanges(p, [{ type: "remove_piece", summary: "x", clipId: b.id }]);
+
+    expect(p.clips).toHaveLength(2);
+    expect(p.cues).toHaveLength(2);
+    expect(countOverlaps(p.cues)).toBe(0);
+    expect(p.cues[0].end).toBeLessThanOrEqual(p.cues[1].start);
+  });
+
+  it("overlaps the user already had are left alone when a change adds none", () => {
+    const p = makeProject();
+    p.cues = [
+      { id: "o1", start: 1, end: 3, text: "one" },
+      { id: "o2", start: 2, end: 4, text: "two" },
+    ];
+    const before = structuredClone(p.cues);
+
+    applyChanges(p, [{ type: "voice_loud", summary: "x" }]);
+
+    expect(p.cues).toEqual(before);
   });
 });

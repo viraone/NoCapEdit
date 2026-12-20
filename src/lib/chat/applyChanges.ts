@@ -9,6 +9,7 @@ import { putBanner } from "@/lib/coach/banner";
 import { mergeRanges, type Range } from "@/lib/chat/transcriptCuts";
 import { zoomRange } from "@/lib/chat/zoomRange";
 import { timeAfterCuts, type Span } from "@/lib/chat/reelRanges";
+import { countOverlaps, fixOverlaps } from "@/lib/captions/fixOverlaps";
 
 export function overlaysInside(project: VideoProject, clipId: string): TextOverlay[] {
   const layouts = layoutClips(project.clips);
@@ -188,6 +189,10 @@ export function applyChanges(draft: VideoProject, changes: PlannedChange[]): num
       const duration = layouts.reduce((max, l) => Math.max(max, l.end), 0);
       putBanner(draft, c.words, false, duration, "chest");
     }
+  }
+
+  if (countOverlaps(draft.cues) > countOverlaps(before.cues)) {
+    draft.cues = fixOverlaps(draft.cues);
   }
 
   return skippedCuts;

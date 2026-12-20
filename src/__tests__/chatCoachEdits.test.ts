@@ -137,9 +137,9 @@ describe("cutRange", () => {
     p.clips = [clip("A", 10, { transition: { type: "fade", duration: 0.45 } }), clip("B", 3, { assetId: "b" })];
     expect(cutRange(p, 9.8, 10.4)).toBe(true);
     expect(projectDuration(p.clips)).toBeLessThan(12.55);
-    expect(p.clips.length).toBe(3);
+    expect(p.clips.length).toBe(2);
     expect(p.clips[0].id).toBe("A");
-    expect(p.clips[0].outPoint).toBe(10);
+    expect(p.clips[0].outPoint).toBeCloseTo(9.8, 2);
   });
 
   it("end inside a fade", () => {
@@ -223,5 +223,79 @@ describe("teaserToFront", () => {
     teaserToFront(p, 2, 4);
     expect(p.overlays[0].start).toBe(0);
     expect(p.overlays[0].end).toBe(7);
+  });
+});
+
+describe("cutRange at a fade", () => {
+  const fadedProject = (): VideoProject => {
+    const p = createProject({ name: "t" });
+    p.clips = [
+      clip("lead", 15.31, { assetId: "lead" }),
+      clip("N", 60, { assetId: "n", inPoint: 41.71, outPoint: 44.31, transition: { type: "fade", duration: 0.5 } }),
+      clip("N1", 80, { assetId: "n1", inPoint: 57.03, outPoint: 70.25 }),
+    ];
+    return p;
+  };
+
+  it("cut ending in a fade leaves no stub, keeps the fade and moves the next clip's inPoint", () => {
+    const p = fadedProject();
+    const oldLength = projectDuration(p.clips);
+    const count = p.clips.length;
+    expect(cutRange(p, 16.94, 17.60)).toBe(true);
+    expect(p.clips.length).toBe(count);
+    const n = p.clips.find((c) => c.id === "N")!;
+    const n1 = p.clips.find((c) => c.id === "N1")!;
+    expect(n.inPoint).toBeCloseTo(41.71, 2);
+    expect(n.outPoint).toBeCloseTo(43.34, 2);
+    expect(n.transition).toEqual({ type: "fade", duration: 0.5 });
+    expect(n1.inPoint).toBeCloseTo(57.22, 2);
+    expect(n1.outPoint).toBeCloseTo(70.25, 2);
+    expect(projectDuration(p.clips)).toBeLessThan(oldLength);
+  });
+
+  it("mirror: cut starting in a fade leaves no stub, keeps the fade and trims the previous clip's outPoint", () => {
+    const p = createProject({ name: "t" });
+    p.clips = [
+      clip("A", 10, { transition: { type: "fade", duration: 0.5 } }),
+      clip("B", 5, { assetId: "b" }),
+    ];
+    expect(cutRange(p, 9.7, 10.5)).toBe(true);
+    expect(p.clips.length).toBe(2);
+    const a = p.clips.find((c) => c.id === "A")!;
+    const b = p.clips.find((c) => c.id === "B")!;
+    expect(a.outPoint).toBeCloseTo(9.7, 2);
+    expect(a.transition).toEqual({ type: "fade", duration: 0.5 });
+    expect(b.inPoint).toBeCloseTo(1.0, 2);
+    expect(b.outPoint).toBeCloseTo(5, 2);
+  });
+
+  it("a cut that ends before the fade starts is unchanged", () => {
+    const p = createProject({ name: "t" });
+    p.clips = [
+      clip("A", 10, { transition: { type: "fade", duration: 0.5 } }),
+      clip("B", 4, { assetId: "b" }),
+    ];
+    expect(cutRange(p, 6, 8)).toBe(true);
+    expect(p.clips.length).toBe(3);
+    expect(p.clips[0].id).toBe("A");
+    expect(p.clips[0].outPoint).toBe(6);
+    expect(p.clips[0].transition.type).toBe("none");
+    expect(p.clips[1].inPoint).toBe(8);
+    expect(p.clips[1].outPoint).toBe(10);
+    expect(p.clips[1].transition).toEqual({ type: "fade", duration: 0.5 });
+    expect(p.clips[2].inPoint).toBe(0);
+    expect(projectDuration(p.clips)).toBeCloseTo(11.5, 5);
+  });
+
+  it("drops a caption cue inside the cut and moves a later cue earlier", () => {
+    const p = fadedProject();
+    p.cues = [cue("inside", 17.0, 17.3), cue("after", 20, 21)];
+    expect(cutRange(p, 16.94, 17.60)).toBe(true);
+    expect(p.cues.find((c) => c.id === "inside")).toBeUndefined();
+    const after = p.cues.find((c) => c.id === "after");
+    expect(after).toBeDefined();
+    expect(after!.start).toBeCloseTo(18.84, 2);
+    expect(after!.end).toBeCloseTo(19.84, 2);
+    expect(after!.start).toBeLessThan(20);
   });
 });

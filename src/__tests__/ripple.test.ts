@@ -247,4 +247,57 @@ describe("rippleTimeline across a fade", () => {
     base.cues = [cue("c", 3.7, 5.2)];
     expect(times(after((p) => void removeClip(p, "B"), base))).toEqual([["c", 3.7, 5.2]]);
   });
+
+  it("drops a caption that started before a fade when its outgoing clip is removed", () => {
+    const base = createProject({ name: "t" });
+    base.clips = [
+      clip("0", 30.13),
+      clip("8", 3.06, { assetId: "a8", transition: { type: "fade", duration: 0.5 } }),
+      clip("9", 1.59, { assetId: "a9", transition: { type: "fade", duration: 0.5 } }),
+      clip("10", 1.69, { assetId: "a10" }),
+    ];
+    base.cues = [
+      cue("three cats.", 32.63, 33.05, [["three", 32.63, 32.99], ["cats.", 32.99, 33.05]]),
+      cue("I'm", 33.05, 33.55),
+      cue("a big fan.", 33.55, 34.05, [["a", 33.55, 33.69], ["big", 33.69, 33.99], ["fan.", 33.99, 34.05]]),
+      cue("It's like saved my", 34.05, 35.17),
+      cue("life.", 35.17, 35.47),
+    ];
+    const p = after((p) => void removeClip(p, "9"), base);
+    expect(times(p)).toEqual([
+      ["three cats.", 32.63, 33.05],
+      ["It's like saved my", 32.96, 34.08],
+      ["life.", 34.08, 34.38],
+    ]);
+    expect(p.cues[0].words).toEqual([
+      { text: "three", start: 32.63, end: 32.99 },
+      { text: "cats.", start: 32.99, end: 33.05 },
+    ]);
+    expect(p.cues[0].text).toBe("three cats.");
+  });
+
+  it("keeps a caption that starts inside the fade into a kept clip", () => {
+    const p = after((p) => void removeClip(p, "A"), fadeBase([cue("c", 9.6, 10.6, [["in", 9.6, 9.9], ["out", 9.9, 10.6]])]));
+    expect(times(p)).toEqual([["c", 0.1, 1.1]]);
+    expect(p.cues[0].words).toEqual([
+      { text: "in", start: 0.1, end: 0.4 },
+      { text: "out", start: 0.4, end: 1.1 },
+    ]);
+  });
+
+  it("leaves a caption that starts before a fade on a kept outgoing clip alone when a later clip is removed", () => {
+    const base = createProject({ name: "t" });
+    base.clips = [
+      clip("A", 10, { transition: { type: "fade", duration: 0.5 } }),
+      clip("B", 5, { assetId: "b", transition: { type: "fade", duration: 0.5 } }),
+      clip("C", 3, { assetId: "c" }),
+    ];
+    base.cues = [cue("c", 9.2, 10.2, [["one", 9.2, 9.7], ["two", 9.7, 10.2]])];
+    const p = after((p) => void removeClip(p, "C"), base);
+    expect(times(p)).toEqual([["c", 9.2, 10.2]]);
+    expect(p.cues[0].words).toEqual([
+      { text: "one", start: 9.2, end: 9.7 },
+      { text: "two", start: 9.7, end: 10.2 },
+    ]);
+  });
 });

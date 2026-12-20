@@ -1,4 +1,4 @@
-import type { CaptionCue, VideoProject } from "@/lib/models/project";
+import type { CaptionCue, Clip, VideoProject } from "@/lib/models/project";
 import { removeClip, splitClipAt } from "@/lib/models/clipOps";
 import { layoutClips } from "@/lib/models/timeline";
 import { rippleTimeline } from "@/lib/models/ripple";
@@ -12,9 +12,91 @@ export function cutRange(draft: VideoProject, from: number, to: number): boolean
   const layouts = layoutClips(draft.clips);
   if (!layouts.length) return false;
   const oldLength = layouts[layouts.length - 1].end;
-  
-  let start = Math.max(0, Math.min(from, oldLength));
-  let end = Math.max(0, Math.min(to, oldLength));
+
+  const rawStart = Math.max(0, Math.min(from, oldLength));
+  const rawEnd = Math.max(0, Math.min(to, oldLength));
+  const EPS = 1e-3;
+  const fadeDur = (transition: Clip["transition"]) =>
+    transition.type !== "none" && transition.duration > 0 ? transition.duration : 0;
+
+  const finish = (base: VideoProject, work: VideoProject, expectedLength: number): boolean => {
+    rippleTimeline(base, work);
+    const newLayouts = layoutClips(work.clips);
+    const newLength = newLayouts.length ? newLayouts[newLayouts.length - 1].end : 0;
+    const maxFade = Math.max(0, ...draft.clips.map((c) => c.transition?.duration ?? 0));
+    if (Math.abs(newLength - expectedLength) > 0.3 + maxFade) return false;
+    draft.clips = work.clips;
+    draft.cues = work.cues;
+    draft.overlays = work.overlays;
+    draft.voiceovers = work.voiceovers;
+    if (work.uppers) draft.uppers = work.uppers;
+    if (work.music2) draft.music2 = work.music2;
+    return true;
+  };
+
+  // Cut ends inside clip N's fade-out, leaving only fade behind: end N at the cut
+  // start and keep its transition instead of leaving a fade-only stub. Only used
+  // when the minimum-length guards hold; otherwise fall through to the old path.
+  const fadeOut = layouts.find((l) => {
+    if (l.transitionIn <= 0 || l.index <= 0) return false;
+    const n = layouts[l.index - 1];
+    return rawEnd >= l.start - EPS && rawEnd <= l.start + l.transitionIn + EPS && rawStart > n.start && rawStart < l.start;
+  });
+  if (fadeOut) {
+    const n = layouts[fadeOut.index - 1];
+    const remaining = rawStart - n.start;
+    const fadeInDur = n.index > 0 ? fadeDur(layouts[n.index - 1].clip.transition) : 0;
+    const shift = Math.max(0, rawEnd - fadeOut.start);
+    const canTrim =
+      rawEnd - rawStart >= 0.2 &&
+      oldLength - (rawEnd - rawStart) >= 0.5 &&
+      remaining >= Math.max(fadeDur(n.clip.transition), fadeInDur) + 0.2 &&
+      fadeOut.duration - shift >= fadeDur(n.clip.transition) + 0.2;
+    if (canTrim) {
+      const base = structuredClone(draft);
+      const work = structuredClone(draft);
+      const nClip = work.clips.find((c) => c.id === n.clip.id)!;
+      nClip.outPoint = n.clip.inPoint + remaining * (n.clip.speed || 1);
+      const n1Clip = work.clips.find((c) => c.id === fadeOut.clip.id)!;
+      n1Clip.inPoint += shift * (n1Clip.speed || 1);
+      if (finish(base, work, oldLength - (rawEnd - rawStart))) return true;
+    }
+  }
+
+  // Mirror: cut starts inside clip N's fade-in, leaving only fade before it:
+  // start N at the cut end and trim clip N-1 by the part of the cut inside the fade.
+  // Same: only when the guards hold, else the old path below.
+  const fadeIn = layouts.find((l) => {
+    if (l.transitionIn <= 0 || l.index <= 0) return false;
+    const oe = l.start + l.transitionIn;
+    return rawStart > l.start && rawStart <= oe + EPS && rawEnd >= oe && rawEnd < l.end;
+  });
+  if (fadeIn) {
+    const n = fadeIn;
+    const prev = layouts[n.index - 1];
+    const remaining = n.end - rawEnd;
+    const hasNext = n.index < layouts.length - 1;
+    const fadeNeed = Math.max(fadeDur(prev.clip.transition), hasNext ? fadeDur(n.clip.transition) : 0);
+    const oe = n.start + n.transitionIn;
+    const part = Math.max(0, Math.min(rawEnd, oe) - Math.max(rawStart, n.start));
+    const canTrim =
+      rawEnd - rawStart >= 0.2 &&
+      oldLength - (rawEnd - rawStart) >= 0.5 &&
+      remaining >= fadeNeed + 0.2 &&
+      prev.duration - part >= fadeDur(prev.clip.transition) + 0.2;
+    if (canTrim) {
+      const base = structuredClone(draft);
+      const work = structuredClone(draft);
+      const nClip = work.clips.find((c) => c.id === n.clip.id)!;
+      nClip.inPoint = n.clip.inPoint + (rawEnd - n.start) * (n.clip.speed || 1);
+      const prevClip = work.clips.find((c) => c.id === prev.clip.id)!;
+      prevClip.outPoint = prev.clip.outPoint - part * (prev.clip.speed || 1);
+      if (finish(base, work, oldLength - (rawEnd - rawStart))) return true;
+    }
+  }
+
+  let start = rawStart;
+  let end = rawEnd;
   for (const l of layouts) {
     if (l.transitionIn > 0) {
       const os = l.start;
@@ -42,7 +124,7 @@ export function cutRange(draft: VideoProject, from: number, to: number): boolean
   const base = structuredClone(draft);
   const work = structuredClone(draft);
   const sameClip = startClip.clip.id === endClip.clip.id;
-  
+
   // Helper to check if a split is needed (not within 0.05s of an edge)
   const needsSplit = (time: number) => {
     const currentLayouts = layoutClips(work.clips);
@@ -71,24 +153,8 @@ export function cutRange(draft: VideoProject, from: number, to: number): boolean
   if (endSplit && (!sameClip || !startSplit)) toRemove.add(endClip.clip.id);
   if (toRemove.size === 0) return false;
   for (const id of toRemove) removeClip(work, id);
-  
-  rippleTimeline(base, work);
 
-  const newLayouts = layoutClips(work.clips);
-  const newLength = newLayouts.length ? newLayouts[newLayouts.length - 1].end : 0;
-  const expectedLength = oldLength - (end - start);
-
-  const maxFade = Math.max(0, ...draft.clips.map((c) => c.transition?.duration ?? 0));
-  if (Math.abs(newLength - expectedLength) > 0.3 + maxFade) return false;
-
-  draft.clips = work.clips;
-  draft.cues = work.cues;
-  draft.overlays = work.overlays;
-  draft.voiceovers = work.voiceovers;
-  if (work.uppers) draft.uppers = work.uppers;
-  if (work.music2) draft.music2 = work.music2;
-  
-  return true;
+  return finish(base, work, oldLength - (end - start));
 }
 
 /**
