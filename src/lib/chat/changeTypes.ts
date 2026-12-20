@@ -1,4 +1,5 @@
 import type { Range } from "@/lib/chat/transcriptCuts";
+import type { MoreChange } from "@/lib/chat/more";
 
 export type PlannedChange =
   | { type: "remove_piece"; summary: string; clipId: string }
@@ -18,7 +19,8 @@ export type PlannedChange =
   | { type: "open_with_laugh"; summary: string; from: number; to: number }
   | { type: "zoom_laugh"; summary: string; from: number; to: number }
   | { type: "caption_size"; summary: string; scale: number }
-  | { type: "voice_loud"; summary: string };
+  | { type: "voice_loud"; summary: string }
+  | MoreChange;
 
 export interface Plan {
   changes: PlannedChange[];

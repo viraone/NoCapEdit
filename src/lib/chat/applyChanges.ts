@@ -10,6 +10,7 @@ import { mergeRanges, type Range } from "@/lib/chat/transcriptCuts";
 import { zoomRange } from "@/lib/chat/zoomRange";
 import { timeAfterCuts, type Span } from "@/lib/chat/reelRanges";
 import { countOverlaps, fixOverlaps } from "@/lib/captions/fixOverlaps";
+import { applyMore } from "@/lib/chat/more";
 
 export function overlaysInside(project: VideoProject, clipId: string): TextOverlay[] {
   const layouts = layoutClips(project.clips);
@@ -190,6 +191,8 @@ export function applyChanges(draft: VideoProject, changes: PlannedChange[]): num
       putBanner(draft, c.words, false, duration, "chest");
     }
   }
+
+  applyMore(draft, changes);
 
   if (countOverlaps(draft.cues) > countOverlaps(before.cues)) {
     draft.cues = fixOverlaps(draft.cues);

@@ -9,6 +9,7 @@ import { findPhraseRanges, fillerRanges, pauseRanges, mergeRanges, totalLength, 
 import { cutsPromise } from "@/lib/coach/promise";
 import { promiseLine } from "@/lib/coach/promiseMatch";
 import { planExtra } from "@/lib/chat/planExtra";
+import { planMore } from "@/lib/chat/more";
 import { guardPromise } from "@/lib/chat/promiseGuard";
 import { settleTeaser } from "@/lib/chat/settleTeaser";
 import { nearLaugh } from "@/lib/coach/nearLaugh";
@@ -580,7 +581,12 @@ function planOnce(project: VideoProject, raw: unknown[], opts: { promise?: strin
         summary,
       });
     } else {
-      refused.push("It suggested something that is not possible here yet.");
+      const more = planMore(project, e);
+      if (more && "change" in more) {
+        changes.push(more.change);
+      } else {
+        refused.push(more && "refused" in more ? more.refused : "It suggested something that is not possible here yet.");
+      }
     }
   }
 
@@ -656,9 +662,13 @@ export function planChanges(project: VideoProject, raw: unknown[], opts: { promi
 
 export function videoPrint(project: VideoProject): string {
   return JSON.stringify({
-    clips: project.clips.map((c) => [c.id, c.inPoint, c.outPoint, c.speed, c.audioFx ?? "none"]),
-    overlays: project.overlays.map((o) => [o.id, "text" in o ? o.text : "", o.start, o.end]),
+    clips: project.clips.map((c) => [c.id, c.inPoint, c.outPoint, c.speed, c.audioFx ?? "none", c.transition.type, c.volume, c.zoom, c.pan.x, c.pan.y, c.reframe ? 1 : 0]),
+    overlays: project.overlays.map((o) => JSON.stringify(o)),
     cues: project.cues.map((c) => [c.id, c.text, c.start, c.end]),
-    music: project.music ? [project.music.assetId, project.music.volume] : null,
+    music: project.music
+      ? [project.music.assetId, project.music.volume, project.music.fadeIn, project.music.fadeOut, project.music.duck ?? false, project.music.startOffset, project.music.endTrim ?? 0]
+      : null,
+    style: project.subtitleStyle,
+    format: project.formatId,
   });
 }
