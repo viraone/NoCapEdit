@@ -188,3 +188,63 @@ describe("rippleTimeline", () => {
     expect(times(p)).toEqual([["c5", 1, 3]]);
   });
 });
+
+describe("rippleTimeline across a fade", () => {
+  const fadeBase = (cues: CaptionCue[]) => {
+    const p = createProject({ name: "t" });
+    p.clips = [clip("A", 10, { transition: { type: "fade", duration: 0.5 } }), clip("B", 3, { assetId: "b" })];
+    p.cues = cues;
+    return p;
+  };
+  const withoutB = (cues: CaptionCue[]) => after((p) => void removeClip(p, "B"), fadeBase(cues));
+
+  it("keeps the outgoing clip's captions and words through a fade", () => {
+    const p = withoutB([
+      cue("c1", 8.5, 9.7, [["saved", 8.5, 9], ["my", 9, 9.7]]),
+      cue("c2", 9.7, 10.03),
+      cue("c3", 9.6, 11),
+      cue("c4", 8, 11, [["one", 8, 9], ["two", 9.6, 9.8], ["three", 10.5, 11]]),
+      cue("c5", 10.5, 11),
+      cue("c6", 9.6, 9.9),
+    ]);
+    expect(times(p)).toEqual([
+      ["c4", 8, 10],
+      ["c1", 8.5, 9.7],
+      ["c6", 9.6, 9.9],
+      ["c2", 9.7, 10],
+    ]);
+    expect(p.cues[0].words).toEqual([
+      { text: "one", start: 8, end: 9 },
+      { text: "two", start: 9.6, end: 9.8 },
+    ]);
+    expect(p.cues[0].text).toBe("one two");
+    expect(p.cues[1].words).toEqual([
+      { text: "saved", start: 8.5, end: 9 },
+      { text: "my", start: 9, end: 9.7 },
+    ]);
+    expect(p.cues[1].text).toBe("saved my");
+  });
+
+  it("drops a caption on the incoming clip when there is no fade", () => {
+    const base = createProject({ name: "t" });
+    base.clips = [clip("A", 10), clip("B", 3, { assetId: "b" })];
+    base.cues = [cue("c", 10.5, 11)];
+    expect(times(after((p) => void removeClip(p, "B"), base))).toEqual([]);
+  });
+
+  it("maps a caption in the fade to the outgoing clip when the other clip is removed", () => {
+    const p = after((p) => void removeClip(p, "A"), fadeBase([cue("c", 9.6, 9.9)]));
+    expect(times(p)).toEqual([["c", 0.1, 0.4]]);
+  });
+
+  it("keeps a caption that starts in one fade and ends in the next when the next clip is removed", () => {
+    const base = createProject({ name: "t" });
+    base.clips = [
+      clip("X", 4, { transition: { type: "fade", duration: 0.5 } }),
+      clip("A", 2, { transition: { type: "fade", duration: 0.5 } }),
+      clip("B", 3, { assetId: "b" }),
+    ];
+    base.cues = [cue("c", 3.7, 5.2)];
+    expect(times(after((p) => void removeClip(p, "B"), base))).toEqual([["c", 3.7, 5.2]]);
+  });
+});

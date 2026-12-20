@@ -17,6 +17,8 @@ import { retimeUpper, upperLength } from "./upper";
 const EPS = 1e-6;
 /** Shortest caption kept after a cut, seconds. */
 export const MIN_CUE = 0.1;
+/** A caption starting in a fade that ends more than this after it belongs to the incoming clip, seconds. */
+const FADE_TAIL = 0.25;
 const round = (t: number) => Math.round(t * 1e4) / 1e4;
 /** Past the video's end by more than this (a millisecond, well over what `round` can add) is really past it. */
 const PAST_END = 1e-3;
@@ -26,6 +28,8 @@ export interface MappedTime {
   /** The clip that now shows the moment; its span bounds anything that lost its own moment. */
   layout: ClipLayout;
 }
+
+type TimeMapper = (from: ClipLayout[], to: ClipLayout[], t: number, side?: "start" | "end") => MappedTime | null;
 
 /**
  * Where project time `t` of the `from` layout sits in the `to` layout, or
@@ -58,9 +62,9 @@ export function mapTime(from: ClipLayout[], to: ClipLayout[], t: number, side: "
  * gone. A span that lost one end keeps to the clip of the other; one whose
  * ends no longer sit on neighbouring clips keeps to the clip it starts on.
  */
-export function mapSpan(from: ClipLayout[], to: ClipLayout[], start: number, end: number): { start: number; end: number } | null {
-  const a = mapTime(from, to, start, "start");
-  const b = mapTime(from, to, end, "end");
+export function mapSpan(from: ClipLayout[], to: ClipLayout[], start: number, end: number, map: TimeMapper = mapTime): { start: number; end: number } | null {
+  const a = map(from, to, start, "start");
+  const b = map(from, to, end, "end");
   if (!a && !b) return null;
   let s = a ? a.time : b!.layout.start;
   let e = b ? b.time : a!.layout.end;
@@ -70,14 +74,46 @@ export function mapSpan(from: ClipLayout[], to: ClipLayout[], start: number, end
   return { start: s, end: e };
 }
 
+function mapCaptionTime(
+  from: ClipLayout[],
+  to: ClipLayout[],
+  t: number,
+  side: "start" | "end" = "start",
+  cue?: CaptionCue,
+): MappedTime | null {
+  const direct = mapTime(from, to, t, side);
+  if (direct) return direct;
+  if (!from.length || !to.length) return null;
+  const at = Math.max(0, side === "end" ? t - 1e-4 : t);
+  const loc = locateFrame(from, at);
+  const out = loc?.secondary;
+  if (!loc || !out) return null;
+  if (at < loc.primary.start - EPS || at > out.end + EPS) return null;
+  if (cue) {
+    const startAt = Math.max(0, cue.start);
+    if (startAt >= loc.primary.start - EPS && startAt <= out.end + EPS && cue.end > out.end + FADE_TAIL) {
+      return null;
+    }
+  }
+  const s = toSourceTime(out, Math.max(0, t));
+  const dst = findLayout(to, out.clip.id);
+  if (!dst || s < dst.clip.inPoint - EPS || s > dst.clip.outPoint + EPS) return null;
+  return { time: round(toProjectTime(dst, clamp(s, dst.clip.inPoint, dst.clip.outPoint))), layout: dst };
+}
+
+function captionMapper(cue: CaptionCue): TimeMapper {
+  return (from, to, t, side) => mapCaptionTime(from, to, t, side, cue);
+}
+
 function rippleCue(from: ClipLayout[], to: ClipLayout[], c: CaptionCue): CaptionCue | null {
-  const span = mapSpan(from, to, c.start, c.end);
+  const map = captionMapper(c);
+  const span = mapSpan(from, to, c.start, c.end, map);
   if (!span || span.end - span.start < MIN_CUE) return null;
   const next: CaptionCue = { ...c, start: span.start, end: span.end };
   if (c.words) {
     const kept = c.words
       .map((w) => {
-        const ws = mapSpan(from, to, w.start, w.end);
+        const ws = mapSpan(from, to, w.start, w.end, map);
         return ws ? { ...w, start: clamp(ws.start, span.start, span.end), end: clamp(ws.end, span.start, span.end) } : null;
       })
       .filter((w): w is WordTiming => !!w && w.end - w.start > EPS);
@@ -92,7 +128,7 @@ function rippleCue(from: ClipLayout[], to: ClipLayout[], c: CaptionCue): Caption
     // This requires that every word was really cut away (mapSpan returns null or a zero-length span for every word).
     if (c.words.length > 0 && kept.length === 0 && c.words.some((w) => w.end > c.start && w.start < c.end)) {
       const allWordsCut = c.words.every((w) => {
-        const ws = mapSpan(from, to, w.start, w.end);
+        const ws = mapSpan(from, to, w.start, w.end, map);
         return ws === null || ws.start === ws.end;
       });
       if (allWordsCut) {
