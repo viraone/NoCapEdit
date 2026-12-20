@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createProject, createClip } from "@/lib/models/project";
-import { planMore, isMore, applyMore } from "@/lib/chat/more";
+import { planMore, isMore, applyMore, actionsOf } from "@/lib/chat/more";
 import { planChanges } from "@/lib/chat/planChanges";
 import { applyChanges } from "@/lib/chat/applyChanges";
 
@@ -76,5 +76,44 @@ describe("more through the planner", () => {
     const plan = planChanges(p, [{ type: "speed", speed: 9 }]);
     expect(plan.changes).toHaveLength(0);
     expect(plan.refused).toContain("Speed can be from 0.5 to 2 times.");
+  });
+});
+
+describe("sound through more", () => {
+  it("plans and applies piece_volume", () => {
+    const p = makeProject([makeClip("A", 10), makeClip("B", 3)]);
+    const r = planMore(p, { type: "piece_volume", percent: 50 });
+    if (!r || !("change" in r)) throw new Error("no change");
+    const change = r.change;
+    expect(change.type).toBe("piece_volume");
+    expect(isMore(change)).toBe(true);
+    const count = applyMore(p, [change]);
+    expect(count).toBe(1);
+    expect(p.clips[0].volume).toBe(0.5);
+    expect(p.clips[1].volume).toBe(0.5);
+  });
+
+  it("refuses remove_music when there is no music", () => {
+    const p = makeProject([makeClip("A", 10), makeClip("B", 3)]);
+    p.music = null;
+    const r = planMore(p, { type: "remove_music" });
+    expect(r).toEqual({ refused: "There is no music." });
+  });
+
+  it("actionsOf returns sound actions in order", () => {
+    const result = actionsOf([{ type: "speed" }, { type: "clean_noise" }, { type: "original_sound" }]);
+    expect(result).toHaveLength(2);
+    expect(result.map((c) => c.type)).toEqual(["clean_noise", "original_sound"]);
+  });
+
+  it("plans clean_noise but applyMore returns 0", () => {
+    const p = makeProject([makeClip("A", 10), makeClip("B", 3)]);
+    const r = planMore(p, { type: "clean_noise" });
+    if (!r || !("change" in r)) throw new Error("no change");
+    const change = r.change;
+    expect(change.type).toBe("clean_noise");
+    const count = applyMore(p, [change]);
+    expect(count).toBe(0);
+    expect(actionsOf([change])).toHaveLength(1);
   });
 });

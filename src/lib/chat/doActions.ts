@@ -1,0 +1,24 @@
+import { useEditor } from "@/store/editorStore";
+import { runCleanJob } from "@/lib/audio/cleanJob";
+import { restoreOriginalAudio } from "@/lib/audio/cleanClips";
+import type { ActionChange } from "@/lib/chat/more";
+
+export function doActions(actions: readonly ActionChange[]): void {
+  const s = useEditor.getState();
+  if (!s.project) {
+    return;
+  }
+
+  for (const action of actions) {
+    if (action.type === "clean_noise") {
+      const clipIdSet = new Set(s.project.clips.map((c) => c.id));
+      const ids = action.clipIds.filter((id) => clipIdSet.has(id));
+      if (ids.length > 0) {
+        void runCleanJob(s.project, ids);
+      }
+    } else if (action.type === "original_sound") {
+      const n = restoreOriginalAudio(action.clipIds);
+      s.setNotice(n === 1 ? "Back to the original sound." : `Back to the original sound on ${n} clips.`);
+    }
+  }
+}

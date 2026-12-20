@@ -3,6 +3,8 @@ import { useEditor } from "@/store/editorStore";
 import { useReelChat, type ChatMessage } from "@/lib/chat/chatStore";
 import { videoPrint } from "@/lib/chat/planChanges";
 import { applyChanges } from "@/lib/chat/applyChanges";
+import { actionsOf } from "@/lib/chat/more";
+import { doActions } from "@/lib/chat/doActions";
 import { activeMoment } from "@/components/timeline/useActiveMoment";
 import { layoutClips } from "@/lib/models/timeline";
 import { makeCaptionsNow } from "@/lib/coach/makeCaptions";
@@ -106,9 +108,10 @@ export function ChangeCard({ projectId, message }: { projectId: string; message:
                   skipped = applyChanges(draft, proposal.changes);
                 });
                 s.select(null);
+                const actions = actionsOf(proposal.changes);
 
                 const afterProject = useEditor.getState().project;
-                if (afterProject && videoPrint(afterProject) === videoPrint(before)) {
+                if (actions.length === 0 && afterProject && videoPrint(afterProject) === videoPrint(before)) {
                   setError("Nothing changed. That cut could not be made there.");
                   return;
                 }
@@ -124,6 +127,7 @@ export function ChangeCard({ projectId, message }: { projectId: string; message:
                     s.seek(Math.min(currentTime, newDuration));
                   }
                   useReelChat.getState().markApplied(projectId, message.id, videoPrint(newProject));
+                  if (actions.length > 0) doActions(actions);
                   
                   if (skipped > 0) {
                     setError("Part of the cut could not be made there.");
