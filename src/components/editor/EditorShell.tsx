@@ -48,6 +48,8 @@ import { ReelChatPanel } from "@/components/chat/ReelChatPanel";
 import { TitlePanel } from "@/components/chat/TitlePanel";
 import { useReelTiles } from "@/lib/reels/tilesStore";
 import { MultiClipPanel } from "@/components/multiclip/MultiClipPanel";
+import { useChatJobs } from "@/lib/chat/jobs";
+import { stopNow } from "@/lib/chat/runJobs";
 
 /** True while a modal dialog (Recorder, New project, Delete project?) is open. */
 function modalOpen(): boolean {
@@ -72,11 +74,22 @@ function ImportErrorStrip() {
 
 function NoticeStrip() {
   const notice = useEditor((s) => s.notice);
-  if (!notice) return null;
+  const running = useChatJobs((s) => s.running);
+  if (!notice && running.length === 0) return null;
+  const text = notice ?? `${running[0].name}…`;
   return (
     <div className="flex h-8 shrink-0 items-center gap-2 rounded-lg bg-sys-blue/10 px-3 text-[13px] text-white">
       <Lightbulb size={14} className="text-sys-blue" />
-      {notice}
+      {text}
+      {running.length > 0 && (
+        <button
+          type="button"
+          className="ml-auto rounded-md bg-white/10 px-2 py-0.5 text-[12px] text-white hover:bg-white/20"
+          onClick={() => stopNow()}
+        >
+          Stop
+        </button>
+      )}
     </div>
   );
 }

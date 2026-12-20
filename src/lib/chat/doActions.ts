@@ -5,6 +5,10 @@ import { translateCaptionsNow } from "@/lib/chat/translateJob";
 import { followPersonNow } from "@/lib/chat/followJob";
 import { cutOutPictureNow } from "@/lib/chat/cutOutJob";
 import { saveVersionNow, exportNow, openNow } from "@/lib/chat/finishJobs";
+import { addPictureNow, addMusicNow } from "@/lib/chat/addFileJob";
+import { trackOverlayNow } from "@/lib/chat/trackJob";
+import { runToolNow, stopNow } from "@/lib/chat/runJobs";
+import { postStoryNow, postReelNow } from "@/lib/chat/postJob";
 import type { ActionChange } from "@/lib/chat/more";
 
 export function doActions(actions: readonly ActionChange[]): void {
@@ -35,6 +39,20 @@ export function doActions(actions: readonly ActionChange[]): void {
       void exportNow();
     } else if (action.type === "open") {
       openNow(action.what);
+    } else if (action.type === "add_picture") {
+      void addPictureNow(action);
+    } else if (action.type === "add_music") {
+      void addMusicNow(action);
+    } else if (action.type === "stick_to_video") {
+      void trackOverlayNow(action.overlayId);
+    } else if (action.type === "run_tool") {
+      runToolNow(action.what);
+    } else if (action.type === "stop_jobs") {
+      stopNow();
+    } else if (action.type === "post_story") {
+      postStoryNow(action);
+    } else if (action.type === "post_reel") {
+      postReelNow(action);
     }
   }
 }

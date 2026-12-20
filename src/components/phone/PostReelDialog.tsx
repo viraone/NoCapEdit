@@ -1,5 +1,6 @@
 "use client";
 
+import { useChatPost, type ChatReel } from "@/lib/phone/chatPost";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Clapperboard, MapPin, MessageSquare, Music, Scissors, Send, Sparkles, Undo2 } from "lucide-react";
@@ -188,6 +189,38 @@ export function PostReelDialog({ open, onClose, prepare, onShowPhone, projectSti
       if (runRef.current === run && !run.cancelled) api.onStep(null);
     }
   };
+
+  // A Reel asked for in the chat (the user pressed Apply on its card): switch to Reel, fill in the
+  // caption and start the same run Go starts. It is taken once, so one Apply never runs twice; the
+  // countdown, the checks and Stop work as always.
+  const chatAsk = useRef<ChatReel | null>(null);
+  const chatWant = useChatPost((s) => s.request);
+  const [autoGo, setAutoGo] = useState(0);
+  useEffect(() => {
+    if (!open) return;
+    chatAsk.current = useChatPost.getState().take("reel") ?? chatAsk.current;
+    if (!chatAsk.current) return;
+    const id = setTimeout(() => {
+      const asked = chatAsk.current;
+      chatAsk.current = null;
+      // Never a second run on top of one that is going.
+      if (!asked || runRef.current?.busy) return;
+      // The card said "post", so this run goes through to Share after the countdown.
+      setMode("reel");
+      setNext(true);
+      setShare(true);
+      setOverlay("");
+      setCaption(asked.caption);
+      setAutoGo((n) => n + 1);
+    }, 0);
+    return () => clearTimeout(id);
+  }, [open, chatWant]);
+  useEffect(() => {
+    if (!autoGo) return;
+    const id = setTimeout(() => void go(), 0);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoGo]);
 
   const stop = () => {
     if (runRef.current) runRef.current.cancelled = true;

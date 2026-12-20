@@ -6,6 +6,7 @@ import { saveExportFile } from "@/lib/utils/exportFolder";
 import { useScheduleWindow } from "@/lib/schedule/scheduleStore";
 import { whileBusy } from "@/lib/utils/busy";
 import { usePhone } from "@/lib/phone/phoneStore";
+import { runJob } from "@/lib/chat/jobs";
 import type { OpenTarget } from "@/lib/chat/areas/finishArea";
 
 export async function saveVersionNow(name: string): Promise<void> {
@@ -34,16 +35,28 @@ export async function exportNow(): Promise<void> {
   }
   usePhone.getState().setRendering(true);
   useEditor.getState().setNotice("Exporting the video…");
+  let fileName = "";
   try {
-    await whileBusy(async () => {
-      const done = await exportForPhone(() => {}, new AbortController().signal);
-      const blob = done.video ?? (done.loadVideo ? await done.loadVideo() : null);
-      if (!blob) {
-        throw new Error("The video could not be made.");
-      }
-      await saveExportFile(blob, done.fileName);
-      useEditor.getState().setNotice(`Exported ${done.fileName}.`);
+    const result = await runJob("Exporting the video", async (signal) => {
+      await whileBusy(async () => {
+        const done = await exportForPhone(() => {}, signal);
+        const blob = done.video ?? (done.loadVideo ? await done.loadVideo() : null);
+        if (!blob) {
+          throw new Error("The video could not be made.");
+        }
+        fileName = done.fileName;
+        if (signal.aborted) {
+          return;
+        }
+        await saveExportFile(blob, done.fileName);
+      });
     });
+
+    if (result === "stopped") {
+      useEditor.getState().setNotice("Stopped exporting.");
+    } else {
+      useEditor.getState().setNotice(`Exported ${fileName}.`);
+    }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     useEditor.getState().setNotice(`Could not export: ${message}`);

@@ -190,3 +190,40 @@ describe("text, pictures and frame through more", () => {
     expect(r).toEqual({ refused: "There is no picture with that number." });
   });
 });
+
+describe("files and run through more", () => {
+  it("plans add_picture but applyMore returns 0", () => {
+    const p = makeProject([makeClip("A", 10), makeClip("B", 3)]);
+    const r = planMore(p, { type: "add_picture" });
+    if (!r || !("change" in r)) throw new Error("no change");
+    const it = r.change;
+    expect(it.type).toBe("add_picture");
+    const count = applyMore(p, [it]);
+    expect(count).toBe(0);
+    expect(actionsOf([it])).toHaveLength(1);
+  });
+
+  it("plans run_tool but applyMore returns 0", () => {
+    const p = makeProject([makeClip("A", 10), makeClip("B", 3)]);
+    const r = planMore(p, { type: "run_tool", what: "reels" });
+    if (!r || !("change" in r)) throw new Error("no change");
+    const it = r.change;
+    expect(it.type).toBe("run_tool");
+    expect(actionsOf([it])).toHaveLength(1);
+  });
+
+  it("plans stop_jobs but applyMore returns 0", () => {
+    const p = makeProject([makeClip("A", 10), makeClip("B", 3)]);
+    const r = planMore(p, { type: "stop_jobs" });
+    if (!r || !("change" in r)) throw new Error("no change");
+    const it = r.change;
+    expect(it.type).toBe("stop_jobs");
+    expect(actionsOf([it])).toHaveLength(1);
+  });
+
+  it("refuses unstick when there is nothing on screen", () => {
+    const p = makeProject([makeClip("A", 10), makeClip("B", 3)]);
+    const r = planMore(p, { type: "unstick", text: "T1" });
+    expect(r).toEqual({ refused: "There is nothing on screen with that number." });
+  });
+});

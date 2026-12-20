@@ -42,8 +42,19 @@ export const ABILITIES = {
   finish:
     '{"type":"save_version","name":"before the trims"} saves a version of the video as it is now, to come back to ; ' +
     '{"type":"export_video"} makes the finished video file with the usual settings ; ' +
-    '{"type":"open","what":"instagram"} opens a tool for the user: clips, trim, captions, transcript, style, text, pictures, music, reels, tiktok, recap, post, reframe, export, instagram or schedule. You cannot post, share, schedule or add a new picture or song file yourself: open the tool and say the user does that step there',
+    '{"type":"open","what":"instagram"} opens a tool for the user: clips, trim, captions, transcript, style, text, pictures, music, reels, tiktok, recap, post, reframe, export, instagram or schedule. For a picture post in the feed or scheduling, open the tool and say the user finishes that step there',
+  files:
+    '{"type":"add_picture","from":"0:05","to":"0:10","where":"top","size":20} adds a picture (a logo, a photo) to the video: the file window opens and the user chooses the file; from, to, where (top, middle, bottom) and size (5 to 100, percent of the width) are optional, and without from and to it shows for the whole video ; ' +
+    '{"type":"add_music","volume":30} adds music from a file the user chooses in the file window (volume 0 to 100 is optional) ; ' +
+    '{"type":"stick_to_video","text":"T1"} makes those words (or "picture":"P1") follow what they sit on in the video as it moves (motion tracking) ; ' +
+    '{"type":"unstick","text":"T1"} stops them following',
+  run:
+    '{"type":"run_tool","what":"reels"} starts a tool\'s own job for the user: reels (make short reels from this video), moments (find the best moments for the recap), trailer (make the recap trailer) or report (run the Hook Report) ; ' +
+    '{"type":"stop_jobs"} stops whatever job is running (an export, a translation, following a person, noise clean-up)',
+  post:
+    '{"type":"post_story","song":"Timber","artist":"Pitbull","words":"TONIGHT 8PM"} posts this video to Instagram as a Story on the user\'s real account, now, through the app\'s Story window (song with artist, and words on the picture, are optional). Use it ONLY when the user plainly asks to post or share the Story now, never as your own idea and never together with other changes ; ' +
+    '{"type":"post_reel","caption":"Friday night at the club"} posts this video to Instagram as a Reel on the real account, now, through the Post / Reel window (the caption is optional, plain keyboard characters). The same rule: ONLY when the user plainly asks to post the Reel now',
 };
 
-const CAN_DO = "From the chat you CAN also: set fades and cuts between pieces, split, change speed, duplicate; change sound settings and volume, clean up noise, fade the music; restyle, recolour, move, regroup and translate captions; add and change words on screen; change pictures; zoom, fit, change the video's shape, follow a person; save a version, export the video and open a tool. ";
+const CAN_DO = "From the chat you CAN also: set fades and cuts between pieces, split, change speed, duplicate; change sound settings and volume, clean up noise, fade the music; restyle, recolour, move, regroup and translate captions; add and change words on screen; change pictures; zoom, fit, change the video's shape, follow a person; save a version, export the video and open a tool; add a picture or a music file the user chooses; make words or a picture follow the video; run Make reels, the recap jobs and the Hook Report; stop what is running; post the video as an Instagram Story or Reel when the user asks for that. ";
 export const MORE_CHANGES = CAN_DO + "For these the array may also hold the objects below, always inside the one changes block like every other change (for example a changes block holding [{\"type\":\"open\",\"what\":\"export\"}]), never in a block of their own: " + Object.values(ABILITIES).join(" ; ") + ". ";

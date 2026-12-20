@@ -2,6 +2,7 @@ import { useEditor } from "@/store/editorStore";
 import { translateTexts } from "@/lib/speech/translator";
 import { LANGUAGES } from "@/lib/speech/languages";
 import { whileBusy } from "@/lib/utils/busy";
+import { runJob } from "@/lib/chat/jobs";
 
 function sortCues(cues: { id: string; start: number; end: number; text: string; translatedText?: string }[]) {
   return [...cues].sort((a, b) => a.start - b.start);
@@ -20,28 +21,40 @@ export async function translateCaptionsNow(target: string): Promise<void> {
   s.setNotice(`Translating the captions to ${name}…`);
 
   try {
-    await whileBusy(async () => {
-      const source = project.captions.sourceLanguage === "auto" ? "en" : project.captions.sourceLanguage;
-      const sorted = sortCues(project.cues);
-      const result = await translateTexts(sorted.map((c) => c.text), {
-        source,
-        target,
-        onProgress: (p) => {
-          useEditor.getState().setNotice(`Translating the captions to ${name}: ${p.message}`);
-        },
-      });
-
-      useEditor.getState().update((p) => {
-        p.cues.forEach((c) => {
-          const i = sorted.findIndex((s) => s.id === c.id);
-          if (i >= 0) {
-            c.translatedText = result.translations[i];
-          }
+    const outcome = await runJob("Translating the captions", async (signal) => {
+      await whileBusy(async () => {
+        const source = project.captions.sourceLanguage === "auto" ? "en" : project.captions.sourceLanguage;
+        const sorted = sortCues(project.cues);
+        const result = await translateTexts(sorted.map((c) => c.text), {
+          source,
+          target,
+          signal,
+          onProgress: (p) => {
+            useEditor.getState().setNotice(`Translating the captions to ${name}: ${p.message}`);
+          },
         });
-        p.captions.showTranslated = true;
-        p.captions.targetLanguage = target as typeof p.captions.targetLanguage;
+
+        if (signal.aborted) {
+          return;
+        }
+
+        useEditor.getState().update((p) => {
+          p.cues.forEach((c) => {
+            const i = sorted.findIndex((s) => s.id === c.id);
+            if (i >= 0) {
+              c.translatedText = result.translations[i];
+            }
+          });
+          p.captions.showTranslated = true;
+          p.captions.targetLanguage = target as typeof p.captions.targetLanguage;
+        });
       });
     });
+
+    if (outcome === "stopped") {
+      useEditor.getState().setNotice("Stopped translating.");
+      return;
+    }
 
     useEditor.getState().setNotice(`Captions translated to ${name}.`);
   } catch (err) {

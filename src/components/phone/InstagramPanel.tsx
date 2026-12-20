@@ -10,6 +10,7 @@ import { opensAsVideo } from "@/lib/phone/playable";
 import { phoneBridge, sendToPhone, type PhoneInfo, type StorySlot } from "@/lib/phone/phoneBridge";
 import { findStoryTitle, storyTitle } from "@/lib/phone/storyTitle";
 import { useStoryReturn } from "@/lib/phone/storyReturn";
+import { useChatPost, isFreshPost } from "@/lib/phone/chatPost";
 import { projectDuration } from "@/lib/models/timeline";
 import { usePhone, type FinishedExport } from "@/lib/phone/phoneStore";
 import { formatBytes } from "@/lib/utils/time";
@@ -43,6 +44,33 @@ export function InstagramPanel() {
   const round = usePhone((s) => s.exportRound);
   // A new export starts the panel afresh: no leftover status, no file picked for the one before.
   return <Body key={round} done={done} />;
+}
+
+/**
+ * A Story or Reel asked for in the chat (the user pressed Apply on its card): open its window the way
+ * the Story or Post / Reel button does. The window takes the request once. One that is not new, or whose window
+ * never opened (no video, emulator off), is dropped here, so it cannot run later by surprise.
+ */
+function ChatPostAsk({ run }: { run: (what: "story" | "reel") => Promise<boolean | undefined> }) {
+  const want = useChatPost((s) => s.request);
+  const seen = useRef<unknown>(null);
+  useEffect(() => {
+    if (!want || want.allowedAt !== undefined) return;
+    const id = setTimeout(() => {
+      if (seen.current === want || useChatPost.getState().request !== want) return;
+      seen.current = want;
+      if (!isFreshPost(want.at)) return useChatPost.getState().drop();
+      void run(want.kind)
+        .catch(() => false)
+        .then((opened) => {
+          if (opened) useChatPost.getState().allow(want);
+          else if (useChatPost.getState().request === want) useChatPost.getState().drop();
+        });
+    }, 0);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [want]);
+  return null;
 }
 
 function Body({ done }: { done: FinishedExport | null }) {
@@ -90,6 +118,7 @@ function Body({ done }: { done: FinishedExport | null }) {
     return () => useScheduleWindow.getState().setHeld(false);
   }, [reelOpen, storyOpen]);
 
+
   if (!phoneBridge()) {
     return (
       <>
@@ -133,10 +162,12 @@ function Body({ done }: { done: FinishedExport | null }) {
     if (ai && posting) void useAiStyle.getState().start({ overlayId: title.id, words: text, slot, video: posting.video });
   };
 
-  const act = async (what: Action) => {
-    let from = source;
-    let fromName = name;
-    const fromProject = !picked?.chosen;
+  /** `projectOnly` (a post asked for in the chat): never a file picked here, always the open project's video. */
+  const act = async (what: Action, projectOnly = false) => {
+    const skipPicked = projectOnly && !!picked?.chosen;
+    let from = skipPicked ? (current?.video ?? null) : source;
+    let fromName = skipPicked ? (current?.fileName ?? "video.mp4") : name;
+    const fromProject = projectOnly || !picked?.chosen;
     if (!from && current?.loadVideo) {
       try {
         from = await current.loadVideo();
@@ -189,7 +220,7 @@ function Body({ done }: { done: FinishedExport | null }) {
       setPosting({ video, name: fromName, fromProject, project: fromProject ? useEditor.getState().project : null });
       if (what === "reel") setReelOpen(true);
       else setStoryOpen(true);
-      return;
+      return true;
     }
     setStatus({ text: "Sending the video to the phone", kind: "busy" });
     try {
@@ -202,6 +233,7 @@ function Body({ done }: { done: FinishedExport | null }) {
 
   return (
     <>
+      <ChatPostAsk run={(what) => act(what, true)} />
       <AutoReel wanted={usePublishProgress.getState().reelWanted && current !== null} onGo={() => void act("reel")} />
       <div className="rf-skin">
       <PanelHeader title="Instagram" />
