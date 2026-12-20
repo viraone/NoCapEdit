@@ -442,6 +442,7 @@ export function TimelineDock() {
               onSelect={(id) => select({ kind: "clip", id })}
               onCut={cutAt}
               muted={!!project.muteMain}
+              onContextMenu={audioMenu.open}
             />
             <MusicRow
               voiceovers={project.voiceovers}

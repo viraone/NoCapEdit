@@ -18,6 +18,7 @@ import { useChatPreview } from "@/lib/chat/previewDraft";
 import { editCaptionInCoach } from "@/lib/coach/coachCaption";
 import { musicLoops, musicSpan } from "@/lib/models/musicTrim";
 import { trackStart } from "@/lib/audio/trackClock";
+import { runBetween } from "@/lib/edit/clipRun";
 
 /** Compute shown/used for a music track given the available duration. */
 export function musicShownUsed(music: MusicTrack, availableDuration: number): { shown: number; used: number } {
@@ -255,6 +256,7 @@ export function AudioLane({
   onSelect,
   onCut,
   muted,
+  onContextMenu,
 }: {
   layouts: ClipLayout[];
   pxPerSec: number;
@@ -270,11 +272,15 @@ export function AudioLane({
   /** A click (no drag) on a block at project time t: cut the clip there. */
   onCut: (t: number) => void;
   muted?: boolean;
+  onContextMenu?: (e: React.MouseEvent<HTMLElement>, clipId: string) => void;
 }) {
   /** clientX where a press on an audio block began, so a click (not a drag) cuts. */
   const audioPress = useRef<number | null>(null);
   /** Whether the audio block pressed was already selected: the first click selects, the next one cuts. */
   const audioWasSelected = useRef(false);
+  /** Whether the current press started a run selection (Shift-click) or a context menu (right-click on run). */
+  const audioRunPress = useRef(false);
+
   return (
     <div className="relative border-b border-sys-gray5/70" style={{ height }} data-audio-lane>
       {layouts.map((layout) => {
@@ -282,6 +288,9 @@ export function AudioLane({
         const w = Math.max(6, layout.duration * pxPerSec);
         const geo = stretchGeometry(layout.clip, w, pxPerSec);
         const strip = visibleWindow(layout.start * pxPerSec + geo.left, geo.mediaW, view);
+        const inRun = clipRun.includes(layout.clip.id);
+        const isRunBlock = inRun && clipRun.length >= 2;
+
         return (
           <div
             key={layout.clip.id}
@@ -289,23 +298,58 @@ export function AudioLane({
             data-cut={cutSideOf(layout.clip.id)}
             className={cx(
               "absolute top-1 cursor-pointer overflow-hidden rounded-md border bg-sys-yellow/10",
-              (selection?.kind === "clip" && selection.id === layout.clip.id) || clipRun.includes(layout.clip.id) ? "border-sys-blue" : "border-sys-yellow/30",
+              (selection?.kind === "clip" && selection.id === layout.clip.id) || inRun ? "border-sys-blue" : "border-sys-yellow/30",
               muted && "opacity-40",
             )}
             style={{ left: layout.start * pxPerSec, width: w, height: height - 8 }}
             title={`${layout.clip.name} audio${layout.clip.audioAssetId ? ` (${layout.clip.audioLabel ?? "cleaned"})` : ""}`}
             onPointerDown={(e) => {
               e.stopPropagation();
-              audioWasSelected.current = selection?.kind === "clip" && selection.id === layout.clip.id;
+              
+              // Right-click on a run block: open menu, do not select/cut
+              if (e.button === 2 && isRunBlock && onContextMenu) {
+                audioRunPress.current = true;
+                audioPress.current = null;
+                return;
+              }
+
+              // Shift-click: select run
+              if (e.shiftKey && selection?.kind === "clip" && selection.id !== layout.clip.id) {
+                const ids = runBetween(layouts.map(l => l.clip), selection.id, layout.clip.id);
+                if (ids.length > 0) {
+                  useEditor.getState().selectRun(ids);
+                  audioRunPress.current = true;
+                  audioPress.current = null;
+                  return;
+                }
+              }
+
+              // Plain click or right-click on non-run block: select
+              audioRunPress.current = false;
+              audioWasSelected.current = selection?.kind === "clip" && selection.id === layout.clip.id && clipRun.length === 0;
               onSelect(layout.clip.id);
               audioPress.current = e.clientX;
             }}
             onPointerUp={(e) => {
               const from = audioPress.current;
+              const wasRunPress = audioRunPress.current;
               audioPress.current = null;
+              audioRunPress.current = false;
+
+              // If this was a run selection or context menu press, do not cut
+              if (wasRunPress) return;
+
               if (from === null || !audioWasSelected.current || e.pointerType === "touch" || e.button !== 0 || e.shiftKey || e.altKey || e.metaKey || Math.abs(e.clientX - from) > CLICK_SLOP) return;
+
               const lane = e.currentTarget.parentElement!;
               onCut((e.clientX - lane.getBoundingClientRect().left) / pxPerSec);
+            }}
+            onContextMenu={(e) => {
+              if (isRunBlock && onContextMenu) {
+                e.preventDefault();
+                e.stopPropagation();
+                onContextMenu(e, layout.clip.id);
+              }
             }}
             onDoubleClick={(e) => {
               e.stopPropagation();
