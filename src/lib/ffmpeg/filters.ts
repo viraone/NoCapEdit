@@ -319,7 +319,8 @@ export function buildFilterGraph(plan: ExportPlan): { graph: string; vout: strin
     const crossfade = t > 0.01 && type !== "none";
     if (plan.framesInput === null) {
       if (crossfade) parts.push(`[${v}][v${i}]xfade=transition=${xfadeName(type)}:duration=${num(t)}:offset=${num(layout.start)}[vx${i}]`);
-      else parts.push(`[${v}][v${i}]concat=n=2:v=1:a=0[vx${i}]`);
+      // concat hands on a different timebase (and no frame rate), and xfade refuses a later fade whose two inputs differ.
+      else parts.push(`[${v}][v${i}]concat=n=2:v=1:a=0,fps=${plan.fps}[vx${i}]`);
       v = `vx${i}`;
     }
     if (crossfade) parts.push(`[${a}][a${i}]acrossfade=d=${num(t)}:c1=tri:c2=tri[ax${i}]`);

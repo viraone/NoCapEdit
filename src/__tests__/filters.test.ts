@@ -63,7 +63,7 @@ describe("buildFilterGraph", () => {
     const { graph } = buildFilterGraph(plan([a, b, c]));
     expect(graph).toContain("xfade=transition=fade:duration=1:offset=3[vx1]");
     expect(graph).toContain("acrossfade=d=1");
-    expect(graph).toContain("[vx1][v2]concat=n=2:v=1:a=0[vx2]");
+    expect(graph).toContain("[vx1][v2]concat=n=2:v=1:a=0,fps=30[vx2]");
     expect(graph).toContain("[ax1][a2]concat=n=2:v=0:a=1[ax2]");
     expect(graph).toContain("[vx2]format=yuv420p,fps=30,tpad=stop_mode=clone:stop_duration=0.033333[vout]");
     expect(graph).toContain("[ax2]anull[aout]");
@@ -128,6 +128,24 @@ describe("buildFilterGraph", () => {
     const { graph } = buildFilterGraph(plan([clip(3)], { framesInput: 2, enhance: true }));
     expect(graph).toContain(`[vbase]${ENHANCE_DENOISE},${ENHANCE_SHARPEN},format=yuv420p`);
     expect(graph.match(/hqdn3d/g)).toHaveLength(1);
+  });
+});
+
+describe("a fade after a plain cut", () => {
+  it("normalises the timebase after the cut so the later fade can run", () => {
+    const a = clip(4, { transition: { type: "none", duration: 0 } });
+    const b = clip(4, { transition: { type: "fade", duration: 1 } });
+    const c = clip(2, { transitionIn: 0.5 });
+    const { graph } = buildFilterGraph(plan([a, b, c]));
+    expect(graph).toContain("concat=n=2:v=1:a=0,fps=30[vx1]");
+    expect(graph).toContain("[vx1][v2]xfade=transition=fade");
+  });
+  it("normalises the timebase after the cut even when the fade comes first", () => {
+    const a = clip(4, { transition: { type: "fade", duration: 1 } });
+    const b = clip(4, { transition: { type: "none", duration: 0 } });
+    const c = clip(2, { transitionIn: 0 });
+    const { graph } = buildFilterGraph(plan([a, b, c]));
+    expect(graph).toContain("concat=n=2:v=1:a=0,fps=30[vx2]");
   });
 });
 
