@@ -670,5 +670,6 @@ export function videoPrint(project: VideoProject): string {
       : null,
     style: project.subtitleStyle,
     format: project.formatId,
+    shown: [project.captions.showTranslated, project.captions.targetLanguage],
   });
 }

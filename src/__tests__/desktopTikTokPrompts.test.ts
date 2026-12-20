@@ -4,6 +4,7 @@ import { hookMessages, parseHookReply } from "../../desktop/lib/hookCoach.mjs";
 import { packageMessages } from "../../desktop/lib/postPackage.mjs";
 import { chatMessages, chatReply } from "../../desktop/lib/reelChat.mjs";
 import { TIKTOK_RULES, TIKTOK_ROLE } from "../../desktop/lib/tiktokCoach.mjs";
+import { MORE_CHANGES } from "../../desktop/lib/chatAbilities.mjs";
 
 describe("desktop tiktok prompts", () => {
   const tiktokFacts = "AUDIENCE: TikTok\nSome facts";
@@ -20,7 +21,8 @@ describe("desktop tiktok prompts", () => {
     
     expect(systemText).toContain(TIKTOK_RULES);
     
-    const textWithoutRules = systemText.replace(TIKTOK_RULES, "");
+    // The list of changes names a caption look called "comic"; that is not comedy talk.
+    const textWithoutRules = systemText.replace(TIKTOK_RULES, "").replace(MORE_CHANGES, "");
     expect(textWithoutRules).not.toMatch(/comedy|comic|joke|laugh show|stand-up|Instagram Reels?/i);
   });
 
@@ -43,7 +45,8 @@ describe("desktop tiktok prompts", () => {
     
     expect(systemText).toContain(TIKTOK_RULES);
     
-    const textWithoutRules = systemText.replace(TIKTOK_RULES, "");
+    // The list of changes names a caption look called "comic"; that is not comedy talk.
+    const textWithoutRules = systemText.replace(TIKTOK_RULES, "").replace(MORE_CHANGES, "");
     expect(textWithoutRules).not.toMatch(/comedy|comic|joke|laugh show|stand-up|Instagram Reels?/i);
   });
 
@@ -66,7 +69,8 @@ describe("desktop tiktok prompts", () => {
     expect(systemText).toContain(TIKTOK_ROLE);
     expect(systemText).toContain(TIKTOK_RULES);
     
-    const textWithoutRules = systemText.replace(TIKTOK_RULES, "");
+    // The list of changes names a caption look called "comic"; that is not comedy talk.
+    const textWithoutRules = systemText.replace(TIKTOK_RULES, "").replace(MORE_CHANGES, "");
     expect(textWithoutRules).not.toMatch(/comedy|comic|joke|laugh show|stand-up|Instagram Reels?/i);
   });
 
@@ -108,7 +112,8 @@ describe("desktop tiktok prompts", () => {
     expect(systemText).toContain(TIKTOK_ROLE);
     expect(systemText).toContain(TIKTOK_RULES);
     
-    const textWithoutRules = systemText.replace(TIKTOK_RULES, "");
+    // The list of changes names a caption look called "comic"; that is not comedy talk.
+    const textWithoutRules = systemText.replace(TIKTOK_RULES, "").replace(MORE_CHANGES, "");
     expect(textWithoutRules).not.toMatch(/comedy|comic|joke|laugh show|stand-up|Instagram Reels?/i);
   });
 

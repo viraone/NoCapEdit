@@ -117,3 +117,35 @@ describe("sound through more", () => {
     expect(actionsOf([change])).toHaveLength(1);
   });
 });
+
+describe("captions through more", () => {
+  it("plans and applies caption_place", () => {
+    const p = makeProject([makeClip("A", 10), makeClip("B", 3)]);
+    const r = planMore(p, { type: "caption_place", where: "top" });
+    if (!r || !("change" in r)) throw new Error("no change");
+    const it = r.change;
+    expect(it.type).toBe("caption_place");
+    expect(isMore(it)).toBe(true);
+    const count = applyMore(p, [it]);
+    expect(count).toBe(1);
+    expect(p.subtitleStyle.y).toBe(0.14);
+  });
+
+  it("plans translate_captions but applyMore returns 0", () => {
+    const p = makeProject([makeClip("A", 10), makeClip("B", 3)]);
+    p.cues = [{ id: "c1", start: 0, end: 2, text: "hello" }];
+    const r = planMore(p, { type: "translate_captions", to: "es" });
+    if (!r || !("change" in r)) throw new Error("no change");
+    const it = r.change;
+    expect(it.type).toBe("translate_captions");
+    const count = applyMore(p, [it]);
+    expect(count).toBe(0);
+    expect(actionsOf([it])).toHaveLength(1);
+  });
+
+  it("refuses fix_overlaps when there are no cues", () => {
+    const p = makeProject([makeClip("A", 10), makeClip("B", 3)]);
+    const r = planMore(p, { type: "fix_overlaps" });
+    expect(r).toEqual({ refused: "There are no captions yet." });
+  });
+});

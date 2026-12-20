@@ -1,6 +1,7 @@
 import { useEditor } from "@/store/editorStore";
 import { runCleanJob } from "@/lib/audio/cleanJob";
 import { restoreOriginalAudio } from "@/lib/audio/cleanClips";
+import { translateCaptionsNow } from "@/lib/chat/translateJob";
 import type { ActionChange } from "@/lib/chat/more";
 
 export function doActions(actions: readonly ActionChange[]): void {
@@ -19,6 +20,8 @@ export function doActions(actions: readonly ActionChange[]): void {
     } else if (action.type === "original_sound") {
       const n = restoreOriginalAudio(action.clipIds);
       s.setNotice(n === 1 ? "Back to the original sound." : `Back to the original sound on ${n} clips.`);
+    } else if (action.type === "translate_captions") {
+      void translateCaptionsNow(action.to);
     }
   }
 }
