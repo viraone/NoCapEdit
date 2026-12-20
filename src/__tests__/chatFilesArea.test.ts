@@ -34,7 +34,7 @@ describe("planFiles", () => {
     expect(c.end).toBe(20);
     expect(c.y).toBeNull();
     expect(c.width).toBeNull();
-    expect(c.summary).toBe("Add a picture you choose, for the whole video");
+    expect(c.summary).toBe("Add your picture (the one you pasted here, or one you choose), for the whole video");
   });
 
   it("add_picture with from, to and size", () => {

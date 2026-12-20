@@ -1,6 +1,10 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Box, ArrowUp, Square } from "lucide-react";
+import { imageFromPaste, usePastedPicture } from "@/lib/chat/pastedPicture";
+import { addPictureNow } from "@/lib/chat/addFileJob";
+import { videoLength } from "@/lib/chat/areas/shared";
+import { useEditor } from "@/store/editorStore";
 
 function formatElapsed(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -27,6 +31,13 @@ export function ChatComposer(props: {
   const [now, setNow] = useState(() => Date.now());
   const menuRef = useRef<HTMLDivElement>(null);
   const plusButtonRef = useRef<HTMLButtonElement>(null);
+  const pasted = usePastedPicture((s) => s.file);
+  const pastedUrl = useMemo(() => (pasted ? URL.createObjectURL(pasted) : null), [pasted]);
+  useEffect(() => () => {
+    if (pastedUrl) {
+      URL.revokeObjectURL(pastedUrl);
+    }
+  }, [pastedUrl]);
 
   useEffect(() => {
     if (!busy) return;
@@ -96,11 +107,46 @@ export function ChatComposer(props: {
         </div>
       )}
       <div className="rounded-2xl border border-coach-edge bg-[#2c2c2e] px-3 pt-3 pb-2 focus-within:border-coach-blue">
+        {pasted && (
+          <div data-pasted-picture className="mb-2 flex items-center gap-2 rounded-xl bg-white/5 p-1.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={pastedUrl ?? undefined} alt="" className="h-9 w-9 rounded-md object-cover" />
+            <span className="text-[12px] text-label-2">Pasted picture. Say where it goes, or:</span>
+            <button
+              type="button"
+              data-pasted-add
+              onClick={() => {
+                const project = useEditor.getState().project;
+                if (!project) return;
+                void addPictureNow({ start: 0, end: videoLength(project), y: null, width: null });
+              }}
+              className="rounded-full bg-coach-blue px-2.5 py-1 text-[12px] font-medium text-white hover:opacity-90"
+            >
+              Add to my video
+            </button>
+            <button
+              type="button"
+              aria-label="Remove the pasted picture"
+              data-pasted-remove
+              onClick={() => usePastedPicture.getState().clear()}
+              className="ml-auto rounded-full px-2 text-[13px] text-label-2 hover:text-white"
+            >
+              ✕
+            </button>
+          </div>
+        )}
         <textarea
           ref={inputRef}
           data-composer-input
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onPaste={(e) => {
+            const file = imageFromPaste(e.clipboardData);
+            if (file) {
+              e.preventDefault();
+              usePastedPicture.getState().put(file);
+            }
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();

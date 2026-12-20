@@ -18,6 +18,7 @@ import { hookFacts } from "@/lib/coach/hookFacts";
 import { useCoach } from "@/lib/coach/coachStore";
 import { coachPrint } from "@/lib/coach/banner";
 import { useEditor } from "@/store/editorStore";
+import { pastedFacts, usePastedPicture } from "@/lib/chat/pastedPicture";
 
 export interface Proposal {
   changes: PlannedChange[];
@@ -124,6 +125,8 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
       }
     }
     facts += hookFacts(hookReport);
+    // A picture pasted into the message box: the model is told it is waiting.
+    facts += pastedFacts(usePastedPicture.getState().file !== null);
 
     const turns: ChatTurn[] = historyTurns(thread);
 

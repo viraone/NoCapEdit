@@ -89,8 +89,8 @@ function planAddPicture(project: VideoProject, e: Record<string, unknown>): Area
   }
   const summary =
     e.from === undefined && e.to === undefined
-      ? "Add a picture you choose, for the whole video"
-      : `Add a picture you choose, from ${fmtClock(start)} to ${fmtClock(end)}`;
+      ? "Add your picture (the one you pasted here, or one you choose), for the whole video"
+      : `Add your picture (the one you pasted here, or one you choose), from ${fmtClock(start)} to ${fmtClock(end)}`;
   return {
     change: {
       type: "add_picture",

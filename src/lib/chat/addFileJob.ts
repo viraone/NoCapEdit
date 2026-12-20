@@ -2,6 +2,7 @@ import { useEditor } from "@/store/editorStore";
 import { importImage, importAudio } from "@/lib/media/import";
 import { createImageOverlay } from "@/lib/models/project";
 import type { MusicTrack } from "@/lib/models/project";
+import { usePastedPicture } from "@/lib/chat/pastedPicture";
 
 export function pickFile(accept: string): Promise<File | null> {
   return new Promise((resolve) => {
@@ -45,7 +46,7 @@ export async function addPictureNow(c: { start: number; end: number; y: number |
   const project = state.project;
   if (!project) return;
 
-  const file = await pickFile("image/*");
+  const file = usePastedPicture.getState().take() ?? (await pickFile("image/*"));
   if (!file) {
     useEditor.getState().setNotice("No picture was chosen.");
     return;
