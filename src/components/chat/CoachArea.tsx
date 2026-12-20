@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { useEditor } from "@/store/editorStore";
 import { HookReport } from "@/components/chat/HookReport";
+import { RunReportPrompt } from "@/components/chat/RunReportPrompt";
 import { VideoReport } from "@/components/chat/VideoReport";
 import { OpeningVersions } from "@/components/chat/OpeningVersions";
 import { CoverPicker } from "./CoverPicker";
@@ -253,6 +254,8 @@ export function CoachArea() {
           </div>
         </div>
       )}
+
+      <RunReportPrompt />
 
       {/* Content */}
       <div hidden={activeTab !== "hook"}>

@@ -12,6 +12,7 @@ import { cutRange } from "@/lib/coach/edits";
 import { isTikTok } from "@/lib/coach/audience";
 import { engine } from "@/lib/playback/engine";
 import { useRef, useEffect } from "react";
+import { NoReportYet } from "@/components/chat/NoReportYet";
 
 export function VideoReport() {
   const project = useEditor((s) => s.project);
@@ -42,6 +43,8 @@ export function VideoReport() {
     const lines = numberLines(numbers);
     return { numbers, risks, lines };
   }, [project, peaks, laughs, laughter, print]);
+
+  if (project && (projectId !== project.id || status === "idle")) return <NoReportYet />;
 
   if (!project || projectId !== project.id || status === "idle" || status === "measuring") {
     return (

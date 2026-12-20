@@ -16,6 +16,7 @@ import { usePromise } from "@/lib/coach/promiseStore";
 import { promiseLine } from "@/lib/coach/promiseMatch";
 import { cutsPromise } from "@/lib/coach/promise";
 import { pickOpening, type OpeningRow } from "@/lib/coach/pickOpening";
+import { NoReportYet } from "@/components/chat/NoReportYet";
 
 export function OpeningVersions() {
   const project = useEditor((s) => s.project);
@@ -100,6 +101,8 @@ export function OpeningVersions() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ideaKey, print, project, projectId, status, assetUrls]);
+
+  if (project && (projectId !== project.id || status === "idle")) return <NoReportYet />;
 
   if (!project || projectId !== project.id || status === "idle" || status === "measuring") {
     return (

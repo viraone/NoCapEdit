@@ -1,6 +1,6 @@
 "use client";
 import ProblemLogButton from "@/components/errors/ProblemLogButton";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import { useCoach } from "@/lib/coach/coachStore";
 import { measureAgain } from "@/lib/coach/measureWindow";
@@ -18,6 +18,7 @@ import { HookWaiting, HookUnfinished } from "@/components/chat/HookWaiting";
 import { hookPhase, pendingChecks } from "@/lib/coach/hookWaiting";
 import { coachAvailable, aiName } from "@/lib/chat/chatBridge";
 import { isTikTok } from "@/lib/coach/audience";
+import { NoReportYet } from "@/components/chat/NoReportYet";
 import type { ReactNode } from "react";
 
 export function HookReport({ card }: { card?: ReactNode }) {
@@ -39,15 +40,9 @@ export function HookReport({ card }: { card?: ReactNode }) {
 
   const [open, setOpen] = useState(true);
 
-  useEffect(() => {
-    if (project && project.clips.length > 0 && projectId !== project.id) {
-      useCoach.getState().run();
-    } else if (status === "idle") {
-      useCoach.getState().run();
-    }
-  }, [project, projectId, status]);
-
   if (!project || project.clips.length === 0) return null;
+
+  if (projectId !== project.id || status === "idle") return <NoReportYet />;
 
   const lines = measures ? measureLines(measures) : [];
   const stale = status === "done" && coachPrint(project) !== print;
