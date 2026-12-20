@@ -88,7 +88,7 @@ export function useClipAudioMenu(project: VideoProject): {
             {menu && (() => {
               if (menu.runMode) {
                 const menuLeft = Math.max(4, Math.min(menu.x, window.innerWidth - 270));
-                const menuTop = Math.max(4, Math.min(menu.y, window.innerHeight - 170));
+                const menuTop = Math.max(4, Math.min(menu.y, window.innerHeight - 205));
                 return (
                   <div
                     ref={menuRef}

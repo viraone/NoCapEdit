@@ -9,7 +9,7 @@ export function RunMenuItems(props: { run: string[]; onDone: () => void }) {
   const N = props.run.filter((id) => clips.some((c) => c.id === id)).length;
   const hasFade = runHasFade(clips, props.run);
 
-  const handleFade = (type: "fade" | "none") => {
+  const handleFade = (type: "fade" | "fadeblack" | "none") => {
     useEditor.getState().update((p) => setRunFade(p.clips, props.run, type), { history: true, ripple: true });
     props.onDone();
   };
@@ -21,11 +21,21 @@ export function RunMenuItems(props: { run: string[]; onDone: () => void }) {
       </div>
       <button
         type="button"
-        data-testid="run-fade"
+        data-testid="run-dissolve"
         onClick={() => handleFade("fade")}
         className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-white/10 disabled:opacity-40 disabled:hover:bg-transparent"
       >
-        Smooth fade
+        Dissolve
+        <span className="text-[11px] text-white/50">pictures blend</span>
+      </button>
+      <button
+        type="button"
+        data-testid="run-fadeblack"
+        onClick={() => handleFade("fadeblack")}
+        className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-white/10 disabled:opacity-40 disabled:hover:bg-transparent"
+      >
+        Fade
+        <span className="text-[11px] text-white/50">through black</span>
       </button>
       <button
         type="button"
@@ -37,7 +47,7 @@ export function RunMenuItems(props: { run: string[]; onDone: () => void }) {
         Remove the fade
       </button>
       <div className="px-3 py-1 text-[11px] text-white/50">
-        Each fade makes the video half a second shorter.
+        Each join makes the video half a second shorter.
       </div>
     </div>
   );

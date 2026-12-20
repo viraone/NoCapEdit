@@ -68,4 +68,35 @@ describe("clipRun", () => {
     c[2].transition.type = "fade";
     expect(runHasFade(c, ["a", "b", "c"])).toBe(false);
   });
+
+  it("setRunFade with fadeblack sets it on all joins inside the run and not the last clip", () => {
+    const c = clips();
+    setRunFade(c, ["a", "b", "c"], "fadeblack");
+    expect(c[0].transition.type).toBe("fadeblack");
+    expect(c[1].transition.type).toBe("fadeblack");
+    expect(c[2].transition.type).toBe("none");
+    expect(c[3].transition.type).toBe("none");
+  });
+
+  it("setRunFade with fadeblack replaces fade", () => {
+    const c = clips();
+    setRunFade(c, ["a", "b", "c"], "fade");
+    setRunFade(c, ["a", "b", "c"], "fadeblack");
+    expect(c[0].transition.type).toBe("fadeblack");
+    expect(c[1].transition.type).toBe("fadeblack");
+  });
+
+  it("runHasFade is true for a run with fadeblack", () => {
+    const c = clips();
+    c[1].transition.type = "fadeblack";
+    expect(runHasFade(c, ["a", "b", "c"])).toBe(true);
+  });
+
+  it("setRunFade with none removes a fadeblack", () => {
+    const c = clips();
+    setRunFade(c, ["a", "b", "c"], "fadeblack");
+    setRunFade(c, ["a", "b", "c"], "none");
+    expect(c[0].transition.type).toBe("none");
+    expect(c[1].transition.type).toBe("none");
+  });
 });

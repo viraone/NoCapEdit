@@ -14,7 +14,7 @@ export function runBetween(clips: Clip[], anchorId: string, clickedId: string): 
   return clips.slice(start, end + 1).map((c) => c.id);
 }
 
-export function setRunFade(clips: Clip[], ids: string[], type: "fade" | "none"): void {
+export function setRunFade(clips: Clip[], ids: string[], type: "fade" | "fadeblack" | "none"): void {
   const indices = ids
     .map((id) => clips.findIndex((c) => c.id === id))
     .filter((i) => i !== -1)
