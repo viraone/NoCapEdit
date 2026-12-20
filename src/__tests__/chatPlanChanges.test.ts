@@ -908,3 +908,19 @@ describe("planChanges voice_loud", () => {
     expect(plan.changes).toHaveLength(1);
   });
 });
+
+describe("videoPrint and the sound setting", () => {
+  it("changes when a clip's sound setting changes", () => {
+    const p = makeProject();
+    const before = videoPrint(p);
+    p.clips[0].audioFx = "loud";
+    expect(videoPrint(p)).not.toBe(before);
+  });
+
+  it("treats a missing setting as none", () => {
+    const p = makeProject();
+    const before = videoPrint(p);
+    p.clips[0].audioFx = "none";
+    expect(videoPrint(p)).toBe(before);
+  });
+});
