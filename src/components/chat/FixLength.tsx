@@ -7,6 +7,7 @@ import { lengthRange, type Scene } from "@/lib/coach/watchVideo";
 import { listenVideo, clipsKey } from "@/lib/coach/listenVideo";
 import { askBestPart, type BestPart, type DesktopChatBridge } from "@/lib/chat/chatBridge";
 import { useEditor } from "@/store/editorStore";
+import { useCoachPick } from "@/lib/coach/pickForChat";
 import { activeMoment } from "@/components/timeline/useActiveMoment";
 import { keepPieces } from "@/lib/coach/keepPieces";
 import { grabFrames } from "@/lib/coach/grabFrames";
@@ -89,6 +90,11 @@ export function FixLength() {
     if (!answer) return null;
     return spans ? editedPick(answer, spans, words, { min, max }) : answer;
   }, [answer, spans, words, min, max]);
+
+  useEffect(() => {
+    if (!project) return;
+    useCoachPick.getState().set(project.id, shown);
+  }, [project, shown]);
 
   const shownPieces = useMemo(() => {
     if (!shown) return null;

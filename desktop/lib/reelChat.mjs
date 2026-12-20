@@ -130,6 +130,15 @@ export function withHint(messages, hint) {
 }
 
 /**
+ * Added to both chat prompts (2026-12-20, after the chat quoted a line that is not in the video and
+ * agreed a pick was wrong without knowing how it was made).
+ */
+export const HONEST_ANSWERS =
+  "\nQUOTING THE VIDEO: when you quote or suggest a line from the video, copy it word for word from the spoken lines in the facts and give its time. Never make up a line, and never write one \"in the style of\" the video. If no line in the video does the job, say so plainly." +
+  "\nWHY QUESTIONS: when the user asks why something was picked or suggested, first say how it was chosen, from COACH'S PICK in the facts (its steps and its rules), then give your opinion. If the facts do not say how it was chosen, say you do not know why. Do not simply agree with the user." +
+  "\nWrite plain sentences. Use **bold** only for a few key phrases, no other markup.\n";
+
+/**
  * Builds the chat messages: a system message, then only the last 12 turns, "you" -> "user" and
  * "ai" -> "assistant". If the kept turns would start with an assistant message, drop it, so the
  * first message after system is always a user one.
@@ -147,7 +156,7 @@ export function chatMessages(ask, now = new Date()) {
   const minutes = String(now.getMinutes()).padStart(2, "0");
   const nowLine = `Now: ${day} ${year}-${month}-${date} ${hours}:${minutes} (local time)\n`;
   const content = isTikTokFacts(ask.facts) ? TIKTOK_SYSTEM_CONTENT : SYSTEM_CONTENT;
-  const system = { role: "system", content: `${content}${nowLine}${ask.facts}` };
+  const system = { role: "system", content: `${content}${HONEST_ANSWERS}${nowLine}${ask.facts}` };
   const kept = ask.turns.slice(-12).map((turn) => ({
     role: turn.role === "you" ? "user" : "assistant",
     content: turn.text,

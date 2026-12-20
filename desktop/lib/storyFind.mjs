@@ -1,3 +1,13 @@
+const PROMISE_RE = /\b(?:you(?:'ll| will| should| would| are going to|'re going to|'re gonna| can expect)|it(?:'ll| will| should| is going to|'s going to|'s gonna))\b|\bshould (?:notice|see|smell)\b/i;
+
+/** True when the words promise what will happen ("you'll notice", "it should") instead of saying what did happen. A promise is never Proof. */
+export function isPromise(words) {
+  if (typeof words !== "string") {
+    words = "";
+  }
+  return PROMISE_RE.test(words);
+}
+
 export function sentences(marked) {
   if (!marked || marked.length === 0) return [];
   const result = [];
@@ -77,12 +87,11 @@ export function findStory(marked, opening) {
   }
 
   // Find Proof
-  const isPromise = /\b(?:you(?:'ll| will| should| would| are going to|'re going to|'re gonna| can expect)|it(?:'ll| will| should| is going to|'s going to|'s gonna))\b|\bshould (?:notice|see|smell)\b/i;
 
   const proofCandidates1 = candidates.filter(s => {
     if (used.has(s)) return false;
     const text = s.text;
-    if (isPromise.test(text)) return false;
+    if (isPromise(text)) return false;
     const p1 = /\b(noticeable|noticed)\b/i;
     const p2 = /\b(everyone|everybody|family|husband|wife|partner|guests?|roommates?|people|household)\b/i;
     return p1.test(text) && p2.test(text);
@@ -96,7 +105,7 @@ export function findStory(marked, opening) {
     const proofCandidates2 = candidates.filter(s => {
       if (used.has(s)) return false;
       const text = s.text;
-      if (isPromise.test(text)) return false;
+      if (isPromise(text)) return false;
       const p = /\b(noticeable|noticed|difference)\b/i;
       return p.test(text);
     });
@@ -108,7 +117,7 @@ export function findStory(marked, opening) {
       const proofCandidates3 = candidates.filter(s => {
         if (used.has(s)) return false;
         const text = s.text;
-        if (isPromise.test(text)) return false;
+        if (isPromise(text)) return false;
         const patterns = [
           /\b(?:was|were) (?:very |really |so )?surprised\b/i,
           /\b(?:can't|cannot|couldn't|can not) (?:even )?(?:smell|tell)\b/i,

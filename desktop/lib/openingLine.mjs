@@ -50,6 +50,22 @@ export function namesProduct(text) {
   return /\b(purifier|purified air|purrified air|air filter)\b/i.test(text);
 }
 
+/** Names the product, as the pick card's rule counts it (src/lib/coach/ruleCheck.ts, "opening"). Keep the two the same. */
+export function ruleProduct(text) {
+  return /purrified|purifier|filter|this (little )?(thing|unit|device)/i.test(text);
+}
+
+/** Says the product works, as the pick card's rule counts it (same file). Keep the two the same. */
+export function saysWorks(text) {
+  return /\b(works|worked|stops|stopped|removes|removed|eliminates|eliminated|gets rid of|got rid of|takes care of|took care of|neutralizes|neutralized|gone|no more)\b/i.test(text);
+}
+
+/** True when the opening has nothing the rule asks for (no product, no result), so a line that names the product is worth looking for. */
+export function needsNameLine(words) {
+  const text = typeof words === "string" ? words : "";
+  return !ruleProduct(text) && !saysWorks(text);
+}
+
 /**
  * Returns the EARLIEST clause that names the product (weaker fallback for worksLine).
  * @param {Marked[]} marked
@@ -71,6 +87,90 @@ export function nameLine(marked) {
     if (/\b(intended|designed|meant|supposed|if|not|never|whether|might|may|hope|hopefully|wasn't|doesn't|didn't|isn't|won't|can't)\b/i.test(trimmed)) continue;
     if (/\b(wasn’t|doesn’t|didn’t|isn’t|won’t|can’t)\b/i.test(trimmed)) continue;
     return c;
+  }
+
+  return null;
+}
+
+/**
+ * The best opening the video's own lines can give, or null. `marked` is the video's clauses in time order.
+ * @param {Marked[]} marked
+ * @returns {{ line: Marked, kind: "line" | "pair" | "result" } | null}
+ */
+export function resultOpening(marked) {
+  if (!Array.isArray(marked) || marked.length === 0) return null;
+
+  const HEDGE_RE = /\b(intended|designed|meant|supposed|if|not|never|whether|might|may|hope|hopefully|wasn't|doesn't|didn't|isn't|won't|wasn’t|doesn’t|didn’t|isn’t|won’t)\b/i;
+  const isHedge = (text) => HEDGE_RE.test(text);
+  const canEnd = (text) => {
+    const trimmed = text.trim();
+    return /[.!]["']?$/.test(trimmed) && !trimmed.endsWith("?");
+  };
+  const isWorksClause = (text) => saysWorks(text) && !isHedge(text);
+
+  // Tier 1: kind "line"
+  for (const c of marked) {
+    if (!c.allowed || !c.canOpen) continue;
+    if (!canEnd(c.text)) continue;
+    if (c.end - c.start > 10) continue;
+    if (!ruleProduct(c.text)) continue;
+    if (!isWorksClause(c.text)) continue;
+    return { line: c, kind: "line" };
+  }
+
+  // Tier 2: kind "pair"
+  for (let i = 0; i < marked.length - 1; i++) {
+    const a = marked[i];
+    const b = marked[i + 1];
+    if (!a.allowed || !b.allowed) continue;
+    if (!a.canOpen) continue;
+    if (a.text.trim().endsWith("?")) continue;
+    if (!canEnd(b.text)) continue;
+    if (b.start - a.end > 1.5) continue;
+    if (b.end - a.start > 10) continue;
+    if (!ruleProduct(a.text + " " + b.text)) continue;
+    if (!isWorksClause(a.text) && !isWorksClause(b.text)) continue;
+    if (isHedge(a.text) || isHedge(b.text)) continue;
+    const line = {
+      n: a.n,
+      start: a.start,
+      end: b.end,
+      text: a.text.trim() + " " + b.text.trim(),
+      allowed: true,
+      canOpen: true,
+    };
+    return { line, kind: "pair" };
+  }
+
+  // Tier 3: kind "result"
+  for (let i = 0; i < marked.length; i++) {
+    const clause = marked[i];
+    if (!clause.allowed || !clause.canOpen) continue;
+    if (!canEnd(clause.text)) continue;
+    if (clause.end - clause.start > 10) continue;
+    if (!isWorksClause(clause.text)) continue;
+
+    const c = marked[i + 1];
+    if (
+      c &&
+      c.allowed &&
+      canEnd(c.text) &&
+      !isHedge(c.text) &&
+      c.start - clause.end <= 1.5 &&
+      c.end - clause.start <= 10
+    ) {
+      const line = {
+        n: clause.n,
+        start: clause.start,
+        end: c.end,
+        text: clause.text.trim() + " " + c.text.trim(),
+        allowed: true,
+        canOpen: true,
+      };
+      return { line, kind: "result" };
+    }
+
+    return { line: clause, kind: "result" };
   }
 
   return null;

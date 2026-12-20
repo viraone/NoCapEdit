@@ -41,10 +41,10 @@ import { shotMessages as suggestShotMessages, parseShot, suggestMessages, parseS
 import { piecesMessages, parsePiecesReply, markedClauses } from "./lib/pickPieces.mjs";
 import { storyGaps, againMessages, betterPick } from "./lib/storyGaps.mjs";
 import { hookMessages as hookPickMessages, parseHookReply as parseHookPick, applyHook, findSetup, setupMessages as hookSetupMessages, parseSetupReply as parseHookSetup, extendHook } from "./lib/hookPick.mjs";
-import { openOnWorksLine, worksLine, nameLine, namesProduct } from "./lib/openingLine.mjs";
+import { openOnWorksLine, worksLine, nameLine, needsNameLine, resultOpening } from "./lib/openingLine.mjs";
 import { offIds, withRulesOff } from "./lib/rulesOff.mjs";
 import { ensureStory } from "./lib/storyAdd.mjs";
-import { findStory } from "./lib/storyFind.mjs";
+import { findStory, isPromise } from "./lib/storyFind.mjs";
 import { storyAskMessages, parseStoryReply, parseClosest } from "./lib/storyAsk.mjs";
 import { storyMissing } from "./lib/storyMissing.mjs";
 import { PARTS, partMessages, parsePartReply } from "./lib/partLines.mjs";
@@ -292,13 +292,33 @@ async function completeStory(result, a, marked) {
     if (!result.ok) return result;
     const clauses = marked?.length ? marked : markedClauses(a.lines, a.noOpen, a.extraBanned);
     let reply = result.reply;
+    // A promise ("you should notice...") is never Proof, also when the model labelled it so: the piece stays, unlabelled,
+    // and Proof is then looked for like any other missing part.
+    if (reply.pieces.some((p) => p.label === "Proof" && isPromise(p.words))) {
+      reply = { ...reply, pieces: reply.pieces.map((p) => (p.label === "Proof" && isPromise(p.words) ? { ...p, label: undefined } : p)) };
+      a.notes?.push("proof: a promise lost its Proof label");
+    }
     const first = reply.pieces.find((p) => p.label === "Hook") || reply.pieces[0];
-    if (first && !worksLine(clauses) && !namesProduct(first.words || "") && !(a.rulesOff || []).includes("opening")) {
-      const line = nameLine(clauses);
+    // The model's opening is left alone when it has either thing the pick card's rule asks for (it names the
+    // product, or it says it works). Only an opening with neither is replaced, by the best the video's lines give:
+    // lines that name the product AND say it works (one line, or two said one after the other), else a line that
+    // says it works, and only then a line that just names the product. Before 2026-12-20 a hook that said
+    // "it works" was thrown away for a product description, because this step used a narrower product test.
+    const opens = first?.words || "";
+    if (first && !worksLine(clauses) && needsNameLine(opens) && !(a.rulesOff || []).includes("opening")) {
+      const better = resultOpening(clauses);
+      const line = better ? better.line : nameLine(clauses);
+      const note = !better
+        ? "opening: a line that names the product"
+        : better.kind === "result"
+          ? "opening: a line that says it works"
+          : better.kind === "pair"
+            ? "opening: two lines that name the product and say it works"
+            : "opening: a line that names the product and says it works";
       if (line) {
         reply = openOnWorksLine(reply, clauses, a.max, line);
-        console.error("[bestpart] opening: a line that names the product");
-        a.notes?.push("opening: a line that names the product");
+        console.error(`[bestpart] ${note}`);
+        a.notes?.push(note);
       }
     }
     const pieces = reply.pieces;
@@ -707,6 +727,8 @@ export function registerCaptionAi() {
     const result = await pickBestPart(ask, seen);
     const a = /** @type {any} */ (seen.a);
     await appendCoachLog(path.join(app.getPath("userData"), "coach.log"), coachEntry({ at: Date.now(), pictures: a.scenes?.length ?? 0, min: a.min, max: a.max, lines: a.lines.length, notes: a.notes, first: seen.first, result: result.ok ? result.reply : { why: result.why } }));
+    // The steps taken go back with the pick, so the chat can say why a piece was chosen.
+    if (result.ok && Array.isArray(a?.notes)) return { ...result, reply: { ...result.reply, notes: a.notes.slice(0, 20).map((n) => String(n).slice(0, 200)) } };
     return result;
   });
   handle("caption:partlines", async (ask) => {

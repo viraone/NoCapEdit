@@ -1,4 +1,5 @@
 import type { Scene, SceneTag, Ending } from "@/lib/coach/watchVideo";
+import { brokenRules } from "@/lib/coach/ruleCheck";
 
 export type StoryPart = "opening" | "why" | "proof" | "ending" | "worry";
 export interface StoryRow { part: StoryPart | null; shows: string; tags: SceneTag[] }
@@ -93,8 +94,26 @@ export function storyPlan(
   // 1. opens
   const firstRow = rows[0];
   if (pieces[0].label?.trim().toLowerCase() === "hook") {
-    // The hook opens on the result said in the person's own words, so the picture is not held against it.
-    checks.push({ id: "opens", ok: true, note: "Opens on the result line." });
+    const words = (pieces[0].words ?? "").trim();
+    if (words === "") {
+      checks.push({ id: "opens", ok: true, note: "Opens on the result line." });
+    } else {
+      const broken = brokenRules({
+        words,
+        seconds: Math.max(0, pieces[0].end - pieces[0].start),
+        label: "Hook",
+      });
+      const found = broken.find((b) => b.id === "opening");
+      if (!found) {
+        checks.push({ id: "opens", ok: true, note: "Opens on the result line." });
+      } else {
+        checks.push({
+          id: "opens",
+          ok: false,
+          note: "The opening line is not a result line yet. " + found.here + " Press Edit on the Opening to change it.",
+        });
+      }
+    }
   } else if (firstRow.tags.includes("product_in_use")) {
     checks.push({ id: "opens", ok: true, note: "Opens on the product doing something." });
   } else if (firstRow.tags.includes("problem")) {

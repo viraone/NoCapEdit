@@ -21,6 +21,7 @@ import { planAdd, wantsAdd, type AddPlan } from "@/lib/coach/addPlan";
 import { sourceWords } from "@/lib/coach/pickMemory";
 import { clipsKey } from "@/lib/coach/listenVideo";
 import { layoutClips } from "@/lib/models/timeline";
+import { boldParts } from "@/lib/chat/boldParts";
 
 const SUGGESTIONS = ["How can I make it better?"];
 const WRITE_BUTTONS = [
@@ -218,7 +219,15 @@ export function ReelChatPanel() {
           ) : (
             <div key={m.id} className="mr-6 space-y-1">
               <p className="whitespace-pre-wrap rounded-xl rounded-bl-sm bg-sys-gray4 px-3 py-2 text-label-1 [overflow-wrap:anywhere] select-text">
-                {m.text}
+                {boldParts(m.text).map((part, i) =>
+                  part.style === "bold" ? (
+                    <strong key={i} className="font-semibold text-white">{part.text}</strong>
+                  ) : part.style === "em" ? (
+                    <em key={i}>{part.text}</em>
+                  ) : (
+                    <span key={i}>{part.text}</span>
+                  ),
+                )}
               </p>
               <ChangeCard projectId={project.id} message={m} />
               {!tiktok && <ScheduleCard projectId={project.id} message={m} />}

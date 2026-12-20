@@ -3,6 +3,7 @@
 import type { ReplyItem } from "@/lib/coach/replyThread";
 import type { ChatMessage } from "@/lib/chat/chatStore";
 import { ChangeCard } from "@/components/chat/ChangeCard";
+import { boldParts } from "@/lib/chat/boldParts";
 
 interface ReplyThreadProps {
   items: ReplyItem[];
@@ -35,7 +36,15 @@ export function ReplyThread({ items, busy = false, projectId, messages }: ReplyT
                   <span className="text-coach-mute">No answer came back. Reply again to retry.</span>
                 )
               ) : (
-                item.ai
+                boldParts(item.ai).map((part, i) =>
+                  part.style === "bold" ? (
+                    <strong key={i} className="font-semibold text-white">{part.text}</strong>
+                  ) : part.style === "em" ? (
+                    <em key={i}>{part.text}</em>
+                  ) : (
+                    <span key={i}>{part.text}</span>
+                  ),
+                )
               )}
             </div>
             {answerMsg && <ChangeCard projectId={projectId} message={answerMsg} />}

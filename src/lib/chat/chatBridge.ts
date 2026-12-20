@@ -37,7 +37,7 @@ export interface CutPieceInfo { start: number; end: number; words: string; label
 export interface CutCheck { id: string; label: string; state: "pass" | "check" | "fail" | "notChecked"; note: string }
 export type PartLine = { start: number; end: number; words: string };
 export type PartLines = Partial<Record<"Opening" | "How it works" | "Proof" | "Ending", PartLine[]>>;
-export type BestPart = { start: number; end: number; why: string; words: string; pieces: CutPieceInfo[]; checks: CutCheck[]; screenWords?: string; missing?: { name: string; reason: string }[]; partLines?: PartLines };
+export type BestPart = { start: number; end: number; why: string; words: string; pieces: CutPieceInfo[]; checks: CutCheck[]; screenWords?: string; missing?: { name: string; reason: string }[]; partLines?: PartLines; /** The steps the coach took to reach this pick (the same lines as coach.log), for the chat to explain it. */ notes?: string[] };
 export type BestPartAnswer = { ok: true; by: string; reply: BestPart } | { ok: false; why: string };
 
 export interface DesktopChatBridge {
