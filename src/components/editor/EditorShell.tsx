@@ -13,6 +13,7 @@ import { closeGapBefore, removeUpperPiece, splitUpperAt } from "@/lib/models/upp
 import { debugFlag } from "@/lib/ffmpeg/loader";
 import { TopBar } from "./TopBar";
 import { EditorChat } from "./EditorChat";
+import { ProjectsSidebar } from "@/components/editor/ProjectsSidebar";
 import { InstagramPanel } from "@/components/phone/InstagramPanel";
 import { PhonePanel } from "@/components/phone/PhonePanel";
 import { phoneBridge } from "@/lib/phone/phoneBridge";
@@ -368,6 +369,7 @@ export function EditorShell() {
       <ImportErrorStrip />
       {/* The phone panel (desktop app) is a column of its own, the full height beside the editor and the timeline. */}
       <div className="flex min-h-0 flex-1 gap-3">
+        <ProjectsSidebar />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex min-h-0 flex-1 gap-3">
             {!chatOpen && (

@@ -44,6 +44,9 @@ interface PhoneState {
   /** A video is being made right now: no second export is started. */
   rendering: boolean;
   setRendering(rendering: boolean): void;
+  /** An Instagram run or Share countdown is active; project switching is refused while set. */
+  instagramRun: string | null;
+  setInstagramRun(label: string | null): void;
 }
 
 export const usePhone = create<PhoneState>((set) => ({
@@ -61,4 +64,6 @@ export const usePhone = create<PhoneState>((set) => ({
   setOwnExport: (lastExport) => set({ lastExport }),
   rendering: false,
   setRendering: (rendering) => set({ rendering }),
+  instagramRun: null,
+  setInstagramRun: (instagramRun) => set({ instagramRun }),
 }));

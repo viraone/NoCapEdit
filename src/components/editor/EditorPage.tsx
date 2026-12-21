@@ -26,7 +26,9 @@ export function EditorPage() {
     }
     const tool = params.get("tool");
     const coach = params.get("coach");
+    let cancelled = false;
     loadProject(id).then((ok) => {
+      if (cancelled) return;
       // A reel opened straight into Export (or another panel) from its source project.
       if (ok && tool && ["clips", "trim", "subtitles", "transcript", "style", "text", "picture", "music", "reels", "tiktok", "recap", "post", "reframe", "export", "instagram"].includes(tool)) {
         if (tool === "tiktok" && !(typeof window !== "undefined" && !!window.nocapDesktop?.phone)) {
@@ -41,9 +43,14 @@ export function EditorPage() {
       }
     });
     const detach = attachUnloadFlush();
+    const leavingId = id;
     return () => {
+      cancelled = true;
       detach();
-      flushSave().finally(() => useEditor.getState().unload());
+      flushSave().finally(() => {
+        const cur = useEditor.getState().project;
+        if (cur && cur.id === leavingId) useEditor.getState().unload();
+      });
     };
   }, [id, loadProject, router, params]);
 

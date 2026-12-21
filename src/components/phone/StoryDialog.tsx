@@ -1,6 +1,7 @@
 "use client";
 
 import { useChatPost, type ChatStory } from "@/lib/phone/chatPost";
+import { usePhone } from "@/lib/phone/phoneStore";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AtSign, Link2, Music, PlusCircle, Send, Sparkles, Star, Type } from "lucide-react";
@@ -93,6 +94,20 @@ export function StoryDialog({ open, onClose, prepare, video, onStyle, bakedMusic
   const [phase, setPhase] = useState<Phase>({ kind: "form" });
   const runRef = useRef<Run | null>(null);
   const mentionsRef = useRef<string[]>([]);
+
+  // Report an active Instagram run or countdown so project switching is refused while it runs.
+  useEffect(() => {
+    const label =
+      phase.kind === "countdown"
+        ? "An Instagram countdown to Share is running."
+        : phase.kind === "running"
+          ? "An Instagram run is in progress."
+          : null;
+    usePhone.getState().setInstagramRun(label);
+    return () => {
+      if (label) usePhone.getState().setInstagramRun(null);
+    };
+  }, [phase.kind]);
 
   // The window can be taken away mid-run (another tool opened, the project closed): the steps stop
   // then, and nothing is shared (the countdown's timer goes with the window).

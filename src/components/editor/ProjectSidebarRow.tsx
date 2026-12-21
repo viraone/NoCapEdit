@@ -1,0 +1,197 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Film, MoreHorizontal, Pencil, Copy, Trash2 } from "lucide-react";
+import type { VideoProject } from "@/lib/models/project";
+import { formatProjectSubtitle } from "@/lib/projects/sidebarRules";
+import { cx } from "@/lib/utils/cx";
+
+export interface ProjectSidebarRowProps {
+  project: VideoProject;
+  thumbUrl?: string;
+  active: boolean;
+  now: number;
+  onSelect: (project: VideoProject) => void;
+  onRename: (project: VideoProject, name: string) => void;
+  onDuplicate: (project: VideoProject) => void;
+  onRequestDelete: (project: VideoProject) => void;
+}
+
+export function ProjectSidebarRow(props: ProjectSidebarRowProps) {
+  const {
+    project,
+    thumbUrl,
+    active,
+    now,
+    onSelect,
+    onRename,
+    onDuplicate,
+    onRequestDelete,
+  } = props;
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [draft, setDraft] = useState(project.name);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) {
+      return;
+    }
+
+    const handlePointerDown = (e: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [menuOpen]);
+
+  const commit = () => {
+    const next = draft.trim() || "Untitled reel";
+    if (next !== project.name) {
+      onRename(project, next);
+    }
+    setRenaming(false);
+  };
+
+  if (renaming) {
+    return (
+      <div className="group relative flex items-center gap-2 rounded-lg border px-2 py-1.5 transition-colors border-sys-blue/50 bg-sys-blue/15 text-white">
+        <input
+          autoFocus
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              commit();
+            } else if (e.key === "Escape") {
+              setRenaming(false);
+            }
+          }}
+          aria-label="Rename project"
+          className="w-full rounded bg-sys-gray5 px-2 py-1 text-[13px] text-white border border-sys-blue focus:outline-none"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={cx(
+        "group relative flex items-center gap-2 rounded-lg border px-2 py-1.5 transition-colors",
+        active
+          ? "border-sys-blue/50 bg-sys-blue/15 text-white"
+          : "border-transparent text-label-1 hover:bg-white/5"
+      )}
+      data-project-row={project.id}
+      data-project-active={active ? "true" : "false"}
+    >
+      <button
+        type="button"
+        onClick={() => onSelect(project)}
+        title={project.name}
+        className="flex min-w-0 flex-1 items-center gap-2 text-left"
+      >
+        <div className="h-8 w-11 shrink-0 overflow-hidden rounded bg-sys-gray6 flex items-center justify-center">
+          {thumbUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={thumbUrl} alt="" className="h-full w-full object-cover" />
+          ) : (
+            <Film size={14} className="text-sys-gray3" />
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[13px] font-medium leading-tight text-white">
+            {project.name}
+          </p>
+          <p className="truncate text-[11px] text-label-3">
+            {formatProjectSubtitle(project, now)}
+          </p>
+        </div>
+      </button>
+
+      <div ref={menuRef} className="relative shrink-0">
+        <button
+          type="button"
+          aria-label="Project options"
+          data-project-row-menu={project.id}
+          onClick={(e) => {
+            e.stopPropagation();
+            setMenuOpen((v) => !v);
+          }}
+          className={cx(
+            "grid h-7 w-7 place-items-center rounded-md text-label-2 hover:bg-white/10 hover:text-white",
+            menuOpen
+              ? "opacity-100"
+              : "opacity-0 group-hover:opacity-100 focus:opacity-100"
+          )}
+        >
+          <MoreHorizontal size={15} />
+        </button>
+
+        {menuOpen && (
+          <div
+            role="menu"
+            className="absolute right-0 top-8 z-30 w-36 rounded-lg border border-white/10 bg-[#1c1c1f] p-1 shadow-xl"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              data-project-action="rename"
+              onClick={() => {
+                setDraft(project.name);
+                setRenaming(true);
+                setMenuOpen(false);
+              }}
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-white hover:bg-white/10"
+            >
+              <Pencil size={14} />
+              Rename
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              data-project-action="duplicate"
+              onClick={() => {
+                setMenuOpen(false);
+                onDuplicate(project);
+              }}
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-white hover:bg-white/10"
+            >
+              <Copy size={14} />
+              Duplicate
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              data-project-action="delete"
+              onClick={() => {
+                setMenuOpen(false);
+                onRequestDelete(project);
+              }}
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-sys-red hover:bg-white/10"
+            >
+              <Trash2 size={14} />
+              Delete
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

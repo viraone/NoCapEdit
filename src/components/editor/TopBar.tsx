@@ -4,7 +4,7 @@ import { CHAT_BUTTON_SLOT } from "@/components/chat/ReelChatButton";
 import { TitlePanelButton } from "@/components/chat/TitlePanel";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ChevronDown, Undo2, Redo2, Upload, Share, Pencil, RefreshCw, Clapperboard, ArrowLeft, Check, Loader2, History, AlertTriangle, Mic, MessageSquare, PanelBottom } from "lucide-react";
+import { ChevronDown, Undo2, Redo2, Upload, Share, Pencil, RefreshCw, Clapperboard, ArrowLeft, Check, Loader2, History, AlertTriangle, Mic, MessageSquare, PanelBottom, PanelLeft } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
 import { useMomentActive } from "@/components/timeline/useActiveMoment";
 import { useImportClips } from "@/components/panels/useImportClips";
@@ -18,6 +18,8 @@ import { cx } from "@/lib/utils/cx";
 import { reelsHref } from "@/lib/edit/reelPlatform";
 import { useReelChat } from "@/lib/chat/chatStore";
 import { chatAvailable } from "@/lib/chat/chatBridge";
+import { inDesktopApp } from "@/lib/ai/keyGate";
+import { useProjectsSidebar } from "@/lib/projects/sidebarStore";
 
 /** Keeps a link from leaving the editor while a Make reels run is going. */
 function stayForReelRun(e: { preventDefault(): void }) {
@@ -51,6 +53,9 @@ export function TopBar() {
   const available = useSyncExternalStore(() => () => {}, chatAvailable, () => false);
   const timelineCollapsed = useEditor((s) => s.timelineCollapsed);
   const setTimelineCollapsed = useEditor((s) => s.setTimelineCollapsed);
+  const desktopApp = useSyncExternalStore(() => () => {}, inDesktopApp, () => false);
+  const sidebarOpen = useProjectsSidebar((s) => s.open);
+  const toggleSidebar = useProjectsSidebar((s) => s.toggle);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -114,6 +119,22 @@ export function TopBar() {
   return (
     <header className="-mx-2.5 -mt-2.5 mb-0.5 flex h-[56px] shrink-0 items-center gap-3 border-b border-white/10 bg-[#141416] px-[16px]" data-top-bar>
       <div className="flex min-w-0 items-center gap-[10px]">
+        {desktopApp && (
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            data-sidebar-toggle
+            aria-label={sidebarOpen ? "Hide projects pane" : "Show projects pane"}
+            aria-pressed={sidebarOpen}
+            title={sidebarOpen ? "Hide projects pane" : "Show projects pane"}
+            className={cx(
+              "grid h-[40px] w-[40px] shrink-0 place-items-center rounded-[10px] border border-white/5 text-white hover:bg-sys-gray4",
+              sidebarOpen ? "bg-sys-blue/25 border-sys-blue/40" : "bg-sys-gray5",
+            )}
+          >
+            <PanelLeft size={18} />
+          </button>
+        )}
         <Link href="/" onClick={stayForReelRun} className="flex h-[40px] shrink-0 items-center gap-2 rounded-[10px] border border-white/5 bg-sys-gray5 px-[14px] text-[14px] font-semibold text-white hover:bg-sys-gray4" title="All projects" data-projects-link>
           <ArrowLeft size={17} /> Projects
         </Link>
