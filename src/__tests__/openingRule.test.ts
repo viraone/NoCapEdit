@@ -34,10 +34,23 @@ describe("openingRule", () => {
     expect(second.start).toBe(14);
     expect(second.end).toBe(28);
     expect(second.breaks).toEqual([
-      "does not name the product",
       "does not say it works",
       "longer than 10 s (14 s)",
     ]);
+  });
+
+  it("agrees with the pick card: a line with 'filter' and 'gets rid of' meets the rule", () => {
+    const lines: RuleLine[] = [
+      { start: 0, end: 3, text: "Well, we have two cats." },
+      {
+        start: 46,
+        end: 52,
+        text: "So apparently she got this new type of filter that attaches to the top of the covered litter box, completely gets rid of the smell.",
+      },
+    ];
+    const result = openingRule(lines);
+    expect(result.met).toBe(true);
+    expect(result.closest).toEqual([]);
   });
 
   it("returns met false and empty closest for empty input", () => {

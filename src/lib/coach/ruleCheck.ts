@@ -1,5 +1,6 @@
 import { looksLikeInterviewer } from "./closestLine";
 import { statesResult } from "./statesResult";
+import { openingNamesProduct, openingSaysWorks } from "./openingTests";
 
 export type RuleId = "interviewer" | "opening" | "long" | "price" | "health" | "proof" | "works" | "ending";
 
@@ -48,8 +49,8 @@ export function brokenRules(
 
   // opening
   if (label === "Hook" || label === "Opening") {
-    const namesProduct = /purrified|purifier|filter|this (little )?(thing|unit|device)/i.test(words);
-    const saysWorks = /\b(works|worked|stops|stopped|removes|removed|eliminates|eliminated|gets rid of|got rid of|takes care of|took care of|neutralizes|neutralized|gone|no more)\b/i.test(words);
+    const namesProduct = openingNamesProduct(words);
+    const saysWorks = openingSaysWorks(words);
 
     if (!namesProduct || !saysWorks) {
       let here = "";

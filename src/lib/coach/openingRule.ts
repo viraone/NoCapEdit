@@ -1,3 +1,5 @@
+import { openingNamesProduct, openingSaysWorks } from "./openingTests";
+
 export type RuleLine = { start: number; end: number; text: string; words?: { start: number; end: number; text: string }[] };
 export type CloseLine = { start: number; end: number; words: string; breaks: string[] };
 
@@ -35,10 +37,8 @@ export function sentencesOf(lines: RuleLine[]): { start: number; end: number; wo
 export function openingRule(lines: RuleLine[], max = 3): { met: boolean; closest: CloseLine[] } {
   const sentences = sentencesOf(lines);
 
-  const worksVerbRegex = /\b(works|worked|stops|stopped|removes|removed|eliminates|eliminated|eliminate|remove|stop|gets rid of|got rid of|takes care of|took care of|neutralizes|neutralized)\b/i;
   const hedgeRegex = /\b(intended|designed|meant|supposed|if|not|never|whether|might|may|hope|hopefully|wasn't|doesn't|didn't|isn't|won't|can't)\b/i;
   const hedgeRegex2 = /\b(wasn’t|doesn’t|didn’t|isn’t|won’t|can’t)\b/i;
-  const productRegex = /\b(purifiers?|purified air|purrified air|air filter)\b/i;
   const smellRegex = /\b(odou?r|smell|stink)\w*/i;
 
   const candidates: CloseLine[] = [];
@@ -55,8 +55,8 @@ export function openingRule(lines: RuleLine[], max = 3): { met: boolean; closest
     }
 
     const breaks: string[] = [];
-    const namesProduct = productRegex.test(trimmedWords);
-    const saysWorks = worksVerbRegex.test(trimmedWords) && !hedgeRegex.test(trimmedWords) && !hedgeRegex2.test(trimmedWords);
+    const namesProduct = openingNamesProduct(trimmedWords);
+    const saysWorks = openingSaysWorks(trimmedWords) && !hedgeRegex.test(trimmedWords) && !hedgeRegex2.test(trimmedWords);
     const hasSmell = smellRegex.test(trimmedWords);
 
     if (!namesProduct) {
