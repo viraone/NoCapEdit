@@ -123,3 +123,22 @@ export function fileCandidates(root, url) {
 
   return [base, base + ".html", path.join(base, "index.html")];
 }
+
+/**
+ * Allows microphone / media (and clipboard write for Copy buttons) strictly for app://nocap.
+ * Refuses every other origin and every other permission.
+ * @param {string} url
+ * @param {string} permission
+ * @param {{ mediaTypes?: string[] }} [details]
+ * @returns {boolean}
+ */
+export function allowAppPermission(url, permission, details = {}) {
+  if (!isAppUrl(url)) return false;
+  if (permission === "clipboard-sanitized-write" || permission === "audioCapture") return true;
+  if (permission === "media") {
+    const types = Array.isArray(details?.mediaTypes) ? details.mediaTypes : [];
+    if (types.length === 0) return true;
+    return types.every((t) => t === "audio" || t === "video");
+  }
+  return false;
+}

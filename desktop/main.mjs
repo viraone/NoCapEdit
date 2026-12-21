@@ -5,7 +5,7 @@
 // NEVER change APP_ORIGIN (desktop/lib/appUrl.mjs) or APP_NAME below: projects live in
 // IndexedDB, which is tied to the origin and to the userData folder named after the app.
 // Changing either makes every saved project disappear.
-import { app, BrowserWindow, dialog, Menu, protocol, screen, shell } from "electron";
+import { app, BrowserWindow, dialog, Menu, protocol, screen, session, shell, systemPreferences } from "electron";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
@@ -19,7 +19,7 @@ import { registerRickshaw } from "./rickshawHost.mjs";
 import { registerPlaybook } from "./playbookHost.mjs";
 import { registerSchedule, scheduleKeepsRunning, scheduleQuitStopped } from "./scheduleHost.mjs";
 import { handleStudioRequest, isStudioRequest, registerStudio } from "./studioProxy.mjs";
-import { APP_ORIGIN, APP_SCHEME, contentType, fileCandidates, isAppUrl, isExternalUrl, isolationHeaders } from "./lib/appUrl.mjs";
+import { APP_ORIGIN, APP_SCHEME, allowAppPermission, contentType, fileCandidates, isAppUrl, isExternalUrl, isolationHeaders } from "./lib/appUrl.mjs";
 
 const APP_NAME = "NoCap Edit";
 /** The built site. NOCAP_OUT is for tests; normally out/ next to desktop/. */
@@ -194,6 +194,28 @@ if (!app.requestSingleInstanceLock()) {
       return;
     }
     protocol.handle(APP_SCHEME, serveSite);
+    // Allow microphone/media strictly for app://nocap; deny every other origin and permission.
+    session.defaultSession.setPermissionCheckHandler((_wc, permission, requestingOrigin, details) =>
+      allowAppPermission(requestingOrigin, permission, details),
+    );
+    session.defaultSession.setPermissionRequestHandler((wc, permission, callback, details) => {
+      const origin = details?.requestingUrl ?? wc.getURL();
+      if (!allowAppPermission(origin, permission, details)) {
+        callback(false);
+        return;
+      }
+      if (process.platform === "darwin" && permission === "media") {
+        const types = Array.isArray(details?.mediaTypes) ? details.mediaTypes : ["audio"];
+        if (types.includes("audio")) {
+          void systemPreferences
+            .askForMediaAccess("microphone")
+            .then((ok) => callback(ok))
+            .catch(() => callback(false));
+          return;
+        }
+      }
+      callback(true);
+    });
     registerFfmpegHost();
     registerStudio();
     registerPhone();

@@ -4,6 +4,7 @@ import { planChanges } from "@/lib/chat/planChanges";
 import type { LaughSpan } from "@/lib/chat/reelRanges";
 import type { BestPart } from "@/lib/chat/chatBridge";
 import { guardOutbound } from "@/lib/chat/outboundGuard";
+import { applyPointerToRaw, type PointedTarget } from "@/lib/chat/pointer";
 import { layoutClips } from "@/lib/models/timeline";
 import { isTikTok } from "@/lib/coach/audience";
 import { LANGUAGES } from "@/lib/speech/languages";
@@ -35,6 +36,8 @@ export type PlanStep =
 
 export interface WholeEditOpts {
   askText?: string;
+  spoken?: boolean;
+  pointer?: PointedTarget | null;
   promise?: string;
   laughs?: LaughSpan[] | null;
   laughter?: { start: number; end: number }[] | null;
@@ -171,13 +174,15 @@ export function planWholeEdit(
     return { steps: [], changes: [], refused: [], needsCaptionsFirst: false };
   }
 
-  const guarded = guardOutbound(raw, opts.askText ?? "");
+  const guarded = guardOutbound(raw, opts.askText ?? "", { spoken: opts.spoken });
   const allowed = guarded.allowed;
   const refused = [...guarded.refused];
 
   if (allowed.length === 0) {
     return { steps: [], changes: [], refused, needsCaptionsFirst: false };
   }
+
+  const resolved = applyPointerToRaw(allowed, opts.pointer ?? null);
 
   const layouts = layoutClips(project.clips);
   const total = layouts.length ? Math.max(...layouts.map((l) => l.end)) : 0;
@@ -188,7 +193,7 @@ export function planWholeEdit(
 
   const willAddMusic =
     !project.music &&
-    allowed.some(
+    resolved.some(
       (e) => e && typeof e === "object" && (e as Record<string, unknown>).type === "add_music",
     );
 
@@ -196,13 +201,13 @@ export function planWholeEdit(
   let needsCaptionsFirst = false;
 
   if (project.cues.length === 0) {
-    const explicitMakeCaptions = allowed.some(
+    const explicitMakeCaptions = resolved.some(
       (e) => e && typeof e === "object" && (e as Record<string, unknown>).type === "make_captions",
     );
     let coachPickAdded = false;
     let makeCaptionsSkipped = false;
 
-    for (const item of allowed) {
+    for (const item of resolved) {
       if (!item || typeof item !== "object") {
         refused.push("It suggested something that is not possible here yet.");
         continue;
@@ -285,7 +290,7 @@ export function planWholeEdit(
     const deferredMusicSteps: PlanStep[] = [];
     let coachPickAdded = false;
 
-    for (const item of allowed) {
+    for (const item of resolved) {
       if (!item || typeof item !== "object") {
         refused.push("It suggested something that is not possible here yet.");
         continue;

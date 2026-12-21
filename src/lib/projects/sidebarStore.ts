@@ -15,6 +15,8 @@ import { useRecap } from "@/lib/recap/recapStore";
 import { useReelTiles } from "@/lib/reels/tilesStore";
 import { usePastedPicture } from "@/lib/chat/pastedPicture";
 import { useChatPost } from "@/lib/phone/chatPost";
+import { useChatPointer } from "@/lib/chat/pointer";
+import { useVoiceDraft } from "@/lib/chat/voiceInput";
 import { sortProjects, readSidebarOpen, writeSidebarOpen, decideProjectSwitch, type SwitchDecision } from "@/lib/projects/sidebarRules";
 
 interface ProjectsSidebarState {
@@ -104,6 +106,8 @@ export const useProjectsSidebar = create<ProjectsSidebarState>((set, get) => ({
     }
     useReelTiles.getState().setShown(false);
     usePastedPicture.getState().forget();
+    useChatPointer.getState().clear();
+    useVoiceDraft.getState().setSpoken(false);
     useChatPost.getState().drop();
     await flushSave();
   },

@@ -53,6 +53,8 @@ npx electron-packager "$STAGE" "$APP" --platform=darwin --arch="$ARCH" --out="$W
 BUILT="$WORK/dist/$APP-darwin-$ARCH/$APP.app"
 [ -d "$BUILT" ] || { echo "build failed: $BUILT is missing"; exit 1; }
 [ -f "$BUILT/Contents/Resources/app/out/index.html" ] || { echo "build failed: the site is not inside the app"; exit 1; }
+/usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string 'NoCap Edit uses your microphone so you can speak to the AI chat. Your voice stays on this Mac.'" "$BUILT/Contents/Info.plist" 2>/dev/null || \
+  /usr/libexec/PlistBuddy -c "Set :NSMicrophoneUsageDescription 'NoCap Edit uses your microphone so you can speak to the AI chat. Your voice stays on this Mac.'" "$BUILT/Contents/Info.plist"
 
 # Renaming Electron and adding the site leaves Electron's own signature not matching the app. Sign it
 # again with a local ("ad-hoc") signature: no Apple account involved, valid on this Mac only.

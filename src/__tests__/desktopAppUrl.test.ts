@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APP_ORIGIN, contentType, fileCandidates, isAppUrl, isExternalUrl, isolationHeaders } from "../../desktop/lib/appUrl.mjs";
+import { APP_ORIGIN, allowAppPermission, contentType, fileCandidates, isAppUrl, isExternalUrl, isolationHeaders } from "../../desktop/lib/appUrl.mjs";
 
 describe("appUrl", () => {
   it("APP_ORIGIN is correct", () => {
@@ -94,5 +94,17 @@ describe("appUrl", () => {
       "/site/out/editor.html",
       "/site/out/editor/index.html",
     ]);
+  });
+
+  it("allowAppPermission allows microphone strictly for app://nocap and refuses everything else", () => {
+    expect(allowAppPermission("app://nocap/editor/?id=1", "media", { mediaTypes: ["audio"] })).toBe(true);
+    expect(allowAppPermission("app://nocap/", "media", { mediaTypes: ["audio", "video"] })).toBe(true);
+    expect(allowAppPermission("app://nocap/", "audioCapture")).toBe(true);
+    expect(allowAppPermission("app://nocap/", "clipboard-sanitized-write")).toBe(true);
+    expect(allowAppPermission("app://nocap/", "geolocation")).toBe(false);
+    expect(allowAppPermission("app://nocap/", "notifications")).toBe(false);
+    expect(allowAppPermission("https://nocapedit.com/", "media", { mediaTypes: ["audio"] })).toBe(false);
+    expect(allowAppPermission("http://localhost:3000/", "media", { mediaTypes: ["audio"] })).toBe(false);
+    expect(allowAppPermission("app://evil/", "media", { mediaTypes: ["audio"] })).toBe(false);
   });
 });

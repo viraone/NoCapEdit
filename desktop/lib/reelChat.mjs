@@ -139,6 +139,8 @@ export const HONEST_ANSWERS =
   "\nOFFERS: offer to do only what one of your changes can do. The coach's pick is a proposal on the pick card, not the video: the only thing you can change in it is its Opening (pick_opening); for anything else in the pick, tell the user which button on the card does it. When the user says yes to an offer you made, send exactly that one change and nothing else.\n" +
   "\nWrite plain sentences. Use **bold** only for a few key phrases, no other markup.\n";
 
+const POINTING_RULE = "\nPOINTING: when the facts include POINTED AT RIGHT NOW, words like \"this\", \"that\", \"here\" or \"from here\" refer to that exact item or time; use its Reference (T1, P1), Piece number, or Time in the changes block and refer to it as \"this\" in plain English.\n";
+
 /**
  * Builds the chat messages: a system message, then only the last 12 turns, "you" -> "user" and
  * "ai" -> "assistant". If the kept turns would start with an assistant message, drop it, so the
@@ -157,7 +159,8 @@ export function chatMessages(ask, now = new Date()) {
   const minutes = String(now.getMinutes()).padStart(2, "0");
   const nowLine = `Now: ${day} ${year}-${month}-${date} ${hours}:${minutes} (local time)\n`;
   const content = isTikTokFacts(ask.facts) ? TIKTOK_SYSTEM_CONTENT : SYSTEM_CONTENT;
-  const system = { role: "system", content: `${content}${HONEST_ANSWERS}${nowLine}${ask.facts}` };
+  const pointing = ask.facts.includes("POINTED AT RIGHT NOW") ? POINTING_RULE : "";
+  const system = { role: "system", content: `${content}${HONEST_ANSWERS}${pointing}${nowLine}${ask.facts}` };
   const kept = ask.turns.slice(-12).map((turn) => ({
     role: turn.role === "you" ? "user" : "assistant",
     content: turn.text,

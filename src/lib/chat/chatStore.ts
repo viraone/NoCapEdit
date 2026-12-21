@@ -27,6 +27,8 @@ import { coachPrint } from "@/lib/coach/banner";
 import { useEditor } from "@/store/editorStore";
 import { pastedFacts, usePastedPicture } from "@/lib/chat/pastedPicture";
 import { pictureForChat } from "@/lib/chat/pictureForChat";
+import { useChatPointer, pointerFacts, needsPointer } from "@/lib/chat/pointer";
+import { useVoiceDraft } from "@/lib/chat/voiceInput";
 
 export interface Proposal {
   changes: PlannedChange[];
@@ -120,6 +122,18 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
       return;
     }
 
+    const spoken = useVoiceDraft.getState().spoken;
+    useVoiceDraft.getState().setSpoken(false);
+    const pointed = useChatPointer.getState().current(projectId);
+    if (!pointed && needsPointer(trimmed)) {
+      const youMsg: ChatMessage = { id: nextId++, role: "you", text: trimmed };
+      const aiMsg: ChatMessage = { id: nextId++, role: "ai", text: "Click what you mean on the video or timeline (or turn on Point mode) so I know which part to change." };
+      set((s) => ({
+        threads: { ...s.threads, [projectId]: [...(s.threads[projectId] ?? []), youMsg, aiMsg] },
+      }));
+      return;
+    }
+
     const reqId = (requestCounter[projectId] ?? 0) + 1;
     requestCounter[projectId] = reqId;
 
@@ -166,6 +180,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
     // A picture pasted into the chat goes with the message, and the model is told it is there.
     const picture = pictureFile ? await pictureForChat(pictureFile) : null;
     facts += pastedFacts(picture !== null);
+    facts += pointerFacts(pointed);
 
     const turns: ChatTurn[] = historyTurns(thread);
 
@@ -178,7 +193,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
       let proposal: Proposal | undefined;
       let plan: WholeEditPlan | undefined;
       if (raw.length > 0) {
-        plan = planWholeEdit(project, raw, { askText: trimmed, promise: saved?.promise, laughs, laughter: laughterFor(project), coachPick });
+        plan = planWholeEdit(project, raw, { askText: trimmed, spoken, pointer: pointed, promise: saved?.promise, laughs, laughter: laughterFor(project), coachPick });
         proposal = { changes: plan.changes, refused: plan.refused, steps: plan.steps, needsCaptionsFirst: plan.needsCaptionsFirst, basis: videoPrint(project) };
       } else if (broken) {
         proposal = { changes: [], refused: ["Its suggested change could not be read. Ask again."], basis: videoPrint(project) };
@@ -199,7 +214,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
           let secondProposal: Proposal | undefined;
           let secondPlan: WholeEditPlan | undefined;
           if (secondRaw.length > 0) {
-            secondPlan = planWholeEdit(project, secondRaw, { askText: trimmed, promise: saved?.promise, laughs, laughter: laughterFor(project), coachPick });
+            secondPlan = planWholeEdit(project, secondRaw, { askText: trimmed, spoken, pointer: pointed, promise: saved?.promise, laughs, laughter: laughterFor(project), coachPick });
             secondProposal = { changes: secondPlan.changes, refused: secondPlan.refused, steps: secondPlan.steps, needsCaptionsFirst: secondPlan.needsCaptionsFirst, basis: videoPrint(project) };
           } else if (secondBroken) {
             secondProposal = { changes: [], refused: ["Its suggested change could not be read. Ask again."], basis: videoPrint(project) };
@@ -314,6 +329,8 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
   clear(projectId: string) {
     if (get().busy[projectId]) return;
     usePastedPicture.getState().forget();
+    useChatPointer.getState().clear();
+    useVoiceDraft.getState().setSpoken(false);
     set((s) => ({
       threads: { ...s.threads, [projectId]: [] },
       error: { ...s.error, [projectId]: "" },

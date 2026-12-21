@@ -16,6 +16,7 @@ import { SafeZoneGuide } from "./SafeZoneGuide";
 import { useChatPreview } from "@/lib/chat/previewDraft";
 import { useReelChat } from "@/lib/chat/chatStore";
 import { editCaptionInCoach } from "@/lib/coach/coachCaption";
+import { pointFromClip, pointFromCue, pointFromOverlay, pointFromTime, useChatPointer } from "@/lib/chat/pointer";
 
 type DragKind = "move" | "resize" | "pan";
 interface DragState {
@@ -58,6 +59,8 @@ export function VideoCanvas() {
   const beginTransaction = useEditor((s) => s.beginTransaction);
   const endTransaction = useEditor((s) => s.endTransaction);
   const draft = useChatPreview((s) => s.draft);
+  const pointing = useChatPointer((s) => s.pointing);
+  const pointerRecord = useChatPointer((s) => s.record);
 
   const format = getFormat(project.formatId);
   const fw = format.width;
@@ -158,8 +161,17 @@ export function VideoCanvas() {
     const p = toFrame(e.clientX, e.clientY);
     const hit = hitTest(p.x, p.y);
     const proj = projectRef.current;
+    const isPointing = useChatPointer.getState().pointing;
     if (hit) {
       const kind = hit.kind === "cue" ? "cue" : "overlay";
+      const target = hit.kind === "overlay" ? pointFromOverlay(proj, hit.id) : pointFromCue(proj, hit.id);
+      if (target) {
+        useChatPointer.getState().point(proj.id, target, isPointing);
+      }
+      if (isPointing) {
+        select({ kind: hit.kind === "cue" ? "cue" : "overlay", id: hit.id });
+        return;
+      }
       select({ kind, id: hit.id });
       let origin = { x: 0, y: 0, size: 1, rect: hit.rect as Rect | null };
       if (hit.kind === "overlay") {
@@ -178,6 +190,17 @@ export function VideoCanvas() {
     if (proj.clips.length) {
       const loc = locateFrame(layoutClips(proj.clips), engine.time);
       if (loc) {
+        const clipTarget = pointFromClip(proj, loc.primary.clip.id);
+        if (isPointing) {
+          if (clipTarget) {
+            useChatPointer.getState().point(proj.id, clipTarget, true);
+          }
+          select({ kind: "clip", id: loc.primary.clip.id });
+          return;
+        }
+        if (clipTarget) {
+          useChatPointer.getState().point(proj.id, clipTarget, false);
+        }
         // The picture can be dragged around the frame in every tool (like
         // Fill/Fit editors do); a plain click without a drag still clears the
         // selection, and the Trim tool keeps selecting the clip on press.
@@ -189,6 +212,9 @@ export function VideoCanvas() {
         e.currentTarget.setPointerCapture(e.pointerId);
         return;
       }
+    }
+    if (isPointing) {
+      useChatPointer.getState().point(proj.id, pointFromTime(engine.time), true);
     }
     select(null);
   };
@@ -405,7 +431,7 @@ export function VideoCanvas() {
         <div
           ref={surfaceRef}
           className="absolute inset-0 touch-none"
-          style={{ cursor: project.clips.length ? (panning ? "grabbing" : "grab") : "default" }}
+          style={{ cursor: pointing ? "crosshair" : project.clips.length ? (panning ? "grabbing" : "grab") : "default" }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -437,10 +463,23 @@ export function VideoCanvas() {
           )}
           {selRect && !draft && (
             <div
-              className="pointer-events-none absolute border border-brand-400"
+              className={`pointer-events-none absolute border ${
+                pointerRecord && pointerRecord.projectId === project.id && pointerRecord.pinned && (pointerRecord.target.kind === "text" || pointerRecord.target.kind === "picture" || pointerRecord.target.kind === "caption")
+                  ? "border-2 border-dashed border-sys-teal"
+                  : "border-brand-400"
+              }`}
               style={{ left: selRect.x * scale, top: selRect.y * scale, width: selRect.w * scale, height: selRect.h * scale }}
+              data-pointer-outline={
+                pointerRecord && pointerRecord.projectId === project.id && pointerRecord.pinned && (pointerRecord.target.kind === "text" || pointerRecord.target.kind === "picture" || pointerRecord.target.kind === "caption")
+                  ? ""
+                  : undefined
+              }
             >
-              <span className="absolute -top-5 left-0 rounded bg-brand-500 px-1 text-[10px] text-white">{selectionLabel}</span>
+              <span className="absolute -top-5 left-0 rounded bg-brand-500 px-1 text-[10px] text-white">
+                {pointerRecord && pointerRecord.projectId === project.id && pointerRecord.pinned && (pointerRecord.target.kind === "text" || pointerRecord.target.kind === "picture" || pointerRecord.target.kind === "caption")
+                  ? "Pointed"
+                  : selectionLabel}
+              </span>
               <div
                 className="pointer-events-auto absolute -bottom-1.5 -right-1.5 h-3 w-3 cursor-nwse-resize rounded-sm border border-brand-400 bg-sys-gray6"
                 onPointerDown={startResize}
@@ -448,6 +487,11 @@ export function VideoCanvas() {
                 onPointerUp={onPointerUp}
                 onPointerCancel={onPointerUp}
               />
+            </div>
+          )}
+          {!draft && pointerRecord && pointerRecord.projectId === project.id && pointerRecord.pinned && pointerRecord.target.kind === "clip" && (
+            <div data-pointer-outline className="pointer-events-none absolute inset-1 rounded-lg border-2 border-dashed border-sys-teal">
+              <span className="absolute left-2 top-2 rounded bg-sys-teal px-1.5 py-0.5 text-[10px] font-semibold text-black">Pointed: piece {pointerRecord.target.piece}</span>
             </div>
           )}
         </div>

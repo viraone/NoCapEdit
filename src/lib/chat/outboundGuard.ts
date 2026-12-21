@@ -11,10 +11,15 @@ const EXPORT_WORD = /\b(?:export|render|download)\b|\bsave\s+(?:the\s+)?(?:video
 const SCHEDULE_NEG = /\b(?:don'?t|do\s+not|never|without|not)\s+(?:actually\s+)?schedul(?:e|ing)\b/i;
 const SCHEDULE_WORD = /\bschedule\b|\bpost\s+(?:it|this)?\s*(?:later|tomorrow|at\s+\d)/i;
 
-export function askedToPost(askText: string): boolean {
+const SPOKEN_POST_EXPLICIT = /\b(?:post|share)\b[^.?!]*\b(?:story|reel)\b[^.?!]*\bnow\b|\b(?:story|reel)\b[^.?!]*\b(?:post|share)\b[^.?!]*\bnow\b/i;
+
+export function askedToPost(askText: string, spoken = false): boolean {
   const text = askText.trim();
   if (!text || POST_NEG.test(text)) return false;
   const cleaned = text.replace(POST_NON_ACTION, "");
+  if (spoken) {
+    return SPOKEN_POST_EXPLICIT.test(cleaned);
+  }
   return POST_WORD.test(cleaned);
 }
 
@@ -30,9 +35,14 @@ export function askedToSchedule(askText: string): boolean {
   return SCHEDULE_WORD.test(text);
 }
 
-export function guardOutbound(raw: unknown[], askText: string): { allowed: unknown[]; refused: string[] } {
+export function guardOutbound(
+  raw: unknown[],
+  askText: string,
+  opts: { spoken?: boolean } = {},
+): { allowed: unknown[]; refused: string[] } {
   const allowed: unknown[] = [];
   const refused: string[] = [];
+  const spoken = Boolean(opts.spoken);
   const otherCount = raw.filter(
     (item) => item && typeof item === "object" && (item as Record<string, unknown>).type !== "post_story" && (item as Record<string, unknown>).type !== "post_reel",
   ).length;
@@ -44,8 +54,12 @@ export function guardOutbound(raw: unknown[], askText: string): { allowed: unkno
     }
     const e = item as Record<string, unknown>;
     if (e.type === "post_story" || e.type === "post_reel") {
-      if (!askedToPost(askText)) {
-        refused.push("I will not post this unless you ask me to post it.");
+      if (!askedToPost(askText, spoken)) {
+        refused.push(
+          spoken
+            ? "To avoid posting by mistake from voice, say clearly to post a Story or Reel now, or type it."
+            : "I will not post this unless you ask me to post it.",
+        );
         continue;
       }
       if (otherCount > 0) {

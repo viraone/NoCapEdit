@@ -24,6 +24,7 @@ import { useMomentActive } from "./useActiveMoment";
 import { UpperLanes } from "./UpperLanes";
 import { useImportUpper } from "@/components/panels/useImportUpper";
 import { cx } from "@/lib/utils/cx";
+import { pointFromClip, pointFromTime, useChatPointer } from "@/lib/chat/pointer";
 
 /** Small mute toggle for a lane's label cell. */
 function MuteButton({ muted, label, onToggle, dataAttr }: { muted: boolean; label: string; onToggle: () => void; dataAttr: string }) {
@@ -212,8 +213,19 @@ export function TimelineDock() {
     scrubbing.current = true;
     e.currentTarget.setPointerCapture(e.pointerId);
     select(null);
-    seek(timeAt(e.clientX));
+    const t = timeAt(e.clientX);
+    seek(t);
+    useChatPointer.getState().point(project.id, pointFromTime(t), useChatPointer.getState().pointing);
   };
+
+  useEffect(() => {
+    if (selection?.kind === "clip") {
+      const p = useEditor.getState().project;
+      if (!p) return;
+      const target = pointFromClip(p, selection.id);
+      if (target) useChatPointer.getState().point(p.id, target, useChatPointer.getState().pointing);
+    }
+  }, [selection]);
 
 
   return (
