@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Box, ArrowUp, Square } from "lucide-react";
+import { Loader2, Box, ArrowUp, Square, ImagePlus } from "lucide-react";
 import { imageFromPaste, usePastedPicture } from "@/lib/chat/pastedPicture";
-import { addPictureNow } from "@/lib/chat/addFileJob";
+import { addPictureNow, pickFile } from "@/lib/chat/addFileJob";
 import { videoLength } from "@/lib/chat/areas/shared";
 import { useEditor } from "@/store/editorStore";
 
@@ -27,6 +27,20 @@ export function ChatComposer(props: {
   inputRef?: React.Ref<HTMLTextAreaElement>;
 }) {
   const { value, onChange, onSubmit, busy, startedAt, queued, onStop, menu, modelLabel, inputRef } = props;
+  const items = [
+    {
+      label: "Add a picture",
+      Icon: ImagePlus,
+      onPick: () => {
+        void pickFile("image/*").then((file) => {
+          if (file) {
+            usePastedPicture.getState().put(file);
+          }
+        });
+      },
+    },
+    ...menu,
+  ];
   const [menuOpen, setMenuOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const menuRef = useRef<HTMLDivElement>(null);
@@ -160,7 +174,7 @@ export function ChatComposer(props: {
           className="w-full resize-none bg-transparent text-[14px] text-white placeholder:text-label-3 focus:outline-none"
         />
         <div className="flex items-center gap-2">
-          {menu.length > 0 && (
+          {items.length > 0 && (
             <div className="relative">
               <button
                 ref={plusButtonRef}
@@ -178,7 +192,7 @@ export function ChatComposer(props: {
                   data-reel-chat-write
                   className="absolute bottom-full left-0 z-20 mb-1 w-60 rounded-xl border border-coach-edge bg-[#2c2c2e] p-1"
                 >
-                  {menu.map((item) => (
+                  {items.map((item) => (
                     <button
                       key={item.label}
                       type="button"
