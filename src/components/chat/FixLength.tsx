@@ -47,6 +47,8 @@ import { RulesOffList } from "./RuleWarning";
 import { useRuleGuard } from "./useRuleGuard";
 import { usePickFromChat } from "./usePickFromChat";
 import { closestFor, addPart, type Part, type Closest } from "@/lib/coach/closestLine";
+import { usePickView, effectivePickView, type PickViewMode } from "@/lib/coach/pickView";
+import { PickViewSwitch, PickViewChoiceDialog } from "@/components/chat/PickViewSwitch";
 
 export function FixLength() {
   const [restored] = useState(() => {
@@ -64,6 +66,10 @@ export function FixLength() {
   const [joins, setJoins] = useState<{ key: string; parts: { start: number; end: number }[]; count: number } | null>(null);
   const [hookFirst, setHookFirst] = useState(true);
   const askedPartLinesRef = useRef<string | null>(null);
+  const viewMode = usePickView((s) => s.mode);
+  const viewHydrated = usePickView((s) => s.hydrated);
+  const setViewMode = usePickView((s) => s.setMode);
+  const [askView, setAskView] = useState(false);
 
   const kind = useCoach((s) => s.watched?.kind);
   const about = useCoach((s) => s.watched?.about) ?? "";
@@ -96,6 +102,10 @@ export function FixLength() {
     if (!project) return;
     useCoachPick.getState().set(project.id, shown);
   }, [project, shown]);
+
+  useEffect(() => {
+    if (!viewHydrated) usePickView.getState().init();
+  }, [viewHydrated]);
 
   const shownPieces = useMemo(() => {
     if (!shown) return null;
@@ -168,6 +178,21 @@ export function FixLength() {
     videoChanged: project ? clipsKey(project) !== snapshot : false,
     applyPieces: tools.applyPieces,
   });
+
+  function onPressPick() {
+    const saved = usePickView.getState().mode;
+    if (saved === null) {
+      setAskView(true);
+      return;
+    }
+    void onPick();
+  }
+
+  function onChooseView(mode: PickViewMode) {
+    setViewMode(mode);
+    setAskView(false);
+    void onPick();
+  }
 
   async function onPick() {
     setError(null);
@@ -392,7 +417,7 @@ export function FixLength() {
         <button
           type="button"
           data-testid="coach-pick-part"
-          onClick={onPick}
+          onClick={onPressPick}
           disabled={picking}
           className="rounded-lg bg-sys-blue px-3.5 py-2.5 text-[14px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-50"
         >
@@ -400,18 +425,27 @@ export function FixLength() {
             ? "Listening and picking. This can take a minute."
             : "Let the AI pick the best part"}
         </button>
+        {viewMode !== null && (
+          <div className="mt-2">
+            <PickViewSwitch mode={viewMode} onChange={setViewMode} disabled={picking} />
+          </div>
+        )}
         <div className="mt-2 text-[13px] text-coach-mute">
           It keeps {min} to {max} seconds. You see it before anything is cut.
         </div>
         {error !== null && (
           <div className="mt-2 text-[13px] text-coach-bad">{error}</div>
         )}
+        <PickViewChoiceDialog open={askView} onChoose={onChooseView} onCancel={() => setAskView(false)} />
       </div>
     );
   }
 
   return (
     <div data-testid="coach-best-part">
+      <div className="mb-2">
+        <PickViewSwitch mode={effectivePickView(viewMode)} onChange={setViewMode} />
+      </div>
       <PickCard
         pick={final}
         original={answer}
