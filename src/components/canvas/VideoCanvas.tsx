@@ -9,7 +9,7 @@ import { CanvasRenderer } from "@/components/CanvasRenderer";
 import { getFormat, SAFE_ZONES } from "@/lib/models/formats";
 import { layoutClips, locateFrame } from "@/lib/models/timeline";
 import { clamp } from "@/lib/utils/math";
-import { panLimit } from "@/lib/models/placement";
+import { freePanLimit } from "@/lib/models/placement";
 import { manualPan, setManualPan, ZOOM_MAX, ZOOM_MIN } from "@/lib/models/project";
 import { Button } from "@/components/ui/Button";
 import { SafeZoneGuide } from "./SafeZoneGuide";
@@ -210,11 +210,11 @@ export function VideoCanvas() {
             const src = { width: c.width, height: c.height };
             const fr = { width: fw, height: fh };
             // A drag only ever moves the picture, it never zooms (zooming is the - / + buttons or a pinch).
-            // An axis with no room starts from the centre, so an old leftover offset cannot make the picture jump.
+            // The picture may be slid past the frame's edge (the background shows there), within freePanLimit.
             // A followed clip's hand offset is added to a path that itself moves within the limit, so it may need up to twice the limit.
             const k = c.reframe && c.reframe.keyframes.length ? 2 : 1;
-            const lim = panLimit(src, c.zoom, fr);
-            const want = { x: (lim.x * k > 0.005 ? d.origin.x : 0) + dx / fw, y: (lim.y * k > 0.005 ? d.origin.y : 0) + dy / fh };
+            const lim = freePanLimit(src, c.zoom, fr);
+            const want = { x: d.origin.x + dx / fw, y: d.origin.y + dy / fh };
             setManualPan(c, { x: clamp(want.x, -lim.x * k, lim.x * k), y: clamp(want.y, -lim.y * k, lim.y * k) });
           }
         },
