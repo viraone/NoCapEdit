@@ -49,7 +49,7 @@ import { usePickFromChat } from "./usePickFromChat";
 import { closestFor, addPart, type Part, type Closest } from "@/lib/coach/closestLine";
 import { usePickView, effectivePickView, type PickViewMode } from "@/lib/coach/pickView";
 import { PickViewSwitch, PickViewChoiceDialog } from "@/components/chat/PickViewSwitch";
-import { buildTimelineBands, missingPartLabel } from "@/lib/coach/timelineBands";
+import { buildTimelineBands, missingPartLabel, applyDragToPieces } from "@/lib/coach/timelineBands";
 import { useTimelinePick } from "@/lib/coach/timelinePickStore";
 
 export function FixLength() {
@@ -173,6 +173,11 @@ export function FixLength() {
     resetOrder: () => reel.setOrder(null),
   });
 
+  const toolsRef = useRef(tools);
+  useEffect(() => {
+    toolsRef.current = tools;
+  });
+
   useEffect(() => {
     if (!project || !final || !snapshot || videoChanged || effectiveView !== "timeline") {
       useTimelinePick.getState().clear(project?.id);
@@ -189,9 +194,17 @@ export function FixLength() {
       missing,
       videoSeconds,
       gaps: tools.gaps,
-      onDragSpans: (next) => setSpans(next),
+      onDragSpans: (next, index) => {
+        const nextPieces = applyDragToPieces(final.pieces, next);
+        toolsRef.current.applyPieces(final, nextPieces, {
+          pair: false,
+          cleanStart: nextPieces[index]?.start,
+        });
+      },
+      canUndo: tools.canUndoEdit,
+      onUndo: () => toolsRef.current.undoEdit(),
     });
-  }, [project, final, snapshot, videoChanged, effectiveView, hookFirst, missingItems, videoSeconds, tools.gaps]);
+  }, [project, final, snapshot, videoChanged, effectiveView, hookFirst, missingItems, videoSeconds, tools.gaps, tools.canUndoEdit]);
 
   useEffect(() => {
     return () => {

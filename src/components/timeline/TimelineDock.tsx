@@ -370,7 +370,7 @@ export function TimelineDock() {
           <div className="relative" style={{ width: contentW, height: lanesH }}>
             <ChatMarksLayer pxPerSec={pxPerSec} duration={duration} top={laneTop} height={videoH} />
             <DropOffLayer pxPerSec={pxPerSec} duration={duration} top={laneTop} height={videoH} />
-            <CoachBandsLayer pxPerSec={pxPerSec} top={laneTop} height={videoH} />
+            <CoachBandsLayer pxPerSec={pxPerSec} top={laneTop} height={videoH} scrollRef={scrollRef} />
             <Ruler pxPerSec={pxPerSec} duration={duration} width={contentW} />
             <CueLane
               cues={project.cues}

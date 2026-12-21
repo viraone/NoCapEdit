@@ -1,5 +1,7 @@
 import { hookIndex, playOrder } from "@/lib/coach/hookView";
 import { pieceNames } from "@/lib/coach/pieceNames";
+import { dragEdge } from "@/lib/coach/videoMap";
+import type { Span } from "@/lib/coach/editPiece";
 
 export const PART_COLORS = ["#8fb8ff", "#5fe0a8", "#c99bff", "#ffc14d"] as const;
 export const MIN_BAND_PX = 20;
@@ -76,4 +78,35 @@ export function zoomRangeForBands(
   const zoom = Math.max(2, Math.min(200, rawZoom));
   const scrollLeft = Math.max(0, Math.round(from * zoom));
   return { zoom, scrollLeft };
+}
+
+export function dragBandEdge(
+  spans: Span[],
+  index: number,
+  edge: "start" | "end",
+  time: number,
+  videoSeconds: number,
+  gaps: { start: number; end: number }[]
+): Span[] {
+  if (index < 0 || index >= spans.length) {
+    return spans.map((s) => ({ ...s }));
+  }
+  return dragEdge(spans, index, edge, time, videoSeconds, gaps);
+}
+
+export function applyDragToPieces<
+  T extends { start: number; end: number; cuts?: { start: number; end: number }[] }
+>(pieces: T[], nextSpans: Span[]): T[] {
+  return pieces.map((p, i) => {
+    const next = nextSpans[i];
+    if (next) {
+      return {
+        ...p,
+        start: next.start,
+        end: next.end,
+        cuts: next.cuts,
+      };
+    }
+    return p;
+  });
 }

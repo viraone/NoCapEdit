@@ -6,12 +6,15 @@ import {
   buildTimelineBands,
   bandPixelRect,
   zoomRangeForBands,
+  dragBandEdge,
+  applyDragToPieces,
 } from "@/lib/coach/timelineBands";
 import {
   isSessionCurrent,
   useTimelinePick,
   type TimelinePickSession,
 } from "@/lib/coach/timelinePickStore";
+import type { Span } from "@/lib/coach/editPiece";
 
 describe("buildTimelineBands", () => {
   it("produces 4 bands with exact times, names and colours", () => {
@@ -90,6 +93,72 @@ describe("zoomRangeForBands", () => {
 
   it("returns null for empty bands", () => {
     expect(zoomRangeForBands([], 461, 900)).toBeNull();
+  });
+});
+
+describe("dragBandEdge and applyDragToPieces", () => {
+  const makeSpans = (): Span[] => [
+    { start: 0, end: 10 },
+    { start: 10, end: 20 },
+    { start: 20, end: 30 },
+  ];
+
+  it("dragging end edge of piece 1 changes only piece 1", () => {
+    const spans = makeSpans();
+    const result = dragBandEdge(spans, 1, "end", 15, 40, []);
+    expect(result[0].start).toBe(0);
+    expect(result[0].end).toBe(10);
+    expect(result[1].start).toBe(10);
+    expect(result[1].end).toBe(15);
+    expect(result[2].start).toBe(20);
+    expect(result[2].end).toBe(30);
+  });
+
+  it("cannot cross the next part", () => {
+    const spans = makeSpans();
+    const resultEnd = dragBandEdge(spans, 0, "end", 25, 40, []);
+    expect(resultEnd[0].end).toBe(10);
+
+    const resultStart = dragBandEdge(spans, 1, "start", -5, 40, []);
+    expect(resultStart[1].start).toBe(10);
+  });
+
+  it("cannot go below minimum length (0.5s)", () => {
+    const spans = makeSpans();
+    const resultStart = dragBandEdge(spans, 0, "start", 9.9, 40, []);
+    expect(resultStart[0].start).toBe(9.5);
+
+    const resultEnd = dragBandEdge(spans, 0, "end", 0.1, 40, []);
+    expect(resultEnd[0].end).toBe(0.5);
+  });
+
+  it("cannot go below 0 or past videoSeconds", () => {
+    const spans = makeSpans();
+    const resultStart = dragBandEdge(spans, 0, "start", -10, 40, []);
+    expect(resultStart[0].start).toBe(0);
+
+    const resultEnd = dragBandEdge(spans, 2, "end", 50, 40, []);
+    expect(resultEnd[2].end).toBe(40);
+  });
+
+  it("applyDragToPieces updates start/end while preserving label and words", () => {
+    const pieces = [
+      { start: 0, end: 10, words: "intro", label: "Opening" },
+      { start: 10, end: 20, words: "because", label: "Why" },
+    ];
+    const nextSpans: Span[] = [
+      { start: 0, end: 12 },
+      { start: 12, end: 20 },
+    ];
+    const result = applyDragToPieces(pieces, nextSpans);
+    expect(result[0].start).toBe(0);
+    expect(result[0].end).toBe(12);
+    expect(result[0].label).toBe("Opening");
+    expect(result[0].words).toBe("intro");
+    expect(result[1].start).toBe(12);
+    expect(result[1].end).toBe(20);
+    expect(result[1].label).toBe("Why");
+    expect(result[1].words).toBe("because");
   });
 });
 

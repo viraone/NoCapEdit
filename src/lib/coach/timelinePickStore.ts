@@ -11,6 +11,8 @@ export interface TimelinePickSession {
   videoSeconds: number;
   gaps: { start: number; end: number }[];
   onDragSpans: (next: Span[], index: number) => void;
+  canUndo?: boolean;
+  onUndo?: () => void;
 }
 
 export function isSessionCurrent(

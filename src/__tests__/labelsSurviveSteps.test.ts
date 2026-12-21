@@ -4,6 +4,7 @@ import { lineAsOpening } from "@/lib/coach/lineAsOpening";
 import { addPart, type Closest } from "@/lib/coach/closestLine";
 import { pieceNames } from "@/lib/coach/pieceNames";
 import { statesResult } from "@/lib/coach/statesResult";
+import { applyDragToPieces, dragBandEdge } from "@/lib/coach/timelineBands";
 
 interface Piece {
   start: number;
@@ -95,6 +96,14 @@ describe("labels survive steps", () => {
       lacks: "",
     };
     const result = addPart(copy, line, "Ending");
+    expect(check(result)).toEqual([]);
+  });
+
+  it("after dragBandEdge + applyDragToPieces passes check", () => {
+    const copy = JSON.parse(JSON.stringify(basePick));
+    const spans = copy.map((p: Piece) => ({ start: p.start, end: p.end }));
+    const nextSpans = dragBandEdge(spans, 1, "end", 32, 60, []);
+    const result = applyDragToPieces(copy, nextSpans) as Piece[];
     expect(check(result)).toEqual([]);
   });
 });
