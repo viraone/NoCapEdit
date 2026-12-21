@@ -521,7 +521,7 @@ export function FixLength() {
         opening={{
           index: openingIndex,
           node: (
-            <>
+            <div className={effectiveView === "timeline" ? "flex flex-col gap-6" : "contents"}>
               {!rule.met && !guard.off.includes("opening") && (
                 <OpeningRuleNote
                   closest={rule.closest}
@@ -547,8 +547,9 @@ export function FixLength() {
                 banned={extraBanned}
                 disabled={videoChanged}
                 tools={tools}
+                layout={effectiveView === "timeline" ? "popup" : "panel"}
               />
-            </>
+            </div>
           ),
         }}
         missing={missingItems.map((item) => ({

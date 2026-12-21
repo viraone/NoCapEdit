@@ -13,6 +13,7 @@ import { WordEditor } from "@/components/chat/WordEditor";
 import { openingItems } from "@/lib/coach/openingItems";
 import { wordStates, takeOut, startAt, putBack, type WordState } from "@/lib/coach/wordCuts";
 import { heardMarks } from "@/lib/coach/heardMarks";
+import { grabFrames } from "@/lib/coach/grabFrames";
 
 export function OpeningLab(props: {
   pick: BestPart;
@@ -24,6 +25,7 @@ export function OpeningLab(props: {
   gaps: { start: number; end: number }[];
   banned: string[];
   disabled?: boolean;
+  layout?: "panel" | "popup";
   tools: {
     applyPieces: (
       current: BestPart,
@@ -34,11 +36,12 @@ export function OpeningLab(props: {
     canUndoEdit: boolean;
   };
 }) {
-  const { pick, index, words, heard, hookFirst, levels, gaps, banned, disabled, tools } = props;
+  const { pick, index, words, heard, hookFirst, levels, gaps, banned, disabled, layout = "panel", tools } = props;
   const project = useEditor((s) => s.project);
   const assetUrls = useEditor((s) => s.assetUrls);
   const stopRef = useRef<(() => void) | null>(null);
   const [stopKey, setStopKey] = useState(0);
+  const [stills, setStills] = useState<Record<string, string>>({});
 
   useEffect(() => {
     return () => {
@@ -69,6 +72,33 @@ export function OpeningLab(props: {
     () => openingItems(pick.pieces, words, gaps, hookFirst, banned),
     [pick.pieces, words, gaps, hookFirst, banned]
   );
+
+  const stillKey = items.map((it) => `${it.id}:${it.parts[0]?.start ?? 0}`).join("|");
+
+  useEffect(() => {
+    let cancelled = false;
+    if (layout !== "popup" || !project || items.length === 0) {
+      return;
+    }
+    const times = items.map((it) => (it.parts[0]?.start ?? 0) + 0.25);
+    grabFrames(project, assetUrls, times, undefined, 240)
+      .then((res) => {
+        if (cancelled) {
+          return;
+        }
+        const map: Record<string, string> = {};
+        items.forEach((it, i) => {
+          if (res[i]?.jpeg) {
+            map[it.id] = res[i].jpeg;
+          }
+        });
+        setStills(map);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [layout, project, assetUrls, stillKey, items]);
 
   const onUse = (id: string) => {
     const item = items.find((it) => it.id === id);
@@ -163,7 +193,7 @@ export function OpeningLab(props: {
   const onUndo = tools.undoEdit;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className={layout === "popup" ? "flex flex-col gap-6" : "flex flex-col gap-3"}>
       <OpeningAudition
         items={items}
         onUse={onUse}
@@ -171,6 +201,8 @@ export function OpeningLab(props: {
         disabled={disabled}
         onPlayStart={onPlayStart}
         stopKey={stopKey}
+        layout={layout}
+        stills={stills}
       />
       <WordEditor
         states={states}
@@ -184,6 +216,7 @@ export function OpeningLab(props: {
         onStartAt={onStartAt}
         onPutBack={onPutBack}
         onHear={onHear}
+        layout={layout}
       />
     </div>
   );

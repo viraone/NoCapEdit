@@ -30,6 +30,7 @@ import { PickPieceBlock } from "@/components/chat/PickPieceBlock";
 import { CoachPartPopup } from "@/components/chat/CoachPartPopup";
 import { useTimelinePick } from "@/lib/coach/timelinePickStore";
 import { PART_COLORS, missingPartLabel } from "@/lib/coach/timelineBands";
+import { popupHeaderFacts, warningTagLabels } from "@/lib/coach/popupLayout";
 import type { PickViewMode } from "@/lib/coach/pickView";
 
 export function LengthNumbers({
@@ -200,19 +201,25 @@ export function PickCard({
     setEditingIdx(i);
   }
 
+  /** The rules a part breaks: one place, so the panel, the pop-up header and its card say the same. */
+  function brokenFor(i: number) {
+    const piece = pick.pieces[i];
+    const judged = original.partLines?.[names[i] as "Opening" | "How it works" | "Proof" | "Ending"];
+    return rules
+      ? brokenRules({ words: piece.words || "", seconds: lengthOf(piece), start: piece.start, end: piece.end, label: (names[i] === "Opening" || names[i] === "How it works" || names[i] === "Proof" || names[i] === "Ending") ? names[i] : piece.label }, rules.off, judged)
+      : [];
+  }
+
   function renderPiece(i: number, pos: number, inPopup = false) {
     const piece = pick.pieces[i];
     const color = PART_COLORS[pos % PART_COLORS.length];
     const frame = frames[piece.start];
-    const rawWords = piece.words || "";
     const movedFirst = hookOn && pos === 0;
     const isPlaying = playingIdx === i;
     const canPlay = !videoChanged;
     const judged = original.partLines?.[names[i] as "Opening" | "How it works" | "Proof" | "Ending"];
     const choices = onUseChoice ? applyChoiceEdits(sectionChoices(words, names[i], pick.pieces, 2, extraBanned, judged), reel?.edits ?? {}, words) : [];
-    const broken = rules
-      ? brokenRules({ words: rawWords, seconds: lengthOf(piece), start: piece.start, end: piece.end, label: (names[i] === "Opening" || names[i] === "How it works" || names[i] === "Proof" || names[i] === "Ending") ? names[i] : piece.label }, rules.off, judged)
-      : [];
+    const broken = brokenFor(i);
 
     return (
       <PickPieceBlock
@@ -421,6 +428,8 @@ export function PickCard({
                 open
                 title={names[openPieceIndex]}
                 color={PART_COLORS[pos % PART_COLORS.length]}
+                facts={popupHeaderFacts(pick.pieces[openPieceIndex]) + (hookOn && pos === 0 ? " \u00b7 moved first" : "")}
+                warnings={warningTagLabels(brokenFor(openPieceIndex))}
                 onClose={() => {
                   stopPlay();
                   closePopup();

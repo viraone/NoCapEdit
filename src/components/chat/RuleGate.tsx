@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import { useRuleGuard } from "./useRuleGuard";
-import { brokenRules } from "@/lib/coach/ruleCheck";
+import { brokenRules, type Broken } from "@/lib/coach/ruleCheck";
 import { RuleBox } from "./RuleWarning";
 
 export function RuleGate({
@@ -14,6 +14,7 @@ export function RuleGate({
   judged,
   overlay,
   className,
+  hideWarning = false,
   children,
 }: {
   part: string;
@@ -23,7 +24,8 @@ export function RuleGate({
   judged?: { start: number; end: number }[];
   overlay?: boolean;
   className?: string;
-  children: (guard: (run: () => void) => void) => React.ReactNode;
+  hideWarning?: boolean;
+  children: (guard: (run: () => void) => void, broken: Broken[]) => React.ReactNode;
 }) {
   const projectId = useEditor((s) => s.project?.id);
   const rules = useRuleGuard(projectId);
@@ -55,12 +57,12 @@ export function RuleGate({
 
   return (
     <div className={className || "flex flex-col gap-1"}>
-      {broken.length > 0 && (
+      {!hideWarning && broken.length > 0 && (
         <div data-testid="coach-choice-warning" className="text-[15px] text-amber-200">
           {warningText}
         </div>
       )}
-      {children(guard)}
+      {children(guard, broken)}
       {open && overlay && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"

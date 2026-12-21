@@ -3,11 +3,13 @@
 import type { ReactNode } from "react";
 import type { BestPart } from "@/lib/chat/chatBridge";
 import { pieceHeading } from "@/lib/coach/pickCard";
+import { partRoleSentence } from "@/lib/coach/popupLayout";
 import { type Section, sameWords } from "@/lib/coach/reference";
 import type { Choice } from "@/lib/coach/sectionChoices";
 import { OtherChoices } from "@/components/chat/OtherChoices";
 import { wordSwaps, type Swap } from "@/lib/coach/captionFix";
 import { RuleWarning, RuleBox } from "./RuleWarning";
+import { CoachPiecePopupBody } from "./CoachPiecePopupBody";
 import type { Broken, RuleId } from "@/lib/coach/ruleCheck";
 
 export interface PickPieceBlockProps {
@@ -46,41 +48,45 @@ export interface PickPieceBlockProps {
   inPopup?: boolean;
 }
 
-export function PickPieceBlock({
-  pos,
-  piece,
-  name,
-  color,
-  frame,
-  movedFirst,
-  isPlaying,
-  canPlay,
-  videoChanged,
-  broken,
-  reference,
-  hearing,
-  isOpening,
-  openingNode,
-  done,
-  boxOpen,
-  onSetBoxOpen,
-  onPlay,
-  onEdit,
-  onToggleOk,
-  onAllowRules,
-  onFutureRules,
-  onFixCaption,
-  choices,
-  noChoiceNote,
-  playingChoiceIdx,
-  onPlayChoice,
-  onUseChoice,
-  onEditChoice,
-  judged,
-  addedChoices,
-  onToggleChoice,
-  inPopup,
-}: PickPieceBlockProps) {
+export function PickPieceBlock(props: PickPieceBlockProps) {
+  if (props.inPopup) {
+    return <CoachPiecePopupBody {...props} />;
+  }
+  const {
+    pos,
+    piece,
+    name,
+    color,
+    frame,
+    movedFirst,
+    isPlaying,
+    canPlay,
+    videoChanged,
+    broken,
+    reference,
+    hearing,
+    isOpening,
+    openingNode,
+    done,
+    boxOpen,
+    onSetBoxOpen,
+    onPlay,
+    onEdit,
+    onToggleOk,
+    onAllowRules,
+    onFutureRules,
+    onFixCaption,
+    choices,
+    noChoiceNote,
+    playingChoiceIdx,
+    onPlayChoice,
+    onUseChoice,
+    onEditChoice,
+    judged,
+    addedChoices,
+    onToggleChoice,
+    inPopup,
+  } = props;
   const rawWords = piece.words || "";
   const heading = pieceHeading(pos, { ...piece, label: name });
 
@@ -142,18 +148,7 @@ export function PickPieceBlock({
           </div>
         </div>
         {(() => {
-          let role = "";
-          if (name === "Opening") {
-            role = "The first thing viewers hear. It decides if they keep watching.";
-          } else if (name === "How it works") {
-            role = "Shows what the product does.";
-          } else if (name === "Worry") {
-            role = "An honest downside, or a doubt viewers may have.";
-          } else if (name === "Proof") {
-            role = "Why viewers should believe it.";
-          } else if (name === "Ending") {
-            role = "The last thing they hear.";
-          }
+          const role = partRoleSentence(name);
           if (!role) return null;
           return (
             <>

@@ -2,6 +2,10 @@
 
 import { useRef, useEffect, useState } from "react";
 import { RuleGate } from "./RuleGate";
+import { cardMetaLine, warningTagLabels } from "@/lib/coach/popupLayout";
+import { useEditor } from "@/store/editorStore";
+import { useRuleGuard } from "./useRuleGuard";
+import { brokenRules, type Broken } from "@/lib/coach/ruleCheck";
 
 type Part = { start: number; end: number };
 
@@ -24,13 +28,17 @@ type Props = {
   onUse: (id: string) => void;
   onPlayStart?: () => void;
   stopKey?: number;
+  layout?: "panel" | "popup";
+  stills?: Record<string, string>;
 };
 
-export function OpeningAudition({ items, sourceAt, disabled, onUse, onPlayStart, stopKey }: Props) {
+export function OpeningAudition({ items, sourceAt, disabled, onUse, onPlayStart, stopKey, layout = "panel", stills }: Props) {
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
   const runRef = useRef(0);
   const rafRef = useRef<number | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
+  const projectId = useEditor((s) => s.project?.id);
+  const rules = useRuleGuard(projectId);
 
   const stopAll = () => {
     runRef.current += 1;
@@ -184,6 +192,164 @@ export function OpeningAudition({ items, sourceAt, disabled, onUse, onPlayStart,
       playAll();
     }
   };
+
+  if (layout === "popup") {
+    const renderPopupCard = (item: Item, guard?: (run: () => void) => void, broken: Broken[] = []) => {
+      const src = sourceAt(item.parts[0].start);
+      const isPlaying = playingId === item.id;
+      const still = stills?.[item.id];
+      const { meta, warnings: factWarnings, notes } = cardMetaLine(item.from, item.facts);
+      const ruleWarnings = warningTagLabels(broken);
+      const allWarnings = [...ruleWarnings, ...factWarnings.filter((w) => !ruleWarnings.some((r) => r.toLowerCase() === w.toLowerCase()))];
+
+      return (
+        <div
+          data-testid={`coach-audition-${item.id}`}
+          className={`flex flex-col h-full rounded-xl p-2.5 bg-[#242426] ${item.id === "now" ? "border-2 border-sys-blue" : "border border-white/10"}`}
+        >
+          <button
+            type="button"
+            aria-label={`Play ${item.title}`}
+            disabled={disabled}
+            onClick={() => playItem(item)}
+            className={`relative block w-full aspect-[16/10] overflow-hidden rounded-lg mb-2.5 bg-[#2c2c2e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-sys-blue ${isPlaying ? "ring-2 ring-green-500" : ""}`}
+          >
+            {src ? (
+              <video
+                ref={(el) => {
+                  videoRefs.current[item.id] = el;
+                }}
+                playsInline
+                preload="auto"
+                poster={still}
+                src={src.url}
+                onLoadedMetadata={(e) => {
+                  e.currentTarget.currentTime = src.time;
+                }}
+                className="h-full w-full object-cover bg-black"
+              />
+            ) : null}
+            {!isPlaying && still ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                data-testid={`coach-audition-still-${item.id}`}
+                src={still}
+                alt=""
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+              />
+            ) : null}
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <span className="h-9 w-9 rounded-full bg-black/65 border border-white/25 text-white text-xs flex items-center justify-center">
+                {isPlaying ? "\u25a0" : "\u25b6"}
+              </span>
+            </div>
+            <div
+              data-testid={`coach-audition-badge-${item.id}`}
+              className={`absolute top-1.5 left-1.5 rounded-full px-2 py-0.5 text-[11px] ${item.id === "now" ? "bg-green-500 text-black font-semibold" : "bg-black/75 text-white font-medium"}`}
+            >
+              {item.id === "now" ? item.badge : item.title}
+            </div>
+          </button>
+
+          <div className="text-[13px] font-medium leading-snug text-white line-clamp-2 mb-1.5 min-h-[2.6em]" title={item.line}>
+            &ldquo;{item.line}&rdquo;
+          </div>
+          <div className="text-[12px] text-coach-mute mb-2">{meta}</div>
+          <div className="flex flex-wrap gap-1 mb-3">
+            {allWarnings.map((w) => (
+              <span
+                key={w}
+                data-testid="coach-choice-warning"
+                className="inline-flex items-center rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-200 leading-snug"
+              >
+                {"\u26a0"} {w}
+              </span>
+            ))}
+            {notes.map((n) => (
+              <span
+                key={n}
+                className="inline-flex items-center rounded-md border border-white/15 bg-white/5 px-2 py-0.5 text-[11px] text-coach-mute"
+              >
+                {n}
+              </span>
+            ))}
+          </div>
+          <div className="mt-auto pt-1">
+            {item.id === "now" ? (
+              <div
+                data-testid="coach-audition-in-use"
+                className="min-h-[32px] h-8 flex items-center justify-center rounded-lg bg-green-500/15 text-[13px] font-semibold text-green-400"
+              >
+                {"\u2713"} In use
+              </div>
+            ) : (
+              <button
+                type="button"
+                data-testid={`coach-audition-use-${item.id}`}
+                disabled={disabled}
+                onClick={() => (guard ? guard(() => onUse(item.id)) : onUse(item.id))}
+                className="min-h-[32px] h-8 w-full rounded-lg bg-sys-blue text-[13px] font-medium text-white hover:bg-sys-blue/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white transition-colors"
+              >
+                Use this
+              </button>
+            )}
+          </div>
+        </div>
+      );
+    };
+
+    return (
+      <div data-testid="coach-audition" className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-[14px] font-semibold text-white">Choose how your video starts</h3>
+          <button
+            type="button"
+            data-testid="coach-audition-play-all"
+            disabled={disabled}
+            onClick={handlePlayAll}
+            className="min-h-[32px] px-3 py-1 rounded-lg text-[13px] font-medium bg-white/10 text-white hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sys-blue transition-colors"
+          >
+            {playingId !== null ? "\u25a0 Stop" : "\u25b6 Play all"}
+          </button>
+        </div>
+        <div data-testid="coach-audition-grid" className="grid grid-cols-1 min-[820px]:grid-cols-3 gap-3 items-stretch">
+          {items.slice(0, 3).map((item) => {
+            if (item.id === "now") {
+              const nowBroken = brokenRules(
+                {
+                  words: item.opening.words,
+                  seconds: item.opening.end - item.opening.start,
+                  label: "Opening",
+                  start: item.opening.start,
+                  end: item.opening.end,
+                },
+                rules.off
+              );
+              return (
+                <div key={item.id} className="h-full flex flex-col">
+                  {renderPopupCard(item, undefined, nowBroken)}
+                </div>
+              );
+            }
+            return (
+              <RuleGate
+                key={item.id}
+                hideWarning
+                overlay
+                part="Opening"
+                words={item.opening.words}
+                start={item.opening.start}
+                end={item.opening.end}
+                className="h-full flex flex-col"
+              >
+                {(guard, broken) => renderPopupCard(item, guard, broken)}
+              </RuleGate>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div data-testid="coach-audition" className="flex flex-col gap-3 bg-coach-dark p-4 rounded-lg">
