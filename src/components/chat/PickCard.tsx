@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useMemo, Fragment, type ReactNode } from "react";
 import { BestPart } from "@/lib/chat/chatBridge";
-import { clock, goalLine, pieceHeading, checkGroups } from "@/lib/coach/pickCard";
+import { clock, goalLine, checkGroups } from "@/lib/coach/pickCard";
 import { PICK_RULE_NOTE } from "@/lib/coach/auditRule";
 import { currentBanner } from "@/lib/coach/banner";
 import { useEditor } from "@/store/editorStore";
@@ -13,23 +13,24 @@ import { SectionWindow } from "@/components/chat/section/SectionWindow";
 import { StoryPlanBox } from "@/components/chat/StoryPlanBox";
 import { storyPlan } from "@/lib/coach/storyPlan";
 import { type Word, type Span } from "@/lib/coach/editPiece";
-import { type Section, sameWords } from "@/lib/coach/reference";
+import { type Section } from "@/lib/coach/reference";
 import type { Scene } from "@/lib/coach/watchVideo";
 import { hookIndex, playOrder, viewPieces } from "@/lib/coach/hookView";
 import { pieceNames } from "@/lib/coach/pieceNames";
 import { missingNotes } from "@/lib/coach/missingNotes";
 import { missingAfter } from "@/lib/coach/missingTexts";
 import { sectionChoices, applyChoiceEdits, type Choice } from "@/lib/coach/sectionChoices";
-import { OtherChoices } from "@/components/chat/OtherChoices";
 import { textOf } from "@/lib/coach/editPiece";
 import { useReelChoices } from "@/components/chat/useReelChoices";
 import { usePlaybook } from "@/lib/coach/playbook";
-import { wordSwaps, type Swap } from "@/lib/coach/captionFix";
-import { RuleWarning, RuleBox } from "./RuleWarning";
+import { type Swap } from "@/lib/coach/captionFix";
 import { brokenRules, type RuleId } from "@/lib/coach/ruleCheck";
 import { noneNote } from "@/lib/coach/noneNote";
-
-const COLORS = ["#8fb8ff", "#5fe0a8", "#c99bff", "#ffc14d"];
+import { PickPieceBlock } from "@/components/chat/PickPieceBlock";
+import { CoachPartPopup } from "@/components/chat/CoachPartPopup";
+import { useTimelinePick } from "@/lib/coach/timelinePickStore";
+import { PART_COLORS, missingPartLabel } from "@/lib/coach/timelineBands";
+import type { PickViewMode } from "@/lib/coach/pickView";
 
 export function LengthNumbers({
   from,
@@ -90,6 +91,7 @@ export function PickCard({
   afterStory,
   rules,
   missing,
+  viewMode = "panel",
 }: {
   pick: BestPart;
   original: BestPart;
@@ -114,6 +116,7 @@ export function PickCard({
   afterStory?: ReactNode;
   rules?: { off: RuleId[]; allow: (ids: RuleId[]) => void; future: (ids: RuleId[]) => void };
   missing?: { part: "Why" | "Proof" | "Ending"; node: ReactNode }[];
+  viewMode?: PickViewMode;
 }) {
   const totalSec = pick.pieces.reduce((sum, p) => sum + lengthOf(p), 0);
   const hookAt = hookIndex(pick.pieces);
@@ -133,6 +136,10 @@ export function PickCard({
   const [editingChoice, setEditingChoice] = useState<{ index: number; key: string; start: number; end: number; cuts?: Span["cuts"] } | null>(null);
   const [boxFor, setBoxFor] = useState<number | null>(null);
   const stopRef = useRef<(() => void) | null>(null);
+
+  const openPieceIndex = useTimelinePick((s) => s.openPieceIndex);
+  const openMissingPart = useTimelinePick((s) => s.openMissingPart);
+  const closePopup = useTimelinePick((s) => s.closePopup);
 
   const story = useMemo(() => storyPlan(viewPieces(pick.pieces, hookOn), scenes), [pick.pieces, scenes, hookOn]);
 
@@ -193,6 +200,72 @@ export function PickCard({
     setEditingIdx(i);
   }
 
+  function renderPiece(i: number, pos: number, inPopup = false) {
+    const piece = pick.pieces[i];
+    const color = PART_COLORS[pos % PART_COLORS.length];
+    const frame = frames[piece.start];
+    const rawWords = piece.words || "";
+    const movedFirst = hookOn && pos === 0;
+    const isPlaying = playingIdx === i;
+    const canPlay = !videoChanged;
+    const judged = original.partLines?.[names[i] as "Opening" | "How it works" | "Proof" | "Ending"];
+    const choices = onUseChoice ? applyChoiceEdits(sectionChoices(words, names[i], pick.pieces, 2, extraBanned, judged), reel?.edits ?? {}, words) : [];
+    const broken = rules
+      ? brokenRules({ words: rawWords, seconds: lengthOf(piece), start: piece.start, end: piece.end, label: (names[i] === "Opening" || names[i] === "How it works" || names[i] === "Proof" || names[i] === "Ending") ? names[i] : piece.label }, rules.off, judged)
+      : [];
+
+    return (
+      <PickPieceBlock
+        pos={pos}
+        piece={piece}
+        name={names[i]}
+        color={color}
+        frame={frame}
+        movedFirst={movedFirst}
+        isPlaying={isPlaying}
+        canPlay={canPlay}
+        videoChanged={videoChanged}
+        broken={broken}
+        reference={reference?.[i]}
+        hearing={hearing}
+        isOpening={opening?.index === i}
+        openingNode={opening?.node}
+        done={doneIdxs.has(i)}
+        boxOpen={boxFor === i}
+        onSetBoxOpen={(open) => setBoxFor(open ? i : null)}
+        onPlay={() => handlePlayClick(i)}
+        onEdit={() => openEditor(i)}
+        onToggleOk={onToggleOk ? () => onToggleOk?.(i) : undefined}
+        onAllowRules={rules ? (ids) => rules!.allow(ids) : undefined}
+        onFutureRules={rules ? (ids) => rules!.future(ids) : undefined}
+        onFixCaption={onFixCaption ? (swaps) => onFixCaption?.(i, swaps) : undefined}
+        choices={choices}
+        noChoiceNote={noneNote(names[i], i, judged, pick.pieces, names)}
+        playingChoiceIdx={playingChoice?.startsWith(`${i}:`) ? Number(playingChoice.split(":")[1]) : null}
+        onPlayChoice={(c) => handlePlayChoice(`${i}:${c}`, choices[c])}
+        onUseChoice={onUseChoice ? (c) => {
+          stopPlay();
+          onUseChoice?.(i, choices[c], pos === 0);
+          if (reel && reel.added.some(a => a.key === choices[c].key)) {
+            reel.remove(choices[c].key);
+          }
+        } : undefined}
+        onEditChoice={(c) => {
+          if (videoChanged) return;
+          stopPlay();
+          const ch = choices[c];
+          if (ch) {
+            setEditingChoice({ index: i, key: ch.key, start: ch.start, end: ch.end, cuts: ch.cuts });
+          }
+        }}
+        judged={judged}
+        addedChoices={reel ? choices.map(c => reel.added.some(a => a.key === c.key)) : undefined}
+        onToggleChoice={reel ? (c: number) => reel.toggle(choices[c].key, i, choices[c]) : undefined}
+        inPopup={inPopup}
+      />
+    );
+  }
+
   return (
     <div className="flex flex-col gap-2.5">
       <LengthNumbers from={videoSeconds} to={totalSec} min={min} max={max} />
@@ -240,7 +313,7 @@ export function PickCard({
                 className="rounded"
                 style={{
                   flexGrow: lengthOf(p),
-                  backgroundColor: COLORS[pos % COLORS.length],
+                  backgroundColor: PART_COLORS[pos % PART_COLORS.length],
                 }}
               />
             );
@@ -266,240 +339,25 @@ export function PickCard({
 
       {afterStory}
 
-      {missingAt(-1).map((m) => <div key={`missing-${m.part}`}>{m.node}</div>)}
-
-      {order.map((i, pos) => {
-        const piece = pick.pieces[i];
-        const color = COLORS[pos % COLORS.length];
-        const frame = frames[piece.start];
-        const rawWords = piece.words || "";
-        const heading = pieceHeading(pos, { ...piece, label: names[i] });
-        const movedFirst = hookOn && pos === 0;
-        const isPlaying = playingIdx === i;
-        const canPlay = !videoChanged;
-        const label = piece.label ? ` · ${piece.label}` : "";
-        const judged = original.partLines?.[names[i] as "Opening" | "How it works" | "Proof" | "Ending"];
-        const choices = onUseChoice ? applyChoiceEdits(sectionChoices(words, names[i], pick.pieces, 2, extraBanned, judged), reel?.edits ?? {}, words) : [];
-        const broken = rules
-          ? brokenRules({ words: rawWords, seconds: lengthOf(piece), start: piece.start, end: piece.end, label: (names[i] === "Opening" || names[i] === "How it works" || names[i] === "Proof" || names[i] === "Ending") ? names[i] : piece.label }, rules.off, judged)
-          : [];
-
-        return (
-          <Fragment key={i}>
-          <div
-            data-testid="coach-piece"
-            className={`rounded-[10px] bg-black/25 p-2.5 flex gap-3 w-full text-left cursor-pointer hover:bg-black/35 ${isPlaying ? "bg-black/45" : ""}`}
-            style={{ borderLeft: `3px solid ${color}` }}
-            onClick={() => openEditor(i)}
-          >
-            {frame ? (
-              <img
-                src={frame}
-                alt=""
-                className="w-[46px] h-[74px] object-cover rounded"
-              />
-            ) : (
-              <div className="w-[46px] h-[74px] rounded bg-coach-raise" />
-            )}
-            <div className="flex flex-col flex-1">
-              <div className="flex justify-between items-center">
-                <div className="text-[15px]" style={{ color }}>
-                  {heading}{movedFirst ? " · moved first" : ""}
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    data-testid="coach-piece-play"
-                    title="Hear this part"
-                    disabled={!canPlay}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handlePlayClick(i);
-                    }}
-                    className="rounded-lg px-3.5 py-2.5 text-[16px] text-coach-mute hover:text-white"
-                  >
-                    {isPlaying ? "■ Stop" : "▶ Play"}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="coach-piece-edit"
-                    title="Change where this part starts and ends"
-                    disabled={!canPlay}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openEditor(i);
-                    }}
-                    className="rounded-lg px-3.5 py-2.5 text-[16px] text-coach-mute hover:text-white"
-                  >
-                    Edit
-                  </button>
-                </div>
-              </div>
-              {(() => {
-                const name = names[i];
-                let role = "";
-                if (name === "Opening") {
-                  role = "The first thing viewers hear. It decides if they keep watching.";
-                } else if (name === "How it works") {
-                  role = "Shows what the product does.";
-                } else if (name === "Worry") {
-                  role = "An honest downside, or a doubt viewers may have.";
-                } else if (name === "Proof") {
-                  role = "Why viewers should believe it.";
-                } else if (name === "Ending") {
-                  role = "The last thing they hear.";
-                }
-                if (!role) return null;
-                return (
-                  <>
-                    <div data-testid="coach-piece-role" className="text-[15px] text-coach-mute">
-                      {role}
-                    </div>
-                    {piece.closest && (
-                      <div data-testid="coach-closest-only" className="text-[13px] text-coach-mute">
-                        Closest only: it {piece.closest}.
-                      </div>
-                    )}
-                  </>
-                );
-              })()}
-              <RuleWarning broken={broken} />
-              <div className="text-[15px]">
-                &ldquo;{rawWords}&rdquo;
-              </div>
-              {reference?.[i] && (
-                <>
-                  {opening?.index !== i && (
-                    <div data-testid="coach-heard" className="text-[15px] text-coach-mute">
-                      {reference[i]!.heard === null
-                        ? hearing
-                          ? "Listening…"
-                          : "Not listened to yet"
-                        : sameWords(rawWords, reference[i]!.heard!)
-                          ? "Heard: the same words"
-                          : (
-                            <span className="text-coach-warn">
-                              Heard: &ldquo;{reference[i]!.heard || "nothing"}&rdquo;
-                            </span>
-                          )}
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    data-testid="coach-sounds-good"
-                    aria-pressed={reference[i]!.ok}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (!reference[i]!.ok && broken.length > 0) {
-                        setBoxFor(i);
-                      } else {
-                        onToggleOk?.(i);
-                      }
-                    }}
-                    className={`rounded-lg px-3.5 py-2.5 text-[16px] mt-1 self-start ${
-                      reference[i]!.ok ? "text-sys-green" : "text-coach-mute"
-                    }`}
-                  >
-                    {reference[i]!.ok ? "✓ Liked" : "I like this line"}
-                  </button>
-                  {boxFor === i && broken.length > 0 && (
-                    <RuleBox
-                      broken={broken}
-                      onProject={() => {
-                        const ids = broken.map((b) => b.id);
-                        rules!.allow(ids);
-                        setBoxFor(null);
-                      }}
-                      onFuture={() => {
-                        const ids = broken.map((b) => b.id);
-                        rules!.future(ids);
-                        setBoxFor(null);
-                        onToggleOk?.(i);
-                      }}
-                      onCancel={() => setBoxFor(null)}
-                    />
-                  )}
-                  {opening?.index === i && (
-                    <div className="text-[15px] text-coach-mute">
-                      Press it and the coach remembers this line for your next videos.
-                    </div>
-                  )}
-                  {onFixCaption && !videoChanged && (() => {
-                    const swaps = wordSwaps(rawWords, reference[i]!.heard);
-                    if (swaps.length === 0) return null;
-                    return (
-                      <button
-                        type="button"
-                        data-testid="coach-fix-caption"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onFixCaption(i, swaps);
-                        }}
-                        className="self-start rounded-lg border border-white/25 px-3.5 py-2 text-[13px] text-white mt-1"
-                      >
-                        Fix caption: {swaps.map((s) => `${s.from} → ${s.to}`).join(", ")}
-                      </button>
-                    );
-                  })()}
-                </>
-              )}
-              {doneIdxs.has(i) && (
-                <button
-                  type="button"
-                  data-testid="coach-piece-preview"
-                  disabled={!canPlay}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handlePlayClick(i);
-                  }}
-                  className="self-end mt-1 rounded-lg border border-white/20 px-3.5 py-2.5 text-[14px] text-white hover:bg-white/10 disabled:opacity-40"
-                >
-                  {isPlaying ? "■ Stop" : "▶ Preview"}
-                </button>
-              )}
-              {opening?.index === i && (
-                <div className="w-full cursor-default" onClick={(e) => e.stopPropagation()}>
-                  {opening.node}
-                </div>
-              )}
-              {onUseChoice && choices.length === 0 && (
-                <div data-testid="coach-no-choice" className="text-[13px] text-coach-mute">
-                  {noneNote(names[i], i, judged, pick.pieces, names)}
-                </div>
-              )}
-              <OtherChoices
-                choices={choices}
-                disabled={videoChanged}
-                playing={playingChoice?.startsWith(`${i}:`) ? Number(playingChoice.split(":")[1]) : null}
-                onPlay={(c) => handlePlayChoice(`${i}:${c}`, choices[c])}
-                onUse={(c) => {
-                  stopPlay();
-                  onUseChoice?.(i, choices[c], pos === 0);
-                  if (reel && reel.added.some(a => a.key === choices[c].key)) {
-                    reel.remove(choices[c].key);
-                  }
-                }}
-                onEdit={(c) => {
-                  if (videoChanged) return;
-                  stopPlay();
-                  const ch = choices[c];
-                  if (ch) {
-                    setEditingChoice({ index: i, key: ch.key, start: ch.start, end: ch.end, cuts: ch.cuts });
-                  }
-                }}
-                part={names[i]}
-                judged={judged}
-                {...(reel ? {
-                  added: choices.map(c => reel.added.some(a => a.key === c.key)),
-                  onToggle: (c: number) => reel.toggle(choices[c].key, i, choices[c]),
-                } : {})}
-              />
-            </div>
+      {viewMode === "timeline" ? (
+        <>
+          <div data-testid="coach-timeline-hint" className="rounded-[10px] bg-black/25 px-3 py-2 text-[13px] text-coach-mute">
+            Parts are shown as coloured bands on the timeline. Click any band to see its line, warnings, or other choices. Drag an edge to trim.
           </div>
-          {missingAt(pos).map((m) => <div key={`missing-${m.part}`}>{m.node}</div>)}
-          </Fragment>
-        );
-      })}
+          {(missing ?? []).map((m) => <div key={`missing-${m.part}`}>{m.node}</div>)}
+        </>
+      ) : (
+        <>
+          {missingAt(-1).map((m) => <div key={`missing-${m.part}`}>{m.node}</div>)}
+
+          {order.map((i, pos) => (
+            <Fragment key={i}>
+              {renderPiece(i, pos, false)}
+              {missingAt(pos).map((m) => <div key={`missing-${m.part}`}>{m.node}</div>)}
+            </Fragment>
+          ))}
+        </>
+      )}
 
       {notes.length > 0 && (
         <div data-testid="coach-missing-parts" className="mt-2 text-[13px] text-coach-mute">
@@ -553,6 +411,46 @@ export function PickCard({
           {PICK_RULE_NOTE}
         </p>
       </details>
+
+      {viewMode === "timeline" && !videoChanged && editingIdx === null && editingChoice === null && (() => {
+        if (openPieceIndex !== null) {
+          const pos = order.indexOf(openPieceIndex);
+          if (pos >= 0) {
+            return (
+              <CoachPartPopup
+                open
+                title={names[openPieceIndex]}
+                color={PART_COLORS[pos % PART_COLORS.length]}
+                onClose={() => {
+                  stopPlay();
+                  closePopup();
+                }}
+              >
+                {renderPiece(openPieceIndex, pos, true)}
+              </CoachPartPopup>
+            );
+          }
+        }
+        if (openMissingPart !== null) {
+          const m = (missing ?? []).find((item) => item.part === openMissingPart);
+          if (m) {
+            return (
+              <CoachPartPopup
+                open
+                title={"Missing: " + missingPartLabel(m.part)}
+                color="#f59e0b"
+                onClose={() => {
+                  stopPlay();
+                  closePopup();
+                }}
+              >
+                {m.node}
+              </CoachPartPopup>
+            );
+          }
+        }
+        return null;
+      })()}
 
       {editingIdx !== null && (
         <SectionWindow

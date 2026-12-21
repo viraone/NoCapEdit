@@ -49,6 +49,8 @@ import { usePickFromChat } from "./usePickFromChat";
 import { closestFor, addPart, type Part, type Closest } from "@/lib/coach/closestLine";
 import { usePickView, effectivePickView, type PickViewMode } from "@/lib/coach/pickView";
 import { PickViewSwitch, PickViewChoiceDialog } from "@/components/chat/PickViewSwitch";
+import { buildTimelineBands, missingPartLabel } from "@/lib/coach/timelineBands";
+import { useTimelinePick } from "@/lib/coach/timelinePickStore";
 
 export function FixLength() {
   const [restored] = useState(() => {
@@ -70,6 +72,7 @@ export function FixLength() {
   const viewHydrated = usePickView((s) => s.hydrated);
   const setViewMode = usePickView((s) => s.setMode);
   const [askView, setAskView] = useState(false);
+  const effectiveView = effectivePickView(viewMode);
 
   const kind = useCoach((s) => s.watched?.kind);
   const about = useCoach((s) => s.watched?.about) ?? "";
@@ -169,6 +172,32 @@ export function FixLength() {
     hookFirst,
     resetOrder: () => reel.setOrder(null),
   });
+
+  useEffect(() => {
+    if (!project || !final || !snapshot || videoChanged || effectiveView !== "timeline") {
+      useTimelinePick.getState().clear(project?.id);
+      return;
+    }
+    const bands = buildTimelineBands(final.pieces, hookFirst);
+    const missing = missingItems.map((m) => ({ part: m.part, label: missingPartLabel(m.part) }));
+    const pieceSpans = final.pieces.map((p) => ({ start: p.start, end: p.end, cuts: p.cuts }));
+    useTimelinePick.getState().setSession({
+      projectId: project.id,
+      snapshot,
+      bands,
+      spans: pieceSpans,
+      missing,
+      videoSeconds,
+      gaps: tools.gaps,
+      onDragSpans: (next) => setSpans(next),
+    });
+  }, [project, final, snapshot, videoChanged, effectiveView, hookFirst, missingItems, videoSeconds, tools.gaps]);
+
+  useEffect(() => {
+    return () => {
+      useTimelinePick.getState().clear();
+    };
+  }, []);
 
   usePickFromChat({
     projectId: project?.id,
@@ -463,6 +492,7 @@ export function FixLength() {
         hookFirst={hookFirst}
         onHookFirst={(on) => { setHookFirst(on); reel.setOrder(null); }}
         reel={reel}
+        viewMode={effectiveView}
         onUseChoice={(index, choice, isOpening) => {
           if (!final) return;
           const pieces = swapPiece(final.pieces, index, choice, isOpening);
@@ -472,7 +502,7 @@ export function FixLength() {
           setAnswer(tools.cleanChoice(edited, choice.start));
           setSpans(null);
         }}
-        tools={<PickTools tools={tools} pieces={final.pieces} hookFirst={hookFirst} videoSeconds={currentSeconds} disabled={project ? clipsKey(project) !== snapshot : false} onChangeSpans={(next) => setSpans(next)} />}
+        tools={<PickTools tools={tools} pieces={final.pieces} hookFirst={hookFirst} videoSeconds={currentSeconds} disabled={project ? clipsKey(project) !== snapshot : false} onChangeSpans={(next) => setSpans(next)} hideMap={effectiveView === "timeline"} />}
         onFixCaption={tools.fixCaption}
         rules={{ off: guard.off, allow: guard.allow, future: guard.future }}
         opening={{
@@ -543,6 +573,7 @@ export function FixLength() {
                 forgetPick(project.id);
                 saveReference(project.id, loadReference(project.id).filter((s) => s.ok));
               }
+              useTimelinePick.getState().clear(project?.id);
               setAnswer(null);
               setSpans(null);
               reel.clear();

@@ -17,6 +17,7 @@ export function PickTools({
   videoSeconds,
   disabled,
   onChangeSpans,
+  hideMap,
 }: {
   tools: ReturnType<typeof usePickTools>;
   pieces: BestPart["pieces"];
@@ -24,6 +25,7 @@ export function PickTools({
   videoSeconds: number;
   disabled: boolean;
   onChangeSpans: (spans: Span[]) => void;
+  hideMap?: boolean;
 }) {
   const stopRef = useRef<(() => void) | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -109,16 +111,18 @@ export function PickTools({
         </button>
       </div>
 
-      <VideoMap
-        levels={tools.levels}
-        gaps={tools.gaps}
-        pieces={pieces.map((p) => ({ start: p.start, end: p.end, cuts: p.cuts }))}
-        order={order}
-        videoSeconds={videoSeconds}
-        disabled={disabled}
-        onChange={onChangeSpans}
-        onPlay={handlePlayPiece}
-      />
+      {!hideMap && (
+        <VideoMap
+          levels={tools.levels}
+          gaps={tools.gaps}
+          pieces={pieces.map((p) => ({ start: p.start, end: p.end, cuts: p.cuts }))}
+          order={order}
+          videoSeconds={videoSeconds}
+          disabled={disabled}
+          onChange={onChangeSpans}
+          onPlay={handlePlayPiece}
+        />
+      )}
 
       {tools.cleaned ? (
         <div data-testid="coach-clean-note" className="text-[15px] text-coach-mute flex items-center gap-2">

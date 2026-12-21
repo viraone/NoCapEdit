@@ -21,6 +21,7 @@ import { MomentTrack } from "./MomentTrack";
 import { DropOffLayer } from "./DropOffLayer";
 import { ChatMarksLayer } from "./ChatMarksLayer";
 import { useMomentActive } from "./useActiveMoment";
+import { CoachBandsBar, CoachBandsLayer, useActiveCoachBands } from "./CoachBandsLayer";
 import { UpperLanes } from "./UpperLanes";
 import { useImportUpper } from "@/components/panels/useImportUpper";
 import { cx } from "@/lib/utils/cx";
@@ -91,6 +92,8 @@ export function TimelineDock() {
   const stretchRequest = useEditor((s) => s.stretchRequest);
   // A Recap moment is open on the lanes: its pieces own the clips there (see MomentTrack).
   const momentActive = useMomentActive();
+  const coachBands = useActiveCoachBands();
+  const coachBarH = coachBands ? 32 : 0;
   const stretchHandled = useRef(0);
   useEffect(() => {
     if (!stretchRequest || stretchRequest.nonce === stretchHandled.current) return;
@@ -229,7 +232,7 @@ export function TimelineDock() {
 
 
   return (
-    <div className={collapsed ? "card flex shrink-0 flex-col overflow-hidden invisible border-0" : "card flex shrink-0 flex-col overflow-hidden"} style={{ height: dockHeightFor(collapsed, DOCK_CHROME_H + lanesH) }} inert={collapsed} aria-hidden={collapsed}>
+    <div className={collapsed ? "card flex shrink-0 flex-col overflow-hidden invisible border-0" : "card flex shrink-0 flex-col overflow-hidden"} style={{ height: dockHeightFor(collapsed, DOCK_CHROME_H + coachBarH + lanesH) }} inert={collapsed} aria-hidden={collapsed}>
       <TransportBar />
       <div className="flex h-[30px] items-center gap-2 border-b border-sys-gray5 px-3 text-[13px] text-white/70">
         <span className="font-semibold text-white">Timeline</span>
@@ -279,6 +282,7 @@ export function TimelineDock() {
           </Button>
         </div>
       </div>
+      {!collapsed && <CoachBandsBar duration={duration} viewW={viewW} scrollRef={scrollRef} />}
       <div className="flex min-h-0 flex-1">
         <div className="flex w-32 shrink-0 flex-col border-r border-sys-gray5 text-[12px] font-semibold uppercase tracking-wide text-label-2 whitespace-nowrap">
           <div style={{ height: RULER_H }} />
@@ -366,6 +370,7 @@ export function TimelineDock() {
           <div className="relative" style={{ width: contentW, height: lanesH }}>
             <ChatMarksLayer pxPerSec={pxPerSec} duration={duration} top={laneTop} height={videoH} />
             <DropOffLayer pxPerSec={pxPerSec} duration={duration} top={laneTop} height={videoH} />
+            <CoachBandsLayer pxPerSec={pxPerSec} top={laneTop} height={videoH} />
             <Ruler pxPerSec={pxPerSec} duration={duration} width={contentW} />
             <CueLane
               cues={project.cues}
