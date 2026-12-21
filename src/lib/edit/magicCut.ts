@@ -181,7 +181,8 @@ export function applyRemovals(project: VideoProject, ranges: TimeRange[]): Remov
   project.overlays = project.overlays
     .map((o) => ({ ...o, start: map(o.start), end: map(o.end) }))
     .filter((o) => o.end - o.start >= 0.05);
-  project.voiceovers = project.voiceovers.filter((v) => !inRemoved(v.start)).map((v) => ({ ...v, start: map(v.start) }));
+  // A voice-over is the user's own recording: cutting silences or words never removes it, it moves to the cut.
+  project.voiceovers = project.voiceovers.map((v) => ({ ...v, start: map(v.start) }));
 
   if (project.uppers) {
     const uppers = [];
@@ -213,5 +214,7 @@ export function keepOnly(project: VideoProject, start: number, end: number): Rem
   const ranges: TimeRange[] = [];
   if (start > 0) ranges.push({ start: 0, end: start, kind: "custom" });
   if (end < duration) ranges.push({ start: end, end: duration, kind: "custom" });
+  // A highlight is different: voice-overs that start in the parts thrown away do not come with it.
+  project.voiceovers = project.voiceovers.filter((v) => !ranges.some((r) => v.start >= r.start && v.start < r.end));
   return applyRemovals(project, ranges);
 }

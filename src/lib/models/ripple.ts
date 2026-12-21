@@ -168,8 +168,8 @@ function rippleOverlay(from: ClipLayout[], to: ClipLayout[], o: Overlay): Overla
 }
 
 function rippleVoiceover(from: ClipLayout[], to: ClipLayout[], v: Voiceover): Voiceover {
-  const m = mapTime(from, to, v.start, "start");
-  return m ? { ...v, start: m.time } : { ...v };
+  // Like B-roll: one whose start was cut away moves to the cut, never stays at its old time.
+  return { ...v, start: slide(from, to, v.start, "start") };
 }
 
 function slide(from: ClipLayout[], to: ClipLayout[], t: number, side: "start" | "end"): number {
