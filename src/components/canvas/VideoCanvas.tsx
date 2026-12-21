@@ -9,7 +9,7 @@ import { CanvasRenderer } from "@/components/CanvasRenderer";
 import { getFormat, SAFE_ZONES } from "@/lib/models/formats";
 import { layoutClips, locateFrame } from "@/lib/models/timeline";
 import { clamp } from "@/lib/utils/math";
-import { panLimit, zoomForPan } from "@/lib/models/placement";
+import { panLimit } from "@/lib/models/placement";
 import { manualPan, setManualPan, ZOOM_MAX, ZOOM_MIN } from "@/lib/models/project";
 import { Button } from "@/components/ui/Button";
 import { SafeZoneGuide } from "./SafeZoneGuide";
@@ -44,10 +44,6 @@ function snap(values: number[], lines: number[], threshold: number): { delta: nu
   return best;
 }
 
-/** The most a drag zooms the picture in by itself. Beyond this the user zooms by hand. */
-const DRAG_ZOOM_MAX = 2;
-/** How far (fraction of the frame) a drag must travel along an axis with no room before it starts to zoom. */
-const DRAG_ZOOM_SLACK = 0.06;
 
 export function VideoCanvas() {
   const project = useEditor((s) => s.project)!;
@@ -213,22 +209,12 @@ export function VideoCanvas() {
           if (c) {
             const src = { width: c.width, height: c.height };
             const fr = { width: fw, height: fh };
-            // A click, a sideways drag with a little wobble, or an old leftover offset must not zoom the picture:
-            // an axis with no room starts from the centre, and the drag has to go DRAG_ZOOM_SLACK of the frame past
-            // the room there is before the zoom starts.
-            const k0 = c.reframe && c.reframe.keyframes.length ? 2 : 1;
-            const lim0 = panLimit(src, d.origin.size, fr);
-            const want = { x: (lim0.x * k0 > 0.005 ? d.origin.x : 0) + dx / fw, y: (lim0.y * k0 > 0.005 ? d.origin.y : 0) + dy / fh };
-            const past = (v: number, limit: number) => (Math.abs(v) <= limit ? v : Math.sign(v) * (limit + Math.max(0, Math.abs(v) - limit - DRAG_ZOOM_SLACK)));
-            // Where the picture only just fills the frame there is no room to move, so the drag zooms in just enough (and back out as the drag comes back).
-            const zoom = zoomForPan({ x: past(want.x, lim0.x), y: past(want.y, lim0.y) }, src, d.origin.size, fr, DRAG_ZOOM_MAX);
-            if (zoom !== c.zoom) {
-              if (c.reframe && c.reframe.keyframes.length && c.reframe.zoom === undefined) c.reframe.zoom = d.origin.size;
-              c.zoom = zoom;
-            }
+            // A drag only ever moves the picture, it never zooms (zooming is the - / + buttons or a pinch).
+            // An axis with no room starts from the centre, so an old leftover offset cannot make the picture jump.
             // A followed clip's hand offset is added to a path that itself moves within the limit, so it may need up to twice the limit.
             const k = c.reframe && c.reframe.keyframes.length ? 2 : 1;
             const lim = panLimit(src, c.zoom, fr);
+            const want = { x: (lim.x * k > 0.005 ? d.origin.x : 0) + dx / fw, y: (lim.y * k > 0.005 ? d.origin.y : 0) + dy / fh };
             setManualPan(c, { x: clamp(want.x, -lim.x * k, lim.x * k), y: clamp(want.y, -lim.y * k, lim.y * k) });
           }
         },
