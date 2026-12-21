@@ -17,6 +17,7 @@ import { laughsFor, laughFacts, laughterFor } from "@/lib/chat/chatLaughs";
 import { hookFacts } from "@/lib/coach/hookFacts";
 import { useCoach } from "@/lib/coach/coachStore";
 import { useCoachPick, pickFacts } from "@/lib/coach/pickForChat";
+import { usePickAsk, heardFacts } from "@/lib/coach/pickAsk";
 import { coachPrint } from "@/lib/coach/banner";
 import { useEditor } from "@/store/editorStore";
 import { pastedFacts, usePastedPicture } from "@/lib/chat/pastedPicture";
@@ -133,6 +134,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
     facts += hookFacts(hookReport);
     // What the coach picked and how it got there, so "why did you pick this?" can be answered.
     facts += pickFacts(useCoachPick.getState().picks[projectId]);
+    facts += heardFacts(usePickAsk.getState().lines[projectId], project.cues.length > 0);
     // A picture pasted into the chat goes with the message, and the model is told it is there.
     const picture = pictureFile ? await pictureForChat(pictureFile) : null;
     facts += pastedFacts(picture !== null);

@@ -45,6 +45,7 @@ import { lineAsOpening } from "@/lib/coach/lineAsOpening";
 import MissingPartNote from "./MissingPartNote";
 import { RulesOffList } from "./RuleWarning";
 import { useRuleGuard } from "./useRuleGuard";
+import { usePickFromChat } from "./usePickFromChat";
 import { closestFor, addPart, type Part, type Closest } from "@/lib/coach/closestLine";
 
 export function FixLength() {
@@ -157,6 +158,15 @@ export function FixLength() {
     extraBanned,
     hookFirst,
     resetOrder: () => reel.setOrder(null),
+  });
+
+  usePickFromChat({
+    projectId: project?.id,
+    lines,
+    pick: final,
+    openingIndex,
+    videoChanged: project ? clipsKey(project) !== snapshot : false,
+    applyPieces: tools.applyPieces,
   });
 
   async function onPick() {

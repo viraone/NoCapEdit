@@ -82,7 +82,7 @@ export function pickFacts(pick: BestPart | null | undefined): string {
     return "";
   }
 
-  let text = "\nCOACH'S PICK (the pieces on the pick card; the coach chose them, not the user):\n";
+  let text = "\nCOACH'S PICK (the pieces on the pick card; the coach chose them, not the user. It is a proposal: the video is not cut until the user presses Use these pieces. From the chat only its Opening can be changed, with pick_opening):\n";
 
   pick.pieces.forEach((piece, index) => {
     const n = index + 1;

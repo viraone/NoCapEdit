@@ -136,6 +136,7 @@ export function withHint(messages, hint) {
 export const HONEST_ANSWERS =
   "\nQUOTING THE VIDEO: when you quote or suggest a line from the video, copy it word for word from the spoken lines in the facts and give its time. Never make up a line, and never write one \"in the style of\" the video. If no line in the video does the job, say so plainly." +
   "\nWHY QUESTIONS: when the user asks why something was picked or suggested, first say how it was chosen, from COACH'S PICK in the facts (its steps and its rules), then give your opinion. If the facts do not say how it was chosen, say you do not know why. Do not simply agree with the user." +
+  "\nOFFERS: offer to do only what one of your changes can do. The coach's pick is a proposal on the pick card, not the video: the only thing you can change in it is its Opening (pick_opening); for anything else in the pick, tell the user which button on the card does it. When the user says yes to an offer you made, send exactly that one change and nothing else.\n" +
   "\nWrite plain sentences. Use **bold** only for a few key phrases, no other markup.\n";
 
 /**

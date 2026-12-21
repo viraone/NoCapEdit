@@ -9,6 +9,7 @@ import { addPictureNow, addMusicNow } from "@/lib/chat/addFileJob";
 import { trackOverlayNow } from "@/lib/chat/trackJob";
 import { runToolNow, stopNow } from "@/lib/chat/runJobs";
 import { postStoryNow, postReelNow } from "@/lib/chat/postJob";
+import { pickOpeningNow } from "@/lib/chat/pickJob";
 import type { ActionChange } from "@/lib/chat/more";
 
 export function doActions(actions: readonly ActionChange[]): void {
@@ -53,6 +54,8 @@ export function doActions(actions: readonly ActionChange[]): void {
       postStoryNow(action);
     } else if (action.type === "post_reel") {
       postReelNow(action);
+    } else if (action.type === "pick_opening") {
+      pickOpeningNow(action);
     }
   }
 }

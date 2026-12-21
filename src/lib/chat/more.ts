@@ -10,8 +10,9 @@ import { planFinish, applyFinish, type FinishChange, FINISH_TYPES, FINISH_ACTION
 import { planFiles, applyFiles, type FilesChange, FILE_TYPES, FILE_ACTIONS } from "@/lib/chat/areas/filesArea";
 import { planPost, applyPost, type PostChange, POST_TYPES, POST_ACTIONS } from "@/lib/chat/areas/postArea";
 import { planRun, applyRun, type RunChange, RUN_TYPES, RUN_ACTIONS } from "@/lib/chat/areas/runArea";
+import { planPick, applyPick, type PickChange, PICK_TYPES, PICK_ACTIONS } from "@/lib/chat/areas/pickArea";
 
-export type MoreChange = ClipsChange | SoundChange | CaptionsChange | TextChange | PicturesChange | FrameChange | FinishChange | FilesChange | RunChange | PostChange;
+export type MoreChange = ClipsChange | SoundChange | CaptionsChange | TextChange | PicturesChange | FrameChange | FinishChange | FilesChange | RunChange | PostChange | PickChange;
 
 const CLIPS_TYPES: readonly string[] = [
   "join_fade",
@@ -36,10 +37,11 @@ const AREAS: Area[] = [
   { types: FINISH_TYPES, plan: planFinish, apply: (d, c) => applyFinish(d, c as FinishChange) },
   { types: FILE_TYPES, plan: planFiles, apply: (d, c) => applyFiles(d, c as FilesChange) },
   { types: RUN_TYPES, plan: planRun, apply: (d, c) => applyRun(d, c as RunChange) },
+  { types: PICK_TYPES, plan: planPick, apply: (d, c) => applyPick(d, c as PickChange) },
   { types: POST_TYPES, plan: planPost, apply: (d, c) => applyPost(d, c as PostChange) },
 ];
 
-const ACTION_TYPES: readonly string[] = [...SOUND_ACTIONS, ...CAPTION_ACTIONS, ...PICTURE_ACTIONS, ...FRAME_ACTIONS, ...FINISH_ACTIONS, ...FILE_ACTIONS, ...RUN_ACTIONS, ...POST_ACTIONS];
+const ACTION_TYPES: readonly string[] = [...SOUND_ACTIONS, ...CAPTION_ACTIONS, ...PICTURE_ACTIONS, ...FRAME_ACTIONS, ...FINISH_ACTIONS, ...FILE_ACTIONS, ...RUN_ACTIONS, ...POST_ACTIONS, ...PICK_ACTIONS];
 
 export function isMore(c: { type: string }): c is MoreChange {
   return AREAS.some((area) => area.types.includes(c.type));
@@ -74,7 +76,7 @@ export function applyMore(
   return count;
 }
 
-export type ActionChange = Extract<MoreChange, { type: "clean_noise" | "original_sound" | "translate_captions" | "cut_out_picture" | "follow_person" | "save_version" | "export_video" | "open" | "add_picture" | "add_music" | "stick_to_video" | "run_tool" | "stop_jobs" | "post_story" | "post_reel" }>;
+export type ActionChange = Extract<MoreChange, { type: "clean_noise" | "original_sound" | "translate_captions" | "cut_out_picture" | "follow_person" | "save_version" | "export_video" | "open" | "add_picture" | "add_music" | "stick_to_video" | "run_tool" | "stop_jobs" | "post_story" | "post_reel" | "pick_opening" }>;
 
 export function actionsOf(changes: readonly { type: string }[]): ActionChange[] {
   return changes.filter((c) => ACTION_TYPES.includes(c.type)) as ActionChange[];
