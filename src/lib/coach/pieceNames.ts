@@ -1,3 +1,5 @@
+import { statesResult } from "./statesResult";
+
 export function displayName(label: string | undefined, words: string, isFirst: boolean, isLast: boolean): string {
   if (isFirst) return "Opening";
   if (isLast) {
@@ -8,8 +10,8 @@ export function displayName(label: string | undefined, words: string, isFirst: b
   if (label === "Why") return "How it works";
   if (label === "Proof" || label === "Ending" || label === "Worry") return label;
 
-  if (/\b(notic\w*|surpris\w*|impressed|works|worked)\b/i.test(words)) return "Proof";
-  return "How it works";
+  if (statesResult(words)) return "Proof";
+  return "Extra piece";
 }
 
 export function pieceNames(pieces: { words: string; label?: string }[], order: number[]): string[] {
