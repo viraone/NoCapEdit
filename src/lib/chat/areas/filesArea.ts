@@ -3,14 +3,15 @@ import { type AreaResult, NOT_POSSIBLE, parseClock, fmtClock, videoLength } from
 import { screenPictures } from "@/lib/chat/areas/picturesArea";
 import { screenTexts } from "@/lib/chat/areas/textArea";
 
-export const FILE_TYPES: readonly string[] = ["add_picture", "add_music", "stick_to_video", "unstick"];
-export const FILE_ACTIONS: readonly string[] = ["add_picture", "add_music", "stick_to_video"];
+export const FILE_TYPES: readonly string[] = ["add_picture", "add_music", "stick_to_video", "unstick", "add_intro_picture"];
+export const FILE_ACTIONS: readonly string[] = ["add_picture", "add_music", "stick_to_video", "add_intro_picture"];
 
 export type FilesChange =
   | { type: "add_picture"; summary: string; start: number; end: number; y: number | null; width: number | null }
   | { type: "add_music"; summary: string; volume: number | null }
   | { type: "stick_to_video"; summary: string; overlayId: string }
-  | { type: "unstick"; summary: string; overlayId: string };
+  | { type: "unstick"; summary: string; overlayId: string }
+  | { type: "add_intro_picture"; summary: string; seconds: number };
 
 function isNumber(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v);
@@ -141,6 +142,28 @@ function planStick(project: VideoProject, e: Record<string, unknown>): AreaResul
   };
 }
 
+function planIntroPicture(project: VideoProject, e: Record<string, unknown>): AreaResult<FilesChange> {
+  if (project.clips.length === 0) {
+    return { refused: "There is no video yet." };
+  }
+  let seconds = 3;
+  if (e.seconds !== undefined) {
+    if (!isNumber(e.seconds) || e.seconds < 1 || e.seconds > 10) {
+      return { refused: NOT_POSSIBLE };
+    }
+    seconds = e.seconds;
+  }
+  const shown = Number.isInteger(seconds) ? seconds : Math.round(seconds * 10) / 10;
+  const summary = `Show your picture (the one you pasted here, or one you choose) as the first ${shown} s of the video, before the video starts. Everything after it moves later by ${shown} s.`;
+  return {
+    change: {
+      type: "add_intro_picture",
+      summary,
+      seconds,
+    },
+  };
+}
+
 function planUnstick(project: VideoProject, e: Record<string, unknown>): AreaResult<FilesChange> {
   const overlay = findOverlay(project, e);
   if (overlay === "NOT_POSSIBLE") {
@@ -175,6 +198,9 @@ export function planFiles(project: VideoProject, e: Record<string, unknown>): Ar
   }
   if (type === "stick_to_video") {
     return planStick(project, e);
+  }
+  if (type === "add_intro_picture") {
+    return planIntroPicture(project, e);
   }
   return planUnstick(project, e);
 }

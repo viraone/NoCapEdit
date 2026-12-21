@@ -45,6 +45,7 @@ export const ABILITIES = {
     '{"type":"open","what":"instagram"} opens a tool for the user: clips, trim, captions, transcript, style, text, pictures, music, reels, tiktok, recap, post, reframe, export, instagram or schedule. For a picture post in the feed or scheduling, open the tool and say the user finishes that step there',
   files:
     '{"type":"add_picture","from":"0:05","to":"0:10","where":"top","size":20} adds a picture (a logo, a photo) to the video: a picture the user pasted into the chat is used, otherwise the file window opens and the user chooses the file; from, to, where (top, middle, bottom) and size (5 to 100, percent of the width) are optional, and without from and to it shows for the whole video ; ' +
+    '{"type":"add_intro_picture","seconds":3} puts a picture (a logo, a title card) in FRONT of the video as its own first clip for 1 to 10 seconds (3 if not said), so the video starts after it and everything moves later; use it when the user wants a picture at the very beginning, before the video or the person starts talking, not over it; a picture pasted into the chat is used, otherwise the file window opens ; ' +
     '{"type":"add_music","volume":30} adds music from a file the user chooses in the file window (volume 0 to 100 is optional) ; ' +
     '{"type":"stick_to_video","text":"T1"} makes those words (or "picture":"P1") follow what they sit on in the video as it moves (motion tracking) ; ' +
     '{"type":"unstick","text":"T1"} stops them following',

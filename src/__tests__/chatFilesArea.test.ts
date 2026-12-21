@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createProject, createClip, createTextOverlay } from "@/lib/models/project";
-import { planFiles, applyFiles, type FilesChange } from "@/lib/chat/areas/filesArea";
+import { planFiles, applyFiles, FILE_ACTIONS, type FilesChange } from "@/lib/chat/areas/filesArea";
 import { NOT_POSSIBLE } from "@/lib/chat/areas/shared";
 
 const makeProject = () => {
@@ -118,5 +118,54 @@ describe("planFiles", () => {
     const c = changeOf(r);
     expect(applyFiles(p, c)).toBe(true);
     expect((p.overlays[0] as { track?: unknown }).track).toBeNull();
+  });
+
+  it("add_intro_picture defaults to 3 seconds", () => {
+    const p = makeProject();
+    const r = planFiles(p, { type: "add_intro_picture" });
+    const c = changeOf(r);
+    if (c.type !== "add_intro_picture") {
+      throw new Error("wrong type");
+    }
+    expect(c.seconds).toBe(3);
+    expect(c.summary).toContain("before the video starts");
+  });
+
+  it("add_intro_picture with seconds 2", () => {
+    const p = makeProject();
+    const r = planFiles(p, { type: "add_intro_picture", seconds: 2 });
+    const c = changeOf(r);
+    if (c.type !== "add_intro_picture") {
+      throw new Error("wrong type");
+    }
+    expect(c.seconds).toBe(2);
+  });
+
+  it("add_intro_picture with seconds 0.5 is refused", () => {
+    const p = makeProject();
+    const r = planFiles(p, { type: "add_intro_picture", seconds: 0.5 });
+    expect(r).toEqual({ refused: NOT_POSSIBLE });
+  });
+
+  it("add_intro_picture with seconds 11 is refused", () => {
+    const p = makeProject();
+    const r = planFiles(p, { type: "add_intro_picture", seconds: 11 });
+    expect(r).toEqual({ refused: NOT_POSSIBLE });
+  });
+
+  it("add_intro_picture with seconds two is refused", () => {
+    const p = makeProject();
+    const r = planFiles(p, { type: "add_intro_picture", seconds: "two" });
+    expect(r).toEqual({ refused: NOT_POSSIBLE });
+  });
+
+  it("add_intro_picture with no clips is refused", () => {
+    const p = createProject({ name: "t" });
+    const r = planFiles(p, { type: "add_intro_picture" });
+    expect(r).toEqual({ refused: "There is no video yet." });
+  });
+
+  it("FILE_ACTIONS includes add_intro_picture", () => {
+    expect(FILE_ACTIONS).toContain("add_intro_picture");
   });
 });

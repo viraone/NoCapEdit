@@ -6,6 +6,7 @@ import { followPersonNow } from "@/lib/chat/followJob";
 import { cutOutPictureNow } from "@/lib/chat/cutOutJob";
 import { saveVersionNow, exportNow, openNow } from "@/lib/chat/finishJobs";
 import { addPictureNow, addMusicNow } from "@/lib/chat/addFileJob";
+import { addIntroPictureNow } from "@/lib/chat/introPictureJob";
 import { trackOverlayNow } from "@/lib/chat/trackJob";
 import { runToolNow, stopNow } from "@/lib/chat/runJobs";
 import { postStoryNow, postReelNow } from "@/lib/chat/postJob";
@@ -42,6 +43,8 @@ export function doActions(actions: readonly ActionChange[]): void {
       openNow(action.what);
     } else if (action.type === "add_picture") {
       void addPictureNow(action);
+    } else if (action.type === "add_intro_picture") {
+      void addIntroPictureNow(action);
     } else if (action.type === "add_music") {
       void addMusicNow(action);
     } else if (action.type === "stick_to_video") {

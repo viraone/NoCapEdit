@@ -76,7 +76,7 @@ export function applyMore(
   return count;
 }
 
-export type ActionChange = Extract<MoreChange, { type: "clean_noise" | "original_sound" | "translate_captions" | "cut_out_picture" | "follow_person" | "save_version" | "export_video" | "open" | "add_picture" | "add_music" | "stick_to_video" | "run_tool" | "stop_jobs" | "post_story" | "post_reel" | "pick_opening" }>;
+export type ActionChange = Extract<MoreChange, { type: "clean_noise" | "original_sound" | "translate_captions" | "cut_out_picture" | "follow_person" | "save_version" | "export_video" | "open" | "add_picture" | "add_intro_picture" | "add_music" | "stick_to_video" | "run_tool" | "stop_jobs" | "post_story" | "post_reel" | "pick_opening" }>;
 
 export function actionsOf(changes: readonly { type: string }[]): ActionChange[] {
   return changes.filter((c) => ACTION_TYPES.includes(c.type)) as ActionChange[];
