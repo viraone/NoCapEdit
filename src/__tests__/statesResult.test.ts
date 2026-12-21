@@ -29,4 +29,16 @@ describe("statesResult", () => {
   it("returns false for 'I did not notice anything.'", () => {
     expect(statesResult("I did not notice anything.")).toBe(false);
   });
+
+  it("returns false for 'You're going to notice a difference.'", () => {
+    expect(statesResult("You're going to notice a difference.")).toBe(false);
+  });
+
+  it("returns false for 'It's going to make the smell noticeable.'", () => {
+    expect(statesResult("It's going to make the smell noticeable.")).toBe(false);
+  });
+
+  it("returns true for 'It was extremely noticeable to everyone in the house.'", () => {
+    expect(statesResult("It was extremely noticeable to everyone in the house.")).toBe(true);
+  });
 });

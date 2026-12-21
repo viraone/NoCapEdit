@@ -1,8 +1,6 @@
-const FALSE_PATTERNS = [
-  "you'll",
-  "it will",
-  "should notice"
-];
+import { isPromiseText } from "./promiseRule";
+
+const FALSE_PATTERNS: string[] = [];
 
 const TRUE_PATTERNS = [
   "surprised",
@@ -21,6 +19,10 @@ const TRUE_PATTERNS = [
 export function statesResult(text: string): boolean {
   let normalized = text.toLowerCase();
   normalized = normalized.replace(/[\u2018\u2019]/g, "'");
+
+  if (isPromiseText(normalized)) {
+    return false;
+  }
 
   for (const pattern of FALSE_PATTERNS) {
     if (normalized.includes(pattern)) {

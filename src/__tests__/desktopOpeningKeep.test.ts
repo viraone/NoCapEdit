@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ruleProduct, saysWorks, needsNameLine } from "../../desktop/lib/openingLine.mjs";
+import { ruleProduct, saysWorks, needsNameLine, worksLine, namesProduct } from "../../desktop/lib/openingLine.mjs";
 import { brokenRules } from "@/lib/coach/ruleCheck";
 
 describe("ruleProduct", () => {
@@ -61,4 +61,40 @@ describe("agreement with the card's rule", () => {
       expect(broken).toBe(!(ruleProduct(text) && saysWorks(text)));
     });
   }
+});
+
+describe("worksLine", () => {
+  it("returns a clause that names the product and says it works", () => {
+    const clause = {
+      n: 1,
+      start: 0,
+      end: 6,
+      text: "So apparently she got this new type of filter that attaches to the top of the covered litter box, completely gets rid of the smell.",
+      allowed: true,
+      canOpen: true,
+    };
+    expect(worksLine([clause])).toBe(clause);
+  });
+
+  it("returns null for a clause that says it works but does not name the product", () => {
+    const clause = {
+      n: 1,
+      start: 0,
+      end: 2,
+      text: "Yeah, it works.",
+      allowed: true,
+      canOpen: true,
+    };
+    expect(worksLine([clause])).toBeNull();
+  });
+});
+
+describe("namesProduct", () => {
+  it("is true for texts that name the product", () => {
+    expect(namesProduct("She got this new type of filter")).toBe(true);
+  });
+
+  it("is false for texts that do not name the product", () => {
+    expect(namesProduct("My friend has three cats.")).toBe(false);
+  });
 });

@@ -474,9 +474,14 @@ export function FixLength() {
             </>
           ),
         }}
+        missing={missingItems.map((item) => ({
+          part: item.part,
+          node: (
+            <MissingPartNote items={[item]} onPlay={(start, end) => { if (videoChanged) return; playParts(PLAYER, [{ start, end }], () => {}); }} onAdd={(part, line) => { if (videoChanged || !final) return; tools.applyPieces(final, addPart(final.pieces, line, part), { pair: false, cleanStart: line.start }); }} />
+          ),
+        }))}
         afterStory={final ? (
           <>
-            <MissingPartNote items={missingItems} onPlay={(start, end) => { if (videoChanged) return; playParts(PLAYER, [{ start, end }], () => {}); }} onAdd={(part, line) => { if (videoChanged || !final) return; tools.applyPieces(final, addPart(final.pieces, line, part), { pair: false, cleanStart: line.start }); }} />
             <RulesOffList off={guard.everywhere} onTurnOn={guard.turnOn} />
           </>
         ) : null}

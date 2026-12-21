@@ -229,6 +229,15 @@ describe("sectionChoices judged edge cases", () => {
   });
 });
 
+describe("sectionChoices Opening uses the pick card's tests", () => {
+  it("ranks a line naming a filter and saying it gets rid of the smell above a plain odor line", () => {
+    const odor = makeWords(0.2, 5.6, "My next recommendation is also focused on odor, but this is going to be specific to litter box odor.");
+    const filter = makeWords(46, 52, "So apparently she got this new type of filter that attaches to the top of the covered litter box, completely gets rid of the smell.");
+    const choices = sectionChoices([...odor, ...filter], "Opening", [], 2);
+    expect(choices[0].words).toContain("gets rid of");
+  });
+});
+
 describe("applyChoiceEdits", () => {
   it("applies edits to matching keys and keeps others unchanged", () => {
     const words: Word[] = [

@@ -57,6 +57,41 @@ describe("aboutSomeoneElse", () => {
   });
 });
 
+describe("closestFor Ending", () => {
+  it("prefers the last verdict line and sets lacks to empty string", () => {
+    const lines: RuleLine[] = [
+      { start: 10, end: 12, text: "And overall, I was just very impressed by this product." },
+      { start: 13, end: 15, text: "To learn more, please visit us at PurifiedAir.com." },
+    ];
+    const result = closestFor("Ending", lines, []);
+    expect(result).not.toBeNull();
+    expect(result?.words).toBe("And overall, I was just very impressed by this product.");
+    expect(result?.lacks).toBe("");
+  });
+
+  it("falls back to last candidate with lacks 'may not be a verdict' when no verdict found", () => {
+    const lines: RuleLine[] = [
+      { start: 10, end: 12, text: "To learn more, please visit us at PurifiedAir.com." },
+    ];
+    const result = closestFor("Ending", lines, []);
+    expect(result).not.toBeNull();
+    expect(result?.words).toBe("To learn more, please visit us at PurifiedAir.com.");
+    expect(result?.lacks).toBe("may not be a verdict");
+  });
+});
+
+describe("closestFor Proof", () => {
+  it("chooses line with 'noticeable' over other lines", () => {
+    const lines: RuleLine[] = [
+      { start: 10, end: 12, text: "My friend has three cats." },
+      { start: 13, end: 15, text: "It was extremely noticeable to everyone in the house." },
+    ];
+    const result = closestFor("Proof", lines, []);
+    expect(result).not.toBeNull();
+    expect(result?.words).toBe("It was extremely noticeable to everyone in the house.");
+  });
+});
+
 describe("closestFor", () => {
   const lines: RuleLine[] = [
     { start: 37, end: 39, text: "We have three cats." },

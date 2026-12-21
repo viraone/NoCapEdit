@@ -1,5 +1,7 @@
 import { Word, Span, textOf } from "./editPiece";
 import { statesResult } from "./statesResult";
+import { openingNamesProduct, openingSaysWorks } from "./openingTests";
+import { isPromiseText } from "./promiseRule";
 
 export interface Choice {
   start: number;
@@ -155,13 +157,13 @@ export function sectionChoices(
     if (c.note) notes.push(c.note);
     
     const text = c.words;
-    const P = /purifier|purified air|purrified air/i.test(text);
+    const P = openingNamesProduct(text);
     
     if (proofSet.has(`${c.start}-${c.end}`)) {
       const idx = judged!.findIndex(j => j.start === c.start && j.end === c.end);
       score = 100 - idx;
     } else if (name === "Opening") {
-      if (P && /\b(works|eliminate\w*|removes|stops)\b/i.test(text)) {
+      if (P && openingSaysWorks(text)) {
         score = 3;
       } else if (/\b(surprised|results)\b/i.test(text)) {
         score = 2;
@@ -174,7 +176,7 @@ export function sectionChoices(
       const matches = text.match(/\b(fan|filter|pre ?-?filter|filtration|media|carbon|zeolite|sack|plugs?)\b/gi);
       score = matches ? matches.length : 0;
     } else if (name === "Proof") {
-      if (/\b(?:you(?:'ll| will| should| would| are going to|'re going to|'re gonna| can expect)|it(?:'ll| will| should| is going to|'s going to|'s gonna))\b|\bshould (?:notice|see|smell)\b/i.test(text)) {
+      if (isPromiseText(text)) {
         score = 0;
       } else if (/\b(noticeable|noticed)\b/i.test(text) && !/\bnot\b/i.test(text)) {
         score = 3;

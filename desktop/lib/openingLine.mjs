@@ -22,9 +22,9 @@ export function worksLine(marked) {
     // Lasts at most 10 seconds
     if (c.end - c.start > 10) continue;
     // Names the product
-    if (!/\b(purifier|purified air|purrified air)\b/i.test(trimmed)) continue;
+    if (!ruleProduct(trimmed)) continue;
     // Says it works
-    if (!/\b(works|worked|stops|stopped|removes|removed|eliminates|eliminated|eliminate|remove|stop|gets rid of|got rid of|takes care of|took care of|neutralizes|neutralized)\b/i.test(trimmed)) continue;
+    if (!saysWorks(trimmed)) continue;
     // Not a hedge or a plan
     if (/\b(intended|designed|meant|supposed|if|not|never|whether|might|may|hope|hopefully|wasn't|doesn't|didn't|isn't|won't|can't)\b/i.test(trimmed)) continue;
     if (/\b(wasn’t|doesn’t|didn’t|isn’t|won’t|can’t)\b/i.test(trimmed)) continue;
@@ -47,7 +47,7 @@ export function worksLine(marked) {
  * @returns {boolean}
  */
 export function namesProduct(text) {
-  return /\b(purifier|purified air|purrified air|air filter)\b/i.test(text);
+  return ruleProduct(text);
 }
 
 /** Names the product, as the pick card's rule counts it (src/lib/coach/ruleCheck.ts, "opening"). Keep the two the same. */

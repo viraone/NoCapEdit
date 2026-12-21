@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useMemo, type ReactNode } from "react";
+import { useState, useEffect, useRef, useMemo, Fragment, type ReactNode } from "react";
 import { BestPart } from "@/lib/chat/chatBridge";
 import { clock, goalLine, pieceHeading, checkGroups } from "@/lib/coach/pickCard";
 import { PICK_RULE_NOTE } from "@/lib/coach/auditRule";
@@ -18,6 +18,7 @@ import type { Scene } from "@/lib/coach/watchVideo";
 import { hookIndex, playOrder, viewPieces } from "@/lib/coach/hookView";
 import { pieceNames } from "@/lib/coach/pieceNames";
 import { missingNotes } from "@/lib/coach/missingNotes";
+import { missingAfter } from "@/lib/coach/missingTexts";
 import { sectionChoices, applyChoiceEdits, type Choice } from "@/lib/coach/sectionChoices";
 import { OtherChoices } from "@/components/chat/OtherChoices";
 import { textOf } from "@/lib/coach/editPiece";
@@ -88,6 +89,7 @@ export function PickCard({
   opening,
   afterStory,
   rules,
+  missing,
 }: {
   pick: BestPart;
   original: BestPart;
@@ -111,6 +113,7 @@ export function PickCard({
   opening?: { index: number; node: ReactNode };
   afterStory?: ReactNode;
   rules?: { off: RuleId[]; allow: (ids: RuleId[]) => void; future: (ids: RuleId[]) => void };
+  missing?: { part: "Why" | "Proof" | "Ending"; node: ReactNode }[];
 }) {
   const totalSec = pick.pieces.reduce((sum, p) => sum + lengthOf(p), 0);
   const hookAt = hookIndex(pick.pieces);
@@ -132,6 +135,9 @@ export function PickCard({
   const stopRef = useRef<(() => void) | null>(null);
 
   const story = useMemo(() => storyPlan(viewPieces(pick.pieces, hookOn), scenes), [pick.pieces, scenes, hookOn]);
+
+  const shownNames = order.map((i) => names[i]);
+  const missingAt = (pos: number) => (missing ?? []).filter((m) => missingAfter(m.part, shownNames) === pos);
 
   useEffect(() => {
     return () => {
@@ -260,6 +266,8 @@ export function PickCard({
 
       {afterStory}
 
+      {missingAt(-1).map((m) => <div key={`missing-${m.part}`}>{m.node}</div>)}
+
       {order.map((i, pos) => {
         const piece = pick.pieces[i];
         const color = COLORS[pos % COLORS.length];
@@ -277,8 +285,8 @@ export function PickCard({
           : [];
 
         return (
+          <Fragment key={i}>
           <div
-            key={i}
             data-testid="coach-piece"
             className={`rounded-[10px] bg-black/25 p-2.5 flex gap-3 w-full text-left cursor-pointer hover:bg-black/35 ${isPlaying ? "bg-black/45" : ""}`}
             style={{ borderLeft: `3px solid ${color}` }}
@@ -488,6 +496,8 @@ export function PickCard({
               />
             </div>
           </div>
+          {missingAt(pos).map((m) => <div key={`missing-${m.part}`}>{m.node}</div>)}
+          </Fragment>
         );
       })}
 

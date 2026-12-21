@@ -1,4 +1,5 @@
 import { sentencesOf, type RuleLine } from "./openingRule";
+import { looksLikeVerdict } from "./verdictRule";
 
 export type Part = "Why" | "Proof" | "Ending";
 
@@ -126,7 +127,7 @@ export function closestFor(
     secondChoiceRegex = /\b(filter|fan|works|box|boxes)\b/i;
   } else if (part === "Proof") {
     lacks = "may not say something that already happened";
-    firstChoiceRegex = /\b(smell|smells|odor|odour|stink|stinking|noticed|gone|anymore|difference)\b/i;
+    firstChoiceRegex = /\b(smell|smells|odor|odour|stink|stinking|noticed|noticeable|gone|anymore|difference)\b/i;
   } else if (part === "Ending") {
     lacks = "may not be a verdict";
     isEnding = true;
@@ -136,7 +137,19 @@ export function closestFor(
 
   if (isEnding) {
     if (candidates.length > 0) {
-      best = candidates[candidates.length - 1];
+      let verdictCandidate: { start: number; end: number; words: string } | null = null;
+      for (let i = candidates.length - 1; i >= 0; i--) {
+        if (looksLikeVerdict(candidates[i].words)) {
+          verdictCandidate = candidates[i];
+          break;
+        }
+      }
+      if (verdictCandidate) {
+        best = verdictCandidate;
+        lacks = "";
+      } else {
+        best = candidates[candidates.length - 1];
+      }
     }
   } else {
     if (firstChoiceRegex) {
