@@ -1,0 +1,126 @@
+"use client";
+import { useState } from "react";
+import { useEditor } from "@/store/editorStore";
+import { useReelChat, type ChatMessage } from "@/lib/chat/chatStore";
+import { videoPrint } from "@/lib/chat/planChanges";
+import { runWholeEdit } from "@/lib/chat/runWholeEdit";
+import { stopNow } from "@/lib/chat/runJobs";
+import { usePromise } from "@/lib/coach/promiseStore";
+import { laughterFor } from "@/lib/chat/chatLaughs";
+
+export function PlanCard({ projectId, message }: { projectId: string; message: ChatMessage }) {
+  const project = useEditor((s) => s.project);
+  const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const proposal = message.proposal;
+  if (!proposal || !project || project.id !== projectId) return null;
+
+  const steps = proposal.steps ?? [];
+  const results = proposal.results;
+  const now = videoPrint(project);
+
+  const handleApply = async () => {
+    if (running) return;
+    const s = useEditor.getState();
+    if (!s.project || s.project.id !== projectId) return;
+    if (videoPrint(s.project) !== proposal.basis) {
+      setError("The video changed since this suggestion. Ask again for a fresh one.");
+      return;
+    }
+    setRunning(true);
+    setProgress("Starting…");
+    setError(null);
+    const promise = usePromise.getState().byProject[projectId]?.promise;
+    const out = await runWholeEdit({
+      projectId,
+      steps,
+      refusedUpfront: proposal.refused,
+      planOpts: { promise, laughter: laughterFor(s.project) },
+      onProgress: (text) => setProgress(text),
+    });
+    setRunning(false);
+    if (out.error) {
+      setError(out.error);
+      return;
+    }
+    useReelChat.getState().finishPlan(projectId, message.id, out.after, out.results, out.stopped, out.doneMessage);
+  };
+
+  return (
+    <div className="mt-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2 space-y-1.5" data-chat-changes data-chat-plan>
+      {results && results.length > 0 ? (
+        <>
+          {(() => {
+            const doneCount = results.filter((r) => r.ok).length;
+            return (
+              <>
+                <p className="text-[12px] font-semibold text-white">
+                  {proposal.stopped ? `Stopped (${doneCount} of ${results.length} steps done)` : `Done (${doneCount} of ${results.length} steps)`}
+                </p>
+                <ul className="space-y-0.5 text-[12px]" data-chat-plan-results>
+                  {results.map((r, i) =>
+                    r.ok ? (
+                      <li key={i} className="text-[#5fe0a8]">✓ {r.summary}</li>
+                    ) : (
+                      <li key={i} className="text-sys-red">✗ {r.summary}{r.reason ? ` — ${r.reason}` : ""}</li>
+                    )
+                  )}
+                </ul>
+                {proposal.refused.length > 0 && (
+                  <div className="space-y-0.5">
+                    <p className="text-[11px] text-sys-red">Could not do:</p>
+                    {proposal.refused.map((r, i) => (
+                      <p key={i} className="text-[11px] text-sys-red">• {r}</p>
+                    ))}
+                  </div>
+                )}
+                {doneCount > 0 && proposal.after && now === proposal.after && (
+                  <p className="text-[12px] text-label-2">Press Undo to take it all back.</p>
+                )}
+              </>
+            );
+          })()}
+        </>
+      ) : (
+        <>
+          {steps.length > 0 && (
+            <>
+              <p className="text-[12px] font-semibold text-white">Edit plan ({steps.length} {steps.length === 1 ? "step" : "steps"})</p>
+              <ol className="ml-4 list-decimal space-y-0.5 text-[12px] text-label-1">
+                {steps.map((s, i) => (
+                  <li key={i}>{s.summary}</li>
+                ))}
+              </ol>
+            </>
+          )}
+          {proposal.refused.length > 0 && (
+            <div className="space-y-0.5">
+              <p className="text-[11px] text-sys-red">Could not do:</p>
+              {proposal.refused.map((r, i) => (
+                <p key={i} className="text-[11px] text-sys-red">• {r}</p>
+              ))}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {running ? (
+              <>
+                <span data-chat-plan-progress className="text-[11px] text-label-2">{progress || "Working…"}</span>
+                <button type="button" data-chat-plan-stop onClick={() => stopNow()} className="min-h-11 rounded bg-sys-gray4 px-3 py-1 text-[12px] font-medium text-white hover:bg-sys-gray4/80">Stop</button>
+              </>
+            ) : steps.length > 0 && now === proposal.basis ? (
+              <>
+                <button type="button" data-chat-apply onClick={handleApply} className="min-h-11 rounded bg-sys-blue px-3 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90">Apply</button>
+                <button type="button" data-chat-no onClick={() => useReelChat.getState().dismissProposal(projectId, message.id)} className="min-h-11 rounded bg-sys-gray4 px-3 py-1 text-[12px] font-medium text-label-1 hover:bg-sys-gray4/80">No</button>
+              </>
+            ) : steps.length > 0 ? (
+              <span className="text-[12px] text-label-3">The video has changed since this was suggested. Ask again.</span>
+            ) : null}
+            {error && <span className="text-[11px] text-sys-red">{error}</span>}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

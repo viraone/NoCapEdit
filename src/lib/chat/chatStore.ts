@@ -6,7 +6,12 @@ import { reelFacts } from "@/lib/chat/reelFacts";
 import { splitReply } from "@/lib/chat/splitReply";
 import { splitSchedule } from "@/lib/chat/splitSchedule";
 import { historyTurns } from "@/lib/chat/chatHistory";
-import { planChanges, videoPrint } from "@/lib/chat/planChanges";
+import { videoPrint } from "@/lib/chat/planChanges";
+import { planWholeEdit, type PlanStep, type WholeEditPlan } from "@/lib/chat/wholeEdit";
+import { askedToSchedule } from "@/lib/chat/outboundGuard";
+import type { StepResult } from "@/lib/chat/runPlanAction";
+import { useChatJobs } from "@/lib/chat/jobs";
+import { stopNow } from "@/lib/chat/runJobs";
 import { needsRetry, retryHint, retryHelped } from "@/lib/chat/retryRefused";
 import type { PlannedChange } from "@/lib/chat/changeTypes";
 import { usePromise } from "@/lib/coach/promiseStore";
@@ -28,6 +33,10 @@ export interface Proposal {
   refused: string[];
   basis: string;
   after?: string;
+  steps?: PlanStep[];
+  needsCaptionsFirst?: boolean;
+  results?: StepResult[];
+  stopped?: boolean;
 }
 
 export interface ChatMessage extends ChatTurn {
@@ -53,6 +62,14 @@ interface ReelChatState {
   askAbout: (text: string) => void;
   send: (projectId: string, text: string, project: VideoProject) => Promise<void>;
   markApplied: (projectId: string, messageId: number, after: string) => void;
+  finishPlan: (
+    projectId: string,
+    messageId: number,
+    after: string,
+    results: StepResult[],
+    stopped: boolean,
+    doneMessage?: string,
+  ) => void;
   dismissProposal: (projectId: string, messageId: number) => void;
   clear: (projectId: string) => void;
   queue: (projectId: string, text: string) => void;
@@ -93,6 +110,16 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
     if (!trimmed) return;
     if (get().busy[projectId]) return;
 
+    if (/^stop(?:\s+(?:it|now|that|everything|the\s+edit))?[.!]?$/i.test(trimmed) && useChatJobs.getState().running.length > 0) {
+      stopNow();
+      const youMsg: ChatMessage = { id: nextId++, role: "you", text: trimmed };
+      const aiMsg: ChatMessage = { id: nextId++, role: "ai", text: "Stopped." };
+      set((s) => ({
+        threads: { ...s.threads, [projectId]: [...(s.threads[projectId] ?? []), youMsg, aiMsg] },
+      }));
+      return;
+    }
+
     const reqId = (requestCounter[projectId] ?? 0) + 1;
     requestCounter[projectId] = reqId;
 
@@ -111,6 +138,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
     }));
 
     const saved = usePromise.getState().byProject[project.id];
+    const coachPick = useCoachPick.getState().picks[projectId] ?? null;
     let facts = reelFacts(project) + promiseFacts(saved?.promise, !!saved?.openingKey && saved.openingKey === openingKey(project));
     try {
       if (!useResults.getState().loaded) await useResults.getState().load();
@@ -148,10 +176,10 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
 
       const { text: replyText, raw, broken } = splitReply(answer.reply);
       let proposal: Proposal | undefined;
-      let plan: { changes: PlannedChange[]; refused: string[] } | undefined;
+      let plan: WholeEditPlan | undefined;
       if (raw.length > 0) {
-        plan = planChanges(project, raw, { promise: saved?.promise, laughs, laughter: laughterFor(project) });
-        proposal = { ...plan, basis: videoPrint(project) };
+        plan = planWholeEdit(project, raw, { askText: trimmed, promise: saved?.promise, laughs, laughter: laughterFor(project), coachPick });
+        proposal = { changes: plan.changes, refused: plan.refused, steps: plan.steps, needsCaptionsFirst: plan.needsCaptionsFirst, basis: videoPrint(project) };
       } else if (broken) {
         proposal = { changes: [], refused: ["Its suggested change could not be read. Ask again."], basis: videoPrint(project) };
       }
@@ -161,7 +189,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
       let finalProposal = proposal;
       let finalText = replyText;
 
-      if (plan && needsRetry(plan, answer.by)) {
+      if (plan && needsRetry({ changes: plan.steps, refused: plan.refused }, answer.by)) {
         try {
           const second = await askChat(picture ? { facts, turns, picture } : { facts, turns }, { spare: true, hint: retryHint(plan.refused) });
           
@@ -169,14 +197,14 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
 
           const { text: secondText, raw: secondRaw, broken: secondBroken } = splitReply(second.reply);
           let secondProposal: Proposal | undefined;
-          let secondPlan: { changes: PlannedChange[]; refused: string[] } | undefined;
+          let secondPlan: WholeEditPlan | undefined;
           if (secondRaw.length > 0) {
-            secondPlan = planChanges(project, secondRaw, { promise: saved?.promise, laughs, laughter: laughterFor(project) });
-            secondProposal = { ...secondPlan, basis: videoPrint(project) };
+            secondPlan = planWholeEdit(project, secondRaw, { askText: trimmed, promise: saved?.promise, laughs, laughter: laughterFor(project), coachPick });
+            secondProposal = { changes: secondPlan.changes, refused: secondPlan.refused, steps: secondPlan.steps, needsCaptionsFirst: secondPlan.needsCaptionsFirst, basis: videoPrint(project) };
           } else if (secondBroken) {
             secondProposal = { changes: [], refused: ["Its suggested change could not be read. Ask again."], basis: videoPrint(project) };
           }
-          if (secondPlan && retryHelped(secondPlan)) {
+          if (secondPlan && retryHelped({ changes: secondPlan.steps })) {
             finalAnswer = second;
             finalRaw = secondRaw;
             finalProposal = secondProposal;
@@ -188,12 +216,13 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
       }
 
       const { text: schedText, raw: schedRaw, broken: schedBroken } = splitSchedule(finalText);
+      const allowedSchedule = schedRaw && askedToSchedule(trimmed) ? schedRaw : null;
       let displayText = schedText;
       if (schedBroken) {
         displayText += (displayText ? " " : "") + "(The scheduling details could not be read. Ask again.)";
       }
       if (!displayText) {
-        displayText = schedRaw ? "Here is what I prepared for the Schedule form." : "Here is what I suggest:";
+        displayText = allowedSchedule ? "Here is what I prepared for the Schedule form." : "Here is what I suggest:";
       }
       const aiMsg: ChatMessage = {
         id: nextId++,
@@ -201,7 +230,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
         text: displayText,
         by: finalAnswer.by,
         proposal: finalProposal,
-        schedule: schedRaw ? { raw: schedRaw } : undefined,
+        schedule: allowedSchedule ? { raw: allowedSchedule } : undefined,
         raw: finalRaw.length > 0 ? finalRaw : undefined,
       };
       
@@ -252,6 +281,20 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
         }),
       },
     }));
+  },
+
+  finishPlan(projectId, messageId, after, results, stopped, doneMessage) {
+    set((s) => {
+      const updated = (s.threads[projectId] ?? []).map((m) => {
+        if (m.id !== messageId) return m;
+        const proposal = m.proposal ?? { changes: [], refused: [], basis: "" };
+        return { ...m, proposal: { ...proposal, after, results, stopped } };
+      });
+      if (doneMessage && doneMessage.trim()) {
+        updated.push({ id: nextId++, role: "ai", text: doneMessage, by: "NoCap Edit" });
+      }
+      return { threads: { ...s.threads, [projectId]: updated } };
+    });
   },
 
   dismissProposal(projectId: string, messageId: number) {

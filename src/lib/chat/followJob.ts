@@ -3,16 +3,16 @@ import { getFormat } from "@/lib/models/formats";
 import { reframeAll } from "@/lib/tracking/reframeAll";
 import { runJob } from "@/lib/chat/jobs";
 
-export async function followPersonNow(clipIds: string[]): Promise<void> {
+export async function followPersonNow(clipIds: string[]): Promise<{ ok: boolean; reason?: string }> {
   const store = useEditor.getState();
   if (!store.project) {
-    return;
+    return { ok: false, reason: "No clips to follow." };
   }
 
   const idSet = new Set(clipIds);
   const clips = store.project.clips.filter((c) => idSet.has(c.id));
   if (clips.length === 0) {
-    return;
+    return { ok: false, reason: "No clips to follow." };
   }
 
   const format = getFormat(store.project.formatId);
@@ -20,7 +20,7 @@ export async function followPersonNow(clipIds: string[]): Promise<void> {
 
   let done = 0;
 
-  store.beginTransaction();
+  const ownsTx = store.beginTransaction();
   try {
     const outcome = await runJob("Following the person", async (signal) => {
       await reframeAll({
@@ -46,18 +46,26 @@ export async function followPersonNow(clipIds: string[]): Promise<void> {
 
     if (outcome === "stopped") {
       store.setNotice("Stopped following the person.");
+      return { ok: false, reason: "Stopped." };
     } else {
       store.setNotice(
         done > 0
           ? `The picture now follows the person on ${done === 1 ? "1 clip" : done + " clips"}.`
           : "No person was found to follow."
       );
+      if (done > 0) {
+        return { ok: true };
+      }
+      return { ok: false, reason: "No person was found to follow." };
     }
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     store.setNotice(`Could not follow the person: ${message}`);
+    return { ok: false, reason: message };
   } finally {
-    store.endTransaction();
+    if (ownsTx) {
+      store.endTransaction();
+    }
   }
 }
 

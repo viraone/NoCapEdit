@@ -1,0 +1,131 @@
+import { useEditor } from "@/store/editorStore";
+import { runCleanJob } from "@/lib/audio/cleanJob";
+import { restoreOriginalAudio } from "@/lib/audio/cleanClips";
+import { translateCaptionsNow } from "@/lib/chat/translateJob";
+import { followPersonNow } from "@/lib/chat/followJob";
+import { cutOutPictureNow } from "@/lib/chat/cutOutJob";
+import { saveVersionNow, exportNow, openNow } from "@/lib/chat/finishJobs";
+import { addPictureNow, addMusicNow } from "@/lib/chat/addFileJob";
+import { addIntroPictureNow } from "@/lib/chat/introPictureJob";
+import { trackOverlayNow } from "@/lib/chat/trackJob";
+import { runToolNow, stopNow } from "@/lib/chat/runJobs";
+import { postStoryNow, postReelNow } from "@/lib/chat/postJob";
+import { pickOpeningNow } from "@/lib/chat/pickJob";
+import { videoPrint } from "@/lib/chat/planChanges";
+import type { ActionChange } from "@/lib/chat/more";
+
+export interface StepResult {
+  summary: string;
+  ok: boolean;
+  reason?: string;
+}
+
+export function formatDoneMessage(
+  results: readonly StepResult[],
+  refusedUpfront: readonly string[],
+  stopped: boolean
+): string {
+  const done = results.filter((r) => r.ok);
+  const notDone = results.filter((r) => !r.ok);
+
+  let header: string;
+  if (stopped) {
+    header = `Stopped (${done.length} of ${results.length} step${results.length === 1 ? "" : "s"} done).`;
+  } else if (done.length === 0) {
+    header = "Nothing was changed.";
+  } else if (notDone.length === 0 && refusedUpfront.length === 0) {
+    header = `Done (${done.length} step${done.length === 1 ? "" : "s"}).`;
+  } else {
+    header = `Done (${done.length} of ${results.length} step${results.length === 1 ? "" : "s"}).`;
+  }
+
+  const sections: string[] = [header];
+
+  if (done.length > 0) {
+    sections.push("Done:\n" + done.map((r) => "- " + r.summary).join("\n"));
+  }
+
+  const missed = [
+    ...notDone.map((r) => `- ${r.summary}: ${r.reason || "Could not be done."}`),
+    ...refusedUpfront.map((r) => `- ${r}`),
+  ];
+  if (missed.length > 0) {
+    sections.push("Not done:\n" + missed.join("\n"));
+  }
+
+  if (done.length > 0) {
+    sections.push("Press Undo to take it all back.");
+  }
+
+  return sections.join("\n\n");
+}
+
+export async function runActionStep(
+  action: ActionChange,
+  signal: AbortSignal
+): Promise<{ ok: boolean; reason?: string }> {
+  const s = useEditor.getState();
+  if (!s.project) {
+    return { ok: false, reason: "No project is open." };
+  }
+
+  if (action.type === "clean_noise") {
+    const clipIdSet = new Set(s.project.clips.map((c) => c.id));
+    const ids = action.clipIds.filter((id) => clipIdSet.has(id));
+    if (ids.length === 0) {
+      return { ok: false, reason: "No matching clips to clean." };
+    }
+    return await runCleanJob(s.project, ids, signal);
+  } else if (action.type === "original_sound") {
+    const n = restoreOriginalAudio(action.clipIds);
+    if (n > 0) {
+      s.setNotice(n === 1 ? "Back to the original sound." : `Back to the original sound on ${n} clips.`);
+    }
+    return n > 0 ? { ok: true } : { ok: false, reason: "No cleaned sound to restore." };
+  } else if (action.type === "translate_captions") {
+    return await translateCaptionsNow(action.to);
+  } else if (action.type === "follow_person") {
+    return await followPersonNow(action.clipIds);
+  } else if (action.type === "cut_out_picture") {
+    await cutOutPictureNow(action.overlayId);
+    return signal.aborted ? { ok: false, reason: "Stopped." } : { ok: true };
+  } else if (action.type === "save_version") {
+    await saveVersionNow(action.name);
+    return { ok: true };
+  } else if (action.type === "export_video") {
+    await exportNow();
+    return signal.aborted ? { ok: false, reason: "Stopped." } : { ok: true };
+  } else if (action.type === "open") {
+    openNow(action.what);
+    return { ok: true };
+  } else if (action.type === "add_picture") {
+    return await addPictureNow(action);
+  } else if (action.type === "add_intro_picture") {
+    const before = videoPrint(s.project);
+    await addIntroPictureNow(action);
+    const after = useEditor.getState().project;
+    return after && videoPrint(after) !== before ? { ok: true } : { ok: false, reason: "No picture was chosen." };
+  } else if (action.type === "add_music") {
+    return await addMusicNow(action);
+  } else if (action.type === "stick_to_video") {
+    await trackOverlayNow(action.overlayId);
+    return signal.aborted ? { ok: false, reason: "Stopped." } : { ok: true };
+  } else if (action.type === "run_tool") {
+    runToolNow(action.what);
+    return { ok: true };
+  } else if (action.type === "stop_jobs") {
+    stopNow();
+    return { ok: true };
+  } else if (action.type === "post_story") {
+    postStoryNow(action);
+    return { ok: true };
+  } else if (action.type === "post_reel") {
+    postReelNow(action);
+    return { ok: true };
+  } else if (action.type === "pick_opening") {
+    pickOpeningNow(action);
+    return { ok: true };
+  }
+
+  return { ok: false, reason: "Unknown action." };
+}

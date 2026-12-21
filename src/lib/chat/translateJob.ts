@@ -8,11 +8,11 @@ function sortCues(cues: { id: string; start: number; end: number; text: string; 
   return [...cues].sort((a, b) => a.start - b.start);
 }
 
-export async function translateCaptionsNow(target: string): Promise<void> {
+export async function translateCaptionsNow(target: string): Promise<{ ok: boolean; reason?: string }> {
   const s = useEditor.getState();
   const project = s.project;
   if (!project || project.cues.length === 0) {
-    return;
+    return { ok: false, reason: "There are no captions yet." };
   }
 
   const lang = LANGUAGES.find((l) => l.code === target);
@@ -53,12 +53,14 @@ export async function translateCaptionsNow(target: string): Promise<void> {
 
     if (outcome === "stopped") {
       useEditor.getState().setNotice("Stopped translating.");
-      return;
+      return { ok: false, reason: "Stopped." };
     }
 
     useEditor.getState().setNotice(`Captions translated to ${name}.`);
+    return { ok: true };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     useEditor.getState().setNotice(`The captions could not be translated: ${message}`);
+    return { ok: false, reason: message };
   }
 }

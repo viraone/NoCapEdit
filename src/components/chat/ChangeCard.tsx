@@ -12,6 +12,7 @@ import { PreviewButton } from "@/components/chat/PreviewButton";
 import { usePromise } from "@/lib/coach/promiseStore";
 import { openingKey, openingChosen } from "@/lib/coach/promise";
 import { useRef, useState } from "react";
+import { PlanCard } from "@/components/chat/PlanCard";
 
 export function ChangeCard({ projectId, message }: { projectId: string; message: ChatMessage }) {
   const project = useEditor((s) => s.project);
@@ -23,6 +24,17 @@ export function ChangeCard({ projectId, message }: { projectId: string; message:
 
   const proposal = message.proposal;
   if (!proposal || !project || project.id !== projectId) return null;
+
+  const steps = proposal.steps;
+  const isMultiStepPlan = Boolean(
+    steps &&
+      (steps.length > 1 ||
+        proposal.needsCaptionsFirst ||
+        steps.some((s) => s.kind !== "change")),
+  );
+  if (isMultiStepPlan) {
+    return <PlanCard projectId={projectId} message={message} />;
+  }
 
   const hasChanges = proposal.changes.length > 0;
   const now = videoPrint(project);

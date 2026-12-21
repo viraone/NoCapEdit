@@ -41,15 +41,17 @@ export function pickFile(accept: string): Promise<File | null> {
   });
 }
 
-export async function addPictureNow(c: { start: number; end: number; y: number | null; width: number | null }): Promise<void> {
+export async function addPictureNow(c: { start: number; end: number; y: number | null; width: number | null }): Promise<{ ok: boolean; reason?: string }> {
   const state = useEditor.getState();
   const project = state.project;
-  if (!project) return;
+  if (!project) {
+    return { ok: false, reason: "No project is open." };
+  }
 
   const file = usePastedPicture.getState().take(useEditor.getState().project?.id) ?? (await pickFile("image/*"));
   if (!file) {
     useEditor.getState().setNotice("No picture was chosen.");
-    return;
+    return { ok: false, reason: "No picture was chosen." };
   }
 
   try {
@@ -72,22 +74,26 @@ export async function addPictureNow(c: { start: number; end: number; y: number |
     
     useEditor.getState().select({ kind: "overlay", id: ov.id });
     useEditor.getState().setNotice(`Added the picture ${name}.`);
+    return { ok: true };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     useEditor.getState().setNotice(`Could not add the picture: ${message}`);
+    return { ok: false, reason: message };
   }
 }
 
-export async function addMusicNow(c: { volume: number | null }): Promise<void> {
+export async function addMusicNow(c: { volume: number | null }): Promise<{ ok: boolean; reason?: string }> {
   const state = useEditor.getState();
   const project = state.project;
-  if (!project) return;
+  if (!project) {
+    return { ok: false, reason: "No project is open." };
+  }
 
   // MusicPanel uses "audio/*,video/mp4,video/webm"
   const file = await pickFile("audio/*,video/mp4,video/webm");
   if (!file) {
     useEditor.getState().setNotice("No music was chosen.");
-    return;
+    return { ok: false, reason: "No music file chosen." };
   }
 
   try {
@@ -112,8 +118,10 @@ export async function addMusicNow(c: { volume: number | null }): Promise<void> {
     });
 
     useEditor.getState().setNotice(`Added the music ${name}.`);
+    return { ok: true };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     useEditor.getState().setNotice(`Could not add the music: ${message}`);
+    return { ok: false, reason: message };
   }
 }
