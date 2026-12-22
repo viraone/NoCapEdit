@@ -15,10 +15,13 @@ import { usePromise } from "@/lib/coach/promiseStore";
 import { openingKey, openingChosen } from "@/lib/coach/promise";
 import type { PlanStep } from "@/lib/chat/wholeEdit";
 import type { PlannedChange } from "@/lib/chat/changeTypes";
-import type { LaughSpan, Span } from "@/lib/chat/reelRanges";
+import { keepOnly, type LaughSpan, type Span } from "@/lib/chat/reelRanges";
+import { wholeSentenceParts } from "@/lib/chat/wholeSentences";
+import { allWords } from "@/lib/coach/editPiece";
 import { shiftForEarlierCuts } from "@/lib/chat/oneClock";
 import type { BestPart } from "@/lib/chat/chatBridge";
 import { runActionStep, formatDoneMessage, isNothingToDo, type StepResult } from "@/lib/chat/runPlanAction";
+import type { VideoProject } from "@/lib/models/project";
 
 export type { StepResult };
 
@@ -32,6 +35,23 @@ export interface RunWholeEditOpts {
     laughter?: { start: number; end: number }[] | null;
   };
   onProgress?: (text: string) => void;
+  /** Start from this project (captions already made) and skip the caption step: used to redo a plan. */
+  startFrom?: VideoProject;
+  /** With startFrom: the results of the first steps, which are already inside that project and are not run again. */
+  doneBefore?: readonly StepResult[];
+}
+
+/** Kept parts that start or stop mid-sentence, with where they would start and end on whole sentences. */
+export interface SentenceCheck {
+  parts: Span[];
+  notes: string[];
+  changed: boolean;
+  /** The project right before the cut: captions made, nothing cut yet. */
+  snapshot: VideoProject;
+  /** The project when the plan finished; the offer holds only while this is still the open one. */
+  afterProject: VideoProject | null;
+  /** The results of the steps that ran before the cut (they are already inside the snapshot). */
+  before: StepResult[];
 }
 
 export interface RunWholeEditResult {
@@ -40,6 +60,7 @@ export interface RunWholeEditResult {
   stopped: boolean;
   after: string;
   doneMessage: string;
+  sentence?: SentenceCheck;
 }
 
 const REPLAN_AFTER_CLIP_CHANGE = new Set([
@@ -79,6 +100,12 @@ const CLIP_MUTATING = new Set([
   "duplicate_piece",
 ]);
 
+function clockText(t: number): string {
+  const m = Math.floor(t / 60);
+  const sec = t - m * 60;
+  return `${m}:${sec.toFixed(2).padStart(5, "0")}`;
+}
+
 function applyCoachPickStep(pick: BestPart): boolean {
   let ok = false;
   useEditor.getState().update((draft) => {
@@ -116,6 +143,12 @@ export async function runWholeEdit(opts: RunWholeEditOpts): Promise<RunWholeEdit
   const appliedChanges: PlannedChange[] = [];
   let clipsChanged = false;
   const clockCuts: Span[] = [];
+  let sentence: SentenceCheck | undefined;
+  if (opts.startFrom) {
+    const from = opts.startFrom;
+    useEditor.getState().update(() => structuredClone(from));
+  }
+  const doneBefore = opts.startFrom ? opts.doneBefore ?? [] : [];
   let hadCutOrTitle = false;
 
   try {
@@ -130,6 +163,11 @@ export async function runWholeEdit(opts: RunWholeEditOpts): Promise<RunWholeEdit
         if (!cur || cur.id !== opts.projectId) {
           results.push({ summary: step.summary, ok: false, reason: "The video was closed." });
           break;
+        }
+
+        if (results.length < doneBefore.length) {
+          results.push(doneBefore[results.length]);
+          continue;
         }
 
         opts.onProgress?.(`${step.summary}…`);
@@ -176,6 +214,23 @@ export async function runWholeEdit(opts: RunWholeEditOpts): Promise<RunWholeEdit
           change = replanned.changes[0];
         } else {
           change = step.change;
+        }
+
+        // Right before a "keep only these parts" cut, with captions for the whole video still
+        // there, note which parts start or stop mid-sentence. Nothing is moved: it is an offer.
+        if (
+          step.kind === "change" &&
+          step.raw.type === "keep_time" &&
+          change.type === "fit_length" &&
+          !clipsChanged &&
+          clockCuts.length === 0 &&
+          cur.cues.length > 0
+        ) {
+          const total = layoutClips(cur.clips).reduce((m, l) => Math.max(m, l.end), 0);
+          const check = wholeSentenceParts(keepOnly(change.ranges, total), allWords(cur.cues), clockText);
+          if (check.notes.length > 0) {
+            sentence = { ...check, snapshot: cur, afterProject: null, before: [...results] };
+          }
         }
 
         // A later cut by time is moved for the cuts by time already made in this run,
@@ -250,7 +305,10 @@ export async function runWholeEdit(opts: RunWholeEditOpts): Promise<RunWholeEdit
     const stopped = outcome === "stopped";
     const after = latest ? videoPrint(latest) : "";
     const doneMessage = formatDoneMessage(results, opts.refusedUpfront ?? [], stopped);
-    return { results, stopped, after, doneMessage };
+    if (sentence) {
+      sentence.afterProject = latest ?? null;
+    }
+    return { results, stopped, after, doneMessage, sentence: stopped ? undefined : sentence };
   } finally {
     if (ownsTx) {
       useEditor.getState().endTransaction();

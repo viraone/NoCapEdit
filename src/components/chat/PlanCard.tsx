@@ -8,6 +8,8 @@ import { stopNow } from "@/lib/chat/runJobs";
 import { usePromise } from "@/lib/coach/promiseStore";
 import { laughterFor } from "@/lib/chat/chatLaughs";
 import { doneHeader } from "@/lib/chat/runPlanAction";
+import { useSentenceOffer } from "@/lib/chat/sentenceOffer";
+import { SentenceOfferBox } from "@/components/chat/SentenceOfferBox";
 
 export function PlanCard({ projectId, message }: { projectId: string; message: ChatMessage }) {
   const project = useEditor((s) => s.project);
@@ -42,6 +44,11 @@ export function PlanCard({ projectId, message }: { projectId: string; message: C
       onProgress: (text) => setProgress(text),
     });
     setRunning(false);
+    if (out.sentence) {
+      useSentenceOffer.getState().put(message.id, out.sentence);
+    } else {
+      useSentenceOffer.getState().clear(message.id);
+    }
     if (out.error) {
       setError(out.error);
       return;
@@ -71,6 +78,16 @@ export function PlanCard({ projectId, message }: { projectId: string; message: C
                     )
                   )}
                 </ul>
+                <SentenceOfferBox
+                  projectId={projectId}
+                  messageId={message.id}
+                  steps={steps}
+                  refusedUpfront={proposal.refused}
+                  planOpts={{
+                    promise: usePromise.getState().byProject[projectId]?.promise,
+                    laughter: laughterFor(project),
+                  }}
+                />
                 {proposal.refused.length > 0 && (
                   <div className="space-y-0.5">
                     <p className="text-[11px] text-sys-red">Could not do:</p>
