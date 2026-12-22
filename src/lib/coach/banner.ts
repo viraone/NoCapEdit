@@ -6,7 +6,7 @@ import { applyDefaultTitleStyle } from "@/lib/coach/titleEdit";
 export const BANNER_ID = "coach-banner";
 
 export function coachPrint(project: VideoProject): string {
-  return JSON.stringify([
+  const parts: unknown[] = [
     project.formatId,
     project.clips,
     project.overlays,
@@ -14,7 +14,10 @@ export function coachPrint(project: VideoProject): string {
     project.music,
     project.subtitleStyle,
     project.captions,
-  ]);
+  ];
+  // The coach in use is part of the print, so a report made by one coach is never shown by the other.
+  if (isTikTok(project)) parts.push("tiktok");
+  return JSON.stringify(parts);
 }
 
 export function bannerProblem(text: string): string | null {

@@ -14,6 +14,7 @@ import { ChatComposer } from "@/components/chat/ChatComposer";
 import { onWebsite, aiName } from "@/lib/chat/chatBridge";
 import { phoneBridge } from "@/lib/phone/phoneBridge";
 import { isTikTok } from "@/lib/coach/audience";
+import { useCoachChoice } from "@/lib/coach/coachChoice";
 import { withoutReplies, endsWithReply } from "@/lib/coach/replyThread";
 import { AddPieceCard } from "@/components/chat/AddPieceCard";
 import { SuggestReply } from "@/components/chat/SuggestReply";
@@ -37,7 +38,7 @@ const TIKTOK_WRITE_BUTTONS = [
 ];
 const NO_MESSAGES: ChatMessage[] = [];
 
-export function ReelChatPanel() {
+function ReelChatPanelBody() {
   const project = useEditor((s) => s.project);
   const noVideo = !project || project.clips.length === 0;
   const tiktok = isTikTok(project);
@@ -330,4 +331,11 @@ export function ReelChatPanel() {
       <CoachSlot side={expanded} />
     </section>
   );
+}
+
+/** A change of coach on the top bar's switch starts the panel afresh, so every part inside reads the new coach. */
+export function ReelChatPanel() {
+  const project = useEditor((s) => s.project);
+  useCoachChoice((s) => s.choices);
+  return <ReelChatPanelBody key={isTikTok(project) ? "tiktok" : "instagram"} />;
 }

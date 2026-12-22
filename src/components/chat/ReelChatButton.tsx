@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { BotMessageSquare, ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { chatAvailable, onWebsite } from "@/lib/chat/chatBridge";
 import { useReelChat } from "@/lib/chat/chatStore";
 import { useKeyUi } from "@/lib/ai/keyUiStore";
@@ -10,6 +10,11 @@ import { loadKey } from "@/lib/ai/userKey";
 import { bringOverOldKeys } from "@/lib/ai/sharedKey";
 import { AiKeyDialog } from "@/components/chat/AiKeyDialog";
 import { PictureQuestion } from "@/components/chat/PictureQuestion";
+import { CoachSwitch } from "@/components/chat/CoachSwitch";
+import { useCoachChoice } from "@/lib/coach/coachChoice";
+import { useCoach } from "@/lib/coach/coachStore";
+import { isTikTok, type CoachKind } from "@/lib/coach/audience";
+import { useEditor } from "@/store/editorStore";
 
 export const CHAT_BUTTON_SLOT = "editor-chat-button-slot";
 
@@ -22,6 +27,11 @@ export function ReelChatButton() {
   const slot = useSyncExternalStore(noSubscription, findSlot, () => null);
   const available = useSyncExternalStore(noSubscription, chatAvailable, () => false);
   const website = useSyncExternalStore(noSubscription, onWebsite, () => false);
+  const project = useEditor((s) => s.project);
+  const choose = useCoachChoice((s) => s.choose);
+  useCoachChoice((s) => s.choices);
+  const coachBusy = useCoach((s) => s.status === "measuring" || s.status === "asking");
+  const kind: CoachKind = isTikTok(project) ? "tiktok" : "instagram";
 
   useEffect(() => {
     if (website) bringOverOldKeys();
@@ -37,29 +47,22 @@ export function ReelChatButton() {
 
   if (!available || !slot) return null;
 
-  const handleClick = () => {
+  const handlePick = (side: CoachKind) => {
+    const switching = side !== kind;
+    if (switching && project) choose(project.id, side);
+    if (switching && open) return;
     if (website && !open && loadKey() === null) {
       useKeyUi.getState().openWindow({ openChat: true });
       return;
     }
-    setOpen(!open);
+    setOpen(switching ? true : !open);
   };
 
   return (
     <>
       {createPortal(
         <>
-          <button
-            type="button"
-            onClick={handleClick}
-            aria-pressed={open}
-            aria-label="AI chat"
-            title="AI chat"
-            data-reel-chat-open
-            className={`card flex h-[38px] w-[38px] shrink-0 items-center justify-center text-label-2 hover:text-white ${open ? "ring-2 ring-sys-blue" : ""}`}
-          >
-            <BotMessageSquare size={18} />
-          </button>
+          <CoachSwitch kind={kind} open={open} busy={coachBusy} onPick={handlePick} />
           {open && (
             <button
               type="button"

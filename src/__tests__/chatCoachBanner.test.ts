@@ -201,3 +201,42 @@ describe("coach banner", () => {
     expect(banner?.spot).toBeNull();
   });
 });
+
+describe("coachPrint and the coach in use", () => {
+  it("A project that is not TikTok: JSON.parse(coachPrint(p)) is an array of length 7.", () => {
+    const project = makeProject();
+    const parsed = JSON.parse(coachPrint(project));
+    expect(Array.isArray(parsed)).toBe(true);
+    expect(parsed.length).toBe(7);
+  });
+
+  it("The same project with reel: { platform: \"tiktok\" }: the parsed array has length 8 and its last item is \"tiktok\".", () => {
+    const project = makeProject();
+    const tiktokProject = { ...project, reel: { platform: "tiktok" } } as unknown as VideoProject;
+    const parsed = JSON.parse(coachPrint(tiktokProject));
+    expect(parsed.length).toBe(8);
+    expect(parsed[7]).toBe("tiktok");
+  });
+
+  it("The two prints above are different strings, and the first 7 items of both parsed arrays are deeply equal.", () => {
+    const project = makeProject();
+    const tiktokProject = { ...project, reel: { platform: "tiktok" } } as unknown as VideoProject;
+    
+    const print1 = coachPrint(project);
+    const print2 = coachPrint(tiktokProject);
+    
+    expect(print1).not.toBe(print2);
+    
+    const parsed1 = JSON.parse(print1);
+    const parsed2 = JSON.parse(print2);
+    
+    expect(parsed1.slice(0, 7)).toEqual(parsed2.slice(0, 7));
+  });
+
+  it("A project with formatId \"tiktok\" (no reel): the parsed array's last item is \"tiktok\".", () => {
+    const project = makeProject();
+    const tiktokProject = { ...project, formatId: "tiktok" } as unknown as VideoProject;
+    const parsed = JSON.parse(coachPrint(tiktokProject));
+    expect(parsed[parsed.length - 1]).toBe("tiktok");
+  });
+});

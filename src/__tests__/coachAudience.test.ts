@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { isTikTok, rememberTikTok, TIKTOK_FACTS_LINE, tiktokSources } from "@/lib/coach/audience";
+import {
+  chooseCoach,
+  coachChoices,
+  isTikTok,
+  rememberTikTok,
+  TIKTOK_FACTS_LINE,
+  tiktokSources,
+} from "@/lib/coach/audience";
 
 type Store = { getItem(k: string): string | null; setItem(k: string, v: string): void };
 
@@ -100,5 +107,75 @@ describe("audience", () => {
   it("isTikTok false otherwise", () => {
     const store = fakeStore();
     expect(isTikTok({ id: "a", formatId: "instagram" }, store)).toBe(false);
+  });
+});
+
+describe("coach choice", () => {
+  it("coachChoices on an empty store returns {}", () => {
+    const store = fakeStore();
+    expect(coachChoices(store)).toEqual({});
+  });
+
+  it("chooseCoach stores and replaces choices", () => {
+    const store = fakeStore();
+    chooseCoach("a", "tiktok", store);
+    expect(coachChoices(store)).toEqual({ a: "tiktok" });
+    chooseCoach("b", "instagram", store);
+    expect(coachChoices(store)).toEqual({ a: "tiktok", b: "instagram" });
+    chooseCoach("a", "instagram", store);
+    expect(coachChoices(store)).toEqual({ a: "instagram", b: "instagram" });
+  });
+
+  it("coachChoices ignores bad data", () => {
+    expect(coachChoices(fakeStore({ "reelflow.coachChoice": "not json" }))).toEqual({});
+    expect(coachChoices(fakeStore({ "reelflow.coachChoice": "[1,2]" }))).toEqual({});
+    expect(
+      coachChoices(
+        fakeStore({ "reelflow.coachChoice": '{"a":"tiktok","b":"facebook","c":5}' }),
+      ),
+    ).toEqual({ a: "tiktok" });
+  });
+
+  it("coachChoices(null) gives {} and chooseCoach with null does not throw", () => {
+    expect(coachChoices(null)).toEqual({});
+    expect(() => chooseCoach("a", "tiktok", null)).not.toThrow();
+  });
+
+  it("isTikTok: saved tiktok choice wins for plain project", () => {
+    const store = fakeStore();
+    chooseCoach("p1", "tiktok", store);
+    expect(isTikTok({ id: "p1" }, store)).toBe(true);
+  });
+
+  it("isTikTok: saved instagram choice overrides formatId", () => {
+    const store = fakeStore();
+    chooseCoach("p2", "instagram", store);
+    expect(isTikTok({ id: "p2", formatId: "tiktok" }, store)).toBe(false);
+  });
+
+  it("isTikTok: saved choice overrides reel.platform", () => {
+    const store = fakeStore();
+    chooseCoach("p3", "instagram", store);
+    expect(isTikTok({ id: "p3", reel: { platform: "tiktok" } }, store)).toBe(false);
+    chooseCoach("p4", "tiktok", store);
+    expect(isTikTok({ id: "p4", reel: {} }, store)).toBe(true);
+  });
+
+  it("isTikTok: saved choice overrides tiktokSources", () => {
+    const store = fakeStore();
+    rememberTikTok("p5", true, store);
+    chooseCoach("p5", "instagram", store);
+    expect(isTikTok({ id: "p5" }, store)).toBe(false);
+  });
+
+  it("isTikTok: old rules hold with no choice saved", () => {
+    const store = fakeStore();
+    expect(isTikTok({ id: "p6", formatId: "tiktok" }, store)).toBe(true);
+    expect(isTikTok({ id: "p7" }, store)).toBe(false);
+  });
+
+  it("isTikTok: constructor id with nothing saved is false", () => {
+    const store = fakeStore();
+    expect(isTikTok({ id: "constructor" }, store)).toBe(false);
   });
 });

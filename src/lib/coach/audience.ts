@@ -49,11 +49,44 @@ export function rememberTikTok(id: string, on: boolean, store: Store | null = de
   }
 }
 
+const CHOICE_KEY = "reelflow.coachChoice";
+
+export type CoachKind = "tiktok" | "instagram";
+
+/** The coach picked for each video on the top bar's switch. A pick wins over every other sign. */
+export function coachChoices(store: Store | null = defaultStore()): Record<string, CoachKind> {
+  if (!store) return {};
+  try {
+    const parsed: unknown = JSON.parse(store.getItem(CHOICE_KEY) ?? "{}");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const out: Record<string, CoachKind> = {};
+    for (const [id, kind] of Object.entries(parsed)) {
+      if (kind === "tiktok" || kind === "instagram") out[id] = kind;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function chooseCoach(id: string, kind: CoachKind, store: Store | null = defaultStore()): void {
+  if (!store) return;
+  try {
+    store.setItem(CHOICE_KEY, JSON.stringify({ ...coachChoices(store), [id]: kind }));
+  } catch {
+    // never throws
+  }
+}
+
 export function isTikTok(
   project: { id: string; formatId?: string; reel?: { platform?: "tiktok" } | null } | null | undefined,
   store: Store | null = defaultStore(),
 ): boolean {
   if (!project) return false;
+  const choices = coachChoices(store);
+  if (Object.prototype.hasOwnProperty.call(choices, project.id)) {
+    return choices[project.id] === "tiktok";
+  }
   if (project.reel) {
     return project.reel.platform === "tiktok";
   }
