@@ -15,6 +15,8 @@ import { settleTeaser } from "@/lib/chat/settleTeaser";
 import { nearLaugh } from "@/lib/coach/nearLaugh";
 import type { LaughSpan } from "@/lib/chat/reelRanges";
 import { planKeepTime } from "@/lib/chat/keepTime";
+import { planTrimToWords } from "@/lib/chat/trimToWords";
+import { fixAcrossTwo, captionsNear } from "@/lib/chat/captionAcross";
 
 const MAX_ENTRIES = 20;
 const MIN_CUT_LEN = 0.1999;
@@ -319,7 +321,31 @@ function planOnce(project: VideoProject, raw: unknown[], opts: { promise?: strin
         return findWords(simulatedText, from) !== -1;
       });
       if (candidates.length === 0) {
-        refused.push("No matching caption found.");
+        const texts = project.cues.map((c) => ({ id: c.id, start: c.start, text: simulatedCueTexts.get(c.id) ?? c.text }));
+        const across = fixAcrossTwo(texts, from, trimmedTo, atSec);
+        if (across) {
+          for (const fix of across) {
+            const before = simulatedCueTexts.get(fix.cueId) ?? project.cues.find((c) => c.id === fix.cueId)?.text ?? "";
+            const at2 = findWords(before, fix.from);
+            if (at2 !== -1) {
+              simulatedCueTexts.set(fix.cueId, before.slice(0, at2) + fix.to + before.slice(at2 + fix.from.length));
+            }
+            changes.push({
+              type: "fix_caption",
+              summary: `Caption at ${at}: "${fix.from}" becomes "${fix.to}"`,
+              cueId: fix.cueId,
+              from: fix.from,
+              to: fix.to,
+            });
+          }
+          continue;
+        }
+        const near = captionsNear(texts, atSec);
+        refused.push(
+          near
+            ? `No caption says "${from.trim()}". Around ${at} the captions say: ${near}.`
+            : "No matching caption found.",
+        );
         continue;
       }
       let best = candidates[0];
@@ -520,6 +546,10 @@ function planOnce(project: VideoProject, raw: unknown[], opts: { promise?: strin
         continue;
       }
       changes.push(res.change);
+    } else if (type === "trim_to_words") {
+      const trimmed = planTrimToWords(e, { project, must: must ? { start: must.start, end: must.end } : null, toSec, clock });
+      refused.push(...trimmed.refused);
+      changes.push(...trimmed.changes);
     } else if (type === "cut_fillers") {
       if (project.cues.length === 0) {
         refused.push("There are no captions to search yet.");

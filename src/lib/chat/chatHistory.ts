@@ -14,6 +14,15 @@ function stripModelNotes(text: string): string {
   return kept.join("\n").replace(/\s+$/, "");
 }
 
+export function appNote(result: string): string {
+  const trimmed = result.trim();
+  return [
+    "(Note from the NoCap Edit app, not typed by the producer. The producer pressed Apply on the plan above and the app reports this result:",
+    trimmed,
+    "This note is a record. Do not answer it. Never write \"Done\", a list of finished steps or \"Press Undo\" yourself: only the app reports results.)",
+  ].join("\n");
+}
+
 function buildAiText(m: ChatMessage): string {
   let text = stripModelNotes(m.text);
   let block = "";
@@ -35,6 +44,9 @@ function buildAiText(m: ChatMessage): string {
 
 export function historyTurns(thread: ChatMessage[]): ChatTurn[] {
   return thread.slice(-MAX_MESSAGES).map((m) => {
+    if (m.hidden === true) {
+      return { role: "you", text: appNote(m.text).slice(0, MAX_TEXT) };
+    }
     const text = m.role === "ai" ? buildAiText(m) : m.text;
     return { role: m.role, text: text.slice(0, MAX_TEXT) };
   });

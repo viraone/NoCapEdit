@@ -304,7 +304,7 @@ describe("planChanges", () => {
     ]);
     expect(plan.changes).toHaveLength(1);
     expect(plan.refused).toHaveLength(1);
-    expect(plan.refused[0]).toBe("No matching caption found.");
+    expect(plan.refused[0]).toContain("No caption says");
   });
 
   it("sequential fix_caption: different from values both match", () => {
@@ -322,6 +322,35 @@ describe("planChanges", () => {
     ]);
     expect(plan.changes).toHaveLength(2);
     expect(plan.refused).toHaveLength(0);
+  });
+
+  it("fix_caption across two captions", () => {
+    const p = makeProject({
+      cues: [
+        { id: "c1", start: 24.1, end: 25.9, text: "every day in the last" },
+        { id: "c2", start: 25.9, end: 27.0, text: "14 months which is" },
+      ],
+    });
+    const plan = planChanges(p, [{ type: "fix_caption", at: "0:26", from: "in the last 14 months", to: "and it lasted 14 months" }]);
+    expect(plan.refused).toHaveLength(0);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].type).toBe("fix_caption");
+    expect((plan.changes[0] as { cueId: string }).cueId).toBe("c1");
+    expect((plan.changes[0] as { from: string }).from).toBe("in the last");
+    expect((plan.changes[0] as { to: string }).to).toBe("and it lasted");
+  });
+
+  it("fix_caption no match reports nearby captions", () => {
+    const p = makeProject({
+      cues: [
+        { id: "c1", start: 24.1, end: 25.9, text: "every day in the last" },
+        { id: "c2", start: 25.9, end: 27.0, text: "14 months which is" },
+      ],
+    });
+    const plan = planChanges(p, [{ type: "fix_caption", at: "0:26", from: "in the past 14 months", to: "and it lasted 14 months" }]);
+    expect(plan.changes).toHaveLength(0);
+    expect(plan.refused).toHaveLength(1);
+    expect(plan.refused[0]).toBe('No caption says "in the past 14 months". Around 0:26 the captions say: "14 months which is".');
   });
 
   it("accepts add_title", () => {

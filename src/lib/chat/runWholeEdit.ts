@@ -77,6 +77,7 @@ const REPLAN_AFTER_CLIP_CHANGE = new Set([
   "cut_fillers",
   "tighten_pauses",
   "cut_words",
+  "trim_to_words",
   "keep_laughs",
   "open_with_laugh",
   "zoom_laugh",
@@ -202,7 +203,12 @@ export async function runWholeEdit(opts: RunWholeEditOpts): Promise<RunWholeEdit
           (clipsChanged && typeof step.raw.type === "string" && REPLAN_AFTER_CLIP_CHANGE.has(step.raw.type))
         ) {
           const replanned = planChanges(cur, [step.raw], opts.planOpts ?? {});
-          if (replanned.changes.length === 0) {
+          // One request can give several steps (they share its raw object): each takes its own change.
+          const nth = opts.steps
+            .slice(0, opts.steps.indexOf(step))
+            .filter((s) => s.kind === "change" && s.raw === step.raw).length;
+          const again = replanned.changes[nth];
+          if (!again) {
             results.push({
               summary: step.summary,
               ok: false,
@@ -211,7 +217,7 @@ export async function runWholeEdit(opts: RunWholeEditOpts): Promise<RunWholeEdit
             });
             continue;
           }
-          change = replanned.changes[0];
+          change = again;
         } else {
           change = step.change;
         }

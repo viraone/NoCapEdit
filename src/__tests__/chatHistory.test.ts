@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { historyTurns } from "@/lib/chat/chatHistory";
+import { historyTurns, appNote } from "@/lib/chat/chatHistory";
 import { splitReply } from "@/lib/chat/splitReply";
 import type { ChatMessage } from "@/lib/chat/chatStore";
 
@@ -87,6 +87,15 @@ describe("historyTurns", () => {
       { id: 3, role: "ai", text: "Done (3 steps).", by: "NoCap Edit", hidden: true },
     ];
     const turns = historyTurns(thread);
-    expect(turns.some((t) => t.role === "ai" && t.text === "Done (3 steps).")).toBe(true);
+    const note = turns.find((t) => t.role === "you" && t.text.startsWith("(Note from the NoCap Edit app"));
+    expect(note).toBeDefined();
+    expect(note?.text).toContain("Done (3 steps).");
+    expect(turns.some((t) => t.role === "ai" && t.text === "Done (3 steps).")).toBe(false);
+  });
+
+  it("appNote trims the result and ends with the guard line", () => {
+    const note = appNote("  Done (2 steps).  ");
+    expect(note).toContain("Done (2 steps).");
+    expect(note.endsWith("only the app reports results.)")).toBe(true);
   });
 });

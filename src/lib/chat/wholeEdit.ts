@@ -9,6 +9,10 @@ import { applyPointerToRaw, type PointedTarget } from "@/lib/chat/pointer";
 import { layoutClips } from "@/lib/models/timeline";
 import { isTikTok } from "@/lib/coach/audience";
 import { LANGUAGES } from "@/lib/speech/languages";
+import { rawsForChanges } from "@/lib/chat/stepRaws";
+import { withProducerWords } from "@/lib/chat/producerQuotes";
+import { contractionVariants } from "@/lib/chat/trimToWords";
+import { findPhraseRanges } from "@/lib/chat/transcriptCuts";
 
 export const NEEDS_WORDS_TYPES: ReadonlySet<string> = new Set([
   "fit_length",
@@ -21,6 +25,7 @@ export const NEEDS_WORDS_TYPES: ReadonlySet<string> = new Set([
   "regroup_captions",
   "translate_captions",
   "keep_laughs",
+  "trim_to_words",
 ]);
 
 export const NEEDS_MUSIC_TYPES: ReadonlySet<string> = new Set([
@@ -124,6 +129,17 @@ function validateDeferredWordStep(
   if (type === "keep_laughs") {
     return { summary: "Keep only the biggest laughs" };
   }
+  if (type === "trim_to_words") {
+    const startOn = typeof e.start_on === "string" ? e.start_on.trim() : "";
+    const endAfter = typeof e.end_after === "string" ? e.end_after.trim() : "";
+    if (startOn.length === 0 && endAfter.length === 0) {
+      return { refused: "Say the words the clip should start on or end after." };
+    }
+    const parts: string[] = [];
+    if (startOn.length > 0) parts.push(`Start the clip on "${startOn}"`);
+    if (endAfter.length > 0) parts.push(`${parts.length > 0 ? "end it" : "End the clip"} after "${endAfter}"`);
+    return { summary: parts.join(" and ") };
+  }
   return { refused: "It suggested something that is not possible here yet." };
 }
 
@@ -175,7 +191,16 @@ export function planWholeEdit(
     return { steps: [], changes: [], refused: [], needsCaptionsFirst: false };
   }
 
-  const guarded = guardOutbound(raw, opts.askText ?? "", { spoken: opts.spoken });
+  const inCaptions = (phrase: string): boolean =>
+    [phrase, ...contractionVariants(phrase)].some((v) => findPhraseRanges(project, v).length > 0);
+  const rangesOf = (phrase: string) =>
+    [phrase, ...contractionVariants(phrase)].flatMap((v) => findPhraseRanges(project, v));
+  // The model's words and the producer's quoted words said at the same place in the video.
+  const overlapInVideo = (a: string, b: string): boolean =>
+    rangesOf(a).some((ra) => rangesOf(b).some((rb) => ra.from < rb.to && rb.from < ra.to));
+  const entries = withProducerWords(raw, opts.askText ?? "", inCaptions, overlapInVideo);
+
+  const guarded = guardOutbound(entries, opts.askText ?? "", { spoken: opts.spoken });
   const allowed = guarded.allowed;
   const refused = [...guarded.refused];
 
@@ -333,15 +358,19 @@ export function planWholeEdit(
         laughs: opts.laughs,
         laughter: opts.laughter,
       });
-      const used = new Set<number>();
-      for (const c of plan.changes) {
-        const idx = normalEntries.findIndex(
-          (n, i) => !used.has(i) && n && typeof n === "object" && (n as Record<string, unknown>).type === c.type,
-        );
-        const rawEntry = idx >= 0 ? (normalEntries[idx] as Record<string, unknown>) : {};
-        if (idx >= 0) used.add(idx);
-        steps.push({ kind: "change", summary: c.summary, change: c, raw: rawEntry });
-      }
+      const raws = rawsForChanges(
+        plan.changes,
+        normalEntries,
+        (entry) =>
+          planChanges(project, [entry], {
+            promise: opts.promise,
+            laughs: opts.laughs,
+            laughter: opts.laughter,
+          }).changes,
+      );
+      plan.changes.forEach((c, i) => {
+        steps.push({ kind: "change", summary: c.summary, change: c, raw: raws[i] });
+      });
       for (const r of plan.refused) {
         refused.push(r);
       }

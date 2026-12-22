@@ -34,7 +34,7 @@ export function isNothingToDo(reason: string | undefined): boolean {
   if (reason === undefined) {
     return false;
   }
-  return NOTHING_TO_DO_REASONS.includes(reason);
+  return NOTHING_TO_DO_REASONS.includes(reason) || reason.startsWith("The clip already ");
 }
 
 export function doneHeader(

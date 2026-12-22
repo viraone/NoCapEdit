@@ -5,6 +5,7 @@ import type { VideoProject } from "@/lib/models/project";
 import { reelFacts } from "@/lib/chat/reelFacts";
 import { splitReply } from "@/lib/chat/splitReply";
 import { splitSchedule } from "@/lib/chat/splitSchedule";
+import { withoutFakeDone } from "@/lib/chat/fakeDone";
 import { historyTurns } from "@/lib/chat/chatHistory";
 import { videoPrint } from "@/lib/chat/planChanges";
 import { planWholeEdit, type PlanStep, type WholeEditPlan } from "@/lib/chat/wholeEdit";
@@ -191,7 +192,8 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
       
       if (requestCounter[projectId] !== reqId) return;
 
-      const { text: replyText, raw, broken } = splitReply(answer.reply);
+      const { text: splitText, raw, broken } = splitReply(answer.reply);
+      const replyText = withoutFakeDone(splitText);
       let proposal: Proposal | undefined;
       let plan: WholeEditPlan | undefined;
       if (raw.length > 0) {
