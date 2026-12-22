@@ -1,6 +1,7 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, ArrowRight } from "lucide-react";
+import { GLOW_GREEN } from "@/components/chat/CoverActions";
 import type { PublishStepKey } from "@/lib/coach/publishProgress";
 
 interface PublishBarProps {
@@ -69,15 +70,22 @@ export function PublishBar({ states, onPick, left, postedText }: PublishBarProps
   );
 }
 
-export function NextStepButton({ label, onClick }: { label: string; onClick: () => void }) {
+export function NextStepButton({ label, onClick, done }: { label: string; onClick: () => void; done?: boolean }) {
   return (
     <button
       type="button"
       data-publish-next
       onClick={onClick}
-      className="ml-auto flex w-fit items-center rounded-lg border border-coach-edge bg-coach-raise px-3 py-1.5 text-[13px] font-medium text-white hover:bg-coach-edge"
+      className={
+        "ml-auto flex min-h-11 w-fit items-center gap-2 rounded-[14px] px-4 text-[14px] font-semibold transition hover:brightness-110 active:scale-[0.99]" +
+        (done ? "" : " border border-coach-edge bg-coach-raise text-white hover:border-white/40")
+      }
+      style={done ? GLOW_GREEN : undefined}
+      {...(done ? { "data-next-done": true } : {})}
     >
-      {label} →
+      {done && <Check size={16} strokeWidth={2.5} />}
+      {label}
+      <ArrowRight size={16} />
     </button>
   );
 }

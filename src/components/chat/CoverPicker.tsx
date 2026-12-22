@@ -21,11 +21,13 @@ import { aiName } from "@/lib/chat/chatBridge";
 import { fontFamily } from "@/lib/captions/fonts";
 import { usePublishProgress } from "@/lib/coach/publishProgress";
 import { CoverReport } from "@/components/chat/CoverReport";
+import { CoverActions, GLOW_CLASS, GLOW_BLUE } from "@/components/chat/CoverActions";
+import { NextStepButton } from "@/components/chat/PublishBar";
 import { WordStyleSwatches } from "./WordStyleSwatches";
 
 export { TEXT_STYLE_KEYS, OUTLINE_STYLE_KEYS, GLOW_STYLE_KEYS, GRADIENT_STYLE_KEYS, SHADOW_STYLE_KEYS, THREED_STYLE_KEYS, BOX_STYLE_KEYS } from "./WordStyleSwatches";
 
-export function CoverPicker() {
+export function CoverPicker({ onNext, nextLabel }: { onNext?: () => void; nextLabel?: string | null } = {}) {
   const project = useEditor((s) => s.project);
   const assetUrls = useEditor((s) => s.assetUrls);
   
@@ -232,7 +234,8 @@ export function CoverPicker() {
             data-cover-run
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => useCover.getState().run()}
-            className="rounded-lg bg-sys-blue px-4 py-2.5 text-[14px] font-medium text-white hover:bg-sys-blue/90"
+            className={GLOW_CLASS + " w-full"}
+            style={GLOW_BLUE}
           >
             Find a cover
           </button>
@@ -284,7 +287,8 @@ export function CoverPicker() {
             data-cover-run
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => useCover.getState().run()}
-            className="rounded-lg bg-sys-blue px-4 py-2.5 text-[14px] font-medium text-white hover:bg-sys-blue/90"
+            className={GLOW_CLASS + " w-full"}
+            style={GLOW_BLUE}
           >
             Find a cover
           </button>
@@ -480,28 +484,15 @@ export function CoverPicker() {
             </p>
           )}
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              data-cover-save
-              disabled={saving || isStale || !stills[pick]}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={handleSave}
-              className="w-full rounded-xl bg-sys-blue px-4 py-3 text-[15px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-50"
-            >
-              {saving ? "Saving..." : "Save cover picture"}
-            </button>
-            
-            <button
-              type="button"
-              data-cover-run
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => useCover.getState().run()}
-              className="rounded-lg bg-sys-gray4 px-4 py-2.5 text-[14px] font-medium text-label-1 hover:bg-sys-gray4/80"
-            >
-              Look again
-            </button>
-          </div>
+          <CoverActions
+            saving={saving}
+            disabled={saving || isStale || !stills[pick]}
+            saved={showSaved}
+            nextLabel={nextLabel ?? null}
+            onSave={handleSave}
+            onLook={() => useCover.getState().run()}
+            onNext={onNext}
+          />
 
           {showSaved && (
             <p data-cover-saved className="text-[14px] text-green-400">
@@ -516,6 +507,12 @@ export function CoverPicker() {
               {saveError}
             </p>
           )}
+        </div>
+      )}
+
+      {!showDone && onNext && nextLabel && (
+        <div className="mt-2">
+          <NextStepButton label={nextLabel} onClick={onNext} />
         </div>
       )}
     </div>
