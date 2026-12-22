@@ -16,6 +16,7 @@ import {
 } from "@/lib/models/project";
 import { lottieFrame } from "@/lib/lottie/registry";
 import { fontFamily } from "./fonts";
+import { STICKER_INK, balancedMaxWidth, cleanTag, stickerParts } from "@/lib/captions/bannerLook";
 import { getPreset, type CaptionPreset, type HighlightMode } from "./presets";
 import { emojiFor } from "./emoji";
 import { KEY_WORD_SCALE, keyWordIndex } from "./keyWord";
@@ -450,7 +451,7 @@ export function layoutTextOverlay(ctx: Ctx, ov: TextOverlay, frame: Frame, time 
   const lineH = wordStyleDef ? coverLineHeight(fontPx, ov.wordStyle!) : fontPx * 1.25;
   const padX = fontPx * 0.5;
   const padY = fontPx * 0.3;
-  const isBanner = ov.variant === "banner";
+  const isBanner = ov.variant === "banner" && ov.boxLook !== "sticker";
   const maxW = isBanner ? frame.width - padX * 2 : Math.max(fontPx, ov.maxWidth * frame.width);
 
   const paragraphs = (ov.uppercase ? ov.text.toUpperCase() : ov.text).split(/\n/);
@@ -461,10 +462,12 @@ export function layoutTextOverlay(ctx: Ctx, ov: TextOverlay, frame: Frame, time 
       wrapped.push("");
       continue;
     }
+    // A sticker's lines come out even: no lonely last word.
+    const lineMax = ov.boxLook === "sticker" ? balancedMaxWidth(words, (t) => ctx.measureText(t).width, maxW) : maxW;
     let line = "";
     for (const w of words) {
       const candidate = line ? `${line} ${w}` : w;
-      if (line && ctx.measureText(candidate).width > maxW) {
+      if (line && ctx.measureText(candidate).width > lineMax) {
         wrapped.push(line);
         line = w;
       } else line = candidate;
@@ -575,7 +578,27 @@ export function drawTextOverlay(ctx: Ctx, ov: TextOverlay, frame: Frame, time = 
     });
     ctx.restore();
   } else {
-    if (ov.background) {
+    let stickerTagText = "";
+    let stickerTagFont = "";
+    let stickerPartsResult: ReturnType<typeof stickerParts> | null = null;
+    if (ov.background && ov.boxLook === "sticker") {
+      stickerTagText = cleanTag(ov.tag ?? "").toUpperCase();
+      const probe = stickerParts(layout.bounds, layout.fontPx, null);
+      const tagFontPx = probe.tagFontPx;
+      stickerTagFont = `700 ${tagFontPx}px ${fontFamily(ov.fontFamily)}`;
+      let tagWidth: number | null = null;
+      if (stickerTagText) {
+        ctx.font = stickerTagFont;
+        tagWidth = ctx.measureText(stickerTagText).width;
+      }
+      stickerPartsResult = stickerParts(layout.bounds, layout.fontPx, tagWidth);
+      ctx.fillStyle = STICKER_INK;
+      roundRect(ctx, stickerPartsResult.shadow.x, stickerPartsResult.shadow.y, stickerPartsResult.shadow.w, stickerPartsResult.shadow.h, stickerPartsResult.radius);
+      ctx.fill();
+      ctx.fillStyle = ov.background;
+      roundRect(ctx, layout.bounds.x, layout.bounds.y, layout.bounds.w, layout.bounds.h, stickerPartsResult.radius);
+      ctx.fill();
+    } else if (ov.background) {
       ctx.fillStyle = ov.background;
       const r = ov.variant === "banner" ? 0 : layout.fontPx * 0.25;
       roundRect(ctx, layout.bounds.x, layout.bounds.y, layout.bounds.w, layout.bounds.h, r);
@@ -594,6 +617,18 @@ export function drawTextOverlay(ctx: Ctx, ov: TextOverlay, frame: Frame, time = 
       const text = remaining >= line.text.length ? line.text : line.text.slice(0, Math.max(0, remaining));
       remaining -= line.text.length;
       if (text) ctx.fillText(text, line.x, line.y);
+    }
+    if (stickerPartsResult && stickerPartsResult.tagBox) {
+      ctx.save();
+      roundRect(ctx, stickerPartsResult.tagBox.x, stickerPartsResult.tagBox.y, stickerPartsResult.tagBox.w, stickerPartsResult.tagBox.h, stickerPartsResult.tagRadius);
+      ctx.fillStyle = STICKER_INK;
+      ctx.fill();
+      ctx.font = stickerTagFont;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(stickerTagText, stickerPartsResult.tagBox.x + stickerPartsResult.tagBox.w / 2, stickerPartsResult.tagBox.y + stickerPartsResult.tagBox.h / 2);
+      ctx.restore();
     }
   }
   ctx.restore();

@@ -21,6 +21,7 @@ import { TrackControls } from "./TrackControls";
 import { AiStyleCard } from "@/components/phone/AiStyleCard";
 import { useStoryReturn } from "@/lib/phone/storyReturn";
 import { applyDefaultTitleStyle } from "@/lib/coach/titleEdit";
+import { TAG_MAX, bannerLookOf, barLook, stickerLook } from "@/lib/captions/bannerLook";
 
 export function TextPanel() {
   const project = useProject();
@@ -57,6 +58,9 @@ export function TextPanel() {
     if (ov.end <= ov.start) ov.end = ov.start + 3;
     if (variant === "title") {
       applyDefaultTitleStyle(ov);
+    }
+    if (variant === "banner") {
+      stickerLook(ov);
     }
     update((p) => void p.overlays.push(ov));
     select({ kind: "overlay", id: ov.id });
@@ -144,6 +148,65 @@ export function TextPanel() {
               onBlur={closeTextTx}
               rows={2}
             />
+            {selected.variant === "banner" && (
+              <div className="space-y-2">
+                <div>
+                  <div className="mb-1 text-[12px] font-medium text-white/70">Look</div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      className={
+                        bannerLookOf(selected) === "sticker"
+                          ? "min-h-8 rounded-lg border border-white bg-white px-3 text-[12px] font-semibold text-black"
+                          : "min-h-8 rounded-lg border border-white/20 bg-transparent px-3 text-[12px] font-semibold text-white/80 hover:border-white/50"
+                      }
+                      aria-pressed={bannerLookOf(selected) === "sticker"}
+                      data-banner-look="sticker"
+                      onClick={() => edit((o) => stickerLook(o))}
+                    >
+                      Yellow sticker
+                    </button>
+                    <button
+                      type="button"
+                      className={
+                        bannerLookOf(selected) === "bar"
+                          ? "min-h-8 rounded-lg border border-white bg-white px-3 text-[12px] font-semibold text-black"
+                          : "min-h-8 rounded-lg border border-white/20 bg-transparent px-3 text-[12px] font-semibold text-white/80 hover:border-white/50"
+                      }
+                      aria-pressed={bannerLookOf(selected) === "bar"}
+                      data-banner-look="bar"
+                      onClick={() => edit((o) => barLook(o))}
+                    >
+                      Red bar
+                    </button>
+                  </div>
+                </div>
+                {bannerLookOf(selected) === "sticker" && (
+                  <div>
+                    <Field label="Small tag">
+                      <input
+                        type="text"
+                        data-banner-tag
+                        className={textareaClass}
+                        placeholder="Brand name"
+                        maxLength={TAG_MAX}
+                        value={selected.tag ?? ""}
+                        onChange={(e) =>
+                          edit((o) => {
+                            const v = e.target.value.slice(0, TAG_MAX);
+                            if (v) o.tag = v;
+                            else delete o.tag;
+                          }, false)
+                        }
+                        onFocus={() => void (textTx.current = tx.onDragStart() !== false)}
+                        onBlur={closeTextTx}
+                      />
+                    </Field>
+                    <p className="mt-1 text-[11px] text-white/50">Shown as a small black tag on the sticker&apos;s corner.</p>
+                  </div>
+                )}
+              </div>
+            )}
             <Field label="Font">
               <Select value={selected.fontFamily} onChange={(e) => edit((o) => void (o.fontFamily = e.target.value as FontKey))} style={{ fontFamily: fontFamily(selected.fontFamily) }}>
                 {FONT_KEYS.map((k) => (

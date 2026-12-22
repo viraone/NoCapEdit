@@ -6,6 +6,7 @@ import {
   createTextOverlay,
 } from "@/lib/models/project";
 import { FONT_KEYS } from "@/lib/captions/fonts";
+import { stickerLook } from "@/lib/captions/bannerLook";
 import {
   type AreaResult,
   NOT_POSSIBLE,
@@ -313,6 +314,9 @@ export function planText(
 export function applyText(draft: VideoProject, change: TextChange): boolean {
   if (change.type === "add_text") {
     const o = createTextOverlay(change.variant, change.start, change.end);
+    if (change.variant === "banner") {
+      stickerLook(o);
+    }
     o.text = change.text;
     if (change.y !== null) {
       o.y = change.y;

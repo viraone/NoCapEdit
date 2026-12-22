@@ -149,4 +149,45 @@ describe("textArea", () => {
     applyText(p, change);
     expect(screenTexts(p)).toHaveLength(0);
   });
+
+  it("applies sticker look to a chat-added banner", () => {
+    const p = makeProject();
+    const change = changeOf(
+      planText(p, {
+        type: "add_text",
+        words: "SALE TODAY",
+        from: "0:05",
+        to: "0:10",
+        style: "banner",
+        where: "top",
+      })
+    );
+    applyText(p, change);
+    const texts = screenTexts(p);
+    expect(texts).toHaveLength(1);
+    expect(texts[0].boxLook).toBe("sticker");
+    expect(texts[0].background).toBe("#facc15");
+    expect(texts[0].color).toBe("#111111");
+    expect(texts[0].uppercase).toBe(true);
+    expect(texts[0].text).toBe("SALE TODAY");
+    expect(texts[0].y).toBe(0.15);
+  });
+
+  it("leaves a chat-added title without a box look", () => {
+    const p = makeProject();
+    const change = changeOf(
+      planText(p, {
+        type: "add_text",
+        words: "HELLO",
+        from: "0:05",
+        to: "0:10",
+        style: "title",
+        where: "top",
+      })
+    );
+    applyText(p, change);
+    const texts = screenTexts(p);
+    expect(texts).toHaveLength(1);
+    expect(texts[0].boxLook).toBeUndefined();
+  });
 });

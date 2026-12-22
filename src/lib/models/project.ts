@@ -224,6 +224,10 @@ export interface TextOverlay {
   wordFont?: CoverFont;
   /** Show the words in capitals; the stored text is unchanged. */
   uppercase?: boolean;
+  /** the yellow sticker look: box hugs the words, hard shadow under it */
+  boxLook?: "sticker";
+  /** small tag drawn at the sticker's lower right corner (a brand name) */
+  tag?: string;
 }
 
 export type TextAnimation = "none" | "pop" | "typewriter" | "slide" | "bounce";
