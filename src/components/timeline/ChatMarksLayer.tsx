@@ -6,6 +6,7 @@ import { videoPrint } from "@/lib/chat/planChanges";
 import { pendingChanges, timelineMarks } from "@/lib/chat/timelineMarks";
 import { useSwipeRisks } from "@/components/chat/useSwipeRisks";
 import { layoutClips } from "@/lib/models/timeline";
+import { DoneFlashMark } from "@/components/timeline/DoneFlashMark";
 
 export function ChatMarksLayer(props: { pxPerSec: number; duration: number; top: number; height: number }) {
   const { pxPerSec, top, height } = props;
@@ -23,6 +24,7 @@ export function ChatMarksLayer(props: { pxPerSec: number; duration: number; top:
 
   return (
     <div className="pointer-events-none absolute left-0 right-0 z-20" style={{ top, height }} data-chat-marks>
+      <DoneFlashMark pxPerSec={pxPerSec} />
       {marks.cuts.map((range, i) => {
         const left = range.from * pxPerSec;
         const width = Math.max(2, (range.to - range.from) * pxPerSec);

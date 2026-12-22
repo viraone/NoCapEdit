@@ -1,0 +1,27 @@
+"use client";
+
+import { useDoneFlash } from "@/lib/chat/doneFlash";
+
+export function DoneFlashMark({ pxPerSec }: { pxPerSec: number }) {
+  const at = useDoneFlash((s) => s.at);
+
+  if (at === null) {
+    return null;
+  }
+
+  return (
+    <>
+      <div
+        data-done-flash
+        className="pointer-events-none absolute top-0 h-full w-1 animate-pulse rounded bg-[#4ade80] shadow-[0_0_14px_4px_rgba(74,222,128,0.7)]"
+        style={{ left: at * pxPerSec - 2 }}
+      />
+      <span
+        className="pointer-events-none absolute -top-4 rounded bg-[#4ade80] px-1.5 text-[11px] font-semibold text-[#0c2416]"
+        style={{ left: Math.max(0, at * pxPerSec - 30) }}
+      >
+        Changed here
+      </span>
+    </>
+  );
+}

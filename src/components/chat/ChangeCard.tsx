@@ -13,6 +13,9 @@ import { usePromise } from "@/lib/coach/promiseStore";
 import { openingKey, openingChosen } from "@/lib/coach/promise";
 import { useRef, useState } from "react";
 import { PlanCard } from "@/components/chat/PlanCard";
+import { DoneCard } from "@/components/chat/DoneCard";
+import { doneInfo } from "@/lib/chat/doneInfo";
+import { useDoneFlash } from "@/lib/chat/doneFlash";
 
 export function ChangeCard({ projectId, message }: { projectId: string; message: ChatMessage }) {
   const project = useEditor((s) => s.project);
@@ -135,7 +138,10 @@ export function ChangeCard({ projectId, message }: { projectId: string; message:
 
                 const newProject = useEditor.getState().project;
                 if (newProject) {
-                  if (hadCutOrTitle) {
+                  const done = doneInfo(before, newProject);
+                  if (done.spot !== null) {
+                    s.seek(done.spot);
+                  } else if (hadCutOrTitle) {
                     s.seek(0);
                   } else {
                     const layouts = layoutClips(newProject.clips);
@@ -143,7 +149,8 @@ export function ChangeCard({ projectId, message }: { projectId: string; message:
                     const currentTime = s.currentTime;
                     s.seek(Math.min(currentTime, newDuration));
                   }
-                  useReelChat.getState().markApplied(projectId, message.id, videoPrint(newProject));
+                  useReelChat.getState().markApplied(projectId, message.id, videoPrint(newProject), done);
+                  useDoneFlash.getState().flash(done.spot);
                   if (actions.length > 0) doActions(actions);
                   
                   if (skipped > 0) {
@@ -176,7 +183,7 @@ export function ChangeCard({ projectId, message }: { projectId: string; message:
       if (isMakeCaptions) {
         status = <span className="text-[12px] text-label-2">Captions are ready.</span>;
       } else {
-        status = <span className="text-[12px] text-label-2">Applied. Press Undo to take it back.</span>;
+        status = <DoneCard count={proposal.changes.length} done={proposal.done} undoable={proposal.after !== proposal.basis} />;
       }
     } else {
       status = <span className="text-[12px] text-label-3">The video has changed since this was suggested. Ask again.</span>;

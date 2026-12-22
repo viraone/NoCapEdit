@@ -10,6 +10,9 @@ import { laughterFor } from "@/lib/chat/chatLaughs";
 import { doneHeader } from "@/lib/chat/runPlanAction";
 import { useSentenceOffer } from "@/lib/chat/sentenceOffer";
 import { SentenceOfferBox } from "@/components/chat/SentenceOfferBox";
+import { DoneCard } from "@/components/chat/DoneCard";
+import { doneInfo } from "@/lib/chat/doneInfo";
+import { useDoneFlash } from "@/lib/chat/doneFlash";
 
 export function PlanCard({ projectId, message }: { projectId: string; message: ChatMessage }) {
   const project = useEditor((s) => s.project);
@@ -36,6 +39,7 @@ export function PlanCard({ projectId, message }: { projectId: string; message: C
     setProgress("Starting…");
     setError(null);
     const promise = usePromise.getState().byProject[projectId]?.promise;
+    const before = s.project;
     const out = await runWholeEdit({
       projectId,
       steps,
@@ -53,7 +57,13 @@ export function PlanCard({ projectId, message }: { projectId: string; message: C
       setError(out.error);
       return;
     }
-    useReelChat.getState().finishPlan(projectId, message.id, out.after, out.results, out.stopped, out.doneMessage);
+    const afterProject = useEditor.getState().project;
+    const done = afterProject ? doneInfo(before, afterProject) : undefined;
+    useReelChat.getState().finishPlan(projectId, message.id, out.after, out.results, out.stopped, out.doneMessage, done);
+    if (done && done.spot !== null) {
+      useEditor.getState().seek(done.spot);
+      useDoneFlash.getState().flash(done.spot);
+    }
   };
 
   return (
@@ -97,7 +107,7 @@ export function PlanCard({ projectId, message }: { projectId: string; message: C
                   </div>
                 )}
                 {doneCount > 0 && proposal.after && now === proposal.after && (
-                  <p className="text-[12px] text-label-2">Press Undo to take it all back.</p>
+                  <DoneCard count={doneCount} done={proposal.done} undoable={proposal.after !== proposal.basis} />
                 )}
               </>
             );

@@ -30,6 +30,7 @@ import { pastedFacts, usePastedPicture } from "@/lib/chat/pastedPicture";
 import { pictureForChat } from "@/lib/chat/pictureForChat";
 import { useChatPointer, pointerFacts, needsPointer } from "@/lib/chat/pointer";
 import { useVoiceDraft } from "@/lib/chat/voiceInput";
+import type { DoneInfo } from "@/lib/chat/doneInfo";
 
 export interface Proposal {
   changes: PlannedChange[];
@@ -40,6 +41,7 @@ export interface Proposal {
   needsCaptionsFirst?: boolean;
   results?: StepResult[];
   stopped?: boolean;
+  done?: DoneInfo;
 }
 
 export interface ChatMessage extends ChatTurn {
@@ -72,7 +74,7 @@ interface ReelChatState {
   pressChatBox: () => void;
   askAbout: (text: string) => void;
   send: (projectId: string, text: string, project: VideoProject) => Promise<void>;
-  markApplied: (projectId: string, messageId: number, after: string) => void;
+  markApplied: (projectId: string, messageId: number, after: string, done?: DoneInfo) => void;
   finishPlan: (
     projectId: string,
     messageId: number,
@@ -80,6 +82,7 @@ interface ReelChatState {
     results: StepResult[],
     stopped: boolean,
     doneMessage?: string,
+    done?: DoneInfo,
   ) => void;
   dismissProposal: (projectId: string, messageId: number) => void;
   clear: (projectId: string) => void;
@@ -310,25 +313,25 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
     }
   },
 
-  markApplied(projectId: string, messageId: number, after: string) {
+  markApplied(projectId: string, messageId: number, after: string, done?: DoneInfo) {
     set((s) => ({
       threads: {
         ...s.threads,
         [projectId]: (s.threads[projectId] ?? []).map((m) => {
           if (m.id !== messageId) return m;
           const proposal = m.proposal ?? { changes: [], refused: [], basis: "" };
-          return { ...m, proposal: { ...proposal, after } };
+          return { ...m, proposal: { ...proposal, after, done } };
         }),
       },
     }));
   },
 
-  finishPlan(projectId, messageId, after, results, stopped, doneMessage) {
+  finishPlan(projectId, messageId, after, results, stopped, doneMessage, done) {
     set((s) => {
       const updated = (s.threads[projectId] ?? []).map((m) => {
         if (m.id !== messageId) return m;
         const proposal = m.proposal ?? { changes: [], refused: [], basis: "" };
-        return { ...m, proposal: { ...proposal, after, results, stopped } };
+        return { ...m, proposal: { ...proposal, after, results, stopped, done } };
       });
       if (doneMessage && doneMessage.trim()) {
         updated.push({ id: nextId++, role: "ai", text: doneMessage, by: "NoCap Edit", hidden: true });
