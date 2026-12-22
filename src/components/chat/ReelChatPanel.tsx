@@ -3,7 +3,7 @@ import { CaptionEditBox } from "./CaptionEditBox";
 import { MeasureWindow } from "./MeasureWindow";
 import ProblemLogButton from "@/components/errors/ProblemLogButton";
 import { useEffect, useRef, useState } from "react";
-import { Bot, ArrowLeft, LayoutGrid, Quote, Hash, Zap, Flag } from "lucide-react";
+import { Bot, LayoutGrid, Quote, Hash, Zap, Flag } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
 import { useReelChat, type ChatMessage } from "@/lib/chat/chatStore";
 import { ChangeCard } from "@/components/chat/ChangeCard";
@@ -175,15 +175,6 @@ export function ReelChatPanel() {
             All reels
           </button>
         )}
-        <button
-          type="button"
-          onClick={() => setOpen(false)}
-          data-reel-chat-back
-          className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-raise px-2.5 py-1.5 text-[12px] text-white"
-        >
-          <ArrowLeft size={14} />
-          Back to editing
-        </button>
       </div>
 
       <CaptionEditBox />
