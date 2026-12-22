@@ -21,6 +21,16 @@ export function DoneCard({
   // The card is drawn under the suggestion, often below the fold: bring it into view.
   useEffect(() => {
     card.current?.scrollIntoView({ block: "nearest" });
+    const timer1 = window.setTimeout(() => {
+      card.current?.scrollIntoView({ block: "nearest" });
+    }, 350);
+    const timer2 = window.setTimeout(() => {
+      card.current?.scrollIntoView({ block: "nearest" });
+    }, 1000);
+    return () => {
+      window.clearTimeout(timer1);
+      window.clearTimeout(timer2);
+    };
   }, []);
   const showLength = done && Math.abs(done.after - done.before) >= 0.05;
   const showButtons = undoable || (done?.spot != null);

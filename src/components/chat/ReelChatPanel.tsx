@@ -167,6 +167,7 @@ export function ReelChatPanel() {
         </button>
         <button
           type="button"
+          data-chat-clear
           onClick={() => clear(project.id)}
           disabled={busy || thread.length === 0}
           className="rounded-lg border border-coach-edge bg-coach-raise px-2.5 py-1.5 text-[12px] text-white disabled:opacity-50"
@@ -260,6 +261,18 @@ export function ReelChatPanel() {
             )}
           </div>
         ))}
+        {thread.length > 0 && !busy && (
+          <div className="flex justify-end pt-1">
+            <button
+              type="button"
+              data-chat-clear-end
+              onClick={() => clear(project.id)}
+              className="rounded-lg border border-coach-edge px-2.5 py-1 text-[11px] text-white/70 hover:border-white/40 hover:text-white"
+            >
+              Clear conversation
+            </button>
+          </div>
+        )}
         {busy && (
           <p className="text-label-3">
             {onWebsite() ? `Thinking… ${aiName()} can take a minute.` : "Thinking… the Mac Studio can take a minute."}
