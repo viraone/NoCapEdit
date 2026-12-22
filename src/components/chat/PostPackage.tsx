@@ -97,10 +97,10 @@ export function PostPackage() {
           onClick={() => usePackage.getState().run()}
           className="w-full rounded-xl bg-sys-blue px-4 py-3 text-[15px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-50"
         >
-          {view === "asking" ? "Writing..." : written ? "Write again" : "Write the post package"}
+          {view === "asking" ? "Writing..." : written ? "Write again" : "Write the caption and hashtags"}
         </button>
         {tiktok && voice.speaker === null && (
-          <p className="text-[13px] text-label-3" data-package-who>
+          <p className="text-[13px] font-medium text-coach-warn" data-package-who data-package-who-hint>
             Say who is talking first.
           </p>
         )}

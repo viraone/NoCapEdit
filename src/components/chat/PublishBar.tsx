@@ -6,9 +6,10 @@ import type { PublishStepKey } from "@/lib/coach/publishProgress";
 interface PublishBarProps {
   states: ReturnType<typeof import("@/lib/coach/publishProgress").publishStates>;
   onPick: (key: PublishStepKey) => void;
+  left?: string[];
 }
 
-export function PublishBar({ states, onPick }: PublishBarProps) {
+export function PublishBar({ states, onPick, left }: PublishBarProps) {
   const prep = states.filter((s) => s.key !== "send");
   const doneCount = prep.filter((s) => s.done).length;
   const nextUp = prep.find((s) => !s.done);
@@ -41,8 +42,17 @@ export function PublishBar({ states, onPick }: PublishBarProps) {
         </span>
       ))}
       {prep.length > 0 && (
-        <div data-publish-summary className={"w-full rounded-xl px-4 py-3 text-[14px] " + (nextUp ? "bg-white/5 text-white" : "bg-sys-green/15 text-sys-green")}>
-          {nextUp ? (
+        <div data-publish-summary className={"w-full rounded-xl px-4 py-3 text-[14px] " + (left ? (left.length > 0 ? "bg-white/5 text-white" : "bg-sys-green/15 text-sys-green") : (nextUp ? "bg-white/5 text-white" : "bg-sys-green/15 text-sys-green"))}>
+          {left ? (
+            left.length > 0 ? (
+              <>
+                <span className="font-medium">{left.length === 1 ? "1 thing left" : `${left.length} things left`}</span>
+                <span className="text-coach-mute"> · {left.join(" · ")}</span>
+              </>
+            ) : (
+              <span className="font-medium">Ready to send</span>
+            )
+          ) : nextUp ? (
             <>
               <span className="font-medium">Almost ready</span>
               <span className="text-coach-mute"> · {doneCount} of {prep.length} done · next: {nextUp.label}</span>

@@ -10,6 +10,8 @@ import { useScheduleWindow } from "@/lib/schedule/scheduleStore";
 import { isTikTok } from "@/lib/coach/audience";
 import { TikTokSend } from "@/components/chat/TikTokSend";
 import { tiktokTags } from "@/lib/coach/tiktokTags";
+import { tickedFor, unticked } from "@/lib/coach/tiktokReminders";
+import { useReminderBus } from "@/lib/coach/reminderBus";
 
 export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
   const project = useEditor((s) => s.project);
@@ -19,6 +21,7 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
   const hashtags = usePackage((s) => s.hashtags);
   const readyItems = useReadyItems();
   const tiktok = isTikTok(project);
+  useReminderBus((s) => s.n);
 
   if (!project) return null;
 
@@ -30,6 +33,7 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
   const leftOut = wordsOk && tiktok ? tiktokTags(hashtags).left : [];
   const problems = (readyItems ?? []).filter((i) => i.level !== "ok");
   const okCount = (readyItems ?? []).filter((i) => i.level === "ok").length;
+  const boxesLeft = tiktok ? unticked(tickedFor(project)) : 0;
 
   return (
     <div data-send-step className="rounded-xl border border-coach-line p-4 space-y-3">
@@ -102,6 +106,30 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
               </button>
             </div>
           ))
+        )}
+
+        {tiktok && (
+          boxesLeft > 0 ? (
+            <div data-send-row="boxes" className="flex justify-between items-center gap-2 text-[14px] border-b border-coach-line py-2.5">
+              <span className="text-coach-warn">
+                {boxesLeft} box{boxesLeft === 1 ? "" : "es"} to tick in Before you post
+              </span>
+              <button
+                type="button"
+                className="text-[14px] text-[#8fb8ff] px-3 py-1.5 rounded-lg border border-coach-line"
+                onClick={() => onGo("check")}
+              >
+                Look
+              </button>
+            </div>
+          ) : (
+            <div data-send-row="boxes" className="flex justify-between items-center gap-2 text-[14px] border-b border-coach-line py-2.5">
+              <span className="flex items-center gap-1.5 text-sys-green">
+                <Check size={14} />
+                Before you post: all ticked
+              </span>
+            </div>
+          )
         )}
       </div>
 

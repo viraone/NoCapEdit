@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import { isTikTok } from "@/lib/coach/audience";
 import { REMINDERS, tickedFor, setTick, unticked } from "@/lib/coach/tiktokReminders";
+import { useReminderBus } from "@/lib/coach/reminderBus";
 
 export function TikTokReminders({ defaultOpen }: { defaultOpen?: boolean }) {
   const project = useEditor((s) => s.project);
@@ -18,6 +19,7 @@ export function TikTokReminders({ defaultOpen }: { defaultOpen?: boolean }) {
 
   const handleToggle = (id: (typeof REMINDERS)[number]["id"], on: boolean) => {
     setTick(project, id, on);
+    useReminderBus.getState().bump();
     setTickCounter((c) => c + 1);
   };
 

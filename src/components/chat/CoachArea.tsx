@@ -26,6 +26,9 @@ import { useReadyItems } from "./useReadyItems";
 import { ReportCard } from "./ReportCard";
 import type { GradeKey } from "@/lib/coach/reportCard";
 import { isTikTok } from "@/lib/coach/audience";
+import { checkReady, publishLeft, type PublishLeftInput } from "@/lib/coach/publishLeft";
+import { tickedFor, unticked } from "@/lib/coach/tiktokReminders";
+import { useReminderBus } from "@/lib/coach/reminderBus";
 import { PlaybookLine } from "./PlaybookLine";
 import { ViewerAsksLine } from "./ViewerAsksLine";
 import { StepChips } from "./StepChips";
@@ -124,7 +127,7 @@ export function CoachArea() {
   }, [openProjectId]);
 
   const readyItems = useReadyItems();
-  const checkDone = readyItems !== null && !readyItems.some((i) => i.level === "warn");
+  useReminderBus((s) => s.n);
 
   const coachStatus = useCoach((s) => s.status);
   const coachProjectId = useCoach((s) => s.projectId);
@@ -136,7 +139,16 @@ export function CoachArea() {
 
   const coverFlag = coverSaved[project.id] === true;
   const wordsFlag = packageWritten && packageProjectId === project.id;
-  const checkFlag = checkDone;
+  const leftInput: PublishLeftInput = {
+    tiktok,
+    cover: coverFlag,
+    words: wordsFlag,
+    itemsKnown: readyItems !== null,
+    warn: readyItems ? readyItems.filter((i) => i.level === "warn").length : 0,
+    untickedReminders: tiktok ? unticked(tickedFor(project)) : 0,
+  };
+  const checkFlag = checkReady(leftInput);
+  const left = publishLeft(leftInput);
 
   const reportReady = coachStatus === "done" && coachProjectId === project.id && coachPrint(project) === coachPrintSaved;
   const done = doneSteps({ reportReady, cover: coverFlag, words: wordsFlag, check: checkFlag });
@@ -225,6 +237,7 @@ export function CoachArea() {
         <PublishBar
           states={states}
           onPick={handlePickStep}
+          left={left}
         />
       )}
 
