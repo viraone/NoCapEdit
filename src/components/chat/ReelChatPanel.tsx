@@ -59,7 +59,7 @@ export function ReelChatPanel() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const dropAdd = (id: number) => setAdds((list) => list.filter((e) => e.id !== id));
 
-  const visible = withoutReplies(thread);
+  const visible = withoutReplies(thread).filter((m) => !m.hidden);
   const replying = endsWithReply(thread);
 
   const modelLabel = (() => {

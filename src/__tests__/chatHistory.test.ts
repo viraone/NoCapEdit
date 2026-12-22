@@ -79,4 +79,14 @@ describe("historyTurns", () => {
     expect(text.endsWith("\n```")).toBe(true);
     expect(text).toContain("```schedule");
   });
+
+  it("still returns a message marked hidden so the model knows what was done", () => {
+    const thread: ChatMessage[] = [
+      you("trim the intro", 1),
+      ai({ text: "Here is what I suggest:", id: 2 }),
+      { id: 3, role: "ai", text: "Done (3 steps).", by: "NoCap Edit", hidden: true },
+    ];
+    const turns = historyTurns(thread);
+    expect(turns.some((t) => t.role === "ai" && t.text === "Done (3 steps).")).toBe(true);
+  });
 });

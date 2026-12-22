@@ -47,6 +47,8 @@ export interface ChatMessage extends ChatTurn {
   proposal?: Proposal;
   schedule?: { raw: Record<string, unknown> };
   raw?: unknown[];
+  /** Kept in the thread for the AI model, but not drawn in the chat (the plan's card already shows it). */
+  hidden?: boolean;
 }
 
 interface ReelChatState {
@@ -306,7 +308,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
         return { ...m, proposal: { ...proposal, after, results, stopped } };
       });
       if (doneMessage && doneMessage.trim()) {
-        updated.push({ id: nextId++, role: "ai", text: doneMessage, by: "NoCap Edit" });
+        updated.push({ id: nextId++, role: "ai", text: doneMessage, by: "NoCap Edit", hidden: true });
       }
       return { threads: { ...s.threads, [projectId]: updated } };
     });

@@ -18,6 +18,49 @@ export interface StepResult {
   summary: string;
   ok: boolean;
   reason?: string;
+  /** The step was fine but had nothing to do (not a failure). */
+  nothing?: boolean;
+}
+
+export const NOTHING_TO_DO_REASONS: readonly string[] = [
+  "I found no ums or uhs in the captions.",
+  "I found no long pauses.",
+  "Every long pause there has people laughing, so I left them.",
+  "That would not cut anything.",
+  "That part was already cut.",
+];
+
+export function isNothingToDo(reason: string | undefined): boolean {
+  if (reason === undefined) {
+    return false;
+  }
+  return NOTHING_TO_DO_REASONS.includes(reason);
+}
+
+export function doneHeader(
+  results: readonly StepResult[],
+  refusedUpfront: readonly string[],
+  stopped: boolean
+): string {
+  const done = results.filter((r) => r.ok);
+  const nothing = results.filter((r) => !r.ok && r.nothing === true);
+  const failed = results.filter((r) => !r.ok && r.nothing !== true);
+  const counted = results.length - nothing.length;
+  const plural = (n: number) => (n === 1 ? "step" : "steps");
+
+  if (stopped) {
+    return `Stopped (${done.length} of ${counted} ${plural(counted)} done)`;
+  }
+  if (done.length === 0 && failed.length === 0 && nothing.length > 0) {
+    return "Nothing to change";
+  }
+  if (done.length === 0) {
+    return "Nothing was changed";
+  }
+  if (failed.length === 0 && refusedUpfront.length === 0) {
+    return `Done (${done.length} ${plural(done.length)})`;
+  }
+  return `Done (${done.length} of ${counted} ${plural(counted)})`;
 }
 
 export function formatDoneMessage(
@@ -26,18 +69,10 @@ export function formatDoneMessage(
   stopped: boolean
 ): string {
   const done = results.filter((r) => r.ok);
-  const notDone = results.filter((r) => !r.ok);
+  const nothing = results.filter((r) => !r.ok && r.nothing === true);
+  const failed = results.filter((r) => !r.ok && r.nothing !== true);
 
-  let header: string;
-  if (stopped) {
-    header = `Stopped (${done.length} of ${results.length} step${results.length === 1 ? "" : "s"} done).`;
-  } else if (done.length === 0) {
-    header = "Nothing was changed.";
-  } else if (notDone.length === 0 && refusedUpfront.length === 0) {
-    header = `Done (${done.length} step${done.length === 1 ? "" : "s"}).`;
-  } else {
-    header = `Done (${done.length} of ${results.length} step${results.length === 1 ? "" : "s"}).`;
-  }
+  const header = doneHeader(results, refusedUpfront, stopped) + ".";
 
   const sections: string[] = [header];
 
@@ -45,8 +80,15 @@ export function formatDoneMessage(
     sections.push("Done:\n" + done.map((r) => "- " + r.summary).join("\n"));
   }
 
+  if (nothing.length > 0) {
+    sections.push(
+      "Nothing to do:\n" +
+        nothing.map((r) => `- ${r.summary}: ${r.reason || "Nothing to do."}`).join("\n")
+    );
+  }
+
   const missed = [
-    ...notDone.map((r) => `- ${r.summary}: ${r.reason || "Could not be done."}`),
+    ...failed.map((r) => `- ${r.summary}: ${r.reason || "Could not be done."}`),
     ...refusedUpfront.map((r) => `- ${r}`),
   ];
   if (missed.length > 0) {

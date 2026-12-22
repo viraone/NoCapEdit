@@ -7,6 +7,7 @@ import { runWholeEdit } from "@/lib/chat/runWholeEdit";
 import { stopNow } from "@/lib/chat/runJobs";
 import { usePromise } from "@/lib/coach/promiseStore";
 import { laughterFor } from "@/lib/chat/chatLaughs";
+import { doneHeader } from "@/lib/chat/runPlanAction";
 
 export function PlanCard({ projectId, message }: { projectId: string; message: ChatMessage }) {
   const project = useEditor((s) => s.project);
@@ -57,12 +58,14 @@ export function PlanCard({ projectId, message }: { projectId: string; message: C
             return (
               <>
                 <p className="text-[12px] font-semibold text-white">
-                  {proposal.stopped ? `Stopped (${doneCount} of ${results.length} steps done)` : `Done (${doneCount} of ${results.length} steps)`}
+                  {doneHeader(results, proposal.refused ?? [], proposal.stopped === true)}
                 </p>
                 <ul className="space-y-0.5 text-[12px]" data-chat-plan-results>
                   {results.map((r, i) =>
                     r.ok ? (
                       <li key={i} className="text-[#5fe0a8]">✓ {r.summary}</li>
+                    ) : !r.ok && r.nothing ? (
+                      <li key={i} className="text-white/50" data-chat-plan-nothing>– {r.summary}{r.reason ? ` — ${r.reason}` : ""}</li>
                     ) : (
                       <li key={i} className="text-sys-red">✗ {r.summary}{r.reason ? ` — ${r.reason}` : ""}</li>
                     )

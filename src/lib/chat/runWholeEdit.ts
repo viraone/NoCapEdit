@@ -18,7 +18,7 @@ import type { PlannedChange } from "@/lib/chat/changeTypes";
 import type { LaughSpan, Span } from "@/lib/chat/reelRanges";
 import { shiftForEarlierCuts } from "@/lib/chat/oneClock";
 import type { BestPart } from "@/lib/chat/chatBridge";
-import { runActionStep, formatDoneMessage, type StepResult } from "@/lib/chat/runPlanAction";
+import { runActionStep, formatDoneMessage, isNothingToDo, type StepResult } from "@/lib/chat/runPlanAction";
 
 export type { StepResult };
 
@@ -169,6 +169,7 @@ export async function runWholeEdit(opts: RunWholeEditOpts): Promise<RunWholeEdit
               summary: step.summary,
               ok: false,
               reason: replanned.refused[0] ?? "Could not be done on the video as it is now.",
+              nothing: isNothingToDo(replanned.refused[0]),
             });
             continue;
           }
@@ -185,7 +186,7 @@ export async function runWholeEdit(opts: RunWholeEditOpts): Promise<RunWholeEdit
             clockRanges = change.ranges;
             const moved = shiftForEarlierCuts(change.ranges, clockCuts);
             if (moved.length === 0) {
-              results.push({ summary: step.summary, ok: false, reason: "That part was already cut." });
+              results.push({ summary: step.summary, ok: false, nothing: true, reason: "That part was already cut." });
               continue;
             }
             change = { ...change, ranges: moved };
