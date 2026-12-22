@@ -1,0 +1,57 @@
+export type CoachStep = "hook" | "video" | "openings" | "publish" | "learn";
+export type CoachStage = "improve" | "publish" | "learn";
+export type ImproveTab = "hook" | "video" | "openings";
+
+/** The chips in order. A TikTok project has no Learn chip. */
+export function coachSteps(tiktok: boolean): { id: CoachStep; label: string }[] {
+  const steps: { id: CoachStep; label: string }[] = [
+    { id: "hook", label: "Hook" },
+    { id: "video", label: "Video" },
+    { id: "openings", label: "Openings" },
+    { id: "publish", label: "Publish" },
+  ];
+  if (!tiktok) {
+    steps.push({ id: "learn", label: "Learn" });
+  }
+  return steps;
+}
+
+/** Which chip is lit. None while the cards are folded away. */
+export function litStep(o: {
+  collapsed: boolean;
+  stage: CoachStage;
+  improveTab: ImproveTab;
+}): CoachStep | null {
+  if (o.collapsed) {
+    return null;
+  }
+  if (o.stage === "improve") {
+    return o.improveTab;
+  }
+  if (o.stage === "publish") {
+    return "publish";
+  }
+  return "learn";
+}
+
+/** What pressing a chip does: pressing the lit chip folds the cards away; any other chip opens that step. */
+export function pressStep(
+  lit: CoachStep | null,
+  pressed: CoachStep
+): { collapsed: boolean; stage?: CoachStage; improveTab?: ImproveTab } {
+  if (lit === pressed) {
+    return { collapsed: true };
+  }
+  if (pressed === "publish") {
+    return { collapsed: false, stage: "publish" };
+  }
+  if (pressed === "learn") {
+    return { collapsed: false, stage: "learn" };
+  }
+  return { collapsed: false, stage: "improve", improveTab: pressed };
+}
+
+/** How the panel starts: opened just to chat (quiet) -> folded; opened as the coach -> Hook showing. */
+export function startCollapsed(quiet: boolean): boolean {
+  return quiet;
+}

@@ -28,6 +28,9 @@ import type { GradeKey } from "@/lib/coach/reportCard";
 import { isTikTok } from "@/lib/coach/audience";
 import { PlaybookLine } from "./PlaybookLine";
 import { ViewerAsksLine } from "./ViewerAsksLine";
+import { StepChips } from "./StepChips";
+import { coachSteps, litStep, pressStep, startCollapsed, type CoachStep } from "@/lib/coach/coachSteps";
+import { useReelChat } from "@/lib/chat/chatStore";
 
 type Tab = "hook" | "video" | "openings" | "cover" | "post" | "ready" | "send" | "results" | "works";
 type StageId = "improve" | "publish" | "learn";
@@ -88,12 +91,18 @@ export function CoachArea() {
     learn: "results",
   });
 
-  const stages = tiktok ? STAGES.filter((s) => s.id !== "learn") : STAGES;
   const effectiveStage: StageId = tiktok && activeStage === "learn" ? "improve" : activeStage;
   const activeTab = lastTabPerStage[effectiveStage];
-
-  const handleStageClick = (stageId: StageId) => {
-    setActiveStage(stageId);
+  const [collapsed, setCollapsed] = useState(() => startCollapsed(useReelChat.getState().quiet));
+  const lit = litStep({ collapsed, stage: effectiveStage, improveTab: lastTabPerStage.improve as "hook" | "video" | "openings" });
+  const handlePressStep = (id: CoachStep) => {
+    const next = pressStep(lit, id);
+    setCollapsed(next.collapsed);
+    if (next.stage) setActiveStage(next.stage);
+    if (next.improveTab) {
+      const tab = next.improveTab;
+      setLastTabPerStage((prev) => ({ ...prev, improve: tab }));
+    }
   };
 
   const handleTabClick = (tabId: Tab) => {
@@ -117,7 +126,7 @@ export function CoachArea() {
 
   if (!project || project.clips.length === 0) return null;
 
-  const currentStage = stages.find((s) => s.id === effectiveStage)!;
+  const currentStage = STAGES.find((s) => s.id === effectiveStage)!;
 
   const coverFlag = coverSaved[project.id] === true;
   const wordsFlag = packageWritten && packageProjectId === project.id;
@@ -144,10 +153,6 @@ export function CoachArea() {
     setLastTabPerStage((prev) => ({ ...prev, publish: tabId }));
   };
 
-  const handleBackToImprove = () => {
-    setActiveStage("improve");
-  };
-
   const handleNextStep = () => {
     if (!activePublishStep) return;
     const next = nextPublishStep(activePublishStep);
@@ -158,12 +163,8 @@ export function CoachArea() {
     }
   };
 
-  const handleNextToPublish = () => {
-    setActiveStage("publish");
-    setLastTabPerStage((prev) => ({ ...prev, publish: "cover" }));
-  };
-
   const handleOpenGrade = (key: GradeKey) => {
+    setCollapsed(false);
     if (key === "hook" || key === "payoff") {
       setActiveStage("improve");
       setLastTabPerStage((prev) => ({ ...prev, improve: "hook" }));
@@ -178,33 +179,10 @@ export function CoachArea() {
 
   return (
     <div className="space-y-2">
-      {/* Stage Segmented Control */}
-      <div className="grid grid-cols-3 gap-1 rounded-xl bg-coach-card p-1">
-        {stages.map((stage) => {
-          const Icon = stage.icon;
-          const isActive = effectiveStage === stage.id;
-          return (
-            <button
-              key={stage.id}
-              type="button"
-              data-coach-stage={stage.id}
-              onClick={() => handleStageClick(stage.id)}
-              className={
-                "flex items-center justify-center gap-2 rounded-xl py-3 text-[15px] font-medium transition-colors " +
-                (isActive
-                  ? "bg-white text-coach-bg"
-                  : "text-coach-mute hover:text-white")
-              }
-            >
-              <Icon size={18} />
-              {stage.label}
-            </button>
-          );
-        })}
-      </div>
+      <StepChips steps={coachSteps(tiktok)} lit={lit} onPress={handlePressStep} />
 
       {/* Tab Pills */}
-      {effectiveStage !== "publish" && (
+      {!collapsed && effectiveStage === "learn" && (
         <div className="flex flex-wrap gap-2">
           {currentStage.tabs.map((t) => {
             const isActive = activeTab === t.id;
@@ -231,15 +209,14 @@ export function CoachArea() {
         </div>
       )}
 
-      {effectiveStage === "publish" && (
+      {!collapsed && effectiveStage === "publish" && (
         <PublishBar
           states={states}
           onPick={handlePickStep}
-          onBackToImprove={handleBackToImprove}
         />
       )}
 
-      {effectiveStage === "improve" && (
+      {!collapsed && effectiveStage === "improve" && (
         <div className="flex items-start gap-3 rounded-lg border border-[#3b82f6] bg-[#172744] px-3.5 py-3">
           <Info size={22} className="shrink-0 text-[#7db0ff]" aria-hidden />
           <div>
@@ -258,35 +235,29 @@ export function CoachArea() {
       <RunReportPrompt />
 
       {/* Content */}
-      <div hidden={activeTab !== "hook"}>
+      <div hidden={collapsed || activeTab !== "hook"}>
         <HookReport card={<ReportCard onOpen={handleOpenGrade} />} />
       </div>
-      {activeTab === "video" && (
+      {!collapsed && activeTab === "video" && (
         <>
           <VideoReport />
           <MatchReel />
         </>
       )}
-      {activeTab === "openings" && <OpeningVersions />}
-      {activeTab === "cover" && <CoverPicker />}
-      {activeTab === "post" && <PostPackage />}
-      {activeTab === "ready" && <ReadyCheck />}
-      {activeTab === "send" && <SendStep onGo={handlePickStep} />}
-      {activeTab === "results" && <ResultsEntry />}
-      {activeTab === "works" && <WhatWorks />}
+      {!collapsed && activeTab === "openings" && <OpeningVersions />}
+      {!collapsed && activeTab === "cover" && <CoverPicker />}
+      {!collapsed && activeTab === "post" && <PostPackage />}
+      {!collapsed && activeTab === "ready" && <ReadyCheck />}
+      {!collapsed && activeTab === "send" && <SendStep onGo={handlePickStep} />}
+      {!collapsed && activeTab === "results" && <ResultsEntry />}
+      {!collapsed && activeTab === "works" && <WhatWorks />}
 
-      {effectiveStage === "publish" && activePublishStep && nextLabel(activePublishStep) && (
+      {!collapsed && effectiveStage === "publish" && activePublishStep && nextLabel(activePublishStep) && (
         <div className="mt-2">
           <NextStepButton
             label={nextLabel(activePublishStep)!}
             onClick={handleNextStep}
           />
-        </div>
-      )}
-
-      {effectiveStage === "improve" && (
-        <div className="mt-2">
-          <NextStepButton label="Next: Publish" onClick={handleNextToPublish} />
         </div>
       )}
     </div>

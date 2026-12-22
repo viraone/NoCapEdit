@@ -6,24 +6,15 @@ import type { PublishStepKey } from "@/lib/coach/publishProgress";
 interface PublishBarProps {
   states: ReturnType<typeof import("@/lib/coach/publishProgress").publishStates>;
   onPick: (key: PublishStepKey) => void;
-  onBackToImprove: () => void;
 }
 
-export function PublishBar({ states, onPick, onBackToImprove }: PublishBarProps) {
+export function PublishBar({ states, onPick }: PublishBarProps) {
   const prep = states.filter((s) => s.key !== "send");
   const doneCount = prep.filter((s) => s.done).length;
   const nextUp = prep.find((s) => !s.done);
 
   return (
     <div className="flex flex-wrap items-stretch gap-1.5 text-[14px]">
-      <button
-        type="button"
-        aria-label="Back to Improve"
-        onClick={onBackToImprove}
-        className="w-full text-left text-coach-mute text-[14px] py-2 underline-offset-2 hover:underline"
-      >
-        Improve
-      </button>
       <span className="hidden h-px w-3 bg-coach-line" />
       {states.map((state, i) => (
         <span key={state.key} className="flex flex-1 items-center gap-1.5">
@@ -71,7 +62,7 @@ export function NextStepButton({ label, onClick }: { label: string; onClick: () 
       type="button"
       data-publish-next
       onClick={onClick}
-      className="w-full rounded-xl bg-white px-4 py-3 text-[15px] font-medium text-black flex justify-center"
+      className="ml-auto flex w-fit items-center rounded-lg border border-coach-edge bg-coach-raise px-3 py-1.5 text-[13px] font-medium text-white hover:bg-coach-edge"
     >
       {label} →
     </button>
