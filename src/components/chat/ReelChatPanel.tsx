@@ -23,7 +23,6 @@ import { clipsKey } from "@/lib/coach/listenVideo";
 import { layoutClips } from "@/lib/models/timeline";
 import { boldParts } from "@/lib/chat/boldParts";
 
-const SUGGESTIONS = ["How can I make it better?"];
 const WRITE_BUTTONS = [
   { label: "Caption", message: "Write an Instagram caption for this video." },
   { label: "Hashtags", message: "Write hashtags for this video." },
@@ -201,19 +200,6 @@ export function ReelChatPanel() {
           ) : (
             <div className="space-y-2">
               <p className="text-label-3">Ask about this video.</p>
-              <div className="flex flex-wrap gap-1.5">
-                {SUGGESTIONS.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => void doSend(s)}
-                    disabled={busy}
-                    className="rounded-full border border-coach-edge bg-coach-raise px-3 py-1 text-[12px] text-white hover:bg-coach-edge disabled:opacity-50"
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
             </div>
           )
         )}
