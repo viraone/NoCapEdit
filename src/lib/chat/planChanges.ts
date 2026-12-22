@@ -14,6 +14,7 @@ import { guardPromise } from "@/lib/chat/promiseGuard";
 import { settleTeaser } from "@/lib/chat/settleTeaser";
 import { nearLaugh } from "@/lib/coach/nearLaugh";
 import type { LaughSpan } from "@/lib/chat/reelRanges";
+import { planKeepTime } from "@/lib/chat/keepTime";
 
 const MAX_ENTRIES = 20;
 const MIN_CUT_LEN = 0.1999;
@@ -38,6 +39,19 @@ function parseTime(s: string): number | null {
   const sec = parseInt(m[2], 10);
   const frac = m[3] ? parseFloat("0." + m[3]) : 0;
   return min * 60 + sec + frac;
+}
+
+function toSec(v: unknown): number | null {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v === "string") {
+    const t = parseTime(v);
+    if (t !== null) return t;
+    if (v.trim().length > 0) {
+      const n = Number(v);
+      if (Number.isFinite(n)) return n;
+    }
+  }
+  return null;
 }
 
 function fmtTime(s: number): string {
@@ -458,18 +472,6 @@ function planOnce(project: VideoProject, raw: unknown[], opts: { promise?: strin
         summary: `Cut "${trimmedWords}" (${fromStr}, ${len.toFixed(1)} s)`,
       });
     } else if (type === "cut_time") {
-      const toSec = (v: unknown): number | null => {
-        if (typeof v === "number") return Number.isFinite(v) ? v : null;
-        if (typeof v === "string") {
-          const t = parseTime(v);
-          if (t !== null) return t;
-          if (v.trim().length > 0) {
-            const n = Number(v);
-            if (Number.isFinite(n)) return n;
-          }
-        }
-        return null;
-      };
       let from = toSec(e.from);
       let to = toSec(e.to);
       if (from === null || to === null) {
@@ -510,6 +512,14 @@ function planOnce(project: VideoProject, raw: unknown[], opts: { promise?: strin
         ranges: filtered,
         summary,
       });
+    } else if (type === "keep_time") {
+      const total = layouts.length ? Math.max(...layouts.map((l) => l.end)) : 0;
+      const res = planKeepTime(e, { total, must, hasMusic: !!project.music, toSec, clock });
+      if ("refused" in res) {
+        refused.push(res.refused);
+        continue;
+      }
+      changes.push(res.change);
     } else if (type === "cut_fillers") {
       if (project.cues.length === 0) {
         refused.push("There are no captions to search yet.");

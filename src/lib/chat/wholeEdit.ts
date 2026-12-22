@@ -1,4 +1,5 @@
 import type { VideoProject } from "@/lib/models/project";
+import { settleKeepTime } from "@/lib/chat/oneClock";
 import type { PlannedChange } from "@/lib/chat/changeTypes";
 import { planChanges } from "@/lib/chat/planChanges";
 import type { LaughSpan } from "@/lib/chat/reelRanges";
@@ -182,7 +183,9 @@ export function planWholeEdit(
     return { steps: [], changes: [], refused, needsCaptionsFirst: false };
   }
 
-  const resolved = applyPointerToRaw(allowed, opts.pointer ?? null);
+  const settledKeep = settleKeepTime(applyPointerToRaw(allowed, opts.pointer ?? null));
+  const resolved = settledKeep.raw;
+  refused.push(...settledKeep.refused);
 
   const layouts = layoutClips(project.clips);
   const total = layouts.length ? Math.max(...layouts.map((l) => l.end)) : 0;

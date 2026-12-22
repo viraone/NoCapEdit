@@ -15,7 +15,8 @@ import { usePromise } from "@/lib/coach/promiseStore";
 import { openingKey, openingChosen } from "@/lib/coach/promise";
 import type { PlanStep } from "@/lib/chat/wholeEdit";
 import type { PlannedChange } from "@/lib/chat/changeTypes";
-import type { LaughSpan } from "@/lib/chat/reelRanges";
+import type { LaughSpan, Span } from "@/lib/chat/reelRanges";
+import { shiftForEarlierCuts } from "@/lib/chat/oneClock";
 import type { BestPart } from "@/lib/chat/chatBridge";
 import { runActionStep, formatDoneMessage, type StepResult } from "@/lib/chat/runPlanAction";
 
@@ -59,6 +60,9 @@ const REPLAN_AFTER_CLIP_CHANGE = new Set([
   "open_with_laugh",
   "zoom_laugh",
 ]);
+
+/** Steps whose times were written on the video as it was when the plan was made. */
+const CLOCK_CUTS = new Set(["cut_time", "keep_time", "cut_start"]);
 
 const CLIP_MUTATING = new Set([
   "cut_start",
@@ -111,6 +115,7 @@ export async function runWholeEdit(opts: RunWholeEditOpts): Promise<RunWholeEdit
   const results: StepResult[] = [];
   const appliedChanges: PlannedChange[] = [];
   let clipsChanged = false;
+  const clockCuts: Span[] = [];
   let hadCutOrTitle = false;
 
   try {
@@ -172,6 +177,23 @@ export async function runWholeEdit(opts: RunWholeEditOpts): Promise<RunWholeEdit
           change = step.change;
         }
 
+        // A later cut by time is moved for the cuts by time already made in this run,
+        // so every step means the time the user saw when they asked.
+        let clockRanges: Span[] = [];
+        if (step.kind === "change" && CLOCK_CUTS.has(String(step.raw.type))) {
+          if (change.type === "cut_words" || change.type === "fit_length") {
+            clockRanges = change.ranges;
+            const moved = shiftForEarlierCuts(change.ranges, clockCuts);
+            if (moved.length === 0) {
+              results.push({ summary: step.summary, ok: false, reason: "That part was already cut." });
+              continue;
+            }
+            change = { ...change, ranges: moved };
+          } else if (change.type === "cut_start") {
+            clockRanges = [{ from: 0, to: change.seconds }];
+          }
+        }
+
         if (actionsOf([change]).length > 0) {
           const actRes = await runActionStep(change as ActionChange, signal);
           if (actRes.ok) {
@@ -196,6 +218,7 @@ export async function runWholeEdit(opts: RunWholeEditOpts): Promise<RunWholeEdit
             });
           } else {
             appliedChanges.push(change);
+            clockCuts.push(...clockRanges);
             if (CLIP_MUTATING.has(change.type)) {
               clipsChanged = true;
             }
