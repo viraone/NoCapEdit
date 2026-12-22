@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, PanelLeftClose } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { VideoProject } from "@/lib/models/project";
 import { useEditor } from "@/store/editorStore";
 import { inDesktopApp } from "@/lib/ai/keyGate";
@@ -11,6 +11,7 @@ import { ProjectSidebarRow } from "@/components/editor/ProjectSidebarRow";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { nowMs } from "@/lib/utils/time";
+import { groupProjects } from "@/lib/projects/sidebarRules";
 
 export function ProjectsSidebar() {
   const desktop = useSyncExternalStore(() => () => {}, inDesktopApp, () => false);
@@ -20,7 +21,6 @@ export function ProjectsSidebar() {
   const projects = useProjectsSidebar((s) => s.projects);
   const thumbs = useProjectsSidebar((s) => s.thumbs);
   const init = useProjectsSidebar((s) => s.init);
-  const setOpen = useProjectsSidebar((s) => s.setOpen);
   const refresh = useProjectsSidebar((s) => s.refresh);
 
   const [refusedReason, setRefusedReason] = useState<string | null>(null);
@@ -119,47 +119,51 @@ export function ProjectsSidebar() {
   };
 
   const now = nowMs();
+  const groups = groupProjects(projects, now);
 
   return (
     <aside
       data-projects-sidebar
       aria-label="Projects"
-      className="flex w-[232px] shrink-0 flex-col overflow-hidden rounded-xl border border-white/10 bg-[#141416]"
+      style={{ fontFamily: "-apple-system, BlinkMacSystemFont, system-ui, sans-serif" }}
+      className="flex w-[232px] shrink-0 flex-col overflow-hidden rounded-[14px] border border-[#24262c] bg-[#0d0e10]"
     >
-      <div className="flex items-center gap-1.5 border-b border-white/10 p-2">
+      <div className="p-2">
         <button
           type="button"
           data-sidebar-new
           onClick={() => requestSwitch("new")}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-sys-blue px-2.5 py-2 text-[13px] font-semibold text-white hover:bg-sys-blue/90"
+          className="flex w-full items-center gap-2.5 rounded-[9px] border border-[#2a2c33] bg-[#15161a] px-2.5 py-2 text-[13px] text-white hover:bg-[#1d1f25]"
         >
           <Plus size={15} /> New project
         </button>
-        <button
-          type="button"
-          data-sidebar-hide
-          aria-label="Hide projects pane"
-          title="Hide projects pane"
-          onClick={() => setOpen(false)}
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-white/10 bg-sys-gray5 text-label-2 hover:bg-sys-gray4 hover:text-white"
-        >
-          <PanelLeftClose size={16} />
-        </button>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-1.5">
-        {projects.map((p) => (
-          <ProjectSidebarRow
-            key={p.id}
-            project={p}
-            thumbUrl={thumbs[p.id]}
-            active={p.id === openProject?.id}
-            now={now}
-            onSelect={(proj) => requestSwitch(proj.id)}
-            onRename={doRename}
-            onDuplicate={(proj) => void doDuplicate(proj)}
-            onRequestDelete={(proj) => setConfirmDelete(proj)}
-          />
+      <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
+        {groups.map((group) => (
+          <div key={group.label}>
+            <p
+              data-sidebar-group={group.label}
+              className="px-2.5 pb-1 pt-3 text-[12px] text-[#777a84]"
+            >
+              {group.label}
+            </p>
+            <div className="space-y-0.5">
+              {group.projects.map((p) => (
+                <ProjectSidebarRow
+                  key={p.id}
+                  project={p}
+                  thumbUrl={thumbs[p.id]}
+                  active={p.id === openProject?.id}
+                  now={now}
+                  onSelect={(proj) => requestSwitch(proj.id)}
+                  onRename={doRename}
+                  onDuplicate={(proj) => void doDuplicate(proj)}
+                  onRequestDelete={(proj) => setConfirmDelete(proj)}
+                />
+              ))}
+            </div>
+          </div>
         ))}
         {projects.length === 0 && (
           <p className="px-2 py-4 text-center text-[12px] text-label-3">

@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Film, MoreHorizontal, Pencil, Copy, Trash2 } from "lucide-react";
+import { MoreHorizontal, Pencil, Copy, Trash2 } from "lucide-react";
 import type { VideoProject } from "@/lib/models/project";
-import { formatProjectSubtitle } from "@/lib/projects/sidebarRules";
+import { formatProjectSubtitle, projectLengthLabel } from "@/lib/projects/sidebarRules";
 import { cx } from "@/lib/utils/cx";
 
 export interface ProjectSidebarRowProps {
@@ -70,7 +70,7 @@ export function ProjectSidebarRow(props: ProjectSidebarRowProps) {
 
   if (renaming) {
     return (
-      <div className="group relative flex items-center gap-2 rounded-lg border px-2 py-1.5 transition-colors border-sys-blue/50 bg-sys-blue/15 text-white">
+      <div className="group relative flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 min-h-9 transition-colors border-sys-blue/50 bg-sys-blue/15 text-white">
         <input
           autoFocus
           value={draft}
@@ -90,42 +90,48 @@ export function ProjectSidebarRow(props: ProjectSidebarRowProps) {
     );
   }
 
+  const lengthLabel = projectLengthLabel(project);
+  const subtitle = formatProjectSubtitle(project, now);
+
   return (
     <div
       className={cx(
-        "group relative flex items-center gap-2 rounded-lg border px-2 py-1.5 transition-colors",
+        "group relative flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 min-h-9 transition-colors",
         active
-          ? "border-sys-blue/50 bg-sys-blue/15 text-white"
-          : "border-transparent text-label-1 hover:bg-white/5"
+          ? "bg-[#1d1f25] text-white"
+          : "text-[#c6c8cf] hover:bg-white/5"
       )}
       data-project-row={project.id}
       data-project-active={active ? "true" : "false"}
+      title={subtitle}
     >
       <button
         type="button"
         onClick={() => onSelect(project)}
-        title={project.name}
-        className="flex min-w-0 flex-1 items-center gap-2 text-left"
+        className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
       >
-        <div className="h-8 w-11 shrink-0 overflow-hidden rounded bg-sys-gray6 flex items-center justify-center">
+        <div className="h-[22px] w-[22px] shrink-0 overflow-hidden rounded-[5px]">
           {thumbUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={thumbUrl} alt="" className="h-full w-full object-cover" />
           ) : (
-            <Film size={14} className="text-sys-gray3" />
+            <div className="h-full w-full border border-dashed border-[#4a4d57]" />
           )}
         </div>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-medium leading-tight text-white">
-            {project.name}
-          </p>
-          <p className="truncate text-[11px] text-label-3">
-            {formatProjectSubtitle(project, now)}
-          </p>
-        </div>
+        <span className="min-w-0 flex-1 truncate text-[13px]">
+          {project.name}
+        </span>
       </button>
 
-      <div ref={menuRef} className="relative shrink-0">
+      <div ref={menuRef} className="relative flex h-6 min-w-7 shrink-0 items-center justify-end">
+        <span
+          className={cx(
+            "text-[12px] text-[#777a84] shrink-0",
+            menuOpen ? "invisible" : "group-hover:invisible group-focus-within:invisible"
+          )}
+        >
+          {lengthLabel}
+        </span>
         <button
           type="button"
           aria-label="Project options"
@@ -135,10 +141,10 @@ export function ProjectSidebarRow(props: ProjectSidebarRowProps) {
             setMenuOpen((v) => !v);
           }}
           className={cx(
-            "grid h-7 w-7 place-items-center rounded-md text-label-2 hover:bg-white/10 hover:text-white",
+            "absolute right-0 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-md text-label-2 hover:bg-white/10 hover:text-white",
             menuOpen
               ? "opacity-100"
-              : "opacity-0 group-hover:opacity-100 focus:opacity-100"
+              : "opacity-0 group-hover:opacity-100 focus:opacity-100 group-focus-within:opacity-100"
           )}
         >
           <MoreHorizontal size={15} />

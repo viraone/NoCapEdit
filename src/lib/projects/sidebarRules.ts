@@ -59,18 +59,60 @@ export function formatProjectDate(ts: number, now: number = Date.now()): string 
   return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
 }
 
+export function projectLengthLabel(
+  project: Pick<VideoProject, "updatedAt" | "clips">
+): string {
+  const dur = projectDuration(project.clips);
+
+  if (project.clips.length === 0 || dur <= 0) {
+    return "Empty";
+  }
+
+  return formatTime(dur, false);
+}
+
 export function formatProjectSubtitle(
   project: Pick<VideoProject, "updatedAt" | "clips">,
   now: number = Date.now()
 ): string {
   const date = formatProjectDate(project.updatedAt, now);
-  const dur = projectDuration(project.clips);
+  const length = projectLengthLabel(project);
 
-  if (project.clips.length === 0 || dur <= 0) {
-    return `${date} · Empty`;
+  return `${date} · ${length}`;
+}
+
+export function groupProjects<T extends { updatedAt: number }>(
+  projects: T[],
+  now: number = Date.now()
+): { label: "Today" | "Yesterday" | "Earlier"; projects: T[] }[] {
+  const today: T[] = [];
+  const yesterday: T[] = [];
+  const earlier: T[] = [];
+
+  for (const p of projects) {
+    const date = formatProjectDate(p.updatedAt, now);
+    if (date === "Today") {
+      today.push(p);
+    } else if (date === "Yesterday") {
+      yesterday.push(p);
+    } else {
+      earlier.push(p);
+    }
   }
 
-  return `${date} · ${formatTime(dur, false)}`;
+  const groups: { label: "Today" | "Yesterday" | "Earlier"; projects: T[] }[] = [];
+
+  if (today.length > 0) {
+    groups.push({ label: "Today", projects: today });
+  }
+  if (yesterday.length > 0) {
+    groups.push({ label: "Yesterday", projects: yesterday });
+  }
+  if (earlier.length > 0) {
+    groups.push({ label: "Earlier", projects: earlier });
+  }
+
+  return groups;
 }
 
 export function readSidebarOpen(
