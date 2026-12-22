@@ -64,7 +64,13 @@ export function ReelChatPanel() {
 
   const modelLabel = (() => {
     const lastAi = [...thread].reverse().find((m) => m.role === "ai" && m.by);
-    const name = lastAi?.by || aiName();
+    if (lastAi?.by) {
+      const name = lastAi.by;
+      if (name === "Mac Studio" || name === "The Mac Studio") return "Qwen · Mac Studio";
+      return name;
+    }
+    if (!onWebsite()) return "DeepSeek";
+    const name = aiName();
     if (name === "Mac Studio" || name === "The Mac Studio") return "Qwen · Mac Studio";
     return name;
   })();
@@ -243,7 +249,7 @@ export function ReelChatPanel() {
                   {onWebsite()
                     ? m.by
                     : m.by === "DeepSeek"
-                      ? "DeepSeek (cloud). The Mac Studio did not answer, so your message and the video's words were sent to DeepSeek."
+                      ? "DeepSeek (cloud). Your message and the video's words were sent to DeepSeek."
                       : "Mac Studio"}
                 </span>
               </div>

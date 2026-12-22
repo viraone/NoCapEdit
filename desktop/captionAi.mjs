@@ -527,31 +527,42 @@ async function checkPost(ask, reply) {
 }
 
 /**
- * A free-form chat about the short highlight video: the Mac Studio first, DeepSeek when it does not answer.
- * A pasted picture goes only to the Mac Studio (the user's own computer), never to DeepSeek.
+ * A free-form chat about the short highlight video. Since 2026-12-21 (the owner's choice) DeepSeek answers
+ * first and the Mac Studio is the backup. A pasted picture goes only to the Mac Studio (the user's own
+ * computer), never to DeepSeek, so a message with a picture still asks the Mac Studio first.
  * @param {{ facts: string, turns: { role: "you" | "ai", text: string }[], spare?: boolean, hint?: string, picture?: string }} ask
  * @returns {Promise<{ reply: string, by: "Mac Studio" | "DeepSeek" }>}
  */
 async function reelChat(ask) {
-  if (ask.spare !== true) {
-    try {
-      const content = await studioChat({ messages: chatMessages(ask), temperature: 0.7, max_tokens: 1200 }, 90_000);
-      const reply = chatReply(content, isTikTokFacts(ask.facts));
-      if (reply) return { reply, by: "Mac Studio" };
-      console.error("[chat] the Mac Studio's answer could not be used");
-    } catch (e) {
-      console.error("[chat]", e instanceof Error ? e.message : e);
-    }
+  const tiktok = isTikTokFacts(ask.facts);
+  /** @returns {Promise<{ reply: string, by: "Mac Studio" | "DeepSeek" }>} */
+  const fromStudio = async () => {
+    const content = await studioChat({ messages: chatMessages(ask), temperature: 0.7, max_tokens: 1200 }, 90_000);
+    const reply = chatReply(content, tiktok);
+    if (!reply) throw new Error("The Mac Studio's answer could not be used.");
+    return { reply, by: "Mac Studio" };
+  };
+  /** @returns {Promise<{ reply: string, by: "Mac Studio" | "DeepSeek" }>} */
+  const fromDeepseek = async () => {
+    const spare = await loadSpare();
+    if (!spare) throw new Error("DeepSeek is not set up on this Mac.");
+    const reply = await askDeepseek(spare, spareRequest(chatMessages(askWithoutPicture(ask))));
+    const text = chatReply(/** @type {any} */ (reply)?.candidates?.[0]?.content?.parts?.[0]?.text, tiktok);
+    if (!text) throw new Error("DeepSeek's answer could not be used.");
+    const unseen = ask.picture ? "(DeepSeek answered this one. Your picture is never sent to it, so it was not looked at.)\n\n" : "";
+    return { reply: `${unseen}${text}`, by: "DeepSeek" };
+  };
+  const studioFirst = Boolean(ask.picture) && ask.spare !== true;
+  const [first, second] = studioFirst ? [fromStudio, fromDeepseek] : [fromDeepseek, fromStudio];
+  try {
+    return await first();
+  } catch (e) {
+    const why = e instanceof Error ? e.message : String(e);
+    console.error("[chat]", why);
+    return await second().catch((e2) => {
+      throw new Error(`${why} ${e2 instanceof Error ? e2.message : e2}`);
+    });
   }
-  const spare = await loadSpare();
-  if (!spare) throw new Error("The Mac Studio did not answer, and DeepSeek is not set up on this Mac.");
-  const reply = await askDeepseek(spare, spareRequest(chatMessages(askWithoutPicture(ask)))).catch((e) => {
-    throw new Error(`The Mac Studio did not answer. ${e.message}`);
-  });
-  const text = chatReply(/** @type {any} */ (reply)?.candidates?.[0]?.content?.parts?.[0]?.text, isTikTokFacts(ask.facts));
-  if (!text) throw new Error("DeepSeek's answer could not be used.");
-  const unseen = ask.picture ? "(DeepSeek answered this one. Your picture is never sent to it, so it was not looked at.)\n\n" : "";
-  return { reply: `${unseen}${text}`, by: "DeepSeek" };
 }
 
 /**
