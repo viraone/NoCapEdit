@@ -23,6 +23,7 @@ describe("EMPTY_FORM", () => {
       reach: "",
       avgWatch: "",
       skip: "",
+      full: "",
       likes: "",
       comments: "",
       sends: "",
@@ -194,6 +195,35 @@ describe("formToPost", () => {
       expect(res.post.projectId).toBe("proj1");
     }
   });
+
+  it("full 22 gives fullPercent 22", () => {
+    const res = formToPost(baseForm({ name: "Hi", views: "100", full: "22" }), "id1", null, "2026-01-01");
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.post.fullPercent).toBe(22);
+  });
+
+  it("full empty gives no fullPercent key", () => {
+    const res = formToPost(baseForm({ name: "Hi", views: "100", full: "" }), "id1", null, "2026-01-01");
+    expect(res.ok).toBe(true);
+    if (res.ok) expect("fullPercent" in res.post).toBe(false);
+  });
+
+  it("platform tiktok gives platform tiktok", () => {
+    const res = formToPost(baseForm({ name: "Hi", views: "100" }), "id1", null, "2026-01-01", "tiktok");
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.post.platform).toBe("tiktok");
+  });
+
+  it("no platform arg gives no platform key", () => {
+    const res = formToPost(baseForm({ name: "Hi", views: "100" }), "id1", null, "2026-01-01");
+    expect(res.ok).toBe(true);
+    if (res.ok) expect("platform" in res.post).toBe(false);
+  });
+
+  it("bad full -> error", () => {
+    const res = formToPost(baseForm({ name: "Hi", views: "100", full: "abc" }), "id1", null, "2026-01-01");
+    expect(res).toEqual({ ok: false, error: "Check the Watched full video box." });
+  });
 });
 
 describe("postToForm", () => {
@@ -226,12 +256,60 @@ describe("postToForm", () => {
       reach: "",
       avgWatch: "30",
       skip: "45",
+      full: "",
       likes: "87",
       comments: "",
       sends: "3",
       saves: "",
       follows: "1",
     });
+  });
+
+  it("fullPercent 22 gives full 22", () => {
+    const post: PostResult = {
+      id: "id1",
+      projectId: null,
+      name: "Hi",
+      hook: "H",
+      postedAt: "",
+      lengthSec: null,
+      views: 100,
+      reach: null,
+      avgWatchSec: null,
+      skipPercent: null,
+      likes: null,
+      comments: null,
+      sends: null,
+      saves: null,
+      follows: null,
+      savedAt: "2026-01-01",
+      fullPercent: 22,
+    };
+    const form = postToForm(post);
+    expect(form.full).toBe("22");
+  });
+
+  it("no fullPercent gives full empty", () => {
+    const post: PostResult = {
+      id: "id1",
+      projectId: null,
+      name: "Hi",
+      hook: "H",
+      postedAt: "",
+      lengthSec: null,
+      views: 100,
+      reach: null,
+      avgWatchSec: null,
+      skipPercent: null,
+      likes: null,
+      comments: null,
+      sends: null,
+      saves: null,
+      follows: null,
+      savedAt: "2026-01-01",
+    };
+    const form = postToForm(post);
+    expect(form.full).toBe("");
   });
 });
 

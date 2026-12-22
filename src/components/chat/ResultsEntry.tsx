@@ -72,6 +72,12 @@ export function ResultsEntry() {
 
   useEffect(() => {
     useResults.getState().load();
+    const st0 = useResults.getState();
+    const editing = st0.posts.find((p) => p.id === st0.editingId);
+    if (editing && editing.platform === "tiktok") {
+      st0.newPost();
+      return;
+    }
     if (!openProjectId) return;
     const st = useEditor.getState();
     const proj = st.project;
@@ -83,6 +89,8 @@ export function ResultsEntry() {
   }, [openProjectId, editingId]);
 
   if (!project) return null;
+
+  const igPosts = posts.filter((p) => p.platform !== "tiktok");
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []).slice(0, 4);
@@ -218,10 +226,10 @@ export function ResultsEntry() {
 
       <div className="space-y-1">
         <p className="text-[12px] font-medium text-label-1">Saved posts</p>
-        {posts.length === 0 ? (
+        {igPosts.length === 0 ? (
           <p className="text-[11px] text-label-3">No posts saved yet.</p>
         ) : (
-          posts.map((post: PostResult) => (
+          igPosts.map((post: PostResult) => (
             <div
               key={post.id}
               data-result-post={post.id}

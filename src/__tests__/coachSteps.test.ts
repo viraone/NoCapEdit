@@ -8,12 +8,13 @@ import {
 } from "@/lib/coach/coachSteps";
 
 describe("coachSteps", () => {
-  it("has no Learn chip for TikTok", () => {
+  it("has a Learn chip for TikTok", () => {
     expect(coachSteps(true)).toEqual([
       { id: "hook", label: "Hook" },
       { id: "video", label: "Video" },
       { id: "openings", label: "Openings" },
       { id: "publish", label: "Publish" },
+      { id: "learn", label: "Learn" },
     ]);
   });
 

@@ -135,6 +135,30 @@ describe("rateLines", () => {
   it("empty when nothing known", () => {
     expect(rateLines(basePost())).toEqual([]);
   });
+  it("fullPercent adds Watched to the end after Watched on average", () => {
+    const lines = rateLines(
+      basePost({ reach: 1200, avgWatchSec: 54, lengthSec: 100, fullPercent: 22 }),
+    );
+    expect(lines).toEqual([
+      { label: "Viewers", value: "1200" },
+      { label: "Watched on average", value: "54%" },
+      { label: "Watched to the end", value: "22%" },
+    ]);
+  });
+  it("no Watched to the end line when fullPercent is undefined or null", () => {
+    const undef = rateLines(basePost({ reach: 1200, avgWatchSec: 54, lengthSec: 100 }));
+    expect(undef.some((l) => l.label === "Watched to the end")).toBe(false);
+    const nul = rateLines(basePost({ reach: 1200, avgWatchSec: 54, lengthSec: 100, fullPercent: null }));
+    expect(nul.some((l) => l.label === "Watched to the end")).toBe(false);
+  });
+  it("tiktok platform uses Shares per 100 viewers", () => {
+    const tiktok = rateLines(basePost({ reach: 1000, sends: 12, platform: "tiktok" }));
+    expect(tiktok.some((l) => l.label === "Shares per 100 viewers")).toBe(true);
+    expect(tiktok.some((l) => l.label === "Sends per 100 viewers")).toBe(false);
+    const ig = rateLines(basePost({ reach: 1000, sends: 12 }));
+    expect(ig.some((l) => l.label === "Sends per 100 viewers")).toBe(true);
+    expect(ig.some((l) => l.label === "Shares per 100 viewers")).toBe(false);
+  });
 });
 
 describe("storage", () => {

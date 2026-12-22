@@ -12,7 +12,8 @@ export function WhatWorks() {
     load();
   }, [load]);
 
-  const works = useMemo(() => whatWorks(posts), [posts]);
+  const igPosts = useMemo(() => posts.filter((p) => p.platform !== "tiktok"), [posts]);
+  const works = useMemo(() => whatWorks(igPosts), [igPosts]);
 
   return (
     <div data-works className="mt-2 rounded-lg border border-sys-gray4 bg-sys-gray5 p-2">

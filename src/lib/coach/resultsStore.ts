@@ -18,7 +18,7 @@ interface ResultsState {
   startFor(project: { id: string; name: string }, hook: string, lengthSec: number): void;
   set(field: keyof ResultsForm, value: string): void;
   readShots(jpegs: string[]): Promise<void>;
-  save(today: string, newId: string): void;
+  save(today: string, newId: string, platform?: "tiktok"): void;
   edit(id: string): void;
   newPost(): void;
   remove(id: string): void;
@@ -82,13 +82,19 @@ export const useResults = create<ResultsState>((set, get) => ({
     }
   },
 
-  save(today: string, newId: string): void {
+  save(today: string, newId: string, platform?: "tiktok"): void {
     const state = get();
     const editing = state.editingId !== null;
     const projectId = editing
       ? state.posts.find((p) => p.id === state.editingId)?.projectId ?? null
       : state.projectId;
-    const result = formToPost(state.form, state.editingId ?? newId, projectId, today);
+    const savedPost = editing
+      ? state.posts.find((p) => p.id === state.editingId)
+      : undefined;
+    const effectivePlatform = editing
+      ? savedPost?.platform
+      : platform;
+    const result = formToPost(state.form, state.editingId ?? newId, projectId, today, effectivePlatform);
     if (!result.ok) {
       set({ error: result.error });
       return;

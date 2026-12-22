@@ -2,17 +2,16 @@ export type CoachStep = "hook" | "video" | "openings" | "publish" | "learn";
 export type CoachStage = "improve" | "publish" | "learn";
 export type ImproveTab = "hook" | "video" | "openings";
 
-/** The chips in order. A TikTok project has no Learn chip. */
+/** The chips in order. */
 export function coachSteps(tiktok: boolean): { id: CoachStep; label: string }[] {
+  void tiktok;
   const steps: { id: CoachStep; label: string }[] = [
     { id: "hook", label: "Hook" },
     { id: "video", label: "Video" },
     { id: "openings", label: "Openings" },
     { id: "publish", label: "Publish" },
+    { id: "learn", label: "Learn" },
   ];
-  if (!tiktok) {
-    steps.push({ id: "learn", label: "Learn" });
-  }
   return steps;
 }
 

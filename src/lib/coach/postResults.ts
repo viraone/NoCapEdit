@@ -17,6 +17,10 @@ export interface PostResult {
   saves: number | null;
   follows: number | null;
   savedAt: string; // "2026-12-03"
+  /** Which app the numbers came from. Missing = Instagram (older saved posts). */
+  platform?: "tiktok";
+  /** TikTok's "Watched full video", a percent 0-100. */
+  fullPercent?: number | null;
 }
 
 const KEY = "reelflow.coach.posts";
@@ -117,15 +121,19 @@ export function postRates(p: PostResult): PostRates {
   };
 }
 
-/** Only known ones, in order: "Viewers" ("1200"), "Watched on average" ("54%"), "Skipped early" (from skipPercent, "45%"), "Likes per 100 viewers" ("8.5"), "Sends per 100 viewers", "Saves per 100 viewers", "Comments per 100 viewers". */
+/** Only known ones, in order: "Viewers" ("1200"), "Watched on average" ("54%"), "Watched to the end" (from fullPercent, "22%"), "Skipped early" (from skipPercent, "45%"), "Likes per 100 viewers" ("8.5"), "Sends per 100 viewers" (or "Shares per 100 viewers" when platform is "tiktok"), "Saves per 100 viewers", "Comments per 100 viewers". */
 export function rateLines(p: PostResult): { label: string; value: string }[] {
   const r = postRates(p);
   const lines: { label: string; value: string }[] = [];
   if (r.viewers !== null) lines.push({ label: "Viewers", value: String(r.viewers) });
   if (r.watchedPercent !== null) lines.push({ label: "Watched on average", value: `${r.watchedPercent}%` });
+  if (typeof p.fullPercent === "number") lines.push({ label: "Watched to the end", value: `${p.fullPercent}%` });
   if (p.skipPercent !== null) lines.push({ label: "Skipped early", value: `${p.skipPercent}%` });
   if (r.likesPer100 !== null) lines.push({ label: "Likes per 100 viewers", value: String(r.likesPer100) });
-  if (r.sendsPer100 !== null) lines.push({ label: "Sends per 100 viewers", value: String(r.sendsPer100) });
+  if (r.sendsPer100 !== null) {
+    const sendsLabel = p.platform === "tiktok" ? "Shares per 100 viewers" : "Sends per 100 viewers";
+    lines.push({ label: sendsLabel, value: String(r.sendsPer100) });
+  }
   if (r.savesPer100 !== null) lines.push({ label: "Saves per 100 viewers", value: String(r.savesPer100) });
   if (r.commentsPer100 !== null) lines.push({ label: "Comments per 100 viewers", value: String(r.commentsPer100) });
   return lines;

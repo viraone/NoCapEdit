@@ -10,6 +10,7 @@ import { PostPackage } from "./PostPackage";
 import { ReadyCheck } from "./ReadyCheck";
 import { SendStep } from "./SendStep";
 import { ResultsEntry } from "./ResultsEntry";
+import { TikTokResults } from "./TikTokResults";
 import { WhatWorks } from "./WhatWorks";
 import { MatchReel } from "./MatchReel";
 import { PublishBar, NextStepButton } from "./PublishBar";
@@ -97,8 +98,8 @@ export function CoachArea() {
     learn: "results",
   });
 
-  const effectiveStage: StageId = tiktok && activeStage === "learn" ? "improve" : activeStage;
-  const activeTab = lastTabPerStage[effectiveStage];
+  const effectiveStage: StageId = activeStage;
+  const activeTab: Tab = tiktok && effectiveStage === "learn" ? "results" : lastTabPerStage[effectiveStage];
   const [collapsed, setCollapsed] = useState(() => startCollapsed(useReelChat.getState().quiet));
   const lit = litStep({ collapsed, stage: effectiveStage, improveTab: lastTabPerStage.improve as "hook" | "video" | "openings" });
   const handlePressStep = (id: CoachStep) => {
@@ -213,7 +214,7 @@ export function CoachArea() {
       <div className="mb-3 space-y-2">
 
       {/* Tab Pills */}
-      {!collapsed && effectiveStage === "learn" && (
+      {!collapsed && !tiktok && effectiveStage === "learn" && (
         <div className="flex flex-wrap gap-2">
           {currentStage.tabs.map((t) => {
             const isActive = activeTab === t.id;
@@ -282,7 +283,7 @@ export function CoachArea() {
       {!collapsed && activeTab === "post" && <PostPackage />}
       {!collapsed && activeTab === "ready" && <ReadyCheck />}
       {!collapsed && activeTab === "send" && <SendStep onGo={handlePickStep} />}
-      {!collapsed && activeTab === "results" && <ResultsEntry />}
+      {!collapsed && activeTab === "results" && (tiktok ? <TikTokResults /> : <ResultsEntry />)}
       {!collapsed && activeTab === "works" && <WhatWorks />}
 
       {!collapsed && effectiveStage === "publish" && activePublishStep && nextLabel(activePublishStep) && (

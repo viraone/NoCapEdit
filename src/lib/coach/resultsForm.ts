@@ -14,6 +14,7 @@ export interface ResultsForm {
   reach: string;
   avgWatch: string;
   skip: string;
+  full: string;
   likes: string;
   comments: string;
   sends: string;
@@ -30,6 +31,7 @@ export const EMPTY_FORM: ResultsForm = {
   reach: "",
   avgWatch: "",
   skip: "",
+  full: "",
   likes: "",
   comments: "",
   sends: "",
@@ -44,6 +46,7 @@ export function formToPost(
   id: string,
   projectId: string | null,
   today: string,
+  platform?: "tiktok",
 ): { ok: true; post: PostResult } | { ok: false; error: string } {
   const name = form.name.trim();
   const hook = form.hook.trim();
@@ -55,6 +58,7 @@ export function formToPost(
   const reach = form.reach.trim();
   const avgWatch = form.avgWatch.trim();
   const skip = form.skip.trim();
+  const full = form.full.trim();
   const likes = form.likes.trim();
   const comments = form.comments.trim();
   const sends = form.sends.trim();
@@ -89,6 +93,12 @@ export function formToPost(
   if (skip) {
     skipPercent = parsePercent(skip);
     if (skipPercent === null) return { ok: false, error: "Check the Skip rate box." };
+  }
+
+  let fullPercent: number | null = null;
+  if (full) {
+    fullPercent = parsePercent(full);
+    if (fullPercent === null) return { ok: false, error: "Check the Watched full video box." };
   }
 
   let likesNum: number | null = null;
@@ -146,6 +156,14 @@ export function formToPost(
     savedAt: today,
   };
 
+  if (full) {
+    post.fullPercent = fullPercent;
+  }
+
+  if (platform === "tiktok") {
+    post.platform = "tiktok";
+  }
+
   return { ok: true, post };
 }
 
@@ -160,6 +178,7 @@ export function postToForm(post: PostResult): ResultsForm {
     reach: num(post.reach),
     avgWatch: num(post.avgWatchSec),
     skip: num(post.skipPercent),
+    full: num(post.fullPercent ?? null),
     likes: num(post.likes),
     comments: num(post.comments),
     sends: num(post.sends),

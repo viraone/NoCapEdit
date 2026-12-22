@@ -2,7 +2,8 @@ import { PostResult } from "@/lib/coach/postResults";
 import { whatWorks } from "@/lib/coach/whatWorks";
 
 export function openingPatternFacts(posts: PostResult[]): string {
-  const works = whatWorks(posts);
+  // Instagram posts only: a TikTok video's numbers (platform "tiktok") are a different measure.
+  const works = whatWorks(posts.filter((p) => p.platform !== "tiktok"));
   const finding = works.findings.find((f) => f.id === "question");
   if (!finding) return "";
 
