@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   coachSteps,
+  doneSteps,
   litStep,
   pressStep,
   startCollapsed,
@@ -100,5 +101,31 @@ describe("startCollapsed", () => {
 
   it("is open when not quiet", () => {
     expect(startCollapsed(false)).toBe(false);
+  });
+});
+
+describe("doneSteps", () => {
+  it("returns empty when nothing is done", () => {
+    expect(doneSteps({ reportReady: false, cover: false, words: false, check: false })).toEqual([]);
+  });
+
+  it("returns hook, video, openings when report is ready", () => {
+    expect(doneSteps({ reportReady: true, cover: false, words: false, check: false })).toEqual(["hook", "video", "openings"]);
+  });
+
+  it("returns publish when all preparing steps are done", () => {
+    expect(doneSteps({ reportReady: false, cover: true, words: true, check: true })).toEqual(["publish"]);
+  });
+
+  it("returns all done steps when everything is done", () => {
+    expect(doneSteps({ reportReady: true, cover: true, words: true, check: true })).toEqual(["hook", "video", "openings", "publish"]);
+  });
+
+  it("does not return publish if check is false", () => {
+    expect(doneSteps({ reportReady: true, cover: true, words: true, check: false })).toEqual(["hook", "video", "openings"]);
+  });
+
+  it("returns empty when only some preparing steps are done", () => {
+    expect(doneSteps({ reportReady: false, cover: true, words: false, check: true })).toEqual([]);
   });
 });

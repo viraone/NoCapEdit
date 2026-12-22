@@ -29,8 +29,10 @@ import { isTikTok } from "@/lib/coach/audience";
 import { PlaybookLine } from "./PlaybookLine";
 import { ViewerAsksLine } from "./ViewerAsksLine";
 import { StepChips } from "./StepChips";
-import { coachSteps, litStep, pressStep, startCollapsed, type CoachStep } from "@/lib/coach/coachSteps";
+import { coachSteps, litStep, pressStep, startCollapsed, doneSteps, type CoachStep } from "@/lib/coach/coachSteps";
 import { useReelChat } from "@/lib/chat/chatStore";
+import { useCoach } from "@/lib/coach/coachStore";
+import { coachPrint } from "@/lib/coach/banner";
 
 type Tab = "hook" | "video" | "openings" | "cover" | "post" | "ready" | "send" | "results" | "works";
 type StageId = "improve" | "publish" | "learn";
@@ -124,6 +126,10 @@ export function CoachArea() {
   const readyItems = useReadyItems();
   const checkDone = readyItems !== null && !readyItems.some((i) => i.level === "warn");
 
+  const coachStatus = useCoach((s) => s.status);
+  const coachProjectId = useCoach((s) => s.projectId);
+  const coachPrintSaved = useCoach((s) => s.print);
+
   if (!project || project.clips.length === 0) return null;
 
   const currentStage = STAGES.find((s) => s.id === effectiveStage)!;
@@ -131,6 +137,9 @@ export function CoachArea() {
   const coverFlag = coverSaved[project.id] === true;
   const wordsFlag = packageWritten && packageProjectId === project.id;
   const checkFlag = checkDone;
+
+  const reportReady = coachStatus === "done" && coachProjectId === project.id && coachPrint(project) === coachPrintSaved;
+  const done = doneSteps({ reportReady, cover: coverFlag, words: wordsFlag, check: checkFlag });
 
   const activePublishStep: PublishStepKey | null =
     effectiveStage === "publish"
@@ -178,8 +187,11 @@ export function CoachArea() {
   };
 
   return (
-    <div className="space-y-2">
-      <StepChips steps={coachSteps(tiktok)} lit={lit} onPress={handlePressStep} />
+    <>
+      <div data-coach-steps-bar className="sticky -top-3 z-10 -mx-3 -mt-3 bg-coach-bg px-3 py-2">
+        <StepChips steps={coachSteps(tiktok)} lit={lit} onPress={handlePressStep} done={done} />
+      </div>
+      <div className="space-y-2">
 
       {/* Tab Pills */}
       {!collapsed && effectiveStage === "learn" && (
@@ -260,6 +272,7 @@ export function CoachArea() {
           />
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 }
