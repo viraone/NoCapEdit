@@ -96,6 +96,9 @@ export function packageMessages(ask) {
   return [system, user];
 }
 
+/** TikTok takes at most 5 hashtags on a post: a sixth is typed without its "#" (same number as src/lib/coach/tiktokTags.ts). */
+export const TIKTOK_MAX_HASHTAGS = 5;
+
 function cleanText(s, max) {
   let t = s.replace(/[@＠][^\s]*/g, "");
   t = t.replace(/[ \t]+/g, " ");
@@ -107,9 +110,10 @@ function cleanText(s, max) {
  * Cleans the model's reply text into a post package reply, or null when it holds no usable JSON
  * object or when the cleaned caption is empty.
  * @param {unknown} content
+ * @param {number} [maxTags] the most hashtags to keep: 8, or TIKTOK_MAX_HASHTAGS for a TikTok video
  * @returns {{ caption: string, hashtags: string[], firstComment: string, sendReason: string } | null}
  */
-export function parsePackageReply(content) {
+export function parsePackageReply(content, maxTags = 8) {
   if (typeof content !== "string") return null;
   const first = content.indexOf("{");
   const last = content.lastIndexOf("}");
@@ -155,7 +159,7 @@ export function parsePackageReply(content) {
     if (seen.has(key)) continue;
     seen.add(key);
     hashtags.push("#" + tag);
-    if (hashtags.length >= 8) break;
+    if (hashtags.length >= maxTags) break;
   }
 
   const firstComment = typeof o.firstComment === "string" ? cleanText(o.firstComment, 300) : "";

@@ -32,7 +32,7 @@ import { validHookAsk as validCoachAsk, hookMessages as coachMessages, parseHook
 import { fixCheckMessages, parseFixCheck, applyFixCheck } from "./lib/fixCheck.mjs";
 import { validCoverAsk, coverMessages, parseCoverReply } from "./lib/coverPick.mjs";
 import { validShotAsk, shotMessages, parseShotReply } from "./lib/insightsShot.mjs";
-import { validPackageAsk, packageMessages, parsePackageReply } from "./lib/postPackage.mjs";
+import { validPackageAsk, packageMessages, parsePackageReply, TIKTOK_MAX_HASHTAGS } from "./lib/postPackage.mjs";
 import { checkMessages, applyCheck, ownWordsProblems } from "./lib/postCheck.mjs";
 import { validWatchAsk, watchMessages, parseWatchReply } from "./lib/watchVideo.mjs";
 import { productMessages, parseProductBox } from "./lib/productBox.mjs";
@@ -449,9 +449,10 @@ async function readInsights(ask) {
  * @returns {Promise<{ ok: true, reply: unknown, by: "Mac Studio" | "DeepSeek" } | { ok: false, why: string }>}
  */
 async function packagePost(ask) {
+  const maxTags = isTikTokFacts(ask.facts) ? TIKTOK_MAX_HASHTAGS : 8;
   try {
     const content = await studioChat({ messages: packageMessages(ask), temperature: 0.6, max_tokens: 700 }, 90_000);
-    const reply = parsePackageReply(content);
+    const reply = parsePackageReply(content, maxTags);
     if (reply) return { ok: true, reply, by: "Mac Studio" };
     console.error("[package] the Mac Studio's answer could not be used");
   } catch (e) {
@@ -468,7 +469,7 @@ async function packagePost(ask) {
     console.error("[package]", e instanceof Error ? e.message : e);
     return null;
   });
-  const parsed = parsePackageReply(/** @type {any} */ (reply)?.candidates?.[0]?.content?.parts?.[0]?.text);
+  const parsed = parsePackageReply(/** @type {any} */ (reply)?.candidates?.[0]?.content?.parts?.[0]?.text, maxTags);
   if (!parsed) return { ok: false, why: "Neither the Mac Studio nor DeepSeek gave an answer." };
   return { ok: true, reply: parsed, by: "DeepSeek" };
 }

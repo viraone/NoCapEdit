@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import { usePackage } from "@/lib/coach/packageStore";
 import { copyCaption } from "@/lib/coach/sendCaption";
+import { tiktokTags } from "@/lib/coach/tiktokTags";
 import { phoneBridge, sendToPhone } from "@/lib/phone/phoneBridge";
 import { usePhone } from "@/lib/phone/phoneStore";
 import { exportFits } from "@/lib/phone/exportFits";
@@ -51,7 +52,8 @@ export function TikTokSend() {
     let hasCaption = false;
     let text = "";
     if (wordsOk) {
-      text = copyCaption({ caption, hashtags });
+      // TikTok takes 5 hashtags; a sixth would be typed as a plain word.
+      text = copyCaption({ caption, hashtags: tiktokTags(hashtags).kept });
       if (text) {
         hasCaption = true;
         try {

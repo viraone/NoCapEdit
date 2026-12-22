@@ -9,6 +9,7 @@ import { phoneBridge } from "@/lib/phone/phoneBridge";
 import { useScheduleWindow } from "@/lib/schedule/scheduleStore";
 import { isTikTok } from "@/lib/coach/audience";
 import { TikTokSend } from "@/components/chat/TikTokSend";
+import { tiktokTags } from "@/lib/coach/tiktokTags";
 
 export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
   const project = useEditor((s) => s.project);
@@ -26,6 +27,7 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
   const coverOk = coverSaved[project.id] === true;
   const wordsOk = written && packageProjectId === project.id;
   const tagCount = wordsOk ? hashtags.split(/\s+/).filter((t) => t.startsWith("#")).length : 0;
+  const leftOut = wordsOk && tiktok ? tiktokTags(hashtags).left : [];
   const problems = (readyItems ?? []).filter((i) => i.level !== "ok");
   const okCount = (readyItems ?? []).filter((i) => i.level === "ok").length;
 
@@ -71,6 +73,12 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
             {wordsOk ? "Edit" : "Write it"}
           </button>
         </div>
+
+        {leftOut.length > 0 && (
+          <div data-send-tags-left className="text-[13px] text-coach-warn border-b border-coach-line py-2.5">
+            TikTok takes 5 hashtags. {leftOut.length === 1 ? "This one is" : `These ${leftOut.length} are`} left out when the caption is typed: {leftOut.join(" ")}. Press Edit to choose which 5 to keep.
+          </div>
+        )}
 
         {readyItems !== null && problems.length === 0 ? (
           <div data-send-row="ready" className="flex justify-between items-center gap-2 text-[14px] border-b border-coach-line py-2.5">
