@@ -66,6 +66,7 @@ interface ReelChatState {
   setOpen: (open: boolean, opts?: { quiet?: boolean }) => void;
   setComposerOpen: (open: boolean) => void;
   toggleComposer: () => void;
+  pressChatBox: () => void;
   askAbout: (text: string) => void;
   send: (projectId: string, text: string, project: VideoProject) => Promise<void>;
   markApplied: (projectId: string, messageId: number, after: string) => void;
@@ -109,6 +110,13 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
 
   toggleComposer() {
     set((s) => ({ composerOpen: !s.composerOpen }));
+  },
+
+  /** The chat-box icon: opens a closed panel quietly with the box showing; in an open panel it shows or hides the box. */
+  pressChatBox() {
+    const s = get();
+    if (!s.open) set({ open: true, quiet: true, composerOpen: true });
+    else set({ composerOpen: !s.composerOpen });
   },
 
   askAbout(text: string) {

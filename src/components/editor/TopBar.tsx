@@ -49,7 +49,8 @@ export function TopBar() {
   const [replaceError, setReplaceError] = useState<string | null>(null);
   
   const composerOpen = useReelChat((s) => s.composerOpen);
-  const toggleComposer = useReelChat((s) => s.toggleComposer);
+  const chatOpen = useReelChat((s) => s.open);
+  const boxShowing = chatOpen && composerOpen;
   const available = useSyncExternalStore(() => () => {}, chatAvailable, () => false);
   const timelineCollapsed = useEditor((s) => s.timelineCollapsed);
   const setTimelineCollapsed = useEditor((s) => s.setTimelineCollapsed);
@@ -110,10 +111,7 @@ export function TopBar() {
   };
 
   const handleComposerToggle = () => {
-    if (!composerOpen) {
-      useReelChat.getState().setOpen(true, { quiet: true });
-    }
-    toggleComposer();
+    useReelChat.getState().pressChatBox();
   };
 
   return (
@@ -299,11 +297,11 @@ export function TopBar() {
           <button
             type="button"
             onClick={handleComposerToggle}
-            aria-pressed={composerOpen}
-            aria-label={composerOpen ? "Hide the chat box" : "Show the chat box"}
+            aria-pressed={boxShowing}
+            aria-label={boxShowing ? "Hide the chat box" : "Show the chat box"}
             title="Chat box"
             data-composer-toggle
-            className={`card flex h-[38px] w-[38px] shrink-0 items-center justify-center text-label-2 hover:text-white ${composerOpen ? "ring-2 ring-sys-blue" : ""}`}
+            className={`card flex h-[38px] w-[38px] shrink-0 items-center justify-center text-label-2 hover:text-white ${boxShowing ? "ring-2 ring-sys-blue" : ""}`}
           >
             <MessageSquare size={18} />
           </button>
