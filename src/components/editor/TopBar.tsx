@@ -111,7 +111,7 @@ export function TopBar() {
 
   const handleComposerToggle = () => {
     if (!composerOpen) {
-      useReelChat.getState().setOpen(true);
+      useReelChat.getState().setOpen(true, { quiet: true });
     }
     toggleComposer();
   };

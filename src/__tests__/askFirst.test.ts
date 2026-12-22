@@ -136,3 +136,52 @@ describe("autoStart", () => {
     ).toBe("ask");
   });
 });
+
+describe("autoStart when opened just to chat", () => {
+  it("returns none when quiet is true and always is false", () => {
+    expect(
+      autoStart({
+        hasClips: true,
+        sameProject: false,
+        status: "idle",
+        always: false,
+        quiet: true,
+      })
+    ).toBe("none");
+  });
+
+  it("returns none when quiet is true and always is true", () => {
+    expect(
+      autoStart({
+        hasClips: true,
+        sameProject: false,
+        status: "idle",
+        always: true,
+        quiet: true,
+      })
+    ).toBe("none");
+  });
+
+  it("returns ask when quiet is false and always is false", () => {
+    expect(
+      autoStart({
+        hasClips: true,
+        sameProject: false,
+        status: "idle",
+        always: false,
+        quiet: false,
+      })
+    ).toBe("ask");
+  });
+
+  it("returns run when quiet is missing and always is true", () => {
+    expect(
+      autoStart({
+        hasClips: true,
+        sameProject: false,
+        status: "idle",
+        always: true,
+      })
+    ).toBe("run");
+  });
+});

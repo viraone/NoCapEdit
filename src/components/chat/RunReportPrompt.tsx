@@ -5,12 +5,14 @@ import { useEffect, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { useEditor } from "@/store/editorStore";
 import { useCoach } from "@/lib/coach/coachStore";
+import { useReelChat } from "@/lib/chat/chatStore";
 import { alwaysRun, setAlwaysRun, autoStart } from "@/lib/coach/askFirst";
 
 export function RunReportPrompt() {
   const project = useEditor((s) => s.project);
   const projectId = useCoach((s) => s.projectId);
   const status = useCoach((s) => s.status);
+  const quiet = useReelChat((s) => s.quiet);
 
   const [always, setAlways] = useState(() => alwaysRun());
   const [declined, setDeclined] = useState<string | null>(null);
@@ -21,6 +23,7 @@ export function RunReportPrompt() {
     sameProject: !!project && projectId === project.id,
     status,
     always,
+    quiet,
   });
 
   useEffect(() => {

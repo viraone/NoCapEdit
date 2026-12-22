@@ -54,6 +54,8 @@ export interface ChatMessage extends ChatTurn {
 
 interface ReelChatState {
   open: boolean;
+  /** true while the panel is open because the chat-box icon opened it: no report is offered */
+  quiet: boolean;
   composerOpen: boolean;
   threads: Record<string, ChatMessage[]>;
   busy: Record<string, boolean>;
@@ -61,7 +63,7 @@ interface ReelChatState {
   prefill: { text: string; n: number; append?: boolean } | null;
   startedAt: Record<string, number>;
   queued: Record<string, string>;
-  setOpen: (open: boolean) => void;
+  setOpen: (open: boolean, opts?: { quiet?: boolean }) => void;
   setComposerOpen: (open: boolean) => void;
   toggleComposer: () => void;
   askAbout: (text: string) => void;
@@ -86,6 +88,7 @@ const requestCounter: Record<string, number> = {};
 
 export const useReelChat = create<ReelChatState>((set, get) => ({
   open: false,
+  quiet: false,
   composerOpen: false,
   threads: {},
   busy: {},
@@ -94,8 +97,10 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
   startedAt: {},
   queued: {},
 
-  setOpen(open: boolean) {
-    set({ open });
+  setOpen(open: boolean, opts?: { quiet?: boolean }) {
+    // Opening a panel that is already open keeps how it was first opened.
+    const quiet = !open ? false : get().open ? get().quiet : opts?.quiet === true;
+    set({ open, quiet });
   },
 
   setComposerOpen(open: boolean) {
