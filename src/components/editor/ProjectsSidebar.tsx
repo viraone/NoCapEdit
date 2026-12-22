@@ -126,7 +126,7 @@ export function ProjectsSidebar() {
       data-projects-sidebar
       aria-label="Projects"
       style={{ fontFamily: "-apple-system, BlinkMacSystemFont, system-ui, sans-serif" }}
-      className="flex w-[232px] shrink-0 flex-col overflow-hidden rounded-[14px] border border-[#24262c] bg-[#0d0e10]"
+      className="flex w-[280px] shrink-0 flex-col overflow-hidden rounded-[14px] border border-[#24262c] bg-[#0d0e10]"
     >
       <div className="p-2">
         <button
