@@ -191,7 +191,7 @@ export function CoachArea() {
       <div data-coach-steps-bar className="sticky -top-3 z-10 -mx-3 -mt-3 bg-coach-bg px-3 py-2">
         <StepChips steps={coachSteps(tiktok)} lit={lit} onPress={handlePressStep} done={done} />
       </div>
-      <div className="space-y-2">
+      <div className="mb-3 space-y-2">
 
       {/* Tab Pills */}
       {!collapsed && effectiveStage === "learn" && (

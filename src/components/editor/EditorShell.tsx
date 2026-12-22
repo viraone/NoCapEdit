@@ -124,6 +124,8 @@ export function EditorShell() {
   const project = useEditor((s) => s.project);
   const assetUrls = useEditor((s) => s.assetUrls);
   const chatOpen = useReelChat((s) => s.open);
+  // The expanded chat covers the preview; the preview stays mounted, like behind the reel tiles.
+  const chatBig = useReelChat((s) => s.open && s.expanded);
   const tilesShown = useReelTiles((s) => s.shown);
   const setTilesSlot = useReelTiles((s) => s.setSlot);
   useFitPictureToSong();
@@ -401,7 +403,7 @@ export function EditorShell() {
                 )}
               </div>
             )}
-            <main className={cx("flex min-w-0 flex-1 flex-col gap-2", tilesShown && "hidden")}>
+            <main className={cx("flex min-w-0 flex-1 flex-col gap-2", (tilesShown || chatBig) && "hidden")}>
               <VideoCanvas />
               {!chatOpen && <CanvasBar />}
             </main>

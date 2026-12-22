@@ -57,6 +57,8 @@ interface ReelChatState {
   /** true while the panel is open because the chat-box icon opened it: no report is offered */
   quiet: boolean;
   composerOpen: boolean;
+  /** The panel is shown big: it covers the preview, chat on the left and the coach's steps on the right. */
+  expanded: boolean;
   threads: Record<string, ChatMessage[]>;
   busy: Record<string, boolean>;
   error: Record<string, string>;
@@ -66,6 +68,7 @@ interface ReelChatState {
   setOpen: (open: boolean, opts?: { quiet?: boolean }) => void;
   setComposerOpen: (open: boolean) => void;
   toggleComposer: () => void;
+  toggleExpanded: () => void;
   pressChatBox: () => void;
   askAbout: (text: string) => void;
   send: (projectId: string, text: string, project: VideoProject) => Promise<void>;
@@ -91,6 +94,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
   open: false,
   quiet: false,
   composerOpen: false,
+  expanded: false,
   threads: {},
   busy: {},
   error: {},
@@ -110,6 +114,10 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
 
   toggleComposer() {
     set((s) => ({ composerOpen: !s.composerOpen }));
+  },
+
+  toggleExpanded() {
+    set((s) => ({ expanded: !s.expanded }));
   },
 
   /** The chat-box icon: opens a closed panel quietly with the box showing; in an open panel it shows or hides the box. */

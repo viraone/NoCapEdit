@@ -3,12 +3,12 @@ import { CaptionEditBox } from "./CaptionEditBox";
 import { MeasureWindow } from "./MeasureWindow";
 import ProblemLogButton from "@/components/errors/ProblemLogButton";
 import { useEffect, useRef, useState } from "react";
-import { Bot, LayoutGrid, Quote, Hash, Zap, Flag } from "lucide-react";
+import { Bot, LayoutGrid, Quote, Hash, Zap, Flag, Maximize2, Minimize2 } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
 import { useReelChat, type ChatMessage } from "@/lib/chat/chatStore";
 import { ChangeCard } from "@/components/chat/ChangeCard";
 import { ScheduleCard } from "@/components/chat/ScheduleCard";
-import { CoachArea } from "@/components/chat/CoachArea";
+import { CoachSlot } from "./CoachSlot";
 import { AiKeyButton } from "@/components/chat/AiKeyButton";
 import { ChatComposer } from "@/components/chat/ChatComposer";
 import { onWebsite, aiName } from "@/lib/chat/chatBridge";
@@ -48,6 +48,8 @@ export function ReelChatPanel() {
   const send = useReelChat((s) => s.send);
   const clear = useReelChat((s) => s.clear);
   const composerOpen = useReelChat((s) => s.composerOpen);
+  const expanded = useReelChat((s) => s.expanded);
+  const toggleExpanded = useReelChat((s) => s.toggleExpanded);
   const startedAt = useReelChat((s) => (project ? s.startedAt[project.id] ?? 0 : 0));
   const queued = useReelChat((s) => (project ? s.queued[project.id] ?? "" : ""));
 
@@ -154,6 +156,17 @@ export function ReelChatPanel() {
         <AiKeyButton />
         <button
           type="button"
+          onClick={toggleExpanded}
+          data-chat-expand
+          aria-pressed={expanded}
+          aria-label={expanded ? "Make the chat smaller" : "Make the chat bigger"}
+          title={expanded ? "Make the chat smaller" : "Make the chat bigger"}
+          className="flex h-[30px] w-[30px] items-center justify-center rounded-lg border border-coach-edge bg-coach-raise text-white"
+        >
+          {expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+        </button>
+        <button
+          type="button"
           onClick={() => clear(project.id)}
           disabled={busy || thread.length === 0}
           className="rounded-lg border border-coach-edge bg-coach-raise px-2.5 py-1.5 text-[12px] text-white disabled:opacity-50"
@@ -177,11 +190,13 @@ export function ReelChatPanel() {
         )}
       </div>
 
+      <div data-chat-body className={expanded ? "flex min-h-0 flex-1 flex-row" : "flex min-h-0 flex-1 flex-col"}>
+      <div data-chat-column className="flex min-h-0 min-w-0 flex-1 flex-col">
       <CaptionEditBox />
       <MeasureWindow />
 
       <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3 text-[13px]" aria-live="polite">
-        <CoachArea />
+        <div data-coach-slot="list" className="contents" />
         {visible.length === 0 && (
           noVideo ? (
             <div className="space-y-1">
@@ -291,6 +306,15 @@ export function ReelChatPanel() {
           />
         </div>
       )}
+      </div>
+      {expanded && (
+        <div
+          data-coach-slot="side"
+          className="min-h-0 w-[46%] min-w-[340px] shrink-0 overflow-y-auto border-l border-coach-line px-3 py-3 text-[13px]"
+        />
+      )}
+      </div>
+      <CoachSlot side={expanded} />
     </section>
   );
 }
