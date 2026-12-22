@@ -7,9 +7,10 @@ interface PublishBarProps {
   states: ReturnType<typeof import("@/lib/coach/publishProgress").publishStates>;
   onPick: (key: PublishStepKey) => void;
   left?: string[];
+  postedText?: string;
 }
 
-export function PublishBar({ states, onPick, left }: PublishBarProps) {
+export function PublishBar({ states, onPick, left, postedText }: PublishBarProps) {
   const prep = states.filter((s) => s.key !== "send");
   const doneCount = prep.filter((s) => s.done).length;
   const nextUp = prep.find((s) => !s.done);
@@ -42,8 +43,10 @@ export function PublishBar({ states, onPick, left }: PublishBarProps) {
         </span>
       ))}
       {prep.length > 0 && (
-        <div data-publish-summary className={"w-full rounded-xl px-4 py-3 text-[14px] " + (left ? (left.length > 0 ? "bg-white/5 text-white" : "bg-sys-green/15 text-sys-green") : (nextUp ? "bg-white/5 text-white" : "bg-sys-green/15 text-sys-green"))}>
-          {left ? (
+        <div data-publish-summary className={"w-full rounded-xl px-4 py-3 text-[14px] " + (postedText ? "bg-sys-green/15 text-sys-green" : left ? (left.length > 0 ? "bg-white/5 text-white" : "bg-sys-green/15 text-sys-green") : (nextUp ? "bg-white/5 text-white" : "bg-sys-green/15 text-sys-green"))}>
+          {postedText ? (
+            <span className="font-medium">✓ {postedText}</span>
+          ) : left ? (
             left.length > 0 ? (
               <>
                 <span className="font-medium">{left.length === 1 ? "1 thing left" : `${left.length} things left`}</span>

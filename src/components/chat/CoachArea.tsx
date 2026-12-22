@@ -29,6 +29,7 @@ import { isTikTok } from "@/lib/coach/audience";
 import { checkReady, publishLeft, type PublishLeftInput } from "@/lib/coach/publishLeft";
 import { tickedFor, unticked } from "@/lib/coach/tiktokReminders";
 import { useReminderBus } from "@/lib/coach/reminderBus";
+import { usePosted, postedLabel } from "@/lib/coach/posted";
 import { PlaybookLine } from "./PlaybookLine";
 import { ViewerAsksLine } from "./ViewerAsksLine";
 import { StepChips } from "./StepChips";
@@ -133,6 +134,9 @@ export function CoachArea() {
   const coachProjectId = useCoach((s) => s.projectId);
   const coachPrintSaved = useCoach((s) => s.print);
 
+  const postedMap = usePosted((s) => s.posted);
+  const [openedAt] = useState(() => Date.now());
+
   if (!project || project.clips.length === 0) return null;
 
   const currentStage = STAGES.find((s) => s.id === effectiveStage)!;
@@ -150,8 +154,11 @@ export function CoachArea() {
   const checkFlag = checkReady(leftInput);
   const left = publishLeft(leftInput);
 
+  const postedAt = tiktok ? postedMap[project.id] : undefined;
+  const posted = postedAt !== undefined;
+
   const reportReady = coachStatus === "done" && coachProjectId === project.id && coachPrint(project) === coachPrintSaved;
-  const done = doneSteps({ reportReady, cover: coverFlag, words: wordsFlag, check: checkFlag });
+  const done = doneSteps({ reportReady, cover: coverFlag, words: wordsFlag, check: checkFlag, tiktok, posted });
 
   const activePublishStep: PublishStepKey | null =
     effectiveStage === "publish"
@@ -165,7 +172,7 @@ export function CoachArea() {
       : null;
 
   const states = activePublishStep
-    ? publishStates({ cover: coverFlag, words: wordsFlag, check: checkFlag, send: false }, activePublishStep)
+    ? publishStates({ cover: coverFlag, words: wordsFlag, check: checkFlag, send: posted }, activePublishStep)
     : [];
 
   const handlePickStep = (key: PublishStepKey) => {
@@ -238,6 +245,7 @@ export function CoachArea() {
           states={states}
           onPick={handlePickStep}
           left={left}
+          postedText={postedAt !== undefined ? postedLabel(postedAt, openedAt) : undefined}
         />
       )}
 

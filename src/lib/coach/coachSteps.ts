@@ -56,15 +56,19 @@ export function startCollapsed(quiet: boolean): boolean {
   return quiet;
 }
 
-/** Which chips carry the green "done" tick. Hook, Video and Openings share one report; Publish is done when its three preparing steps are; Learn never is. */
-export function doneSteps(o: { reportReady: boolean; cover: boolean; words: boolean; check: boolean }): CoachStep[] {
+/** Which chips carry the green "done" tick. Hook, Video and Openings share one report; Publish is done when its three preparing steps are, or when a TikTok project has been posted; Learn never is. */
+export function doneSteps(o: { reportReady: boolean; cover: boolean; words: boolean; check: boolean; tiktok?: boolean; posted?: boolean }): CoachStep[] {
   const result: CoachStep[] = [];
   if (o.reportReady) {
     result.push("hook");
     result.push("video");
     result.push("openings");
   }
-  if (o.cover && o.words && o.check) {
+  if (o.tiktok) {
+    if (o.posted) {
+      result.push("publish");
+    }
+  } else if (o.cover && o.words && o.check) {
     result.push("publish");
   }
   return result;

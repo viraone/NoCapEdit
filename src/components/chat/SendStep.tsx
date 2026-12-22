@@ -9,6 +9,7 @@ import { phoneBridge } from "@/lib/phone/phoneBridge";
 import { useScheduleWindow } from "@/lib/schedule/scheduleStore";
 import { isTikTok } from "@/lib/coach/audience";
 import { TikTokSend } from "@/components/chat/TikTokSend";
+import { OnThePhone } from "@/components/chat/OnThePhone";
 import { tiktokTags } from "@/lib/coach/tiktokTags";
 import { tickedFor, unticked } from "@/lib/coach/tiktokReminders";
 import { useReminderBus } from "@/lib/coach/reminderBus";
@@ -168,6 +169,8 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
           </button>
         )}
       </div>
+
+      {showTikTok && <OnThePhone projectId={project.id} />}
 
       <p data-send-note className="text-[13px] text-coach-mute">
         {showTikTok

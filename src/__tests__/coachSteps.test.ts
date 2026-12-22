@@ -128,4 +128,20 @@ describe("doneSteps", () => {
   it("returns empty when only some preparing steps are done", () => {
     expect(doneSteps({ reportReady: false, cover: true, words: false, check: true })).toEqual([]);
   });
+
+  it("does not return publish for tiktok when posted is false", () => {
+    expect(doneSteps({ reportReady: false, cover: true, words: true, check: true, tiktok: true, posted: false })).not.toContain("publish");
+  });
+
+  it("returns publish for tiktok when posted is true", () => {
+    expect(doneSteps({ reportReady: false, cover: false, words: false, check: false, tiktok: true, posted: true })).toContain("publish");
+  });
+
+  it("returns publish for non-tiktok when all preparing steps are done", () => {
+    expect(doneSteps({ reportReady: false, cover: true, words: true, check: true, tiktok: false, posted: false })).toContain("publish");
+  });
+
+  it("does not return publish for non-tiktok when cover is false", () => {
+    expect(doneSteps({ reportReady: false, cover: false, words: true, check: true, tiktok: false, posted: true })).not.toContain("publish");
+  });
 });
