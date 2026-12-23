@@ -28,6 +28,7 @@ import { coachPrint } from "@/lib/coach/banner";
 import { useEditor } from "@/store/editorStore";
 import { pastedFacts, usePastedPicture } from "@/lib/chat/pastedPicture";
 import { pictureForChat } from "@/lib/chat/pictureForChat";
+import { asksToLook, makeSheet, SHEET_NOTE } from "@/lib/chat/lookAtVideo";
 import { useChatPointer, pointerFacts, needsPointer } from "@/lib/chat/pointer";
 import { useVoiceDraft } from "@/lib/chat/voiceInput";
 import type { DoneInfo } from "@/lib/chat/doneInfo";
@@ -214,6 +215,21 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
     // A picture pasted into the chat goes with the message, and the model is told it is there.
     const picture = pictureFile ? await pictureForChat(pictureFile) : null;
     facts += pastedFacts(picture !== null);
+    let sheet: string | null = null;
+    if (
+      picture === null &&
+      typeof window !== "undefined" &&
+      Boolean(window.nocapDesktop) &&
+      asksToLook(trimmed) &&
+      project.clips.length > 0
+    ) {
+      sheet = await makeSheet(project, useEditor.getState().assetUrls);
+    }
+    if (sheet) {
+      facts += SHEET_NOTE;
+    }
+    if (requestCounter[projectId] !== reqId) return;
+    const pictureToSend = picture ?? sheet;
     facts += pointerFacts(pointed);
 
     const turns: ChatTurn[] = historyTurns(thread);
@@ -224,7 +240,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
     };
 
     try {
-      const answer = await askChat(picture ? { facts, turns, picture } : { facts, turns }, undefined, onText);
+      const answer = await askChat(pictureToSend ? { facts, turns, picture: pictureToSend } : { facts, turns }, undefined, onText);
       
       if (requestCounter[projectId] !== reqId) return;
 
@@ -246,7 +262,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
 
       if (plan && needsRetry({ changes: plan.steps, refused: plan.refused }, answer.by)) {
         try {
-          const second = await askChat(picture ? { facts, turns, picture } : { facts, turns }, { spare: true, hint: retryHint(plan.refused) }, onText);
+          const second = await askChat(pictureToSend ? { facts, turns, picture: pictureToSend } : { facts, turns }, { spare: true, hint: retryHint(plan.refused) }, onText);
           
           if (requestCounter[projectId] !== reqId) return;
 
@@ -279,10 +295,14 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
       if (!displayText) {
         displayText = allowedSchedule ? "Here is what I prepared for the Schedule form." : "Here is what I suggest:";
       }
+      let finalDisplayText = displayText;
+      if (sheet && finalAnswer.by === "Mac Studio") {
+        finalDisplayText = "I looked at 9 frames of your video.\n\n" + finalDisplayText;
+      }
       const aiMsg: ChatMessage = {
         id: nextId++,
         role: "ai",
-        text: displayText,
+        text: finalDisplayText,
         by: finalAnswer.by,
         proposal: finalProposal,
         schedule: allowedSchedule ? { raw: allowedSchedule } : undefined,
