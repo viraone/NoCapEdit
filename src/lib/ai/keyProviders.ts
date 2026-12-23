@@ -11,10 +11,10 @@ interface Company {
 const QWEN_BASE = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
 
 const COMPANIES: readonly Company[] = [
+  { id: "openrouter", name: "OpenRouter", pictures: true, keyPage: "https://openrouter.ai/keys", note: "One key, hundreds of models. You can change the model any time." },
   { id: "openai", name: "OpenAI", pictures: true, keyPage: "https://platform.openai.com/api-keys" },
   { id: "anthropic", name: "Anthropic", pictures: true, keyPage: "https://console.anthropic.com/settings/keys" },
   { id: "gemini", name: "Google Gemini", pictures: true, keyPage: "https://aistudio.google.com/apikey" },
-  { id: "openrouter", name: "OpenRouter", pictures: true, keyPage: "https://openrouter.ai/keys" },
   { id: "deepseek", name: "DeepSeek", pictures: false, keyPage: "https://platform.deepseek.com/api_keys" },
   { id: "qwen", name: "Qwen", pictures: true, keyPage: "https://modelstudio.console.alibabacloud.com/model/settings/api-key", note: "Use a key from Alibaba Cloud's Singapore (international) region. Keys from other regions do not work here." },
 ]

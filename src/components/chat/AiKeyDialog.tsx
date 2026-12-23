@@ -29,7 +29,7 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
   const saved = loadKey();
   const forgetNo = useKeyUi((s) => s.forgetNo);
   const gated = useKeyUi((s) => s.startAfterKey !== null);
-  const [company, setCompany] = useState<CompanyId>(saved?.company ?? "openai");
+  const [company, setCompany] = useState<CompanyId>(saved?.company ?? "openrouter");
   const [typedKey, setTypedKey] = useState("");
   const [model, setModel] = useState(saved && saved.company === company ? saved.model : suggestedModel(company));
   const [models, setModels] = useState<string[]>([]);
