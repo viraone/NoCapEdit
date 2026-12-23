@@ -112,9 +112,13 @@ function planAddMusic(project: VideoProject, e: Record<string, unknown>): AreaRe
     }
     volume = e.volume / 100;
   }
-  const summary = project.music
+  let summary = project.music
     ? "Replace the music with a file you choose"
     : "Add music from a file you choose";
+  if (volume !== null) {
+    const percent = Math.round(volume * 100);
+    summary = `${summary}, at ${percent}% volume`;
+  }
   return {
     change: {
       type: "add_music",
