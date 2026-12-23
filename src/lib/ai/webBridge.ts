@@ -5,7 +5,7 @@ import { companyById } from "@/lib/ai/keyProviders";
 import { modelSees, pictureModel } from "@/lib/ai/modelMemory";
 import type { CompanyId, AiMessage } from "@/lib/ai/keyProviders";
 import type { Fetcher } from "@/lib/ai/keyCalls";
-import { validChatAsk, chatMessages, chatReply } from "../../../desktop/lib/reelChat.mjs";
+import { CHAT_MAX_TOKENS, validChatAsk, chatMessages, chatReply } from "../../../desktop/lib/reelChat.mjs";
 import { isTikTokFacts } from "../../../desktop/lib/tiktokCoach.mjs";
 import { validHookAsk, hookMessages, parseHookReply } from "../../../desktop/lib/hookCoach.mjs";
 import { validCoverAsk, coverMessages, parseCoverReply } from "../../../desktop/lib/coverPick.mjs";
@@ -92,7 +92,7 @@ export function webBridge(deps: { askPictures: (company: CompanyId) => Promise<b
       messages[0].content += "\n\nThis is the website version of the editor: scheduling and posting are not available here. Never add a schedule block. If asked to schedule or post, say that needs the NoCap Edit desktop app.";
       let text: string;
       try {
-        text = await askCompany(saved, { messages, temperature: 0.7, maxTokens: 1200 }, 90000, deps.fetcher);
+        text = await askCompany(saved, { messages, temperature: 0.7, maxTokens: CHAT_MAX_TOKENS }, 90000, deps.fetcher);
       } catch (e) {
         throw new Error(e instanceof Error ? e.message : String(e));
       }

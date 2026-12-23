@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatMessages, chatReply, spareRequest, validChatAsk, withHint } from "../../desktop/lib/reelChat.mjs";
+import { CHAT_MAX_TOKENS, CUT_NOTE, chatMessages, chatReply, spareRequest, validChatAsk, withHint, NO_CAPTIONS_RULE, LONG_ASK_RULES } from "../../desktop/lib/reelChat.mjs";
 
 describe("validChatAsk", () => {
   it("accepts a good ask", () => {
@@ -236,6 +236,18 @@ describe("chatMessages", () => {
     expect(last.role).toBe("user");
     expect(last.content).toBe("hi\n\nretry");
   });
+
+  it("includes NO_CAPTIONS_RULE and LONG_ASK_RULES in the standard prompt", () => {
+    const msgs = chatMessages({ facts: "facts", turns: [{ role: "you", text: "hi" }] });
+    expect(msgs[0].content).toContain(NO_CAPTIONS_RULE);
+    expect(msgs[0].content).toContain(LONG_ASK_RULES);
+  });
+
+  it("includes NO_CAPTIONS_RULE and LONG_ASK_RULES in the TikTok prompt", () => {
+    const msgs = chatMessages({ facts: "AUDIENCE: TikTok\nfacts", turns: [{ role: "you", text: "hi" }] });
+    expect(msgs[0].content).toContain(NO_CAPTIONS_RULE);
+    expect(msgs[0].content).toContain(LONG_ASK_RULES);
+  });
 });
 
 describe("spareRequest", () => {
@@ -251,7 +263,7 @@ describe("spareRequest", () => {
     const req = spareRequest(msgs);
     expect(req.systemInstruction.parts[0].text).toContain("facts");
     expect(req.contents[0].parts[0].text).toBe("Producer: hi\n\nYou: hello\n\nProducer: again");
-    expect(req.generationConfig).toEqual({ temperature: 0.7, maxOutputTokens: 1200 });
+    expect(req.generationConfig).toEqual({ temperature: 0.7, maxOutputTokens: CHAT_MAX_TOKENS });
   });
 });
 
@@ -272,6 +284,27 @@ describe("chatReply", () => {
 
   it("cuts to 8000 chars", () => {
     expect(chatReply("x".repeat(9000))).toHaveLength(8000);
+  });
+
+  it("leaves a closed changes block unchanged", () => {
+    const input = 'Here you go.\n\n```changes\n[{"type":"voice_loud"}]\n```';
+    expect(chatReply(input, true)).toBe(input);
+  });
+
+  it("replaces an unclosed changes block with the cut note", () => {
+    const input = 'Here you go.\n\n```changes\n[{"type":"voice_lo';
+    expect(chatReply(input, true)).toBe("Here you go.\n\n" + CUT_NOTE);
+  });
+
+  it("replaces an unclosed block with the cut note alone when nothing is left", () => {
+    const input = '```changes\n[{"type"';
+    expect(chatReply(input, false)).toBe(CUT_NOTE);
+  });
+
+  it("keeps closed blocks and replaces only the unclosed last one", () => {
+    const input = '```changes\n[{"type":"voice_loud"}]\n```\n```changes\n[{"type"';
+    const expected = '```changes\n[{"type":"voice_loud"}]\n```\n\n' + CUT_NOTE;
+    expect(chatReply(input, false)).toBe(expected);
   });
 });
 

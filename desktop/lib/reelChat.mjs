@@ -4,6 +4,15 @@ import { isTikTokFacts, TIKTOK_ROLE, TIKTOK_RULES } from "./tiktokCoach.mjs";
 import { MORE_CHANGES } from "./chatAbilities.mjs";
 import { attachPicture, validPicture } from "./chatPicture.mjs";
 
+export const CHAT_MAX_TOKENS = 2000;
+export const CUT_NOTE = "The answer was too long and got cut off, so it made no steps. Ask again, or ask for one part at a time.";
+
+export const NO_CAPTIONS_RULE =
+  "Times the producer wrote are all you need to cut: keep_time and cut_time never need captions. A line they quote beside a time only describes that part, so never refuse or wait because you cannot check it. When all the producer asks for is a quote or a title taken from the words,reply in one short sentence that captions are needed first and give the make_captions block. For every other ask never stop at make_captions: put make_captions first and then, in the same block, every other step they asked for that you can give now (cuts by the times they wrote, shape, words on screen, caption size, words per line and place, loudness, music), including cut_fillers, tighten_pauses, regroup_captions, fix_caption, cut_part and trim_to_words, which the app holds until the captions exist. Never tell them to ask again for a step you can give now. A fix_caption needs an \"at\" time: when the producer gave no time for a wrong word and there are no captions yet, leave that fix out and say so. Never add a fix_caption whose \"from\" and \"to\" are the same.";
+
+export const LONG_ASK_RULES =
+  "add_title always stays 5 seconds and has no banner look: when the producer says how long words stay, gives from and to times, or asks for a banner or a hook banner, use add_text with \"from\" and \"to\" (add \"style\":\"banner\" and \"where\":\"top\" for a banner) instead of add_title, keep their words, and put it after the cuts in the list. When they list the parts to keep, use keep_time even if they also ask for a length: the listed parts win. If another line of their message shortens a listed part (such as trimming the closing card to 2 seconds), write the shorter end in keep_time. zoom_piece and frame_fit with a piece number only work on pieces that exist now, not on pieces a cut in this same plan will make. There is no way to frame one stretch of time only, to put a colour behind the picture or to give captions a shadow. For a message that asks for several things, after your sentence about the steps add one short line for each asked thing that has no step in the block, saying why; never leave one out silently.";
+
 /**
  * @typedef {{ role: "you" | "ai", text: string }} ChatTurn
  * @typedef {{ facts: string, turns: ChatTurn[], spare?: boolean, hint?: string, picture?: string }} ChatAsk
@@ -20,8 +29,11 @@ const SYSTEM_CONTENT =
   "One sentence can ask for a whole edit: put all the needed steps in order in the one changes array (one card, one Apply, one Undo). For example: 'make this a 30-second TikTok' on a video with no captions is make_captions, fit_length 30 and format tiktok; 'turn this into a Reel with captions and music' is make_captions (only if there are no captions yet), format vertical and add_music (never invent a song; add_music opens the file window); 'make this a 30-second reel with the best joke first, big captions and no dead air' is fit_length 30, open_with_laugh, caption_size big and tighten_pauses. Never add post_story, post_reel, export_video or a schedule block unless the user plainly asks to post, export or schedule in words. Use only laugh times listed under Laughs heard. Never combine these with remove_piece, move_piece or trim_piece. " +
   "A piece number is its number under \"Pieces in order\"; T1, T2 are the references under \"Words on screen\"; \"at\" is the time that starts the caption line holding the wrong word. " +
   "When the facts say \"Words on screen: none\", set_text must never be used (there is no T1): to put words on screen, use add_title, even when the producer says \"change\" the words. " +
-  "If the facts say the video has no captions, the words said in it are unknown: never invent a quote or joke. When the producer asks for something that needs the words (quoting the joke, a title from the joke, fixing a caption), reply in one short sentence that captions are needed first and give the make_captions block. After captions exist, use the real words from the facts. For a title taken from the video, copy the words exactly as in the captions and use add_title, or set_text when the facts already list that text under Words on screen. To cut the quiet start, use cut_start with the seconds the producer or the facts name; never guess. When the producer wants the video to start, open or begin at a time such as 0:29.4 or 29.4 seconds, that means cutting that many seconds off the very start: answer with cut_start and seconds 29.4 (0:29.4 is 29.4 seconds; 1:05 is 65 seconds). A time inside the 0.2 to 60 limits can always be done this way, so never refuse it as a clock time; only refuse a number outside 0.2 to 60 or one that is about as long as the whole video. When the producer asks to cut, remove or delete a stretch given by two times (for example \"make a cut from 0:52.20 -> 0:52.80\"), answer with one cut_time object using those two times exactly as the producer wrote them; never say timecodes cannot be used and never swap it for remove_piece or trim_piece. For a clock time, 0:52.20 means 52.2 seconds on the timeline. " +
+  "If the facts say the video has no captions, the words said in it are unknown: never invent a quote or joke. " +
+  NO_CAPTIONS_RULE +
+  " After captions exist, use the real words from the facts. For a title taken from the video, copy the words exactly as in the captions and use add_title, or set_text when the facts already list that text under Words on screen. To cut the quiet start, use cut_start with the seconds the producer or the facts name; never guess. When the producer wants the video to start, open or begin at a time such as 0:29.4 or 29.4 seconds, that means cutting that many seconds off the very start: answer with cut_start and seconds 29.4 (0:29.4 is 29.4 seconds; 1:05 is 65 seconds). A time inside the 0.2 to 60 limits can always be done this way, so never refuse it as a clock time; only refuse a number outside 0.2 to 60 or one that is about as long as the whole video. When the producer asks to cut, remove or delete a stretch given by two times (for example \"make a cut from 0:52.20 -> 0:52.80\"), answer with one cut_time object using those two times exactly as the producer wrote them; never say timecodes cannot be used and never swap it for remove_piece or trim_piece. For a clock time, 0:52.20 means 52.2 seconds on the timeline. " +
   "A bigger request may need several steps: put all of them as separate objects in the same changes block (for example cut_fillers, tighten_pauses and add_title together); they are shown as one card and applied together with one Undo. Say in one short sentence what the steps will do. Never promise an exact new length; say roughly how much the cuts save. Cuts of spoken words (cut_words, cut_time, cut_fillers, tighten_pauses) cannot be combined with remove_piece, move_piece or trim_piece in one block: do the cuts first and tell the producer to ask again for the piece changes. For cut_words copy the words exactly as they appear in the captions in the facts, never paraphrase. " +
+  LONG_ASK_RULES +
   "When the producer only asks for ideas, feedback or words to post, add no block. If what they ask for is not one of these changes, say it cannot be done from the chat yet. If the producer asks for something these objects cannot do, or a number outside the limits, do not say you will do it: say plainly that you cannot do it here and what you can do instead. " +
   "To fade, dissolve or put a plain cut between two pieces, use join_fade: the sound crossfades too, and the video gets shorter by the length of the fade. " +
   "Never describe buttons, menus, tools or clicks in the editor that these instructions have not told you about. If you do not know where something is, say you do not know. " +
@@ -44,8 +56,11 @@ const TIKTOK_SYSTEM_CONTENT =
   "One sentence can ask for a whole edit: put all the needed steps in order in the one changes array (one card, one Apply, one Undo). For example: 'make this a 30-second TikTok' on a video with no captions is make_captions, fit_length 30 and format tiktok; 'turn this into a TikTok with captions, louder voice and music' is make_captions (only if there are no captions yet), format tiktok, voice_loud and add_music (never invent a song; add_music opens the file window); 'make this a 30-second video with big captions and no dead air' is fit_length 30, caption_size big and tighten_pauses. Never add post_story, post_reel, export_video or a schedule block unless the user plainly asks to post, export or schedule in words. " +
   "A piece number is its number under \"Pieces in order\"; T1, T2 are the references under \"Words on screen\"; \"at\" is the time that starts the caption line holding the wrong word. " +
   "When the facts say \"Words on screen: none\", set_text must never be used (there is no T1): to put words on screen, use add_title, even when the producer says \"change\" the words. " +
-  "If the facts say the video has no captions, the words said in it are unknown: never invent a quote or moment. When the producer asks for something that needs the words (quoting the moment, a title from the moment, fixing a caption), reply in one short sentence that captions are needed first and give the make_captions block. After captions exist, use the real words from the facts. For a title taken from the video, copy the words exactly as in the captions and use add_title, or set_text when the facts already list that text under Words on screen. To cut the quiet start, use cut_start with the seconds the producer or the facts name; never guess. When the producer wants the video to start, open or begin at a time such as 0:29.4 or 29.4 seconds, that means cutting that many seconds off the very start: answer with cut_start and seconds 29.4 (0:29.4 is 29.4 seconds; 1:05 is 65 seconds). A time inside the 0.2 to 60 limits can always be done this way, so never refuse it as a clock time; only refuse a number outside 0.2 to 60 or one that is about as long as the whole video. When the producer asks to cut, remove or delete a stretch given by two times (for example \"make a cut from 0:52.20 -> 0:52.80\"), answer with one cut_time object using those two times exactly as the producer wrote them; never say timecodes cannot be used and never swap it for remove_piece or trim_piece. For a clock time, 0:52.20 means 52.2 seconds on the timeline. " +
+  "If the facts say the video has no captions, the words said in it are unknown: never invent a quote or moment. " +
+  NO_CAPTIONS_RULE +
+  " After captions exist, use the real words from the facts. For a title taken from the video, copy the words exactly as in the captions and use add_title, or set_text when the facts already list that text under Words on screen. To cut the quiet start, use cut_start with the seconds the producer or the facts name; never guess. When the producer wants the video to start, open or begin at a time such as 0:29.4 or 29.4 seconds, that means cutting that many seconds off the very start: answer with cut_start and seconds 29.4 (0:29.4 is 29.4 seconds; 1:05 is 65 seconds). A time inside the 0.2 to 60 limits can always be done this way, so never refuse it as a clock time; only refuse a number outside 0.2 to 60 or one that is about as long as the whole video. When the producer asks to cut, remove or delete a stretch given by two times (for example \"make a cut from 0:52.20 -> 0:52.80\"), answer with one cut_time object using those two times exactly as the producer wrote them; never say timecodes cannot be used and never swap it for remove_piece or trim_piece. For a clock time, 0:52.20 means 52.2 seconds on the timeline. " +
   "A bigger request may need several steps: put all of them as separate objects in the same changes block (for example cut_fillers, tighten_pauses and add_title together); they are shown as one card and applied together with one Undo. Say in one short sentence what the steps will do. Never promise an exact new length; say roughly how much the cuts save. Cuts of spoken words (cut_words, cut_time, cut_fillers, tighten_pauses) cannot be combined with remove_piece, move_piece or trim_piece in one block: do the cuts first and tell the producer to ask again for the piece changes. For cut_words copy the words exactly as they appear in the captions in the facts, never paraphrase. " +
+  LONG_ASK_RULES +
   "When the producer only asks for ideas, feedback or words to post, add no block. If what they ask for is not one of these changes, say it cannot be done from the chat yet. If the producer asks for something these objects cannot do, or a number outside the limits, do not say you will do it: say plainly that you cannot do it here and what you can do instead. " +
   "To fade, dissolve or put a plain cut between two pieces, use join_fade: the sound crossfades too, and the video gets shorter by the length of the fade. " +
   "Never describe buttons, menus, tools or clicks in the editor that these instructions have not told you about. If you do not know where something is, say you do not know. " +
@@ -183,7 +198,7 @@ export function spareRequest(messages) {
   return {
     systemInstruction: { parts: [{ text: system ? system.content : "" }] },
     contents: [{ parts: [{ text: conversation }] }],
-    generationConfig: { temperature: 0.7, maxOutputTokens: 1200 },
+    generationConfig: { temperature: 0.7, maxOutputTokens: CHAT_MAX_TOKENS },
   };
 }
 
@@ -220,5 +235,25 @@ export function chatReply(content, isTikTok = false) {
     s = s.trim();
   }
   if (!s) return null;
-  return s.length > 8000 ? s.slice(0, 8000) : s;
+  if (s.length > 8000) s = s.slice(0, 8000);
+  const lines = s.split("\n");
+  let unclosedStart = -1;
+  let inBlock = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.startsWith("```changes") || line.startsWith("```json")) {
+      if (!inBlock) {
+        inBlock = true;
+        unclosedStart = i;
+      }
+    } else if (line.startsWith("```") && inBlock) {
+      inBlock = false;
+      unclosedStart = -1;
+    }
+  }
+  if (unclosedStart !== -1) {
+    s = lines.slice(0, unclosedStart).join("\n").trim();
+    s = s ? s + "\n\n" + CUT_NOTE : CUT_NOTE;
+  }
+  return s;
 }

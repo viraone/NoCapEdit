@@ -22,7 +22,7 @@ import { coverFromReply, coverRequest, validCoverFrames } from "./lib/coverAi.mj
 import { styleFromReply, styleRequest, validStyleAsk } from "./lib/styleAi.mjs";
 import { titleMessages, titlesFromReply, validTitleAsk } from "./lib/clipTitles.mjs";
 import { keyWordsRequest, readKeyWords } from "./lib/keyWords.mjs";
-import { chatMessages, chatReply, spareRequest, validChatAsk } from "./lib/reelChat.mjs";
+import { CHAT_MAX_TOKENS, chatMessages, chatReply, spareRequest, validChatAsk } from "./lib/reelChat.mjs";
 import { askWithoutPicture } from "./lib/chatPicture.mjs";
 import { isTikTokFacts } from "./lib/tiktokCoach.mjs";
 import { playbookNote } from "./lib/playbook.mjs";
@@ -573,8 +573,8 @@ async function reelChat(ask, onText) {
   /** @returns {Promise<{ reply: string, by: "Mac Studio" | "DeepSeek" }>} */
   const fromStudio = async () => {
     const content = soFar
-      ? await studioChatStream({ messages: chatMessages(ask), temperature: 0.7, max_tokens: 1200 }, 90_000, soFar)
-      : await studioChat({ messages: chatMessages(ask), temperature: 0.7, max_tokens: 1200 }, 90_000);
+      ? await studioChatStream({ messages: chatMessages(ask), temperature: 0.7, max_tokens: CHAT_MAX_TOKENS }, 90_000, soFar)
+      : await studioChat({ messages: chatMessages(ask), temperature: 0.7, max_tokens: CHAT_MAX_TOKENS }, 90_000);
     const reply = chatReply(content, tiktok);
     if (!reply) throw new Error("The Mac Studio's answer could not be used.");
     return { reply, by: "Mac Studio" };
