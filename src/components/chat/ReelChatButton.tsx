@@ -10,6 +10,7 @@ import { loadKey } from "@/lib/ai/userKey";
 import { bringOverOldKeys } from "@/lib/ai/sharedKey";
 import { AiKeyDialog } from "@/components/chat/AiKeyDialog";
 import { PictureQuestion } from "@/components/chat/PictureQuestion";
+import { ModelDialog } from "@/components/chat/ModelDialog";
 import { CoachSwitch } from "@/components/chat/CoachSwitch";
 import { useCoachChoice } from "@/lib/coach/coachChoice";
 import { useCoach } from "@/lib/coach/coachStore";
@@ -83,6 +84,7 @@ export function ReelChatButton() {
           <>
             <AiKeyDialog onSaved={() => { if (useKeyUi.getState().openChatAfterSave) setOpen(true); }} />
             <PictureQuestion />
+            <ModelDialog />
           </>,
           document.body,
         )}

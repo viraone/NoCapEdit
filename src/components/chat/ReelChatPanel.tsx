@@ -15,6 +15,7 @@ import { onWebsite, aiName } from "@/lib/chat/chatBridge";
 import { phoneBridge } from "@/lib/phone/phoneBridge";
 import { isTikTok } from "@/lib/coach/audience";
 import { useCoachChoice } from "@/lib/coach/coachChoice";
+import { ModelChip } from "@/components/chat/ModelChip";
 import { withoutReplies, endsWithReply } from "@/lib/coach/replyThread";
 import { AddPieceCard } from "@/components/chat/AddPieceCard";
 import { SuggestReply } from "@/components/chat/SuggestReply";
@@ -154,6 +155,7 @@ function ReelChatPanelBody() {
           <h4 className="text-[15px] text-white">{tiktok ? "TikTok coach" : "Bot Coach"}</h4>
           <p className="truncate text-[11px] text-coach-mute">{project.name}</p>
         </div>
+        <ModelChip />
         <AiKeyButton />
         <button
           type="button"
