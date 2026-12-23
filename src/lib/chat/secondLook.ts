@@ -16,6 +16,7 @@ const ALLOWED_TYPES = new Set([
   "frame_fit",
   "add_music",
   "add_text",
+  "add_title",
   "cut_fillers",
   "tighten_pauses",
   "finish_sentence",
@@ -42,6 +43,8 @@ export function extraRequests(more: unknown[], planned: unknown[]): unknown[] {
   const seenTypes = new Set<string>();
   const seenFrameFits = new Set<string>();
   const seenFinishSentences = new Set<string>();
+  const seenTextWords = new Set<string>();
+  let seenTextCount = 0;
   const result: unknown[] = [];
 
   for (const item of more) {
@@ -60,15 +63,23 @@ export function extraRequests(more: unknown[], planned: unknown[]): unknown[] {
       continue;
     }
     if (type === "frame_fit") {
-      if (typeof obj.from !== "string" || typeof obj.to !== "string") {
+      if (typeof obj.from === "string" && typeof obj.to === "string") {
+        const key = `${obj.from}|${obj.to}`;
+        if (plannedFrameFits.has(key) || seenFrameFits.has(key)) {
+          continue;
+        }
+        seenFrameFits.add(key);
+        result.push(item);
         continue;
       }
-      const key = `${obj.from}|${obj.to}`;
-      if (plannedFrameFits.has(key) || seenFrameFits.has(key)) {
+      if (obj.mode === "whole") {
+        if (plannedTypes.has("frame_fit") || seenTypes.has("frame_fit")) {
+          continue;
+        }
+        seenTypes.add("frame_fit");
+        result.push(item);
         continue;
       }
-      seenFrameFits.add(key);
-      result.push(item);
       continue;
     }
     if (type === "finish_sentence") {
@@ -87,6 +98,22 @@ export function extraRequests(more: unknown[], planned: unknown[]): unknown[] {
       continue;
     }
     if (type === "add_text" && (plannedTypes.has("add_text") || plannedTypes.has("add_title"))) {
+      continue;
+    }
+    if (type === "add_title" && (plannedTypes.has("add_text") || plannedTypes.has("add_title"))) {
+      continue;
+    }
+    if (type === "add_text") {
+      const words = typeof obj.words === "string" ? obj.words.trim().toLowerCase() : "";
+      if (seenTextWords.has(words)) {
+        continue;
+      }
+      if (seenTextCount >= 3) {
+        continue;
+      }
+      seenTextWords.add(words);
+      seenTextCount++;
+      result.push(item);
       continue;
     }
     if (seenTypes.has(type)) {

@@ -26,9 +26,34 @@ describe("extraRequests", () => {
     expect(extraRequests(more, planned)).toEqual([{ type: "voice_loud" }]);
   });
 
+  it("allows up to 3 add_text with different words", () => {
+    const more = [
+      { type: "add_text", words: "Hook", from: "0:00", to: "0:05", where: "top" },
+      { type: "add_text", words: "PURRIFIEDAIR.COM", from: "0:40", to: "0:44", where: "top" },
+      { type: "add_text", words: "hook ", from: "0:10", to: "0:12" },
+    ];
+    const planned: unknown[] = [];
+    expect(extraRequests(more, planned)).toEqual([
+      { type: "add_text", words: "Hook", from: "0:00", to: "0:05", where: "top" },
+      { type: "add_text", words: "PURRIFIEDAIR.COM", from: "0:40", to: "0:44", where: "top" },
+    ]);
+  });
+
   it("drops add_text if add_title is planned", () => {
     const more = [{ type: "add_text" }];
     const planned = [{ type: "add_title" }];
+    expect(extraRequests(more, planned)).toEqual([]);
+  });
+
+  it("accepts add_title when not planned", () => {
+    const more = [{ type: "add_title", words: "Unboxing the filter" }];
+    const planned: unknown[] = [];
+    expect(extraRequests(more, planned)).toEqual([{ type: "add_title", words: "Unboxing the filter" }]);
+  });
+
+  it("drops add_title if add_text is planned", () => {
+    const more = [{ type: "add_title", words: "Unboxing the filter" }];
+    const planned = [{ type: "add_text" }];
     expect(extraRequests(more, planned)).toEqual([]);
   });
 
@@ -72,9 +97,21 @@ describe("extraRequests", () => {
     ]);
   });
 
-  it("drops frame_fit without from/to", () => {
+  it("accepts frame_fit with mode whole and no from/to", () => {
     const more = [{ type: "frame_fit", mode: "whole" }];
     const planned: unknown[] = [];
+    expect(extraRequests(more, planned)).toEqual([{ type: "frame_fit", mode: "whole" }]);
+  });
+
+  it("drops frame_fit with mode fill and no from/to", () => {
+    const more = [{ type: "frame_fit", mode: "fill" }];
+    const planned: unknown[] = [];
+    expect(extraRequests(more, planned)).toEqual([]);
+  });
+
+  it("drops frame_fit with mode whole when frame_fit is already planned", () => {
+    const more = [{ type: "frame_fit", mode: "whole" }];
+    const planned = [{ type: "frame_fit", mode: "whole", from: "1:16", to: "1:41" }];
     expect(extraRequests(more, planned)).toEqual([]);
   });
 
