@@ -22,16 +22,15 @@ function Row({ m, on, onPick }: { m: OrModel; on: boolean; onPick(model: OrModel
       </span>
       <span className="min-w-0 flex-1 text-left">
         <span className="block text-[13px] text-white truncate">{m.name}</span>
-        <span className="block text-[11px] text-coach-mute truncate">{makerText}</span>
+        <span className="block text-[11px] text-coach-mute truncate">
+          {makerText} · <span data-model-price className={priceClass}>{priceLabel(m)}</span>
+        </span>
       </span>
       <span
         data-model-sees={m.pictures ? "yes" : "no"}
         className={`rounded-full px-2 py-0.5 text-[10px] whitespace-nowrap ${m.pictures ? "bg-[#12301f] text-[#7ee2a8]" : "bg-white/5 text-coach-mute"}`}
       >
         {m.pictures ? "Sees pictures" : "Words only"}
-      </span>
-      <span data-model-price className={`w-[150px] shrink-0 text-right text-[10px] ${priceClass}`}>
-        {priceLabel(m)}
       </span>
     </button>
   );
