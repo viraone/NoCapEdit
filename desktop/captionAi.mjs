@@ -53,6 +53,7 @@ import { readChatStream, shownSoFar } from "./lib/sseText.mjs";
 import { asGeminiReply, keyFromFile, parseDeepseekConfig, toDeepseekRequest } from "./lib/deepseek.mjs";
 import { spareVisionRequest } from "./lib/spareVision.mjs";
 import { askStudioTwice } from "./lib/studioRetry.mjs";
+import { missedMessages, parseMissed, validMissedAsk, MISSED_MAX_TOKENS } from "./lib/missedAsks.mjs";
 
 const DEEPSEEK_CONFIG_FILE = process.env.NOCAP_DEEPSEEK_CONFIG ?? path.join(os.homedir(), ".config", "nocap-edit", "deepseek.json");
 
@@ -606,6 +607,29 @@ async function reelChat(ask, onText) {
 }
 
 /**
+ * What did the plan leave out: DeepSeek first, Mac Studio when it cannot.
+ * @param {{ message: string, steps: string[], refused?: string[] }} ask
+ * @returns {Promise<{ items: { asked: string, why: string }[], by: "Mac Studio" | "DeepSeek" }>}
+ */
+async function missedAsks(ask) {
+  const messages = missedMessages(ask.message, ask.steps, ask.refused);
+  try {
+    const spare = await loadSpare();
+    if (!spare) throw new Error("DeepSeek is not set up on this Mac.");
+    const request = { ...spareRequest(messages), generationConfig: { temperature: 0.2, maxOutputTokens: MISSED_MAX_TOKENS } };
+    const written = (await askDeepseek(spare, request))?.candidates?.[0]?.content?.parts?.[0]?.text;
+    const items = parseMissed(written);
+    if (!items) throw new Error("DeepSeek's list could not be read.");
+    return { items, by: "DeepSeek" };
+  } catch {
+    const content = await studioChat({ messages, temperature: 0.2, max_tokens: MISSED_MAX_TOKENS }, 60_000);
+    const items = parseMissed(content);
+    if (!items) throw new Error("The list could not be read.");
+    return { items, by: "Mac Studio" };
+  }
+}
+
+/**
  * Opening lines for the trailer and the moment to start with: DeepSeek, or the Mac Studio when it cannot.
  * @param {{ text: string, seconds: number }[]} moments
  */
@@ -694,6 +718,11 @@ export function registerCaptionAi() {
           }
         : undefined;
     return reelChat(await withPlaybook(/** @type {{ facts: string, turns: { role: "you" | "ai", text: string }[], spare?: boolean, hint?: string }} */ (ask)), onText);
+  });
+  ipcMain.handle("caption:missed", async (event, ask) => {
+    if (!event.senderFrame || !isAppUrl(event.senderFrame.url)) throw new Error("not allowed");
+    if (!validMissedAsk(ask)) throw new Error("That list could not be made.");
+    return missedAsks(ask);
   });
   handle("caption:coach", async (ask) => {
     if (!validCoachAsk(ask)) throw new Error("That could not be sent.");

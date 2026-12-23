@@ -1,0 +1,72 @@
+import type { MissedAsk, MissedItem } from "@/lib/chat/chatBridge";
+import { worthChecking } from "../../../desktop/lib/missedAsks.mjs";
+
+export interface MissedState {
+  state: "checking" | "done" | "failed";
+  items: MissedItem[];
+}
+
+type PlanLike = { steps?: { summary: string }[]; refused: string[] } | undefined;
+
+export function shouldCheckMissed(askText: string, proposal: PlanLike): boolean {
+  if (!proposal || !proposal.steps || proposal.steps.length < 2) return false;
+  return worthChecking(askText);
+}
+
+export function missedAskFor(
+  askText: string,
+  proposal: { steps?: { summary: string }[]; refused: string[] }
+): MissedAsk {
+  const message = askText.trim().slice(0, 8000);
+  const steps: string[] = [];
+  if (proposal.steps) {
+    for (const step of proposal.steps) {
+      const summary = step.summary.slice(0, 400);
+      if (summary.length > 0) {
+        steps.push(summary);
+      }
+      if (steps.length >= 40) break;
+    }
+  }
+  const refused: string[] = [];
+  for (const r of proposal.refused) {
+    const cut = r.slice(0, 400);
+    refused.push(cut);
+    if (refused.length >= 20) break;
+  }
+  const ask: MissedAsk = { message, steps };
+  if (refused.length > 0) {
+    ask.refused = refused;
+  }
+  return ask;
+}
+
+export function withMissed<T extends { id: number; missed?: MissedState }>(
+  thread: T[],
+  messageId: number,
+  missed: MissedState
+): T[] {
+  const index = thread.findIndex((m) => m.id === messageId);
+  if (index === -1) return thread;
+  const next = thread.slice();
+  next[index] = { ...next[index], missed };
+  return next;
+}
+
+export function withoutStaleChecks<T extends { missed?: MissedState }>(thread: T[]): T[] {
+  let changed = false;
+  const next = thread.map((m) => {
+    if (m.missed && m.missed.state === "checking") {
+      changed = true;
+      const copy = { ...m };
+      delete copy.missed;
+      return copy;
+    }
+    return m;
+  });
+  if (!changed) return thread;
+  return next;
+}
+
+export const CHECKING: MissedState = { state: "checking", items: [] };
+export const FAILED: MissedState = { state: "failed", items: [] };

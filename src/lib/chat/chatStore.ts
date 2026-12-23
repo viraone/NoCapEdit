@@ -33,6 +33,8 @@ import { useChatPointer, pointerFacts, needsPointer } from "@/lib/chat/pointer";
 import { useVoiceDraft } from "@/lib/chat/voiceInput";
 import type { DoneInfo } from "@/lib/chat/doneInfo";
 import { loadThread, saveThread } from "@/lib/chat/chatMemory";
+import { askMissed } from "@/lib/chat/chatBridge";
+import { shouldCheckMissed, missedAskFor, withMissed, withoutStaleChecks, CHECKING, FAILED, type MissedState } from "@/lib/chat/missedCheck";
 
 export interface Proposal {
   changes: PlannedChange[];
@@ -54,6 +56,8 @@ export interface ChatMessage extends ChatTurn {
   raw?: unknown[];
   /** Kept in the thread for the AI model, but not drawn in the chat (the plan's card already shows it). */
   hidden?: boolean;
+  /** Asked things no step of the plan covers (a second, list-only ask after a long message). */
+  missed?: MissedState;
 }
 
 interface ReelChatState {
@@ -307,6 +311,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
         proposal: finalProposal,
         schedule: allowedSchedule ? { raw: allowedSchedule } : undefined,
         raw: finalRaw.length > 0 ? finalRaw : undefined,
+        missed: finalProposal && shouldCheckMissed(trimmed, finalProposal) ? CHECKING : undefined,
       };
       
       if (requestCounter[projectId] !== reqId) return;
@@ -319,6 +324,17 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
         startedAt: { ...s.startedAt, [projectId]: 0 },
         queued: { ...s.queued, [projectId]: "" },
       }));
+
+      if (aiMsg.missed && finalProposal) {
+        void askMissed(missedAskFor(trimmed, finalProposal)).then((answer) => {
+          set((s) => ({
+            threads: {
+              ...s.threads,
+              [projectId]: withMissed(s.threads[projectId] ?? [], aiMsg.id, answer ? { state: "done", items: answer.items } : FAILED),
+            },
+          }));
+        });
+      }
 
       if (queuedText) {
         const editorProject = useEditor.getState().project;
@@ -445,8 +461,9 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
     if (maxId >= nextId) {
       nextId = maxId + 1;
     }
+    const cleaned = withoutStaleChecks(messages);
     set((s) => ({
-      threads: { ...s.threads, [projectId]: messages },
+      threads: { ...s.threads, [projectId]: cleaned },
     }));
   },
 }));

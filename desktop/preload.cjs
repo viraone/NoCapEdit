@@ -149,6 +149,8 @@ contextBridge.exposeInMainWorld("nocapDesktop", {
       ipcRenderer.on("caption:chatProgress", listen);
       return ipcRenderer.invoke("caption:chat", ask, id).finally(() => ipcRenderer.removeListener("caption:chatProgress", listen));
     },
+    // After a long ask: which asked things no step of the plan covers (a list only, it changes nothing).
+    missed: (ask) => ipcRenderer.invoke("caption:missed", ask),
     // The hook coach: stills from the opening, sent to the Mac Studio only (never to a cloud service).
     coach: (ask) => ipcRenderer.invoke("caption:coach", ask),
     // The TikTok coach's first look: stills and speech from the whole video. Same route as the coach.

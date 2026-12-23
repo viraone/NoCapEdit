@@ -40,6 +40,10 @@ export type PartLines = Partial<Record<"Opening" | "How it works" | "Proof" | "E
 export type BestPart = { start: number; end: number; why: string; words: string; pieces: CutPieceInfo[]; checks: CutCheck[]; screenWords?: string; missing?: { name: string; reason: string }[]; partLines?: PartLines; /** The steps the coach took to reach this pick (the same lines as coach.log), for the chat to explain it. */ notes?: string[] };
 export type BestPartAnswer = { ok: true; by: string; reply: BestPart } | { ok: false; why: string };
 
+export interface MissedItem { asked: string; why: string }
+export interface MissedAsk { message: string; steps: string[]; refused?: string[] }
+export interface MissedAnswer { items: MissedItem[]; by: string }
+
 export interface DesktopChatBridge {
   chat?(ask: { facts: string; turns: ChatTurn[] }, onText?: (textSoFar: string) => void): Promise<ChatAnswer>;
   coach?(ask: CoachAsk): Promise<CoachAnswer>;
@@ -50,6 +54,7 @@ export interface DesktopChatBridge {
   postPackage?(ask: { facts: string; voice?: { speaker: "me" | "review"; brand?: string }; seen?: string }): Promise<PackageAnswer>;
   insights?(ask: { jpegs: string[] }): Promise<ShotAnswer>;
   partLines?(ask: { lines: { start: number; end: number; text: string }[]; off?: string[] }): Promise<{ ok: true; reply: PartLines } | { ok: false; why: string }>;
+  missed?(ask: MissedAsk): Promise<MissedAnswer>;
 }
 
 let cachedWebBridge: DesktopChatBridge | undefined;
@@ -226,5 +231,19 @@ export async function askInsights(ask: { jpegs: string[] }): Promise<ShotAnswer>
     return await bridge.insights!(ask);
   } catch {
     return { ok: false, why: "The Mac Studio did not answer." };
+  }
+}
+
+export async function askMissed(ask: MissedAsk): Promise<MissedAnswer | null> {
+  const bridge = getBridge();
+  if (!bridge || typeof bridge.missed !== "function") return null;
+  try {
+    const answer = await bridge.missed(ask);
+    if (!answer || typeof answer !== "object" || !Array.isArray((answer as MissedAnswer).items)) {
+      return null;
+    }
+    return answer;
+  } catch {
+    return null;
   }
 }

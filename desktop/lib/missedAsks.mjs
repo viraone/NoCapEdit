@@ -1,0 +1,149 @@
+/**
+ * @typedef {Object} MissedItem
+ * @property {string} asked
+ * @property {string} why
+ */
+
+export const MISSED_MAX_TOKENS = 900;
+
+/**
+ * @param {unknown} a
+ * @returns {boolean}
+ */
+export function validMissedAsk(a) {
+  if (typeof a !== "object" || a === null) {
+    return false;
+  }
+  const ask = /** @type {any} */ (a);
+  if (typeof ask.message !== "string") {
+    return false;
+  }
+  const trimmed = ask.message.trim();
+  if (trimmed.length < 1 || trimmed.length > 8000) {
+    return false;
+  }
+  if (!Array.isArray(ask.steps)) {
+    return false;
+  }
+  if (ask.steps.length < 1 || ask.steps.length > 40) {
+    return false;
+  }
+  for (const step of ask.steps) {
+    if (typeof step !== "string") {
+      return false;
+    }
+    if (step.length < 1 || step.length > 400) {
+      return false;
+    }
+  }
+  if (ask.refused !== undefined) {
+    if (!Array.isArray(ask.refused)) {
+      return false;
+    }
+    if (ask.refused.length > 20) {
+      return false;
+    }
+    for (const r of ask.refused) {
+      if (typeof r !== "string") {
+        return false;
+      }
+      if (r.length > 400) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * @param {unknown} message
+ * @returns {boolean}
+ */
+export function worthChecking(message) {
+  if (typeof message !== "string") {
+    return false;
+  }
+  const trimmed = message.trim();
+  if (trimmed.length >= 400) {
+    return true;
+  }
+  const lines = trimmed.split("\n").filter((line) => line.trim().length > 0);
+  return lines.length >= 5;
+}
+
+export const MISSED_SYSTEM =
+  "You compare what a video producer asked for with the edit plan an app made from it. List only what the producer asked for that no step of the plan does, or that a step does only partly (then say what is missing). Reply with only a JSON array and no other text: [{\"asked\":\"their request in a few of their words\",\"why\":\"one short plain sentence\"}]. Reply [] when everything is covered. Do not suggest new steps. A step may say the same thing in other words: \"Make captions\" covers transcribing; \"Keep only N parts\" covers every keep and cut whose times match the kept parts; \"Shorten long pauses\" and \"Cut ums and uhs\" cover removing pauses, silence and filler words; \"Louder, even sound\" covers normalising the voice. Facts about the app to use as the reason: it cannot frame or zoom one stretch of time only, cannot put a colour behind the picture, cannot give captions a shadow, cannot choose an exact font or size in pixels, and on TikTok music is added inside TikTok. Do not list the total length of the video: the app shows that itself. Do not list anything under Already reported.";
+
+/**
+ * @param {string} message
+ * @param {string[]} steps
+ * @param {string[] | undefined} refused
+ * @returns {{role: string, content: string}[]}
+ */
+export function missedMessages(message, steps, refused) {
+  let content = "The producer asked:\n" + message + "\n\nSteps in the plan:\n";
+  content += steps.map((step) => "- " + step).join("\n");
+  if (refused && refused.length > 0) {
+    content += "\n\nAlready reported:\n";
+    content += refused.map((text) => "- " + text).join("\n");
+  }
+  return [
+    { role: "system", content: MISSED_SYSTEM },
+    { role: "user", content }
+  ];
+}
+
+/**
+ * @param {unknown} reply
+ * @returns {MissedItem[] | null}
+ */
+export function parseMissed(reply) {
+  if (typeof reply !== "string") {
+    return null;
+  }
+  const first = reply.indexOf("[");
+  const last = reply.lastIndexOf("]");
+  if (first === -1 || last === -1 || last < first) {
+    return null;
+  }
+  const slice = reply.slice(first, last + 1);
+  let parsed;
+  try {
+    parsed = JSON.parse(slice);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed)) {
+    return null;
+  }
+  if (parsed.length === 0) {
+    return [];
+  }
+  const items = [];
+  for (const item of parsed) {
+    if (typeof item !== "object" || item === null) {
+      continue;
+    }
+    const asked = item.asked;
+    const why = item.why;
+    if (typeof asked !== "string" || typeof why !== "string") {
+      continue;
+    }
+    const trimmedAsked = asked.trim();
+    const trimmedWhy = why.trim();
+    if (trimmedAsked.length === 0 || trimmedWhy.length === 0) {
+      continue;
+    }
+    items.push({
+      asked: trimmedAsked.slice(0, 160),
+      why: trimmedWhy.slice(0, 200)
+    });
+    if (items.length >= 12) {
+      break;
+    }
+  }
+  if (items.length === 0) {
+    return null;
+  }
+  return items;
+}

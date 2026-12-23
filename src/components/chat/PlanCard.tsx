@@ -14,6 +14,7 @@ import { SentenceOfferBox } from "@/components/chat/SentenceOfferBox";
 import { DoneCard } from "@/components/chat/DoneCard";
 import { doneInfo } from "@/lib/chat/doneInfo";
 import { useDoneFlash } from "@/lib/chat/doneFlash";
+import { NotInPlanList } from "@/components/chat/NotInPlanList";
 
 export function PlanCard({ projectId, message }: { projectId: string; message: ChatMessage }) {
   const project = useEditor((s) => s.project);
@@ -107,6 +108,7 @@ export function PlanCard({ projectId, message }: { projectId: string; message: C
                     ))}
                   </div>
                 )}
+                <NotInPlanList missed={message.missed} />
                 {doneCount > 0 && proposal.after && now === proposal.after && (
                   <DoneCard count={doneCount} done={proposal.done} undoable={proposal.after !== proposal.basis} />
                 )}
@@ -134,6 +136,7 @@ export function PlanCard({ projectId, message }: { projectId: string; message: C
               ))}
             </div>
           )}
+          <NotInPlanList missed={message.missed} />
           <div className="flex flex-wrap items-center gap-2">
             {running ? (
               <>
