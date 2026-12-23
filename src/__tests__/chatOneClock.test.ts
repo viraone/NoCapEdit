@@ -85,12 +85,10 @@ describe("settleKeepTime", () => {
     const result = settleKeepTime(raw);
     expect(result.raw).toEqual([
       { type: "make_captions" },
-      { type: "keep_time", keep: [] },
+      { type: "keep_time", keep: [], asked_length: 36 },
       { type: "cut_fillers" },
     ]);
-    expect(result.refused).toEqual([
-      "The parts you listed decide what stays, so I left out the other cuts to a time or a length.",
-    ]);
+    expect(result.refused).toEqual([]);
   });
 
   it("keeps only the first keep_time when there are two", () => {
@@ -108,7 +106,76 @@ describe("settleKeepTime", () => {
   it("keeps null and string items in place", () => {
     const raw = [null, "hello", { type: "keep_time", keep: [] }, { type: "fit_length", seconds: 10 }];
     const result = settleKeepTime(raw);
-    expect(result.raw).toEqual([null, "hello", { type: "keep_time", keep: [] }]);
+    expect(result.raw).toEqual([null, "hello", { type: "keep_time", keep: [], asked_length: 10 }]);
+    expect(result.refused).toEqual([]);
+  });
+
+  it("adds asked_length from a dropped fit_length", () => {
+    const raw = [
+      { type: "keep_time", keep: [] },
+      { type: "fit_length", seconds: 40 },
+    ];
+    const result = settleKeepTime(raw);
+    expect(result.raw).toEqual([{ type: "keep_time", keep: [], asked_length: 40 }]);
+    expect(result.refused).toEqual([]);
+  });
+
+  it("adds asked_length when fit_length comes before keep_time", () => {
+    const raw = [
+      { type: "fit_length", seconds: 40 },
+      { type: "keep_time", keep: [] },
+    ];
+    const result = settleKeepTime(raw);
+    expect(result.raw).toEqual([{ type: "keep_time", keep: [], asked_length: 40 }]);
+    expect(result.refused).toEqual([]);
+  });
+
+  it("leaves existing asked_length untouched", () => {
+    const raw = [
+      { type: "keep_time", keep: [], asked_length: 35 },
+      { type: "fit_length", seconds: 40 },
+    ];
+    const result = settleKeepTime(raw);
+    expect(result.raw).toEqual([{ type: "keep_time", keep: [], asked_length: 35 }]);
+    expect(result.refused).toEqual([]);
+  });
+
+  it("refuses when cut_start is dropped", () => {
+    const raw = [
+      { type: "keep_time", keep: [] },
+      { type: "cut_start", seconds: 4 },
+    ];
+    const result = settleKeepTime(raw);
+    expect(result.raw).toEqual([{ type: "keep_time", keep: [] }]);
+    expect(result.refused).toEqual([
+      "The parts you listed decide what stays, so I left out the other cuts to a time or a length.",
+    ]);
+  });
+
+  it("adds asked_length and refuses when other cuts are dropped", () => {
+    const raw = [
+      { type: "keep_time", keep: [] },
+      { type: "fit_length", seconds: 40 },
+      { type: "cut_time", from: "0:30", to: "0:49" },
+      { type: "format", shape: "vertical" },
+    ];
+    const result = settleKeepTime(raw);
+    expect(result.raw).toEqual([
+      { type: "keep_time", keep: [], asked_length: 40 },
+      { type: "format", shape: "vertical" },
+    ]);
+    expect(result.refused).toEqual([
+      "The parts you listed decide what stays, so I left out the other cuts to a time or a length.",
+    ]);
+  });
+
+  it("refuses when fit_length has no numeric seconds", () => {
+    const raw = [
+      { type: "keep_time", keep: [] },
+      { type: "fit_length" },
+    ];
+    const result = settleKeepTime(raw);
+    expect(result.raw).toEqual([{ type: "keep_time", keep: [] }]);
     expect(result.refused).toEqual([
       "The parts you listed decide what stays, so I left out the other cuts to a time or a length.",
     ]);

@@ -13,6 +13,8 @@ import { rawsForChanges } from "@/lib/chat/stepRaws";
 import { withProducerWords } from "@/lib/chat/producerQuotes";
 import { contractionVariants } from "@/lib/chat/trimToWords";
 import { findPhraseRanges } from "@/lib/chat/transcriptCuts";
+import type { LengthClash } from "@/lib/chat/lengthClash";
+import { askedLengthOf, keptAfter, lengthClash } from "@/lib/chat/lengthClash";
 
 export const NEEDS_WORDS_TYPES: ReadonlySet<string> = new Set([
   "fit_length",
@@ -56,6 +58,7 @@ export interface WholeEditPlan {
   changes: PlannedChange[];
   refused: string[];
   needsCaptionsFirst: boolean;
+  lengthClash?: LengthClash;
 }
 
 function coachPickSummary(pick: BestPart): string {
@@ -395,5 +398,33 @@ export function planWholeEdit(
     .filter((s): s is Extract<PlanStep, { kind: "change" }> => s.kind === "change")
     .map((s) => s.change);
 
-  return { steps, changes, refused, needsCaptionsFirst };
+  const plan: WholeEditPlan = { steps, changes, refused, needsCaptionsFirst };
+  const clash = findLengthClash(steps, total);
+  if (clash) {
+    plan.lengthClash = clash;
+  }
+  return plan;
+}
+
+function findLengthClash(steps: PlanStep[], total: number): LengthClash | null {
+  for (const step of steps) {
+    if (step.kind !== "change") {
+      continue;
+    }
+    if (step.raw.type !== "keep_time") {
+      continue;
+    }
+    if (step.change.type !== "fit_length") {
+      continue;
+    }
+    const ranges = (step.change as { ranges?: { from: number; to: number }[] }).ranges;
+    if (!ranges) {
+      continue;
+    }
+    const clash = lengthClash(askedLengthOf(step.raw), keptAfter(total, ranges));
+    if (clash) {
+      return clash;
+    }
+  }
+  return null;
 }

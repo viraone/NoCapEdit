@@ -35,6 +35,8 @@ import type { DoneInfo } from "@/lib/chat/doneInfo";
 import { loadThread, saveThread } from "@/lib/chat/chatMemory";
 import { askMissed } from "@/lib/chat/chatBridge";
 import { shouldCheckMissed, missedAskFor, withMissed, withoutStaleChecks, CHECKING, FAILED, type MissedState } from "@/lib/chat/missedCheck";
+import type { LengthClash } from "@/lib/chat/lengthClash";
+import { clashLine, withTrimStep } from "@/lib/chat/lengthClash";
 
 export interface Proposal {
   changes: PlannedChange[];
@@ -46,6 +48,7 @@ export interface Proposal {
   results?: StepResult[];
   stopped?: boolean;
   done?: DoneInfo;
+  lengthClash?: LengthClash;
 }
 
 export interface ChatMessage extends ChatTurn {
@@ -93,6 +96,7 @@ interface ReelChatState {
     done?: DoneInfo,
   ) => void;
   dismissProposal: (projectId: string, messageId: number) => void;
+  chooseLength: (projectId: string, messageId: number, choice: "keep" | "trim") => void;
   clear: (projectId: string) => void;
   queue: (projectId: string, text: string) => void;
   stop: (projectId: string) => string;
@@ -254,7 +258,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
       let plan: WholeEditPlan | undefined;
       if (raw.length > 0) {
         plan = planWholeEdit(project, raw, { askText: trimmed, spoken, pointer: pointed, promise: saved?.promise, laughs, laughter: laughterFor(project), coachPick });
-        proposal = { changes: plan.changes, refused: plan.refused, steps: plan.steps, needsCaptionsFirst: plan.needsCaptionsFirst, basis: videoPrint(project) };
+        proposal = { changes: plan.changes, refused: plan.refused, steps: plan.steps, needsCaptionsFirst: plan.needsCaptionsFirst, basis: videoPrint(project), lengthClash: plan.lengthClash };
       } else if (broken) {
         proposal = { changes: [], refused: ["Its suggested change could not be read. Ask again."], basis: videoPrint(project) };
       }
@@ -275,7 +279,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
           let secondPlan: WholeEditPlan | undefined;
           if (secondRaw.length > 0) {
             secondPlan = planWholeEdit(project, secondRaw, { askText: trimmed, spoken, pointer: pointed, promise: saved?.promise, laughs, laughter: laughterFor(project), coachPick });
-            secondProposal = { changes: secondPlan.changes, refused: secondPlan.refused, steps: secondPlan.steps, needsCaptionsFirst: secondPlan.needsCaptionsFirst, basis: videoPrint(project) };
+            secondProposal = { changes: secondPlan.changes, refused: secondPlan.refused, steps: secondPlan.steps, needsCaptionsFirst: secondPlan.needsCaptionsFirst, basis: videoPrint(project), lengthClash: secondPlan.lengthClash };
           } else if (secondBroken) {
             secondProposal = { changes: [], refused: ["Its suggested change could not be read. Ask again."], basis: videoPrint(project) };
           }
@@ -326,7 +330,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
       }));
 
       if (aiMsg.missed && finalProposal) {
-        void askMissed(missedAskFor(trimmed, finalProposal)).then((answer) => {
+        void askMissed(missedAskFor(trimmed, finalProposal.lengthClash ? { ...finalProposal, refused: [...finalProposal.refused, clashLine(finalProposal.lengthClash)] } : finalProposal)).then((answer) => {
           set((s) => ({
             threads: {
               ...s.threads,
@@ -399,6 +403,33 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
           const copy = { ...m };
           delete copy.proposal;
           return copy;
+        }),
+      },
+    }));
+  },
+
+  chooseLength(projectId: string, messageId: number, choice: "keep" | "trim") {
+    set((s) => ({
+      threads: {
+        ...s.threads,
+        [projectId]: (s.threads[projectId] ?? []).map((m) => {
+          if (m.id !== messageId) return m;
+          const proposal = m.proposal;
+          if (!proposal) return m;
+          if (!proposal.lengthClash) return m;
+          if (proposal.lengthClash.choice) return m;
+          if (proposal.results) return m;
+          if (choice === "keep") {
+            return { ...m, proposal: { ...proposal, lengthClash: { ...proposal.lengthClash, choice: "keep" } } };
+          }
+          return {
+            ...m,
+            proposal: {
+              ...proposal,
+              steps: withTrimStep(proposal.steps ?? [], proposal.lengthClash.asked),
+              lengthClash: { ...proposal.lengthClash, choice: "trim" },
+            },
+          };
         }),
       },
     }));

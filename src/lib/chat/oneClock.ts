@@ -72,6 +72,8 @@ export function settleKeepTime(raw: unknown[]): { raw: unknown[]; refused: strin
 
   let keepTimeSeen = false;
   let dropped = false;
+  let rememberedLength: number | undefined;
+  let keepTimeIndex = -1;
   const result: unknown[] = [];
 
   for (const item of raw) {
@@ -84,16 +86,35 @@ export function settleKeepTime(raw: unknown[]): { raw: unknown[]; refused: strin
         continue;
       }
       keepTimeSeen = true;
+      keepTimeIndex = result.length;
       result.push(item);
       continue;
     }
 
     if (isObject && typeof type === "string" && DROP_TYPES.has(type)) {
+      if (type === "fit_length") {
+        const seconds = (item as { seconds?: unknown }).seconds;
+        if (typeof seconds === "number" && Number.isFinite(seconds)) {
+          if (rememberedLength === undefined) {
+            rememberedLength = seconds;
+          }
+          continue;
+        }
+      }
       dropped = true;
       continue;
     }
 
     result.push(item);
+  }
+
+  if (
+    rememberedLength !== undefined &&
+    keepTimeIndex >= 0 &&
+    !Object.prototype.hasOwnProperty.call(result[keepTimeIndex], "asked_length")
+  ) {
+    const kept = result[keepTimeIndex] as Record<string, unknown>;
+    result[keepTimeIndex] = { ...kept, asked_length: rememberedLength };
   }
 
   return { raw: result, refused: dropped ? [REFUSAL] : [] };

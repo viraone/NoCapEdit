@@ -15,6 +15,7 @@ import { DoneCard } from "@/components/chat/DoneCard";
 import { doneInfo } from "@/lib/chat/doneInfo";
 import { useDoneFlash } from "@/lib/chat/doneFlash";
 import { NotInPlanList } from "@/components/chat/NotInPlanList";
+import { LengthClashBox } from "@/components/chat/LengthClashBox";
 
 export function PlanCard({ projectId, message }: { projectId: string; message: ChatMessage }) {
   const project = useEditor((s) => s.project);
@@ -136,6 +137,7 @@ export function PlanCard({ projectId, message }: { projectId: string; message: C
               ))}
             </div>
           )}
+          <LengthClashBox projectId={projectId} message={message} />
           <NotInPlanList missed={message.missed} />
           <div className="flex flex-wrap items-center gap-2">
             {running ? (
