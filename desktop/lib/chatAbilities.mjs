@@ -4,7 +4,8 @@ export const ABILITIES = {
     '{"type":"split_piece","at":"0:12.40"} splits the piece at that timeline time into two ; ' +
     '{"type":"speed","speed":1.5} plays the whole video faster or slower (0.5 to 2; 1 is normal), or add "piece":3 for one piece ; ' +
     '{"type":"duplicate_piece","piece":3} puts a copy of that piece right after it ; ' +
-    '{"type":"extend_piece","piece":1,"start":0,"end":2} makes a piece LONGER by showing more of the original video before its start or after its end (seconds to add; use it for "make it longer", "give me 2 more seconds", "bring back what was cut off")',
+    '{"type":"extend_piece","piece":1,"start":0,"end":2} makes a piece LONGER by showing more of the original video before its start or after its end (seconds to add; use it for "make it longer", "give me 2 more seconds", "bring back what was cut off") ; ' +
+    '{"type":"finish_sentence","at":"0:57"} brings back words that an earlier cut took away, so a sentence is whole again: "at":"start" starts the video at the beginning of its first sentence, "at":"end" lets the last sentence finish, and a time puts back the words missing at the cut nearest to that time. The app listens to the original itself and adds the captions for those words; never give it words or lengths.',
   colour:
     '{"type":"colour_look","look":"warmer"} changes the colours of the picture: warmer, cooler, brighter, darker, more_contrast, less_contrast, more_colour, less_colour, black_and_white, or normal (puts the colours back); add "amount":"little" or "lot", and "piece":3 for one piece',
   watermark:
@@ -33,7 +34,7 @@ export const ABILITIES = {
     '{"type":"add_text","words":"SALE TODAY","from":"0:05","to":"0:10"} puts words on screen for that stretch of the video (leave out from and to for the whole video); add "style":"banner" for a banner strip and "where":"top", "middle" or "bottom"; a banner can also have "tag":"Brand name", a small label on its corner (text_look takes "tag" too, and "tag":"" removes it) ; ' +
     '{"type":"text_look","text":"T1","font":"bangers","color":"yellow"} changes how words on screen look; give any of: font (inter, montserrat, bangers, playfair, bebas, courier, marker, grotesk), color, background (a colour or none), size (small, normal, big), bold, italic, uppercase (true or false), animation (none, pop, typewriter, slide, bounce), where (top, middle, bottom) or x and y (0 to 100, percent across and down) ; ' +
     '{"type":"text_time","text":"T1","from":"0:02","to":"0:08"} changes when those words show ; ' +
-    '{"type":"delete_text","text":"T1"} takes those words off the video',
+    '{"type":"delete_text","text":"T1"} takes those words off the video ; to cut what is said BETWEEN two lines the producer keeps ("cut after X and jump to Y"), send {"type":"cut_part","about":"…","after":"the line kept before the cut","before":"the line it jumps to"} with both lines copied from their message, and the app removes everything said between them',
   pictures:
     '{"type":"picture_look","picture":"P1","size":20,"where":"top"} changes a picture that is on the video (P1, P2 are the references under "Pictures on screen"); give any of: size (5 to 100, percent of the width), opacity (0 to 100), layer (front or behind), where (top, middle, bottom) or x and y (0 to 100) ; ' +
     '{"type":"picture_time","picture":"P1","from":"0:02","to":"0:08"} changes when that picture shows ; ' +

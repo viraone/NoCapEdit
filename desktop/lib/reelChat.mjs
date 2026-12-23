@@ -19,6 +19,9 @@ export const CUT_AND_COVER_RULES =
 export const LISTED_PARTS_RULES =
   "A LIST OF PARTS. When the message lists the parts to keep with their times (for example \"Hook (0:04–0:12)\", \"The test (0:50–1:15)\", \"Outro (1:42–1:57)\"), send ONE keep_time holding every listed part, in order. This wins over the rule about \"cut\": lines in the same message that say to cut the gaps (\"cut 0:00–0:04\", \"cut 0:30–0:49 completely\") are already covered by the list, so send no cut_time and no cut_start. Times given under other headings (framing, zoom) say how a part should look, not that it is another part. Words quoted beside a listed part describe what is in it: send no trim_to_words for them. If they also say to make one listed part shorter, change that part's end yourself: a closing card from 1:52 to 1:57 trimmed to 2 seconds means the last part ends at 1:54. MUSIC. When they ask for background music and the video has none, always send add_music with the volume they named (the middle of a range); they pick the file after Apply. Never say music cannot be added from the chat. CAPTION HEIGHT. \"Lower third\" or \"above the TikTok buttons\" is caption_place with \"percent\":68, not \"bottom\".";
 
+export const MEND_RULES =
+  "MENDING AN EDIT. When the producer says the video or a part starts or stops in the middle of a sentence, that words were dropped, or asks to start cleanly on a sentence, to keep the full sentence, or to let a line finish, send finish_sentence: \"at\":\"start\" for the opening, \"at\":\"end\" for the ending, or the time they named for a cut in the middle. Send one finish_sentence for EACH place they name: a message that names a broken opening, dropped words at 0:57 and a cut-off ending needs three. Words they want the video to start on, or a sentence to keep, that are NOT in the captions were cut away earlier: that is finish_sentence (the app brings them back from the original), never trim_to_words and never a refusal. A line that says to cut after one line and jump to another is the cut_part below, not finish_sentence. Before answering, go down their list of broken cuts line by line and check that every line has its own request. Never try to do this with cut_time, extend_piece or guessed times, and never say the cut words cannot be brought back. When they give a choice (either let the line finish OR cut earlier and hold a card), take the first choice and send finish_sentence. When they ask to cut cleanly after one line and jump straight to another, or to remove broken words between two lines they keep, send ONE cut_part with \"after\" = the line they keep before the cut and \"before\" = the line they jump to, both copied from their message exactly as written, for example {\"type\":\"cut_part\",\"about\":\"the broken intro\",\"after\":\"cat urine smell bad.\",\"before\":\"We will now introduce ammonia\"}. The app removes everything said between those two lines, so do not quote the words to remove (no start_on, no end_after), and a stray caption inside that stretch goes with it: send no fix_caption, no delete_caption and no cut_time for it. The same framing for the WHOLE video (no cropping anywhere, fit to width, letterbox everywhere) is ONE frame_fit with mode \"whole\" and no from or to.";
+
 /**
  * @typedef {{ role: "you" | "ai", text: string }} ChatTurn
  * @typedef {{ facts: string, turns: ChatTurn[], spare?: boolean, hint?: string, picture?: string }} ChatAsk
@@ -42,6 +45,7 @@ const SYSTEM_CONTENT =
   LONG_ASK_RULES +
   CUT_AND_COVER_RULES +
   LISTED_PARTS_RULES +
+  MEND_RULES +
   "When the producer only asks for ideas, feedback or words to post, add no block. If what they ask for is not one of these changes, say it cannot be done from the chat yet. If the producer asks for something these objects cannot do, or a number outside the limits, do not say you will do it: say plainly that you cannot do it here and what you can do instead. " +
   "To fade, dissolve or put a plain cut between two pieces, use join_fade: the sound crossfades too, and the video gets shorter by the length of the fade. " +
   "Never describe buttons, menus, tools or clicks in the editor that these instructions have not told you about. If you do not know where something is, say you do not know. " +
@@ -71,6 +75,7 @@ const TIKTOK_SYSTEM_CONTENT =
   LONG_ASK_RULES +
   CUT_AND_COVER_RULES +
   LISTED_PARTS_RULES +
+  MEND_RULES +
   "When the producer only asks for ideas, feedback or words to post, add no block. If what they ask for is not one of these changes, say it cannot be done from the chat yet. If the producer asks for something these objects cannot do, or a number outside the limits, do not say you will do it: say plainly that you cannot do it here and what you can do instead. " +
   "To fade, dissolve or put a plain cut between two pieces, use join_fade: the sound crossfades too, and the video gets shorter by the length of the fade. " +
   "Never describe buttons, menus, tools or clicks in the editor that these instructions have not told you about. If you do not know where something is, say you do not know. " +

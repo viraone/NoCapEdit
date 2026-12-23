@@ -3,13 +3,17 @@ import { layoutClips } from "@/lib/models/timeline";
 import { rippleTimeline } from "@/lib/models/ripple";
 import { duplicateClip, splitClipAt } from "@/lib/models/clipOps";
 import { type AreaResult, NOT_POSSIBLE, parseClock, fmtClock, pieceOf, pieceNumber, pieceLength } from "@/lib/chat/areas/shared";
+import { mendTargets, type MendTarget } from "@/lib/chat/finishSentence";
+
+export const CLIPS_ACTIONS: readonly string[] = ["finish_sentence"];
 
 export type ClipsChange =
   | { type: "join_fade"; summary: string; clipIds: string[]; fade: "fade" | "fadeblack" | "none" }
   | { type: "split_piece"; summary: string; at: number }
   | { type: "speed"; summary: string; clipIds: string[]; speed: number }
   | { type: "duplicate_piece"; summary: string; clipId: string }
-  | { type: "extend_piece"; summary: string; clipId: string; start: number; end: number };
+  | { type: "extend_piece"; summary: string; clipId: string; start: number; end: number }
+  | { type: "finish_sentence"; summary: string; targets: MendTarget[]; spell?: { from: string; to: string }[] };
 
 export function planClips(project: VideoProject, e: Record<string, unknown>): AreaResult<ClipsChange> {
   if (e.type === "join_fade") {
@@ -198,6 +202,61 @@ export function planClips(project: VideoProject, e: Record<string, unknown>): Ar
     return { change: { type: "extend_piece", summary, clipId: clip.id, start: roundedStart, end: roundedEnd } };
   }
 
+  if (e.type === "finish_sentence") {
+    const rawAt = e.at;
+    let seconds: number | null = null;
+
+    if (typeof rawAt === "number") {
+      seconds = rawAt;
+    } else if (typeof rawAt === "string") {
+      if (rawAt === "start") {
+        seconds = 0;
+      } else if (rawAt === "end") {
+        const layouts = layoutClips(project.clips);
+        if (layouts.length === 0) {
+          return { refused: NOT_POSSIBLE };
+        }
+        seconds = layouts[layouts.length - 1].end;
+      } else {
+        seconds = parseClock(rawAt);
+      }
+    }
+
+    if (seconds === null) {
+      return { refused: NOT_POSSIBLE };
+    }
+
+    const r = mendTargets(project, seconds);
+    if ("refused" in r) {
+      return { refused: r.refused };
+    }
+
+    let summary: string;
+    if (r.length === 1) {
+      if (r[0].side === "start") {
+        summary = "Bring back the words cut off at the start, so the first sentence is whole";
+      } else {
+        summary = "Bring back the words cut off at the end, so the last sentence finishes";
+      }
+    } else {
+      const endTarget = r.find((t) => t.side === "end");
+      let joinTime = 0;
+      if (endTarget) {
+        const layouts = layoutClips(project.clips);
+        const layout = layouts.find((l) => l.clip.outPoint === endTarget.source);
+        if (layout) {
+          joinTime = layout.end;
+        }
+      }
+      const mins = Math.floor(joinTime / 60);
+      const secs = Math.floor(joinTime % 60);
+      const timeStr = `${mins}:${secs.toString().padStart(2, "0")}`;
+      summary = `Bring back the words cut out at ${timeStr}, so the sentence is whole`;
+    }
+
+    return { change: { type: "finish_sentence", summary, targets: r } };
+  }
+
   return null;
 }
 
@@ -246,6 +305,9 @@ export function applyClips(draft: VideoProject, change: ClipsChange): boolean {
     clip.outPoint = Math.min(clip.duration, clip.outPoint + change.end * clip.speed);
     rippleTimeline(base, draft);
     return true;
+  }
+  if (change.type === "finish_sentence") {
+    return false;
   }
   return false;
 }

@@ -12,6 +12,7 @@ import { runToolNow, stopNow } from "@/lib/chat/runJobs";
 import { postStoryNow, postReelNow } from "@/lib/chat/postJob";
 import { pickOpeningNow } from "@/lib/chat/pickJob";
 import { useMarkAsk } from "@/lib/watermark/markAsk";
+import { finishSentenceNow } from "@/lib/chat/finishSentenceJob";
 import type { ActionChange } from "@/lib/chat/more";
 
 export function doActions(actions: readonly ActionChange[]): void {
@@ -72,6 +73,20 @@ export function doActions(actions: readonly ActionChange[]): void {
       postReelNow(action);
     } else if (action.type === "pick_opening") {
       pickOpeningNow(action);
+    } else if (action.type === "finish_sentence") {
+      const controller = new AbortController();
+      void finishSentenceNow({
+        targets: action.targets,
+        signal: controller.signal,
+        onProgress: (text) => {
+          s.setNotice(text);
+        },
+        spell: action.spell,
+      }).then((result) => {
+        if (result !== null) {
+          s.setNotice(result);
+        }
+      });
     }
   }
 }

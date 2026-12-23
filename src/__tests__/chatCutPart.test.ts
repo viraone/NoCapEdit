@@ -369,4 +369,171 @@ describe("planCutPart", () => {
       )
     ).not.toThrow();
   });
+
+  it("snaps cut edges to joins in silence", () => {
+    const clips: Clip[] = [
+      { ...createClip({ assetId: "a", name: "c1", duration: 7.16, width: 1080, height: 1920, hasAudio: true }), id: "c1", inPoint: 4, outPoint: 11.16, speed: 1 },
+      { ...createClip({ assetId: "a", name: "c2", duration: 0.37, width: 1080, height: 1920, hasAudio: true }), id: "c2", inPoint: 11.63, outPoint: 12, speed: 1 },
+      { ...createClip({ assetId: "a", name: "c3", duration: 5, width: 1080, height: 1920, hasAudio: true }), id: "c3", inPoint: 24, outPoint: 29, speed: 1 },
+      { ...createClip({ assetId: "a", name: "c4", duration: 0.19, width: 1080, height: 1920, hasAudio: true }), id: "c4", inPoint: 50, outPoint: 50.19, speed: 1 },
+      { ...createClip({ assetId: "a", name: "c5", duration: 14.34, width: 1080, height: 1920, hasAudio: true }), id: "c5", inPoint: 50.47, outPoint: 64.81, speed: 1 },
+    ];
+    const cues: CaptionCue[] = [
+      {
+        id: "cue1",
+        start: 6.64,
+        end: 8.77,
+        text: "smell bad. We have odor spreads evenly.",
+        words: [
+          { text: "smell", start: 6.64, end: 6.96 },
+          { text: "bad.", start: 6.96, end: 7.01 },
+          { text: "We", start: 7.31, end: 7.45 },
+          { text: "have", start: 7.45, end: 7.53 },
+          { text: "odor", start: 7.53, end: 7.57 },
+          { text: "spreads", start: 7.57, end: 8.03 },
+          { text: "evenly.", start: 8.03, end: 8.77 },
+        ],
+      },
+      {
+        id: "cue2",
+        start: 12.23,
+        end: 14.33,
+        text: "currently dollars. We will now introduce",
+        words: [
+          { text: "currently", start: 12.23, end: 12.53 },
+          { text: "dollars.", start: 12.53, end: 12.57 },
+          { text: "We", start: 12.87, end: 13.03 },
+          { text: "will", start: 13.03, end: 13.23 },
+          { text: "now", start: 13.23, end: 13.79 },
+          { text: "introduce", start: 13.79, end: 14.33 },
+        ],
+      },
+    ];
+    const project = createProject({ clips, cues });
+    const result = planCutPart(
+      { type: "cut_part", start_on: "We have odor spreads", end_after: "dollars." },
+      makeCtx(project)
+    );
+    const { range } = singleRange(result);
+    expectNear(range.from, 7.16);
+    expectNear(range.to, 12.72);
+  });
+
+  function fivePieceProject(): VideoProject {
+    const clips: Clip[] = [
+      { ...createClip({ assetId: "a", name: "c1", duration: 7.16, width: 1080, height: 1920, hasAudio: true }), id: "c1", inPoint: 4, outPoint: 11.16, speed: 1 },
+      { ...createClip({ assetId: "a", name: "c2", duration: 0.37, width: 1080, height: 1920, hasAudio: true }), id: "c2", inPoint: 11.63, outPoint: 12, speed: 1 },
+      { ...createClip({ assetId: "a", name: "c3", duration: 5, width: 1080, height: 1920, hasAudio: true }), id: "c3", inPoint: 24, outPoint: 29, speed: 1 },
+      { ...createClip({ assetId: "a", name: "c4", duration: 0.19, width: 1080, height: 1920, hasAudio: true }), id: "c4", inPoint: 50, outPoint: 50.19, speed: 1 },
+      { ...createClip({ assetId: "a", name: "c5", duration: 14.34, width: 1080, height: 1920, hasAudio: true }), id: "c5", inPoint: 50.47, outPoint: 64.81, speed: 1 },
+    ];
+    const cues: CaptionCue[] = [
+      {
+        id: "cue1",
+        start: 6.64,
+        end: 8.77,
+        text: "smell bad. We have odor spreads evenly.",
+        words: [
+          { text: "smell", start: 6.64, end: 6.96 },
+          { text: "bad.", start: 6.96, end: 7.01 },
+          { text: "We", start: 7.31, end: 7.45 },
+          { text: "have", start: 7.45, end: 7.53 },
+          { text: "odor", start: 7.53, end: 7.57 },
+          { text: "spreads", start: 7.57, end: 8.03 },
+          { text: "evenly.", start: 8.03, end: 8.77 },
+        ],
+      },
+      {
+        id: "cue2",
+        start: 12.23,
+        end: 14.33,
+        text: "currently dollars. We will now introduce",
+        words: [
+          { text: "currently", start: 12.23, end: 12.53 },
+          { text: "dollars.", start: 12.53, end: 12.57 },
+          { text: "We", start: 12.87, end: 13.03 },
+          { text: "will", start: 13.03, end: 13.23 },
+          { text: "now", start: 13.23, end: 13.79 },
+          { text: "introduce", start: 13.79, end: 14.33 },
+        ],
+      },
+    ];
+    return createProject({ clips, cues });
+  }
+
+  it("cuts between kept lines using after and before", () => {
+    const result = planCutPart(
+      { type: "cut_part", after: "smell bad.", before: "We will now introduce" },
+      makeCtx(fivePieceProject())
+    );
+    const { range } = singleRange(result);
+    expectNear(range.from, 7.16);
+    expectNear(range.to, 12.72);
+  });
+
+  it("uses after with an explicit end_after", () => {
+    const result = planCutPart(
+      { type: "cut_part", after: "smell bad.", end_after: "dollars." },
+      makeCtx(fivePieceProject())
+    );
+    const { range } = singleRange(result);
+    expectNear(range.from, 7.16);
+    expectNear(range.to, 12.72);
+  });
+
+  it("refuses when the kept lines are already next to each other", () => {
+    const result = planCutPart(
+      { type: "cut_part", after: "dollars.", before: "We will now" },
+      makeCtx(fivePieceProject())
+    );
+    expect(result.changes).toHaveLength(0);
+    expect(result.refused).toContain(
+      "Those two lines are already next to each other."
+    );
+  });
+
+  it("does not snap edges when there are no joins", () => {
+    const clips: Clip[] = [
+      { ...createClip({ assetId: "a", name: "c1", duration: 27.06, width: 1080, height: 1920, hasAudio: true }), id: "c1", inPoint: 0, outPoint: 27.06, speed: 1 },
+    ];
+    const cues: CaptionCue[] = [
+      {
+        id: "cue1",
+        start: 6.64,
+        end: 8.77,
+        text: "smell bad. We have odor spreads evenly.",
+        words: [
+          { text: "smell", start: 6.64, end: 6.96 },
+          { text: "bad.", start: 6.96, end: 7.01 },
+          { text: "We", start: 7.31, end: 7.45 },
+          { text: "have", start: 7.45, end: 7.53 },
+          { text: "odor", start: 7.53, end: 7.57 },
+          { text: "spreads", start: 7.57, end: 8.03 },
+          { text: "evenly.", start: 8.03, end: 8.77 },
+        ],
+      },
+      {
+        id: "cue2",
+        start: 12.23,
+        end: 14.33,
+        text: "currently dollars. We will now introduce",
+        words: [
+          { text: "currently", start: 12.23, end: 12.53 },
+          { text: "dollars.", start: 12.53, end: 12.57 },
+          { text: "We", start: 12.87, end: 13.03 },
+          { text: "will", start: 13.03, end: 13.23 },
+          { text: "now", start: 13.23, end: 13.79 },
+          { text: "introduce", start: 13.79, end: 14.33 },
+        ],
+      },
+    ];
+    const project = createProject({ clips, cues });
+    const result = planCutPart(
+      { type: "cut_part", start_on: "We have odor spreads", end_after: "dollars." },
+      makeCtx(project)
+    );
+    const { range } = singleRange(result);
+    expect(range.from).toBeGreaterThan(7.2);
+    expect(range.to).toBeLessThan(12.7);
+  });
 });

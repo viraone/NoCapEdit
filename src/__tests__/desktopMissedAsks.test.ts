@@ -51,6 +51,30 @@ describe("MISSED_SYSTEM", () => {
     expect(MISSED_SYSTEM).toContain("JSON array");
     expect(MISSED_SYSTEM).toContain("Already reported");
   });
+
+  it("covers bring back words facts", () => {
+    expect(MISSED_SYSTEM).toContain("Bring back the words cut off at the start");
+    expect(MISSED_SYSTEM).toContain("Bring back the words cut out at <time>");
+    expect(MISSED_SYSTEM).toContain("Bring back the words cut off at the end");
+  });
+
+  it("covers cut by words removing captions", () => {
+    expect(MISSED_SYSTEM).toContain("Cut the part ...");
+    expect(MISSED_SYSTEM).toContain("Cut from ... to ...");
+    expect(MISSED_SYSTEM).toContain("removes the captions of every word in that part");
+  });
+
+  it("covers vertical video bars", () => {
+    expect(MISSED_SYSTEM).toContain("vertical video");
+    expect(MISSED_SYSTEM).toContain("dark bars above and below it");
+    expect(MISSED_SYSTEM).toContain("banner at the top");
+    expect(MISSED_SYSTEM).toContain("captions low on the screen");
+  });
+
+  it("covers producer choice", () => {
+    expect(MISSED_SYSTEM).toContain("either A or B");
+    expect(MISSED_SYSTEM).toContain("the other one is not missing");
+  });
 });
 
 describe("missedMessages", () => {

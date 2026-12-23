@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatMessages, CUT_AND_COVER_RULES, LISTED_PARTS_RULES } from "../../desktop/lib/reelChat.mjs";
+import { chatMessages, CUT_AND_COVER_RULES, LISTED_PARTS_RULES, MEND_RULES } from "../../desktop/lib/reelChat.mjs";
 
 describe("chat prompt cut and cover rules", () => {
   it("includes CUT_AND_COVER_RULES in system content for TikTok facts", () => {
@@ -60,5 +60,41 @@ describe("chat prompt cut and cover rules", () => {
 
   it("LISTED_PARTS_RULES mentions add_music", () => {
     expect(LISTED_PARTS_RULES).toContain("add_music");
+  });
+
+  it("includes MEND_RULES in system content for TikTok facts", () => {
+    const facts = "AUDIENCE: TikTok\nLength: 117.5 seconds";
+    const messages = chatMessages({
+      facts,
+      turns: [{ role: "you", text: "start cleanly on a sentence" }],
+    });
+    const system = messages[0];
+    expect(system.role).toBe("system");
+    expect(typeof system.content).toBe("string");
+    expect(system.content).toContain(MEND_RULES);
+  });
+
+  it("includes MEND_RULES in system content for non-TikTok facts", () => {
+    const facts = "Length: 117.5 seconds";
+    const messages = chatMessages({
+      facts,
+      turns: [{ role: "you", text: "start cleanly on a sentence" }],
+    });
+    const system = messages[0];
+    expect(system.role).toBe("system");
+    expect(typeof system.content).toBe("string");
+    expect(system.content).toContain(MEND_RULES);
+  });
+
+  it("MEND_RULES mentions finish_sentence", () => {
+    expect(MEND_RULES).toContain("finish_sentence");
+  });
+
+  it("MEND_RULES mentions cut_part", () => {
+    expect(MEND_RULES).toContain("cut_part");
+  });
+
+  it("MEND_RULES mentions frame_fit", () => {
+    expect(MEND_RULES).toContain("frame_fit");
   });
 });

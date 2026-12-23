@@ -13,6 +13,7 @@ import { postStoryNow, postReelNow } from "@/lib/chat/postJob";
 import { pickOpeningNow } from "@/lib/chat/pickJob";
 import { videoPrint } from "@/lib/chat/planChanges";
 import { useMarkAsk } from "@/lib/watermark/markAsk";
+import { finishSentenceNow } from "@/lib/chat/finishSentenceJob";
 import type { ActionChange } from "@/lib/chat/more";
 
 export interface StepResult {
@@ -30,6 +31,7 @@ export const NOTHING_TO_DO_REASONS: readonly string[] = [
   "That would not cut anything.",
   "That part was already cut.",
   "There is nothing to undo.",
+  "The sentence is already whole there.",
 ];
 
 export function isNothingToDo(reason: string | undefined): boolean {
@@ -181,6 +183,22 @@ export async function runActionStep(
   } else if (action.type === "pick_opening") {
     pickOpeningNow(action);
     return { ok: true };
+  } else if (action.type === "finish_sentence") {
+    const result = await finishSentenceNow({
+      targets: action.targets,
+      signal,
+      onProgress: (text) => {
+        s.setNotice(text);
+      },
+      spell: action.spell,
+    });
+    if (signal.aborted) {
+      return { ok: false, reason: "Stopped." };
+    }
+    if (result === null) {
+      return { ok: true };
+    }
+    return { ok: false, reason: result };
   }
 
   return { ok: false, reason: "Unknown action." };

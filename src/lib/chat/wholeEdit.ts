@@ -1,5 +1,6 @@
 import type { VideoProject } from "@/lib/models/project";
 import { settleKeepTime } from "@/lib/chat/oneClock";
+import { settleMends } from "@/lib/chat/mendSettle";
 import type { PlannedChange } from "@/lib/chat/changeTypes";
 import { planChanges } from "@/lib/chat/planChanges";
 import type { LaughSpan } from "@/lib/chat/reelRanges";
@@ -394,12 +395,14 @@ export function planWholeEdit(
     }
   }
 
-  const changes: PlannedChange[] = steps
+  const settled = settleMends(project, steps);
+
+  const changes: PlannedChange[] = settled
     .filter((s): s is Extract<PlanStep, { kind: "change" }> => s.kind === "change")
     .map((s) => s.change);
 
-  const plan: WholeEditPlan = { steps, changes, refused, needsCaptionsFirst };
-  const clash = findLengthClash(steps, total);
+  const plan: WholeEditPlan = { steps: settled, changes, refused, needsCaptionsFirst };
+  const clash = findLengthClash(settled, total);
   if (clash) {
     plan.lengthClash = clash;
   }

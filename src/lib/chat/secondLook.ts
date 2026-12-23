@@ -1,7 +1,7 @@
 import { splitReply } from "@/lib/chat/splitReply";
 
 export const SECOND_LOOK_TEXT: string =
-  "Check your plan against my message above. Reply with ONLY a changes block that holds the requests you left out and can do: how the captions look, how many words they show, where they sit, how the voice sounds, the video shape, framing a stretch of the video, music, removing filler words and pauses, and words on screen if your plan has none. Removing filler words (cut_fillers) and long pauses (tighten_pauses) belongs here only if my message asked for it. Do not send any other cut, trim, keep, move or remove, and do not repeat a request already in your plan. If nothing is missing, send an empty list.";
+  "Check your plan against my message above. Reply with ONLY a changes block that holds the requests you left out and can do: how the captions look, how many words they show, where they sit, how the voice sounds, the video shape, framing a stretch of the video, music, removing filler words and pauses, and words on screen if your plan has none. Removing filler words (cut_fillers) and long pauses (tighten_pauses) belongs here only if my message asked for it. finish_sentence belongs here if my message asked to start cleanly on the sentence, keep the full sentence and not drop words (with the time they named), or let the last line finish, and your plan has no step for it. Go only by my LAST message: never bring back a request from an earlier message (music, voice, the video shape, captions). A 16:9 picture shown whole inside a vertical video (letterbox, fit to width, no cropping) is framing, never a change of the video shape. Do not send any other cut, trim, keep, move or remove, and do not repeat a request already in your plan. If nothing is missing, send an empty list.";
 
 const ALLOWED_TYPES = new Set([
   "caption_size",
@@ -18,11 +18,13 @@ const ALLOWED_TYPES = new Set([
   "add_text",
   "cut_fillers",
   "tighten_pauses",
+  "finish_sentence",
 ]);
 
 export function extraRequests(more: unknown[], planned: unknown[]): unknown[] {
   const plannedTypes = new Set<string>();
   const plannedFrameFits = new Set<string>();
+  const plannedFinishSentences = new Set<string>();
   for (const p of planned) {
     if (p && typeof p === "object" && typeof (p as Record<string, unknown>).type === "string") {
       const obj = p as Record<string, unknown>;
@@ -31,11 +33,15 @@ export function extraRequests(more: unknown[], planned: unknown[]): unknown[] {
       if (type === "frame_fit" && typeof obj.from === "string" && typeof obj.to === "string") {
         plannedFrameFits.add(`${obj.from}|${obj.to}`);
       }
+      if (type === "finish_sentence" && (typeof obj.at === "string" || typeof obj.at === "number")) {
+        plannedFinishSentences.add(String(obj.at));
+      }
     }
   }
 
   const seenTypes = new Set<string>();
   const seenFrameFits = new Set<string>();
+  const seenFinishSentences = new Set<string>();
   const result: unknown[] = [];
 
   for (const item of more) {
@@ -62,6 +68,18 @@ export function extraRequests(more: unknown[], planned: unknown[]): unknown[] {
         continue;
       }
       seenFrameFits.add(key);
+      result.push(item);
+      continue;
+    }
+    if (type === "finish_sentence") {
+      if (typeof obj.at !== "string" && typeof obj.at !== "number") {
+        continue;
+      }
+      const key = String(obj.at);
+      if (plannedFinishSentences.has(key) || seenFinishSentences.has(key)) {
+        continue;
+      }
+      seenFinishSentences.add(key);
       result.push(item);
       continue;
     }

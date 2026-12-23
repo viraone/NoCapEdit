@@ -58,6 +58,21 @@ export function mapTime(from: ClipLayout[], to: ClipLayout[], t: number, side: "
 }
 
 /**
+ * True when every clip now between a span's two ends was already between them:
+ * the span ran across a very short piece before the change and still does
+ * (a caption starting exactly on a join, then a 0.2 s piece, then the next one).
+ */
+function sameBetween(from: ClipLayout[], to: ClipLayout[], start: number, end: number, a: ClipLayout, b: ClipLayout): boolean {
+  const x = locateFrame(from, Math.max(0, start))?.primary;
+  const y = locateFrame(from, Math.max(0, end - 1e-4))?.primary;
+  const ia = to.indexOf(a);
+  const ib = to.indexOf(b);
+  if (!x || !y || ia < 0 || ib <= ia) return false;
+  const was = new Set(from.slice(from.indexOf(x) + 1, from.indexOf(y)).map((l) => l.clip.id));
+  return to.slice(ia + 1, ib).every((l) => was.has(l.clip.id));
+}
+
+/**
  * Where a span now sits, or null when both its ends were on clips that are
  * gone. A span that lost one end keeps to the clip of the other; one whose
  * ends no longer sit on neighbouring clips keeps to the clip it starts on.
@@ -68,7 +83,9 @@ export function mapSpan(from: ClipLayout[], to: ClipLayout[], start: number, end
   if (!a && !b) return null;
   let s = a ? a.time : b!.layout.start;
   let e = b ? b.time : a!.layout.end;
-  if (a && b && b.layout.index !== a.layout.index && b.layout.index !== a.layout.index + 1) e = a.layout.end;
+  if (a && b && b.layout.index !== a.layout.index && b.layout.index !== a.layout.index + 1 && !sameBetween(from, to, start, end, a.layout, b.layout)) {
+    e = a.layout.end;
+  }
   s = round(s);
   e = round(e);
   return { start: s, end: e };

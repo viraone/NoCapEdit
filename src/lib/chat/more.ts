@@ -1,6 +1,6 @@
 import type { VideoProject } from "@/lib/models/project";
 import { type AreaResult } from "@/lib/chat/areas/shared";
-import { planClips, applyClips, type ClipsChange } from "@/lib/chat/areas/clipsArea";
+import { planClips, applyClips, type ClipsChange, CLIPS_ACTIONS } from "@/lib/chat/areas/clipsArea";
 import { planSound, applySound, type SoundChange, SOUND_TYPES, SOUND_ACTIONS } from "@/lib/chat/areas/soundArea";
 import { planCaptions, applyCaptions, type CaptionsChange, CAPTION_TYPES, CAPTION_ACTIONS } from "@/lib/chat/areas/captionsArea";
 import { planText, applyText, type TextChange, TEXT_TYPES } from "@/lib/chat/areas/textArea";
@@ -22,6 +22,7 @@ const CLIPS_TYPES: readonly string[] = [
   "speed",
   "duplicate_piece",
   "extend_piece",
+  "finish_sentence",
 ];
 
 type Area = {
@@ -46,7 +47,7 @@ const AREAS: Area[] = [
   { types: MARK_TYPES, plan: planMark, apply: () => applyMark() > 0 },
 ];
 
-const ACTION_TYPES: readonly string[] = [...SOUND_ACTIONS, ...CAPTION_ACTIONS, ...PICTURE_ACTIONS, ...FRAME_ACTIONS, ...FINISH_ACTIONS, ...FILE_ACTIONS, ...RUN_ACTIONS, ...POST_ACTIONS, ...PICK_ACTIONS, ...MARK_ACTIONS];
+const ACTION_TYPES: readonly string[] = [...CLIPS_ACTIONS, ...SOUND_ACTIONS, ...CAPTION_ACTIONS, ...PICTURE_ACTIONS, ...FRAME_ACTIONS, ...FINISH_ACTIONS, ...FILE_ACTIONS, ...RUN_ACTIONS, ...POST_ACTIONS, ...PICK_ACTIONS, ...MARK_ACTIONS];
 
 export function isMore(c: { type: string }): c is MoreChange {
   return AREAS.some((area) => area.types.includes(c.type));
@@ -81,7 +82,7 @@ export function applyMore(
   return count;
 }
 
-export type ActionChange = Extract<MoreChange, { type: "clean_noise" | "original_sound" | "translate_captions" | "cut_out_picture" | "follow_person" | "save_version" | "export_video" | "open" | "add_picture" | "add_intro_picture" | "add_music" | "stick_to_video" | "run_tool" | "stop_jobs" | "post_story" | "post_reel" | "pick_opening" | "undo_last" | "remove_watermark" }>;
+export type ActionChange = Extract<MoreChange, { type: "clean_noise" | "original_sound" | "translate_captions" | "cut_out_picture" | "follow_person" | "save_version" | "export_video" | "open" | "add_picture" | "add_intro_picture" | "add_music" | "stick_to_video" | "run_tool" | "stop_jobs" | "post_story" | "post_reel" | "pick_opening" | "undo_last" | "remove_watermark" | "finish_sentence" }>;
 
 export function actionsOf(changes: readonly { type: string }[]): ActionChange[] {
   return changes.filter((c) => ACTION_TYPES.includes(c.type)) as ActionChange[];

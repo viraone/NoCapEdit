@@ -102,6 +102,34 @@ describe("extraRequests", () => {
       { type: "frame_fit", mode: "whole", from: "1:16", to: "1:41" },
     ]);
   });
+
+  it("accepts finish_sentence when not planned", () => {
+    const more = [{ type: "finish_sentence", at: "0:57" }];
+    const planned: unknown[] = [];
+    expect(extraRequests(more, planned)).toEqual([
+      { type: "finish_sentence", at: "0:57" },
+    ]);
+  });
+
+  it("drops finish_sentence with same at as planned", () => {
+    const more = [{ type: "finish_sentence", at: "0:57" }];
+    const planned = [{ type: "finish_sentence", at: "0:57" }];
+    expect(extraRequests(more, planned)).toEqual([]);
+  });
+
+  it("keeps finish_sentence with different at than planned", () => {
+    const more = [{ type: "finish_sentence", at: "start" }];
+    const planned = [{ type: "finish_sentence", at: "0:57" }];
+    expect(extraRequests(more, planned)).toEqual([
+      { type: "finish_sentence", at: "start" },
+    ]);
+  });
+
+  it("drops finish_sentence without at", () => {
+    const more = [{ type: "finish_sentence" }];
+    const planned: unknown[] = [];
+    expect(extraRequests(more, planned)).toEqual([]);
+  });
 });
 
 describe("secondLook", () => {
