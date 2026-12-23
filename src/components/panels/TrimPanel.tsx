@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { Scissors, ArrowRightToLine, ArrowLeftToLine, ZoomOut, ZoomIn, Maximize, Minimize, Wand2, Square, ScanFace, Undo2 } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
 import { useProject, useTargetClip, useSliderTx, useReelSlack } from "./shared";
+import { RemoveMarkSection } from "@/components/watermark/RemoveMarkSection";
 import { layoutClips, findLayout, toSourceTime } from "@/lib/models/timeline";
 import { manualPan, setManualPan, SPEED_MAX, SPEED_MIN, TRANSITIONS, ZOOM_MAX, type Clip, type TransitionType } from "@/lib/models/project";
 import { cutAfter, cutBefore, fillFrame, fitFrame, fitZoom, minZoom, splitClipAt } from "@/lib/models/clipOps";
@@ -420,6 +421,7 @@ export function TrimPanel() {
         </p>
       </CalmRow>
 
+      <RemoveMarkSection clip={clip} />
       <CalmRow id="trim-more" title="More options" summary="Framing, audio, cut-out" open={more} onToggle={setMore}>
       {more && (
         <>

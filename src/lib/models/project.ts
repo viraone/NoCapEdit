@@ -127,6 +127,8 @@ export interface Clip {
   look?: ClipLook | null;
   /** Subject cut-out masks produced by the matting pass. */
   matte?: ClipMatte | null;
+  /** A watermark was removed (lib/watermark): `assetId` is the cleaned copy and `from` the original video, kept so it can be put back. */
+  markFix?: { from: string; box: { x: number; y: number; w: number; h: number } } | null;
 }
 
 export interface ClipMatte {
@@ -497,6 +499,7 @@ export function remapAssetIds(project: VideoProject, fn: (id: string) => string)
       ...(c.audioAssetId ? { audioAssetId: fn(c.audioAssetId) } : {}),
       ...(c.look?.lutAssetId ? { look: { ...c.look, lutAssetId: fn(c.look.lutAssetId) } } : {}),
       ...(c.matte ? { matte: { ...c.matte, assetId: fn(c.matte.assetId) } } : {}),
+      ...(c.markFix ? { markFix: { ...c.markFix, from: fn(c.markFix.from) } } : {}),
     })),
     overlays: project.overlays.map((o) => ("assetId" in o ? { ...o, assetId: fn(o.assetId) } : o)),
     voiceovers: project.voiceovers.map((v) => ({ ...v, assetId: fn(v.assetId) })),
@@ -510,6 +513,7 @@ export function remapAssetIds(project: VideoProject, fn: (id: string) => string)
               ...u.clip,
               assetId: fn(u.clip.assetId),
               ...(u.clip.audioAssetId ? { audioAssetId: fn(u.clip.audioAssetId) } : {}),
+              ...(u.clip.markFix ? { markFix: { ...u.clip.markFix, from: fn(u.clip.markFix.from) } } : {}),
             },
           })),
         }

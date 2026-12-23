@@ -5,6 +5,7 @@
 // temporary work folder; ffmpeg runs inside it, in a macOS sandbox that allows no network, no
 // writing outside the folder and no reading of the home folder. Media reaches the folder only as
 // bytes the page sends, never as a path on disk.
+import { createHash } from "node:crypto";
 import { app, ipcMain } from "electron";
 import { spawn, execFile } from "node:child_process";
 import fs from "node:fs";
@@ -23,9 +24,13 @@ let nextId = 1;
 /** @type {Promise<{ path: string, version: string, encoders: string[], filters: string[], missing: string[], usable: boolean } | null> | null} */
 let found = null;
 
-/** All work folders live here; it is emptied when the app starts and when it quits. */
+/**
+ * All work folders live here; it is emptied when the app starts and when it quits. One per data folder,
+ * so a second copy of the app (a test run) never empties the folder another copy is working in.
+ */
 function workRoot() {
-  return path.join(fs.realpathSync(app.getPath("temp")), "nocap-edit-ffmpeg");
+  const own = createHash("sha1").update(app.getPath("userData")).digest("hex").slice(0, 8);
+  return path.join(fs.realpathSync(app.getPath("temp")), `nocap-edit-ffmpeg-${own}`);
 }
 
 /** @param {string} file @param {string[]} args @returns {Promise<string>} */
