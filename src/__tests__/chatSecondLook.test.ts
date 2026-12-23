@@ -37,6 +37,71 @@ describe("extraRequests", () => {
     const planned: unknown[] = [];
     expect(extraRequests(more, planned)).toEqual([]);
   });
+
+  it("accepts cut_fillers and tighten_pauses when not planned", () => {
+    const more = [{ type: "cut_fillers" }, { type: "tighten_pauses" }];
+    const planned: unknown[] = [];
+    expect(extraRequests(more, planned)).toEqual([
+      { type: "cut_fillers" },
+      { type: "tighten_pauses" },
+    ]);
+  });
+
+  it("drops cut_fillers and tighten_pauses when already planned", () => {
+    const more = [{ type: "cut_fillers" }, { type: "tighten_pauses" }];
+    const planned = [{ type: "cut_fillers" }, { type: "tighten_pauses" }];
+    expect(extraRequests(more, planned)).toEqual([]);
+  });
+
+  it("drops cut_time, keep_time, trim_to_words and fit_length", () => {
+    const more = [
+      { type: "cut_time" },
+      { type: "keep_time" },
+      { type: "trim_to_words" },
+      { type: "fit_length" },
+    ];
+    const planned: unknown[] = [];
+    expect(extraRequests(more, planned)).toEqual([]);
+  });
+
+  it("keeps frame_fit with from and to when not planned", () => {
+    const more = [{ type: "frame_fit", mode: "whole", from: "1:16", to: "1:41" }];
+    const planned: unknown[] = [];
+    expect(extraRequests(more, planned)).toEqual([
+      { type: "frame_fit", mode: "whole", from: "1:16", to: "1:41" },
+    ]);
+  });
+
+  it("drops frame_fit without from/to", () => {
+    const more = [{ type: "frame_fit", mode: "whole" }];
+    const planned: unknown[] = [];
+    expect(extraRequests(more, planned)).toEqual([]);
+  });
+
+  it("drops frame_fit with same from and to as planned", () => {
+    const more = [{ type: "frame_fit", mode: "whole", from: "1:16", to: "1:41" }];
+    const planned = [{ type: "frame_fit", mode: "whole", from: "1:16", to: "1:41" }];
+    expect(extraRequests(more, planned)).toEqual([]);
+  });
+
+  it("keeps frame_fit with different from/to than planned", () => {
+    const more = [{ type: "frame_fit", mode: "whole", from: "2:00", to: "2:30" }];
+    const planned = [{ type: "frame_fit", mode: "whole", from: "1:16", to: "1:41" }];
+    expect(extraRequests(more, planned)).toEqual([
+      { type: "frame_fit", mode: "whole", from: "2:00", to: "2:30" },
+    ]);
+  });
+
+  it("keeps only first frame_fit with same from/to in more", () => {
+    const more = [
+      { type: "frame_fit", mode: "whole", from: "1:16", to: "1:41" },
+      { type: "frame_fit", mode: "whole", from: "1:16", to: "1:41" },
+    ];
+    const planned: unknown[] = [];
+    expect(extraRequests(more, planned)).toEqual([
+      { type: "frame_fit", mode: "whole", from: "1:16", to: "1:41" },
+    ]);
+  });
 });
 
 describe("secondLook", () => {

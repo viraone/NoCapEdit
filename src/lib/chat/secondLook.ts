@@ -1,7 +1,7 @@
 import { splitReply } from "@/lib/chat/splitReply";
 
 export const SECOND_LOOK_TEXT: string =
-  "Check your plan against my message above. Reply with ONLY a changes block that holds the requests you left out and can do: how the captions look, how many words they show, where they sit, how the voice sounds, the video shape, music, and words on screen if your plan has none. Do not cut, trim, keep, move or remove anything, and do not repeat a request already in your plan. If nothing is missing, send an empty list.";
+  "Check your plan against my message above. Reply with ONLY a changes block that holds the requests you left out and can do: how the captions look, how many words they show, where they sit, how the voice sounds, the video shape, framing a stretch of the video, music, removing filler words and pauses, and words on screen if your plan has none. Removing filler words (cut_fillers) and long pauses (tighten_pauses) belongs here only if my message asked for it. Do not send any other cut, trim, keep, move or remove, and do not repeat a request already in your plan. If nothing is missing, send an empty list.";
 
 const ALLOWED_TYPES = new Set([
   "caption_size",
@@ -13,19 +13,29 @@ const ALLOWED_TYPES = new Set([
   "voice_loud",
   "clean_noise",
   "format",
+  "frame_fit",
   "add_music",
   "add_text",
+  "cut_fillers",
+  "tighten_pauses",
 ]);
 
 export function extraRequests(more: unknown[], planned: unknown[]): unknown[] {
   const plannedTypes = new Set<string>();
+  const plannedFrameFits = new Set<string>();
   for (const p of planned) {
     if (p && typeof p === "object" && typeof (p as Record<string, unknown>).type === "string") {
-      plannedTypes.add((p as Record<string, unknown>).type as string);
+      const obj = p as Record<string, unknown>;
+      const type = obj.type as string;
+      plannedTypes.add(type);
+      if (type === "frame_fit" && typeof obj.from === "string" && typeof obj.to === "string") {
+        plannedFrameFits.add(`${obj.from}|${obj.to}`);
+      }
     }
   }
 
   const seenTypes = new Set<string>();
+  const seenFrameFits = new Set<string>();
   const result: unknown[] = [];
 
   for (const item of more) {
@@ -41,6 +51,18 @@ export function extraRequests(more: unknown[], planned: unknown[]): unknown[] {
       continue;
     }
     if ("piece" in obj) {
+      continue;
+    }
+    if (type === "frame_fit") {
+      if (typeof obj.from !== "string" || typeof obj.to !== "string") {
+        continue;
+      }
+      const key = `${obj.from}|${obj.to}`;
+      if (plannedFrameFits.has(key) || seenFrameFits.has(key)) {
+        continue;
+      }
+      seenFrameFits.add(key);
+      result.push(item);
       continue;
     }
     if (plannedTypes.has(type)) {

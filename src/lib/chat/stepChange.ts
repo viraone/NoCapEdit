@@ -75,9 +75,17 @@ export function changeForStep(
   const { clipsChanged, clockCuts } = clock;
 
   let change: PlannedChange;
+  const isFrameFitWithRange =
+    step.raw.type === "frame_fit" &&
+    typeof step.raw.from === "string" &&
+    typeof step.raw.to === "string";
+
   if (
     step.kind === "deferred" ||
-    (clipsChanged && typeof step.raw.type === "string" && REPLAN_AFTER_CLIP_CHANGE.has(step.raw.type))
+    (clipsChanged &&
+      typeof step.raw.type === "string" &&
+      REPLAN_AFTER_CLIP_CHANGE.has(step.raw.type) &&
+      !isFrameFitWithRange)
   ) {
     const replanned = planChanges(cur, [step.raw], planOpts);
     // One request can give several steps (they share its raw object): each takes its own change.

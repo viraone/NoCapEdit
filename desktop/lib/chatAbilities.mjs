@@ -41,7 +41,7 @@ export const ABILITIES = {
     '{"type":"cut_out_picture","picture":"P1"} removes the background of that picture',
   frame:
     '{"type":"zoom_piece","zoom":1.3} zooms the picture in (1 to 4; 1 is no zoom) on the whole video, or add "piece":3 for one piece; add "toward":"left", "right", "up", "down" or "center" to choose which part stays in view ; ' +
-    '{"type":"frame_fit","mode":"whole"} shows the whole picture with bars around it, and "mode":"fill" fills the frame again (add "piece":3 for one piece) ; ' +
+    '{"type":"frame_fit","mode":"whole"} shows the whole picture with bars around it, and "mode":"fill" fills the frame again (add "piece":3 for one piece); "from" and "to" (times on the video as it is now, like keep_time) frame just that stretch: {"type":"frame_fit","mode":"whole","from":"1:16","to":"1:41"}; use it when something at the edges must stay visible there (a clock and a meter both in view, a logo or closing card that must not be cropped) ; ' +
     '{"type":"format","shape":"square"} changes the shape of the video: vertical (9:16), square (1:1), widescreen (16:9), ig-portrait (4:5), tiktok, ig-story, yt-shorts or yt-landscape ; ' +
     '{"type":"follow_person"} moves the picture to keep the person in view through each piece (add "piece":3 for one piece)',
   finish:

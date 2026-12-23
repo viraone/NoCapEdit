@@ -1,7 +1,8 @@
 import { type VideoProject } from "@/lib/models/project";
 import { FRAME_FORMATS, getFormat } from "@/lib/models/formats";
-import { fillFrame, fitFrame, fitZoom } from "@/lib/models/clipOps";
+import { fillFrame, fitFrame, fitZoom, splitClipAt } from "@/lib/models/clipOps";
 import { clampPan } from "@/lib/models/placement";
+import { layoutClips } from "@/lib/models/timeline";
 import { type AreaResult, NOT_POSSIBLE, pieceOf } from "@/lib/chat/areas/shared";
 
 export const FRAME_TYPES: readonly string[] = ["zoom_piece", "frame_fit", "format", "follow_person"];
@@ -9,7 +10,7 @@ export const FRAME_ACTIONS: readonly string[] = ["follow_person"];
 
 export type FrameChange =
   | { type: "zoom_piece"; summary: string; clipIds: string[]; zoom: number; toward: "left" | "right" | "up" | "down" | "center" | null }
-  | { type: "frame_fit"; summary: string; clipIds: string[]; mode: "fill" | "whole" }
+  | { type: "frame_fit"; summary: string; clipIds: string[]; mode: "fill" | "whole"; spans?: { assetId: string; from: number; to: number }[] }
   | { type: "format"; summary: string; formatId: string }
   | { type: "follow_person"; summary: string; clipIds: string[] };
 
@@ -21,6 +22,23 @@ const SHAPE_ALIASES: Record<string, string> = {
 };
 
 const TOWARDS = ["left", "right", "up", "down", "center"];
+
+function parseTime(v: unknown): number | null {
+  if (typeof v === "number") {
+    return Number.isFinite(v) ? v : null;
+  }
+  if (typeof v === "string") {
+    const s = v.trim();
+    if (/^\d+:\d{1,2}(\.\d+)?$/.test(s)) {
+      const [m, sec] = s.split(":");
+      return parseInt(m, 10) * 60 + parseFloat(sec);
+    }
+    if (/^\d+(\.\d+)?$/.test(s)) {
+      return parseFloat(s);
+    }
+  }
+  return null;
+}
 
 function targetsOf(project: VideoProject, e: Record<string, unknown>): { refused: string } | { clips: { id: string }[]; label: string } {
   if (e.piece !== undefined) {
@@ -87,6 +105,37 @@ export function planFrame(project: VideoProject, e: Record<string, unknown>): Ar
     const mode = e.mode;
     if (mode !== "fill" && mode !== "whole") {
       return { refused: NOT_POSSIBLE };
+    }
+    if (e.from !== undefined && e.to !== undefined) {
+      const from = parseTime(e.from);
+      const to = parseTime(e.to);
+      if (from === null || to === null || to <= from) {
+        return { refused: NOT_POSSIBLE };
+      }
+      const spans: { assetId: string; from: number; to: number }[] = [];
+      for (const l of layoutClips(project.clips)) {
+        const overlap = Math.min(to, l.end) - Math.max(from, l.start);
+        if (overlap > 0.05) {
+          spans.push({
+            assetId: l.clip.assetId,
+            from: l.clip.inPoint + (Math.max(from, l.start) - l.start) * l.clip.speed,
+            to: l.clip.inPoint + (Math.min(to, l.end) - l.start) * l.clip.speed,
+          });
+        }
+      }
+      if (spans.length === 0) {
+        return { refused: NOT_POSSIBLE };
+      }
+      const summary = (mode === "whole" ? "Show the whole picture from " : "Fill the frame from ") + e.from + " to " + e.to;
+      return {
+        change: {
+          type: "frame_fit",
+          summary,
+          clipIds: [],
+          spans,
+          mode,
+        },
+      };
     }
     const t = targetsOf(project, e);
     if ("refused" in t) {
@@ -181,6 +230,37 @@ export function applyFrame(draft: VideoProject, change: FrameChange): boolean {
 
   if (change.type === "frame_fit") {
     let changed = false;
+    if (change.spans) {
+      for (const span of change.spans) {
+        for (const s of [span.from, span.to]) {
+          const clip = draft.clips.find(
+            (c) => c.assetId === span.assetId && s > c.inPoint + 0.05 && s < c.outPoint - 0.05
+          );
+          if (clip) {
+            const l = layoutClips(draft.clips).find((x) => x.clip.id === clip.id);
+            if (l) {
+              const t = l.start + (s - clip.inPoint) / clip.speed;
+              splitClipAt(draft, t);
+            }
+          }
+        }
+        for (const clip of draft.clips) {
+          if (clip.assetId !== span.assetId) {
+            continue;
+          }
+          const mid = (clip.inPoint + clip.outPoint) / 2;
+          if (mid >= span.from && mid <= span.to) {
+            if (change.mode === "fill") {
+              fillFrame(clip);
+            } else {
+              fitFrame(clip, fitZoom({ width: clip.width, height: clip.height }, frame));
+            }
+            changed = true;
+          }
+        }
+      }
+      return changed;
+    }
     for (const id of change.clipIds) {
       const clip = draft.clips.find((c) => c.id === id);
       if (!clip) {

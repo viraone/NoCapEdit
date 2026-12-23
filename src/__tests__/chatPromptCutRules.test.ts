@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatMessages, CUT_AND_COVER_RULES } from "../../desktop/lib/reelChat.mjs";
+import { chatMessages, CUT_AND_COVER_RULES, LISTED_PARTS_RULES } from "../../desktop/lib/reelChat.mjs";
 
 describe("chat prompt cut and cover rules", () => {
   it("includes CUT_AND_COVER_RULES in system content for TikTok facts", () => {
@@ -24,5 +24,41 @@ describe("chat prompt cut and cover rules", () => {
     expect(system.role).toBe("system");
     expect(typeof system.content).toBe("string");
     expect(system.content).toContain(CUT_AND_COVER_RULES);
+  });
+
+  it("includes LISTED_PARTS_RULES in system content for TikTok facts", () => {
+    const facts = "AUDIENCE: TikTok\nLength: 117.5 seconds";
+    const messages = chatMessages({
+      facts,
+      turns: [{ role: "you", text: "keep Hook (0:04–0:12)" }],
+    });
+    const system = messages[0];
+    expect(system.role).toBe("system");
+    expect(typeof system.content).toBe("string");
+    expect(system.content).toContain(LISTED_PARTS_RULES);
+  });
+
+  it("includes LISTED_PARTS_RULES in system content for non-TikTok facts", () => {
+    const facts = "Length: 117.5 seconds";
+    const messages = chatMessages({
+      facts,
+      turns: [{ role: "you", text: "keep Hook (0:04–0:12)" }],
+    });
+    const system = messages[0];
+    expect(system.role).toBe("system");
+    expect(typeof system.content).toBe("string");
+    expect(system.content).toContain(LISTED_PARTS_RULES);
+  });
+
+  it("LISTED_PARTS_RULES mentions send ONE keep_time", () => {
+    expect(LISTED_PARTS_RULES).toContain("send ONE keep_time");
+  });
+
+  it("LISTED_PARTS_RULES mentions no trim_to_words", () => {
+    expect(LISTED_PARTS_RULES).toContain("no trim_to_words");
+  });
+
+  it("LISTED_PARTS_RULES mentions add_music", () => {
+    expect(LISTED_PARTS_RULES).toContain("add_music");
   });
 });
