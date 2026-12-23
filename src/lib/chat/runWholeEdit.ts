@@ -17,7 +17,7 @@ import { openingKey, openingChosen } from "@/lib/coach/promise";
 import type { PlanStep } from "@/lib/chat/wholeEdit";
 import type { PlannedChange } from "@/lib/chat/changeTypes";
 import { keepOnly, type LaughSpan, type Span } from "@/lib/chat/reelRanges";
-import { wholeSentenceParts } from "@/lib/chat/wholeSentences";
+import { isTimeCut, timeCutRanges, cutSentenceOffer, keptOutside } from "@/lib/chat/cutSentences";
 import { allWords } from "@/lib/coach/editPiece";
 import type { BestPart } from "@/lib/chat/chatBridge";
 import { runActionStep, formatDoneMessage, type StepResult } from "@/lib/chat/runPlanAction";
@@ -176,7 +176,26 @@ export async function runWholeEdit(opts: RunWholeEditOpts): Promise<RunWholeEdit
           cur.cues.length > 0
         ) {
           const total = layoutClips(cur.clips).reduce((m, l) => Math.max(m, l.end), 0);
-          const check = wholeSentenceParts(keepOnly(got.planned.ranges, total), allWords(cur.cues), clockText);
+          const gone = keptOutside(keepOnly(got.planned.ranges, total), total);
+          const check = cutSentenceOffer(gone, allWords(cur.cues), total, clockText);
+          if (check.notes.length > 0) {
+            sentence = { ...check, snapshot: cur, afterProject: null, before: [...results] };
+          }
+        }
+
+        // Right before a time cut, with captions for the whole video still there, note which
+        // cuts start or stop mid-sentence. All time cuts are checked together because their
+        // times are all on the video as it was. Nothing is moved: it is an offer.
+        if (
+          step.kind === "change" &&
+          isTimeCut(step) &&
+          !clipsChanged &&
+          clockCuts.length === 0 &&
+          cur.cues.length > 0 &&
+          !sentence
+        ) {
+          const total = layoutClips(cur.clips).reduce((m, l) => Math.max(m, l.end), 0);
+          const check = cutSentenceOffer(timeCutRanges(opts.steps), allWords(cur.cues), total, clockText);
           if (check.notes.length > 0) {
             sentence = { ...check, snapshot: cur, afterProject: null, before: [...results] };
           }

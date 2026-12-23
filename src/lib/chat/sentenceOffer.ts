@@ -3,6 +3,7 @@ import { useEditor } from "@/store/editorStore";
 import { useReelChat } from "@/lib/chat/chatStore";
 import { planChanges } from "@/lib/chat/planChanges";
 import { runWholeEdit, type RunWholeEditOpts, type SentenceCheck } from "@/lib/chat/runWholeEdit";
+import { isTimeCut } from "@/lib/chat/cutSentences";
 import type { PlanStep } from "@/lib/chat/wholeEdit";
 
 interface SentenceOfferState {
@@ -55,19 +56,55 @@ export async function redoWholeSentences(opts: {
     return planned.refused[0] ?? "That could not be done.";
   }
 
+  const hasKeepTime = opts.steps.some(
+    (step) => step.kind === "change" && step.raw.type === "keep_time"
+  );
+
   let replaced = false;
-  const newSteps = opts.steps.map((step) => {
-    if (step.kind === "change" && step.raw.type === "keep_time") {
-      replaced = true;
-      return {
-        kind: "change" as const,
-        summary: planned.changes[0].summary,
-        change: planned.changes[0],
-        raw,
-      };
+  let newSteps: readonly PlanStep[];
+
+  if (hasKeepTime) {
+    newSteps = opts.steps.map((step) => {
+      if (step.kind === "change" && step.raw.type === "keep_time") {
+        replaced = true;
+        return {
+          kind: "change" as const,
+          summary: planned.changes[0].summary,
+          change: planned.changes[0],
+          raw,
+        };
+      }
+      return step;
+    });
+  } else {
+    const timeCutIndices: number[] = [];
+    opts.steps.forEach((step, i) => {
+      if (isTimeCut(step)) {
+        timeCutIndices.push(i);
+      }
+    });
+    if (timeCutIndices.length > 0) {
+      const firstIdx = timeCutIndices[0];
+      const removeSet = new Set(timeCutIndices.slice(1));
+      newSteps = opts.steps
+        .map((step, i) => {
+          if (i === firstIdx) {
+            replaced = true;
+            return {
+              kind: "change" as const,
+              summary: planned.changes[0].summary,
+              change: planned.changes[0],
+              raw,
+            };
+          }
+          return step;
+        })
+        .filter((_, i) => !removeSet.has(i));
+    } else {
+      newSteps = opts.steps;
     }
-    return step;
-  });
+  }
+
   if (!replaced) {
     return "There is nothing to change.";
   }
