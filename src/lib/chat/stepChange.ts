@@ -22,6 +22,7 @@ export const REPLAN_AFTER_CLIP_CHANGE = new Set([
   "tighten_pauses",
   "cut_words",
   "trim_to_words",
+  "cut_part",
   "keep_laughs",
   "open_with_laugh",
   "zoom_laugh",

@@ -16,6 +16,7 @@ import { nearLaugh } from "@/lib/coach/nearLaugh";
 import type { LaughSpan } from "@/lib/chat/reelRanges";
 import { planKeepTime } from "@/lib/chat/keepTime";
 import { planTrimToWords } from "@/lib/chat/trimToWords";
+import { planCutPart } from "@/lib/chat/cutPart";
 import { fixAcrossTwo, captionsNear } from "@/lib/chat/captionAcross";
 
 const MAX_ENTRIES = 20;
@@ -546,6 +547,10 @@ function planOnce(project: VideoProject, raw: unknown[], opts: { promise?: strin
         continue;
       }
       changes.push(res.change);
+    } else if (type === "cut_part") {
+      const part = planCutPart(e, { project, must: must ? { start: must.start, end: must.end } : null, toSec, clock });
+      refused.push(...part.refused);
+      changes.push(...part.changes);
     } else if (type === "trim_to_words") {
       const trimmed = planTrimToWords(e, { project, must: must ? { start: must.start, end: must.end } : null, toSec, clock });
       refused.push(...trimmed.refused);

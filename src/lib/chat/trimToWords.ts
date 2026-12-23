@@ -77,6 +77,54 @@ export function contractionVariants(phrase: string): string[] {
   return results;
 }
 
+export function findPhraseMatch(
+  project: VideoProject,
+  phrase: string,
+  atSec: number | null,
+  preferAfterFrom?: number,
+  refused?: string[]
+): { range: Range; usedPhrase: string } | null {
+  const variants = [phrase, ...contractionVariants(phrase)];
+  let matches: Range[] = [];
+  let usedPhrase = phrase;
+  for (const variant of variants) {
+    matches = findPhraseRanges(project, variant);
+    if (matches.length > 0) {
+      usedPhrase = variant;
+      break;
+    }
+  }
+  if (matches.length === 0) {
+    if (refused) {
+      refused.push(`I could not find "${phrase}" in the captions.`);
+    }
+    return null;
+  }
+  let chosen: Range | null = matches.length === 1 ? matches[0] : null;
+  if (!chosen && preferAfterFrom !== undefined) {
+    chosen = matches.find((m) => m.from >= preferAfterFrom) ?? null;
+  }
+  if (!chosen && atSec !== null) {
+    let best = matches[0];
+    let bestDist = Math.abs(best.from - atSec);
+    for (let i = 1; i < matches.length; i++) {
+      const dist = Math.abs(matches[i].from - atSec);
+      if (dist < bestDist) {
+        best = matches[i];
+        bestDist = dist;
+      }
+    }
+    chosen = best;
+  }
+  if (!chosen) {
+    if (refused) {
+      refused.push(`"${usedPhrase}" is said ${matches.length} times. Say where, for example at 0:34.`);
+    }
+    return null;
+  }
+  return { range: chosen, usedPhrase };
+}
+
 function round2(v: number): number {
   return Math.round(v * 100) / 100;
 }
@@ -118,41 +166,7 @@ export function planTrimToWords(
     phrase: string,
     preferAfterFrom?: number
   ): { range: Range; usedPhrase: string } | null {
-    const variants = [phrase, ...contractionVariants(phrase)];
-    let matches: Range[] = [];
-    let usedPhrase = phrase;
-    for (const variant of variants) {
-      matches = findPhraseRanges(project, variant);
-      if (matches.length > 0) {
-        usedPhrase = variant;
-        break;
-      }
-    }
-    if (matches.length === 0) {
-      refused.push(`I could not find "${phrase}" in the captions.`);
-      return null;
-    }
-    let chosen: Range | null = matches.length === 1 ? matches[0] : null;
-    if (!chosen && preferAfterFrom !== undefined) {
-      chosen = matches.find((m) => m.from >= preferAfterFrom) ?? null;
-    }
-    if (!chosen && atSec !== null) {
-      let best = matches[0];
-      let bestDist = Math.abs(best.from - atSec);
-      for (let i = 1; i < matches.length; i++) {
-        const dist = Math.abs(matches[i].from - atSec);
-        if (dist < bestDist) {
-          best = matches[i];
-          bestDist = dist;
-        }
-      }
-      chosen = best;
-    }
-    if (!chosen) {
-      refused.push(`"${usedPhrase}" is said ${matches.length} times. Say where, for example at 0:34.`);
-      return null;
-    }
-    return { range: chosen, usedPhrase };
+    return findPhraseMatch(project, phrase, atSec, preferAfterFrom, refused);
   }
 
   const layouts = layoutClips(project.clips);

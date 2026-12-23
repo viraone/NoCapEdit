@@ -26,6 +26,7 @@ export const NEEDS_WORDS_TYPES: ReadonlySet<string> = new Set([
   "translate_captions",
   "keep_laughs",
   "trim_to_words",
+  "cut_part",
 ]);
 
 export const NEEDS_MUSIC_TYPES: ReadonlySet<string> = new Set([
@@ -128,6 +129,15 @@ function validateDeferredWordStep(
   }
   if (type === "keep_laughs") {
     return { summary: "Keep only the biggest laughs" };
+  }
+  if (type === "cut_part") {
+    const first = typeof e.start_on === "string" ? e.start_on.trim() : "";
+    const last = typeof e.end_after === "string" ? e.end_after.trim() : "";
+    if (first.length === 0 || last.length === 0) {
+      return { refused: "Say the first and the last words of the part to cut." };
+    }
+    const about = typeof e.about === "string" ? e.about.trim().slice(0, 60).trim() : "";
+    return { summary: about.length > 0 ? `Cut the part about ${about}` : `Cut from "${first}" to "${last}"` };
   }
   if (type === "trim_to_words") {
     const startOn = typeof e.start_on === "string" ? e.start_on.trim() : "";
