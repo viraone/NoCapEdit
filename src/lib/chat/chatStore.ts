@@ -37,6 +37,7 @@ import { askMissed } from "@/lib/chat/chatBridge";
 import { shouldCheckMissed, missedAskFor, withMissed, withoutStaleChecks, CHECKING, FAILED, type MissedState } from "@/lib/chat/missedCheck";
 import type { LengthClash } from "@/lib/chat/lengthClash";
 import { clashLine, withTrimStep } from "@/lib/chat/lengthClash";
+import { secondLook } from "@/lib/chat/secondLook";
 
 export interface Proposal {
   changes: PlannedChange[];
@@ -61,6 +62,8 @@ export interface ChatMessage extends ChatTurn {
   hidden?: boolean;
   /** Asked things no step of the plan covers (a second, list-only ask after a long message). */
   missed?: MissedState;
+  /** Plan steps a second ask added after the first plan left them out. */
+  added?: string[];
 }
 
 interface ReelChatState {
@@ -294,6 +297,31 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
         }
       }
 
+      let added: string[] | undefined;
+      if (finalProposal?.steps && shouldCheckMissed(trimmed, finalProposal)) {
+        const more = await secondLook({
+          reply: finalAnswer.reply,
+          turns,
+          planned: finalRaw,
+          steps: finalProposal.steps,
+          ask: (t) => askChat({ facts, turns: t }),
+          plan: (r) => planWholeEdit(project, r, { askText: trimmed, spoken, pointer: pointed, promise: saved?.promise, laughs, laughter: laughterFor(project), coachPick }),
+        });
+        if (requestCounter[projectId] !== reqId) return;
+        if (more) {
+          finalRaw = more.raw;
+          finalProposal = {
+            changes: more.plan.changes,
+            refused: more.plan.refused,
+            steps: more.plan.steps,
+            needsCaptionsFirst: more.plan.needsCaptionsFirst,
+            basis: videoPrint(project),
+            lengthClash: more.plan.lengthClash,
+          };
+          added = more.added;
+        }
+      }
+
       const { text: schedText, raw: schedRaw, broken: schedBroken } = splitSchedule(finalText);
       const allowedSchedule = schedRaw && askedToSchedule(trimmed) ? schedRaw : null;
       let displayText = schedText;
@@ -316,6 +344,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
         schedule: allowedSchedule ? { raw: allowedSchedule } : undefined,
         raw: finalRaw.length > 0 ? finalRaw : undefined,
         missed: finalProposal && shouldCheckMissed(trimmed, finalProposal) ? CHECKING : undefined,
+        added,
       };
       
       if (requestCounter[projectId] !== reqId) return;

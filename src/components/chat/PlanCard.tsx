@@ -140,6 +140,9 @@ export function PlanCard({ projectId, message }: { projectId: string; message: C
             </div>
           )}
           <LengthClashBox projectId={projectId} message={message} />
+          {message.added && message.added.length > 0 ? (
+            <p data-chat-added className="text-[11px] text-label-2">Added on a second look: {message.added.join("; ")}</p>
+          ) : null}
           <NotInPlanList missed={message.missed} />
           <LengthNote message={message} />
           <div className="flex flex-wrap items-center gap-2">
