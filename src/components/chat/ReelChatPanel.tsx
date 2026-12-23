@@ -11,6 +11,7 @@ import { ScheduleCard } from "@/components/chat/ScheduleCard";
 import { CoachSlot } from "./CoachSlot";
 import { AiKeyButton } from "@/components/chat/AiKeyButton";
 import { ChatComposer } from "@/components/chat/ChatComposer";
+import { FileAskBar } from "@/components/chat/FileAskBar";
 import { onWebsite, aiName } from "@/lib/chat/chatBridge";
 import { phoneBridge } from "@/lib/phone/phoneBridge";
 import { isTikTok } from "@/lib/coach/audience";
@@ -303,6 +304,7 @@ function ReelChatPanelBody() {
 
       {composerOpen && (
         <div className="m-2">
+          <FileAskBar />
           <ChatComposer
             value={draft}
             onChange={setDraft}

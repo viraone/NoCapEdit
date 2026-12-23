@@ -13,7 +13,7 @@ export async function addIntroPictureNow(c: { seconds: number }): Promise<void> 
 
   const projectId = project.id;
 
-  const file = usePastedPicture.getState().take(projectId) ?? (await pickFile("image/*"));
+  const file = usePastedPicture.getState().take(projectId) ?? (await pickFile("image/*", { label: "Choose the picture" }));
   if (!file) {
     useEditor.getState().setNotice("No picture was chosen.");
     return;

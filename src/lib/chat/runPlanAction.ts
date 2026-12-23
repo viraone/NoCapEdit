@@ -158,14 +158,14 @@ export async function runActionStep(
     openNow(action.what);
     return { ok: true };
   } else if (action.type === "add_picture") {
-    return await addPictureNow(action);
+    return await addPictureNow(action, signal);
   } else if (action.type === "add_intro_picture") {
     const before = videoPrint(s.project);
     await addIntroPictureNow(action);
     const after = useEditor.getState().project;
     return after && videoPrint(after) !== before ? { ok: true } : { ok: false, reason: "No picture was chosen." };
   } else if (action.type === "add_music") {
-    return await addMusicNow(action);
+    return await addMusicNow(action, signal);
   } else if (action.type === "stick_to_video") {
     await trackOverlayNow(action.overlayId);
     return signal.aborted ? { ok: false, reason: "Stopped." } : { ok: true };
