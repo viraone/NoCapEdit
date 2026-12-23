@@ -152,4 +152,83 @@ describe("applyClips", () => {
       expect(p.clips.length).toBe(4);
     }
   });
+
+  it("extend_piece start 2 gives inPoint 3", () => {
+    const p = makeProject([makeClip("A", 20, { inPoint: 5, outPoint: 10, speed: 1 })]);
+    const res = planClips(p, { type: "extend_piece", piece: 1, start: 2, end: 0 });
+    expect(res).not.toBeNull();
+    if (res && "change" in res) {
+      expect(res.change.type).toBe("extend_piece");
+      if (res.change.type === "extend_piece") {
+        expect(res.change.start).toBe(2);
+        expect(res.change.end).toBe(0);
+        applyClips(p, res.change);
+        const clip = p.clips.find((c) => c.id === "A");
+        expect(clip?.inPoint).toBe(3);
+      }
+    }
+  });
+
+  it("extend_piece asking 9 at start gives 5 and all-there-is summary", () => {
+    const p = makeProject([makeClip("A", 20, { inPoint: 5, outPoint: 10, speed: 1 })]);
+    const res = planClips(p, { type: "extend_piece", piece: 1, start: 9, end: 0 });
+    expect(res).not.toBeNull();
+    if (res && "change" in res) {
+      expect(res.change.type).toBe("extend_piece");
+      if (res.change.type === "extend_piece") {
+        expect(res.change.start).toBe(5);
+        expect(res.change.summary).toContain("(that is all there is)");
+        applyClips(p, res.change);
+        const clip = p.clips.find((c) => c.id === "A");
+        expect(clip?.inPoint).toBe(0);
+      }
+    }
+  });
+
+  it("extend_piece at speed 2 video seconds are half source seconds", () => {
+    const p = makeProject([makeClip("A", 20, { inPoint: 5, outPoint: 10, speed: 2 })]);
+    const res = planClips(p, { type: "extend_piece", piece: 1, start: 2, end: 0 });
+    expect(res).not.toBeNull();
+    if (res && "change" in res) {
+      expect(res.change.type).toBe("extend_piece");
+      if (res.change.type === "extend_piece") {
+        expect(res.change.start).toBe(2);
+        applyClips(p, res.change);
+        const clip = p.clips.find((c) => c.id === "A");
+        expect(clip?.inPoint).toBe(1);
+      }
+    }
+  });
+
+  it("extend_piece nothing left refused", () => {
+    const p = makeProject([makeClip("A", 20, { inPoint: 0, outPoint: 20, speed: 1 })]);
+    const res = planClips(p, { type: "extend_piece", piece: 1, start: 1, end: 1 });
+    expect(res).toEqual({ refused: "There is no more of that video to show there." });
+  });
+
+  it("extend_piece bad piece number refused", () => {
+    const p = makeProject([makeClip("A", 4), makeClip("B", 3)]);
+    const res = planClips(p, { type: "extend_piece", piece: 5, start: 1, end: 0 });
+    expect(res).toEqual({ refused: "No such piece." });
+  });
+
+  it("extend_piece still clip refused", () => {
+    const p = makeProject([makeClip("A", 4, { still: true, inPoint: 0, outPoint: 4, speed: 1 })]);
+    const res = planClips(p, { type: "extend_piece", piece: 1, start: 1, end: 0 });
+    expect(res).toEqual({ refused: "That piece is a picture. Change how long it stays on screen instead." });
+  });
+
+  it("extend_piece caption in later clip moves later by added length", () => {
+    const p = makeProject([
+      makeClip("A", 20, { inPoint: 5, outPoint: 10, speed: 1 }),
+      makeClip("B", 10, { inPoint: 0, outPoint: 10, speed: 1 }),
+    ]);
+    p.cues = [{ id: "q", start: 6, end: 7, text: "hi" }];
+    const res = planClips(p, { type: "extend_piece", piece: 1, start: 2, end: 0 });
+    expect(res).not.toBeNull();
+    if (res && "change" in res) {
+      applyClips(p, res.change);
+      expect(p.cues[0].start).toBe(8);
+    }
+  });
 });

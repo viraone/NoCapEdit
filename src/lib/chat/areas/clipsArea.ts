@@ -8,7 +8,8 @@ export type ClipsChange =
   | { type: "join_fade"; summary: string; clipIds: string[]; fade: "fade" | "fadeblack" | "none" }
   | { type: "split_piece"; summary: string; at: number }
   | { type: "speed"; summary: string; clipIds: string[]; speed: number }
-  | { type: "duplicate_piece"; summary: string; clipId: string };
+  | { type: "duplicate_piece"; summary: string; clipId: string }
+  | { type: "extend_piece"; summary: string; clipId: string; start: number; end: number };
 
 export function planClips(project: VideoProject, e: Record<string, unknown>): AreaResult<ClipsChange> {
   if (e.type === "join_fade") {
@@ -126,6 +127,77 @@ export function planClips(project: VideoProject, e: Record<string, unknown>): Ar
     return { change: { type: "duplicate_piece", summary: `Piece ${n} again, right after it`, clipId: clip.id } };
   }
 
+  if (e.type === "extend_piece") {
+    const pieceNum = e.piece;
+    if (
+      typeof pieceNum !== "number" ||
+      !Number.isInteger(pieceNum) ||
+      pieceNum < 1 ||
+      pieceNum > project.clips.length
+    ) {
+      return { refused: "No such piece." };
+    }
+
+    const clip = project.clips[pieceNum - 1];
+
+    const rawStart = e.start;
+    const rawEnd = e.end;
+    const startGiven = rawStart !== undefined && rawStart !== null;
+    const endGiven = rawEnd !== undefined && rawEnd !== null;
+
+    let startVal = 0;
+    let endVal = 0;
+
+    if (startGiven) {
+      if (typeof rawStart !== "number" || rawStart < 0) {
+        return { refused: "Give the seconds to add as positive numbers." };
+      }
+      startVal = rawStart;
+    }
+    if (endGiven) {
+      if (typeof rawEnd !== "number" || rawEnd < 0) {
+        return { refused: "Give the seconds to add as positive numbers." };
+      }
+      endVal = rawEnd;
+    }
+
+    if (startVal === 0 && endVal === 0) {
+      return { refused: "Say how many seconds to add." };
+    }
+
+    if (clip.still) {
+      return { refused: "That piece is a picture. Change how long it stays on screen instead." };
+    }
+
+    const availableBefore = Math.max(0, clip.inPoint / clip.speed);
+    const availableAfter = Math.max(0, (clip.duration - clip.outPoint) / clip.speed);
+
+    const giveStart = Math.min(startVal, availableBefore);
+    const giveEnd = Math.min(endVal, availableAfter);
+
+    if (giveStart < 0.05 && giveEnd < 0.05) {
+      return { refused: "There is no more of that video to show there." };
+    }
+
+    const roundedStart = Math.round(giveStart * 100) / 100;
+    const roundedEnd = Math.round(giveEnd * 100) / 100;
+
+    const parts: string[] = [];
+    if (roundedStart > 0) {
+      parts.push(`${roundedStart} s more at the start`);
+    }
+    if (roundedEnd > 0) {
+      parts.push(`${roundedEnd} s more at the end`);
+    }
+
+    let summary = `Make piece ${pieceNum} longer: ${parts.join(" and ")}`;
+    if (roundedStart < startVal || roundedEnd < endVal) {
+      summary += " (that is all there is)";
+    }
+
+    return { change: { type: "extend_piece", summary, clipId: clip.id, start: roundedStart, end: roundedEnd } };
+  }
+
   return null;
 }
 
@@ -161,6 +233,17 @@ export function applyClips(draft: VideoProject, change: ClipsChange): boolean {
     if (id === null) {
       return false;
     }
+    rippleTimeline(base, draft);
+    return true;
+  }
+  if (change.type === "extend_piece") {
+    const base = structuredClone(draft);
+    const clip = draft.clips.find((c) => c.id === change.clipId);
+    if (!clip) {
+      return false;
+    }
+    clip.inPoint = Math.max(0, clip.inPoint - change.start * clip.speed);
+    clip.outPoint = Math.min(clip.duration, clip.outPoint + change.end * clip.speed);
     rippleTimeline(base, draft);
     return true;
   }

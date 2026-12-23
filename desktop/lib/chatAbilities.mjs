@@ -3,7 +3,10 @@ export const ABILITIES = {
     '{"type":"join_fade","kind":"dissolve"} sets how one piece changes to the next: kind is dissolve (the pictures blend), fade (through black) or cut (a plain cut); it does every join, or add "piece":3 for only the join after piece 3 ; ' +
     '{"type":"split_piece","at":"0:12.40"} splits the piece at that timeline time into two ; ' +
     '{"type":"speed","speed":1.5} plays the whole video faster or slower (0.5 to 2; 1 is normal), or add "piece":3 for one piece ; ' +
-    '{"type":"duplicate_piece","piece":3} puts a copy of that piece right after it',
+    '{"type":"duplicate_piece","piece":3} puts a copy of that piece right after it ; ' +
+    '{"type":"extend_piece","piece":1,"start":0,"end":2} makes a piece LONGER by showing more of the original video before its start or after its end (seconds to add; use it for "make it longer", "give me 2 more seconds", "bring back what was cut off")',
+  colour:
+    '{"type":"colour_look","look":"warmer"} changes the colours of the picture: warmer, cooler, brighter, darker, more_contrast, less_contrast, more_colour, less_colour, black_and_white, or normal (puts the colours back); add "amount":"little" or "lot", and "piece":3 for one piece',
   sound:
     '{"type":"sound_setting","setting":"voice"} sets the sound setting of every clip: off, voice (clearer speech), podcast (warm and even), loud or music; add "piece":3 for one piece (for sound that is too quiet use voice_loud) ; ' +
     '{"type":"piece_volume","percent":150} sets how loud the clips\' own sound is (0 to 200; 100 is normal; 0 is silent), or add "piece":3 for one piece ; ' +

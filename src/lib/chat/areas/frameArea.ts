@@ -43,6 +43,21 @@ export function planFrame(project: VideoProject, e: Record<string, unknown>): Ar
 
   if (e.type === "zoom_piece") {
     const zoom = e.zoom;
+    // "Zoom out" below 1 means: show the whole picture.
+    if (typeof zoom === "number" && zoom > 0 && zoom < 1) {
+      const whole = targetsOf(project, e);
+      if ("refused" in whole) {
+        return whole;
+      }
+      return {
+        change: {
+          type: "frame_fit",
+          summary: `Show the whole picture on ${whole.label}`,
+          clipIds: whole.clips.map((c) => c.id),
+          mode: "whole",
+        },
+      };
+    }
     if (typeof zoom !== "number" || zoom < 1 || zoom > 4) {
       return { refused: "Zoom can be from 1 to 4 times." };
     }
