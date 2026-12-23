@@ -46,6 +46,7 @@ import { focusModality, isActivatableTarget } from "./spaceShortcut";
 import { useReelChat } from "@/lib/chat/chatStore";
 import { ReelChatButton } from "@/components/chat/ReelChatButton";
 import { ReelChatPanel } from "@/components/chat/ReelChatPanel";
+import { RemoveMarkHost } from "@/components/watermark/RemoveMarkHost";
 import { TitlePanel } from "@/components/chat/TitlePanel";
 import { useReelTiles } from "@/lib/reels/tilesStore";
 import { MultiClipPanel } from "@/components/multiclip/MultiClipPanel";
@@ -366,6 +367,7 @@ export function EditorShell() {
     <div className="flex h-screen flex-col gap-2 overflow-hidden bg-[#0b0b0d] p-2.5 text-white">
       <TopBar />
       <ReelChatButton />
+      <RemoveMarkHost />
       <NoticeStrip />
       <StillLengthStrip />
       <ImportErrorStrip />

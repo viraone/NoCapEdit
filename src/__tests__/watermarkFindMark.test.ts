@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findMark, fullMask, regionFor, sampleFps } from "@/lib/watermark/findMark";
+import { findMark, fullMask, regionFor, sampleFps, tightenInner } from "@/lib/watermark/findMark";
 
 function mulberry32(a: number) {
   return function () {
@@ -131,5 +131,84 @@ describe("fullMask", () => {
     const full = fullMask(mask, region, 100, 100);
     expect(full[10 * 100 + 10]).toBe(255);
     expect(full[0]).toBe(0);
+  });
+});
+
+describe("tightenInner", () => {
+  it("a tall box over a step in movement marks only the bar", () => {
+    const w = 80;
+    const h = 60;
+    const n = 40;
+    const gray = new Uint8Array(n * w * h);
+    for (let f = 0; f < n; f++) {
+      const b = ((f * 37) % 200) + 20;
+      const offset = f * w * h;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const factor = y < 34 ? 1 : 0.5;
+          const v = 120 + (b - 120) * 0.6 * factor;
+          let val = v;
+          if (x >= 30 && x <= 49 && y >= 18 && y <= 21) {
+            val = 0.3 * v + 0.7 * 90;
+          }
+          gray[offset + y * w + x] = Math.round(val);
+        }
+      }
+    }
+    const inner = { x0: 8, y0: 8, x1: 72, y1: 52 };
+    const { mask, found } = findMark(gray, w, h, inner);
+    expect(found).toBe(true);
+    expect(mask[19 * 80 + 40]).toBe(255);
+    expect(mask[36 * 80 + 40]).toBe(0);
+    expect(mask[45 * 80 + 40]).toBe(0);
+    expect(mask[19 * 80 + 12]).toBe(0);
+  });
+
+  it("tightenInner finds the bar box", () => {
+    const w = 80;
+    const h = 60;
+    const n = 40;
+    const gray = new Uint8Array(n * w * h);
+    for (let f = 0; f < n; f++) {
+      const b = ((f * 37) % 200) + 20;
+      const offset = f * w * h;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const factor = y < 34 ? 1 : 0.5;
+          const v = 120 + (b - 120) * 0.6 * factor;
+          let val = v;
+          if (x >= 30 && x <= 49 && y >= 18 && y <= 21) {
+            val = 0.3 * v + 0.7 * 90;
+          }
+          gray[offset + y * w + x] = Math.round(val);
+        }
+      }
+    }
+    const sums = new Float64Array(w * h);
+    const sqSums = new Float64Array(w * h);
+    for (let f = 0; f < n; f++) {
+      const offset = f * w * h;
+      for (let i = 0; i < w * h; i++) {
+        const v = gray[offset + i];
+        sums[i] += v;
+        sqSums[i] += v * v;
+      }
+    }
+    const spread = new Float64Array(w * h);
+    for (let i = 0; i < w * h; i++) {
+      const mean = sums[i] / n;
+      const varVal = sqSums[i] / n - mean * mean;
+      spread[i] = Math.sqrt(Math.max(0, varVal));
+    }
+    const inner = { x0: 8, y0: 8, x1: 72, y1: 52 };
+    expect(tightenInner(spread, w, h, inner)).toEqual({ x0: 24, y0: 12, x1: 56, y1: 28 });
+  });
+
+  it("returns null when every pixel has the same spread", () => {
+    const w = 80;
+    const h = 60;
+    const spread = new Float64Array(w * h).fill(10);
+    const inner = { x0: 8, y0: 8, x1: 72, y1: 52 };
+    expect(tightenInner(spread, w, h, inner)).toBeNull();
   });
 });

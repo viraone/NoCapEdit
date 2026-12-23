@@ -8,6 +8,10 @@ function makeDraft(clip: Record<string, unknown>): VideoProject {
   return { id: "p", clips: [clip] } as unknown as VideoProject;
 }
 
+function makeDraftMulti(clips: Record<string, unknown>[]): VideoProject {
+  return { id: "p", clips } as unknown as VideoProject;
+}
+
 describe("swapToCleaned", () => {
   it("sets assetId and markFix", () => {
     const draft = makeDraft({ id: "c1", assetId: "a1" });
@@ -77,5 +81,44 @@ describe("swapToOriginal", () => {
     const draft = makeDraft({ id: "c1", assetId: "a1" });
     const from = swapToOriginal(draft, "c1");
     expect(from).toBeNull();
+  });
+});
+
+describe("multi-clip swap", () => {
+  it("swaps every clip of the same asset and restores them all", () => {
+    const draft = makeDraftMulti([
+      { id: "c1", assetId: "a1" },
+      { id: "c2", assetId: "a1" },
+      { id: "c3", assetId: "b1" },
+    ]);
+    const ok = swapToCleaned(draft, "c1", "a1", "a2", box);
+    expect(ok).toBe(true);
+    const c1 = draft.clips[0] as {
+      assetId: string;
+      markFix: { from: string; box: typeof box } | null;
+    };
+    const c2 = draft.clips[1] as {
+      assetId: string;
+      markFix: { from: string; box: typeof box } | null;
+    };
+    const c3 = draft.clips[2] as {
+      assetId: string;
+      markFix?: unknown;
+    };
+    expect(c1.assetId).toBe("a2");
+    expect(c1.markFix).toEqual({ from: "a1", box });
+    expect(c2.assetId).toBe("a2");
+    expect(c2.markFix).toEqual({ from: "a1", box });
+    expect(c3.assetId).toBe("b1");
+    expect(c3.markFix).toBeUndefined();
+
+    const from = swapToOriginal(draft, "c2");
+    expect(from).toBe("a1");
+    expect(c1.assetId).toBe("a1");
+    expect(c1.markFix).toBeNull();
+    expect(c2.assetId).toBe("a1");
+    expect(c2.markFix).toBeNull();
+    expect(c3.assetId).toBe("b1");
+    expect(c3.markFix).toBeUndefined();
   });
 });

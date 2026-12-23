@@ -12,6 +12,7 @@ import { runToolNow, stopNow } from "@/lib/chat/runJobs";
 import { postStoryNow, postReelNow } from "@/lib/chat/postJob";
 import { pickOpeningNow } from "@/lib/chat/pickJob";
 import { videoPrint } from "@/lib/chat/planChanges";
+import { useMarkAsk } from "@/lib/watermark/markAsk";
 import type { ActionChange } from "@/lib/chat/more";
 
 export interface StepResult {
@@ -143,6 +144,12 @@ export async function runActionStep(
       return { ok: false, reason: "There is nothing to undo." };
     }
     s.undo();
+    return { ok: true };
+  } else if (action.type === "remove_watermark") {
+    if (typeof window === "undefined" || !window.nocapDesktop?.ffmpeg) {
+      return { ok: false, reason: "Removing a watermark works in the desktop app only." };
+    }
+    useMarkAsk.getState().open(action.clipId, action.box);
     return { ok: true };
   } else if (action.type === "open") {
     openNow(action.what);

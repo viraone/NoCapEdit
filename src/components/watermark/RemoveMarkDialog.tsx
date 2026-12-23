@@ -13,16 +13,18 @@ import { calmPrimary, calmSecondary } from "@/components/ui/Calm";
 
 export function RemoveMarkDialog({
   clip,
+  startBox,
   onClose,
 }: {
   clip: Clip;
+  startBox?: FracBox | null;
   onClose: () => void;
 }) {
   const time = clip.inPoint + (clip.outPoint - clip.inPoint) / 2;
 
   const [before, setBefore] = useState<string | null>(null);
   const [frameFailed, setFrameFailed] = useState(false);
-  const [box, setBox] = useState<FracBox | null>(null);
+  const [box, setBox] = useState<FracBox | null>(startBox ?? null);
   const [job, setJob] = useState<{ message: string; progress: number | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ found: boolean; after: string | null } | null>(null);

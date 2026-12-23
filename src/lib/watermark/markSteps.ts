@@ -41,7 +41,8 @@ export function grayArgs(
     "-i",
     input,
     "-vf",
-    `fps=${fps},crop=${region.w}:${region.h}:${region.x}:${region.y}`,
+    // Grey first: a crop of the colour picture is rounded to even numbers, which shifts every row read after it.
+    `fps=${fps},format=gray,crop=${region.w}:${region.h}:${region.x}:${region.y}`,
     "-an",
     "-f",
     "rawvideo",

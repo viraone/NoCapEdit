@@ -57,7 +57,7 @@ describe("grayArgs", () => {
       "-i",
       "in/src.mp4",
       "-vf",
-      "fps=2.09,crop=366:70:492:644",
+      "fps=2.09,format=gray,crop=366:70:492:644",
       "-an",
       "-f",
       "rawvideo",

@@ -22,6 +22,83 @@ export interface MarkRegion {
 
 export const MARK_MARGIN = 8;
 
+/** PURE. Where the mark sits inside `inner`: a tighter box around the pixels that change much less than the pixels around them. null when too few are found. */
+export function tightenInner(
+  spread: Float64Array,
+  w: number,
+  h: number,
+  inner: MarkRegion["inner"]
+): MarkRegion["inner"] | null {
+  const samples = new Float64Array(121);
+  const offsets = [-15, -12, -9, -6, -3, 0, 3, 6, 9, 12, 15];
+  const rowCores = new Int32Array(h);
+  const colCores = new Int32Array(w);
+  let totalCores = 0;
+
+  for (let y = inner.y0; y < inner.y1; y++) {
+    for (let x = inner.x0; x < inner.x1; x++) {
+      let sIdx = 0;
+      for (const dy of offsets) {
+        for (const dx of offsets) {
+          let sx = x + dx;
+          let sy = y + dy;
+          if (sx < 0) sx = -sx;
+          if (sx > w - 1) sx = 2 * (w - 1) - sx;
+          if (sy < 0) sy = -sy;
+          if (sy > h - 1) sy = 2 * (h - 1) - sy;
+          if (sx < 0) sx = 0;
+          if (sx > w - 1) sx = w - 1;
+          if (sy < 0) sy = 0;
+          if (sy > h - 1) sy = h - 1;
+          samples[sIdx++] = spread[sy * w + sx];
+        }
+      }
+      samples.sort();
+      const ref = samples[60];
+      const val = spread[y * w + x];
+      const isCore = 1 - val / Math.max(ref, 0.001) > 0.25;
+      if (isCore) {
+        rowCores[y]++;
+        colCores[x]++;
+        totalCores++;
+      }
+    }
+  }
+
+  if (totalCores < 24) {
+    return null;
+  }
+
+  let firstRow = -1;
+  let lastRow = -1;
+  for (let y = inner.y0; y < inner.y1; y++) {
+    if (rowCores[y] >= 3) {
+      if (firstRow === -1) firstRow = y;
+      lastRow = y;
+    }
+  }
+
+  let firstCol = -1;
+  let lastCol = -1;
+  for (let x = inner.x0; x < inner.x1; x++) {
+    if (colCores[x] >= 2) {
+      if (firstCol === -1) firstCol = x;
+      lastCol = x;
+    }
+  }
+
+  if (firstRow === -1 || firstCol === -1) {
+    return null;
+  }
+
+  return {
+    x0: Math.max(inner.x0, firstCol - 6),
+    y0: Math.max(inner.y0, firstRow - 6),
+    x1: Math.min(inner.x1, lastCol + 1 + 6),
+    y1: Math.min(inner.y1, lastRow + 1 + 6),
+  };
+}
+
 export function regionFor(box: MarkBox, frameW: number, frameH: number): MarkRegion | null {
   let x = Math.round(box.x);
   let y = Math.round(box.y);
@@ -88,10 +165,10 @@ export function findMark(
 ): { mask: Uint8Array; found: boolean; pixels: number } {
   const n = Math.floor(gray.length / (w * h));
   const mask = new Uint8Array(w * h);
-  const boxW = inner.x1 - inner.x0;
-  const boxH = inner.y1 - inner.y0;
+  const innerW = inner.x1 - inner.x0;
+  const innerH = inner.y1 - inner.y0;
 
-  if (n < 1 || boxW <= 0 || boxH <= 0) {
+  if (n < 1 || innerW <= 0 || innerH <= 0) {
     return { mask, found: false, pixels: 0 };
   }
 
@@ -114,6 +191,10 @@ export function findMark(
     spread[i] = Math.sqrt(Math.max(0, varVal));
   }
 
+  const box = tightenInner(spread, w, h, inner) ?? inner;
+  const boxW = box.x1 - box.x0;
+  const boxH = box.y1 - box.y0;
+
   const top = new Float64Array(w);
   const bottom = new Float64Array(w);
   let topCount = 0;
@@ -122,7 +203,7 @@ export function findMark(
   for (let x = 0; x < w; x++) {
     let sum = 0;
     let count = 0;
-    for (let y = inner.y0 - 6; y <= inner.y0 - 2; y++) {
+    for (let y = box.y0 - 6; y <= box.y0 - 2; y++) {
       if (y >= 0) {
         sum += spread[y * w + x];
         count++;
@@ -135,7 +216,7 @@ export function findMark(
 
     sum = 0;
     count = 0;
-    for (let y = inner.y1 + 1; y <= inner.y1 + 5; y++) {
+    for (let y = box.y1 + 1; y <= box.y1 + 5; y++) {
       if (y < h) {
         sum += spread[y * w + x];
         count++;
@@ -159,9 +240,9 @@ export function findMark(
   const marked = new Uint8Array(w * h);
   let markedCount = 0;
 
-  for (let y = inner.y0; y < inner.y1; y++) {
-    const k = (y - inner.y0 + 0.5) / (inner.y1 - inner.y0);
-    for (let x = inner.x0; x < inner.x1; x++) {
+  for (let y = box.y0; y < box.y1; y++) {
+    const k = (y - box.y0 + 0.5) / (box.y1 - box.y0);
+    for (let x = box.x0; x < box.x1; x++) {
       const idx = y * w + x;
       const ref = top[x] * (1 - k) + bottom[x] * k;
       const a = 1 - spread[idx] / Math.max(ref, 0.001);

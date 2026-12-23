@@ -15,9 +15,9 @@ export interface FracBox {
 }
 
 /**
- * PURE. The project change after the job: the clip plays the cleaned copy and
- * remembers where it came from. Mutates the draft. Returns false when the clip
- * is gone or no longer plays `sourceAssetId`.
+ * PURE. The project change after the job: every piece of the same video plays
+ * the cleaned copy and remembers where it came from. Mutates the draft.
+ * Returns false when the clip is gone or no longer plays `sourceAssetId`.
  */
 export function swapToCleaned(
   draft: VideoProject,
@@ -30,17 +30,22 @@ export function swapToCleaned(
   if (!clip || clip.assetId !== sourceAssetId) {
     return false;
   }
-  clip.markFix = {
-    from: clip.markFix?.from ?? sourceAssetId,
-    box,
-  };
-  clip.assetId = cleanedAssetId;
+  for (const c of draft.clips) {
+    if (c.assetId === sourceAssetId) {
+      c.markFix = {
+        from: c.markFix?.from ?? sourceAssetId,
+        box,
+      };
+      c.assetId = cleanedAssetId;
+    }
+  }
   return true;
 }
 
 /**
- * PURE. Puts the original video back on the clip. Mutates the draft. Returns
- * the original asset id, or null when the clip is gone or has no markFix.
+ * PURE. Puts the original video back on every piece of the same video. Mutates
+ * the draft. Returns the original asset id, or null when the clip is gone or
+ * has no markFix.
  */
 export function swapToOriginal(
   draft: VideoProject,
@@ -51,8 +56,13 @@ export function swapToOriginal(
     return null;
   }
   const from = clip.markFix.from;
-  clip.assetId = from;
-  clip.markFix = null;
+  const cleaned = clip.assetId;
+  for (const c of draft.clips) {
+    if (c.assetId === cleaned && c.markFix?.from === from) {
+      c.assetId = from;
+      c.markFix = null;
+    }
+  }
   return from;
 }
 

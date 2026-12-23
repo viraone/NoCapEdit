@@ -7,6 +7,8 @@ export const ABILITIES = {
     '{"type":"extend_piece","piece":1,"start":0,"end":2} makes a piece LONGER by showing more of the original video before its start or after its end (seconds to add; use it for "make it longer", "give me 2 more seconds", "bring back what was cut off")',
   colour:
     '{"type":"colour_look","look":"warmer"} changes the colours of the picture: warmer, cooler, brighter, darker, more_contrast, less_contrast, more_colour, less_colour, black_and_white, or normal (puts the colours back); add "amount":"little" or "lot", and "piece":3 for one piece',
+  watermark:
+    '{"type":"remove_watermark","where":"bottom"} removes a watermark: a logo, name or web address that is burned into the video and stays in one place. The app opens its Remove watermark window with a box placed there, and the user checks the box and presses Remove (say so in your reply). where is bottom, top, middle, bottom_left, bottom_right, top_left or top_right; leave it out when the user did not say where. Add "piece":3 only when the user names one piece; every piece cut from the same video is cleaned together. Desktop app only. Use this, never a banner, zoom or crop, when the user asks to remove or erase a watermark',
   sound:
     '{"type":"sound_setting","setting":"voice"} sets the sound setting of every clip: off, voice (clearer speech), podcast (warm and even), loud or music; add "piece":3 for one piece (for sound that is too quiet use voice_loud) ; ' +
     '{"type":"piece_volume","percent":150} sets how loud the clips\' own sound is (0 to 200; 100 is normal; 0 is silent), or add "piece":3 for one piece ; ' +
