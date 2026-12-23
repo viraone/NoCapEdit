@@ -38,7 +38,13 @@ export function doActions(actions: readonly ActionChange[]): void {
     } else if (action.type === "save_version") {
       void saveVersionNow(action.name);
     } else if (action.type === "export_video") {
-      void exportNow();
+      void exportNow(action);
+    } else if (action.type === "undo_last") {
+      if (s.past.length === 0) {
+        s.setNotice("There is nothing to undo.");
+      } else {
+        s.undo();
+      }
     } else if (action.type === "open") {
       openNow(action.what);
     } else if (action.type === "add_picture") {

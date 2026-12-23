@@ -22,9 +22,12 @@ export type OpenTarget =
   | "instagram"
   | "schedule";
 
+export type ExportResolution = "720" | "1080" | "1440" | "2160";
+export type ExportFps = 24 | 30 | 60;
+
 export type FinishChange =
   | { type: "save_version"; summary: string; name: string }
-  | { type: "export_video"; summary: string }
+  | { type: "export_video"; summary: string; resolution?: ExportResolution; fps?: ExportFps }
   | { type: "open"; summary: string; what: OpenTarget };
 
 const OPEN_TABLE: Record<string, { target: OpenTarget; label: string }> = {
@@ -70,12 +73,65 @@ export function planFinish(project: VideoProject, e: Record<string, unknown>): A
     if (project.clips.length === 0) {
       return { refused: "There is no video to export yet." };
     }
-    return {
-      change: {
-        type: "export_video",
-        summary: "Export the video",
-      },
+
+    const RESOLUTION_MAP: Record<string, ExportResolution> = {
+      "720": "720",
+      "720p": "720",
+      "1080": "1080",
+      "1080p": "1080",
+      "1440": "1440",
+      "2160": "2160",
+      "2160p": "2160",
+      "4k": "2160",
+      "4K": "2160",
     };
+
+    let resolution: ExportResolution | undefined;
+    if (e.resolution !== undefined && e.resolution !== null) {
+      const raw = typeof e.resolution === "number" ? String(e.resolution) : String(e.resolution);
+      const mapped = RESOLUTION_MAP[raw];
+      if (!mapped) {
+        return { refused: "I can export at 720p, 1080p, 1440p or 4K, at 24, 30 or 60 frames a second." };
+      }
+      resolution = mapped;
+    }
+
+    let fps: ExportFps | undefined;
+    if (e.fps !== undefined && e.fps !== null) {
+      const rawFps = typeof e.fps === "string" ? Number(e.fps) : e.fps;
+      if (rawFps === 24 || rawFps === 30 || rawFps === 60) {
+        fps = rawFps;
+      } else {
+        return { refused: "I can export at 720p, 1080p, 1440p or 4K, at 24, 30 or 60 frames a second." };
+      }
+    }
+
+    let summary = "Export the video";
+    if (resolution === "720") {
+      summary += " in 720p";
+    } else if (resolution === "1080") {
+      summary += " in 1080p";
+    } else if (resolution === "1440") {
+      summary += " in 1440p";
+    } else if (resolution === "2160") {
+      summary += " in 4K";
+    }
+    if (fps !== undefined) {
+      summary += ` at ${fps} frames a second`;
+    }
+
+    const change: FinishChange = {
+      type: "export_video",
+      summary,
+    };
+    if (resolution !== undefined) {
+      change.resolution = resolution;
+    }
+    if (fps !== undefined) {
+      change.fps = fps;
+    }
+
+    return { change };
   }
 
   if (typeof e.what !== "string") {

@@ -32,6 +32,7 @@ export const REPLAN_AFTER_CLIP_CHANGE = new Set([
 export const CLOCK_CUTS = new Set(["cut_time", "keep_time", "cut_start"]);
 
 export const CLIP_MUTATING = new Set([
+  "extend_piece",
   "cut_start",
   "add_title",
   "fit_length",

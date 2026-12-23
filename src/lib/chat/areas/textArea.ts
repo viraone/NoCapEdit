@@ -44,8 +44,9 @@ export type TextChange =
       start: number;
       end: number;
       y: number | null;
+      tag?: string;
     }
-  | { type: "text_look"; summary: string; overlayId: string; set: TextSet }
+  | { type: "text_look"; summary: string; overlayId: string; set: TextSet; tag?: string | null }
   | { type: "text_time"; summary: string; overlayId: string; start: number; end: number }
   | { type: "delete_text"; summary: string; overlayId: string };
 
@@ -160,7 +161,21 @@ export function planText(
       return { refused: range.refused };
     }
     const y = whereY(e.where);
-    const summary = `Add "${words}" from ${fmtClock(range.start)} to ${fmtClock(range.end)}`;
+    let summary = `Add "${words}" from ${fmtClock(range.start)} to ${fmtClock(range.end)}`;
+    let tag: string | undefined;
+    if (variant === "banner" && e.tag !== undefined) {
+      if (typeof e.tag !== "string") {
+        return { refused: "Keep the small tag to 30 characters." };
+      }
+      const trimmed = e.tag.trim();
+      if (trimmed.length > 30) {
+        return { refused: "Keep the small tag to 30 characters." };
+      }
+      if (trimmed.length >= 1) {
+        tag = trimmed;
+        summary += `, with the small tag "${tag}"`;
+      }
+    }
     return {
       change: {
         type: "add_text",
@@ -170,6 +185,7 @@ export function planText(
         start: range.start,
         end: range.end,
         y,
+        tag,
       },
     };
   }
@@ -265,7 +281,24 @@ export function planText(
       }
       set.y = e.y / 100;
     }
-    if (Object.keys(set).length === 0) {
+    let tag: string | null | undefined;
+    if (e.tag !== undefined) {
+      if (overlay.variant !== "banner") {
+        return { refused: "Only a banner can have a small tag." };
+      }
+      if (typeof e.tag !== "string") {
+        return { refused: NOT_POSSIBLE };
+      }
+      if (e.tag.length > 30) {
+        return { refused: NOT_POSSIBLE };
+      }
+      if (e.tag === "") {
+        tag = null;
+      } else {
+        tag = e.tag;
+      }
+    }
+    if (Object.keys(set).length === 0 && tag === undefined) {
       return { refused: NOT_POSSIBLE };
     }
     const summary = `Change the look of ${e.text}`;
@@ -275,6 +308,7 @@ export function planText(
         summary,
         overlayId: overlay.id,
         set,
+        tag,
       },
     };
   }
@@ -321,6 +355,9 @@ export function applyText(draft: VideoProject, change: TextChange): boolean {
     if (change.y !== null) {
       o.y = change.y;
     }
+    if (change.tag !== undefined) {
+      o.tag = change.tag;
+    }
     draft.overlays.push(o);
     return true;
   }
@@ -335,6 +372,13 @@ export function applyText(draft: VideoProject, change: TextChange): boolean {
 
   if (change.type === "text_look") {
     Object.assign(overlay, change.set);
+    if (change.tag !== undefined && overlay.kind === "text") {
+      if (change.tag === null) {
+        delete overlay.tag;
+      } else {
+        overlay.tag = change.tag;
+      }
+    }
     return true;
   }
 

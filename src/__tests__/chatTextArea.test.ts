@@ -190,4 +190,99 @@ describe("textArea", () => {
     expect(texts).toHaveLength(1);
     expect(texts[0].boxLook).toBeUndefined();
   });
+
+  it("add_text banner with tag sets overlay.tag after apply", () => {
+    const p = makeProject();
+    const change = changeOf(
+      planText(p, {
+        type: "add_text",
+        words: "SALE TODAY",
+        from: "0:05",
+        to: "0:10",
+        style: "banner",
+        where: "top",
+        tag: "Purrified Air",
+      })
+    );
+    applyText(p, change);
+    const texts = screenTexts(p);
+    expect(texts).toHaveLength(1);
+    expect(texts[0].tag).toBe("Purrified Air");
+  });
+
+  it("a title ignores tag", () => {
+    const p = makeProject();
+    const change = changeOf(
+      planText(p, {
+        type: "add_text",
+        words: "HELLO",
+        from: "0:05",
+        to: "0:10",
+        style: "title",
+        where: "top",
+        tag: "Purrified Air",
+      })
+    );
+    applyText(p, change);
+    const texts = screenTexts(p);
+    expect(texts).toHaveLength(1);
+    expect(texts[0].tag).toBeUndefined();
+  });
+
+  it("refuses a tag longer than 30 characters", () => {
+    const p = makeProject();
+    const r = planText(p, {
+      type: "add_text",
+      words: "SALE TODAY",
+      from: "0:05",
+      to: "0:10",
+      style: "banner",
+      where: "top",
+      tag: "a".repeat(31),
+    });
+    expect(r).toEqual({ refused: "Keep the small tag to 30 characters." });
+  });
+
+  it("text_look sets and removes the tag on a banner", () => {
+    const p = makeProject();
+    const addChange = changeOf(
+      planText(p, {
+        type: "add_text",
+        words: "SALE TODAY",
+        from: "0:05",
+        to: "0:10",
+        style: "banner",
+        where: "top",
+      })
+    );
+    applyText(p, addChange);
+    const setChange = changeOf(
+      planText(p, {
+        type: "text_look",
+        text: "T1",
+        tag: "Purrified Air",
+      })
+    );
+    applyText(p, setChange);
+    expect(screenTexts(p)[0].tag).toBe("Purrified Air");
+    const removeChange = changeOf(
+      planText(p, {
+        type: "text_look",
+        text: "T1",
+        tag: "",
+      })
+    );
+    applyText(p, removeChange);
+    expect(screenTexts(p)[0].tag).toBeUndefined();
+  });
+
+  it("text_look tag on a title refused", () => {
+    const p = withText();
+    const r = planText(p, {
+      type: "text_look",
+      text: "T1",
+      tag: "Purrified Air",
+    });
+    expect(r).toEqual({ refused: "Only a banner can have a small tag." });
+  });
 });

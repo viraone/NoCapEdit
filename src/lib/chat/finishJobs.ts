@@ -7,6 +7,7 @@ import { useScheduleWindow } from "@/lib/schedule/scheduleStore";
 import { whileBusy } from "@/lib/utils/busy";
 import { usePhone } from "@/lib/phone/phoneStore";
 import { runJob } from "@/lib/chat/jobs";
+import type { ExportFps, ExportResolution } from "@/lib/chat/areas/finishArea";
 import type { OpenTarget } from "@/lib/chat/areas/finishArea";
 
 export async function saveVersionNow(name: string): Promise<void> {
@@ -24,7 +25,7 @@ export async function saveVersionNow(name: string): Promise<void> {
   }
 }
 
-export async function exportNow(): Promise<void> {
+export async function exportNow(settings: { resolution?: ExportResolution; fps?: ExportFps } = {}): Promise<void> {
   const project = useEditor.getState().project;
   if (!project) {
     return;
@@ -39,7 +40,11 @@ export async function exportNow(): Promise<void> {
   try {
     const result = await runJob("Exporting the video", async (signal) => {
       await whileBusy(async () => {
-        const done = await exportForPhone(() => {}, signal);
+        const asked = {
+          ...(settings.resolution ? { resolution: settings.resolution } : {}),
+          ...(settings.fps ? { fps: settings.fps } : {}),
+        };
+        const done = await exportForPhone(() => {}, signal, asked);
         const blob = done.video ?? (done.loadVideo ? await done.loadVideo() : null);
         if (!blob) {
           throw new Error("The video could not be made.");

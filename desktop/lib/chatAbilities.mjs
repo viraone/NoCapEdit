@@ -28,7 +28,7 @@ export const ABILITIES = {
     '{"type":"translate_captions","to":"Spanish"} translates the captions into another language ; ' +
     '{"type":"original_captions"} shows the original words again after a translation',
   text:
-    '{"type":"add_text","words":"SALE TODAY","from":"0:05","to":"0:10"} puts words on screen for that stretch of the video (leave out from and to for the whole video); add "style":"banner" for a banner strip and "where":"top", "middle" or "bottom" ; ' +
+    '{"type":"add_text","words":"SALE TODAY","from":"0:05","to":"0:10"} puts words on screen for that stretch of the video (leave out from and to for the whole video); add "style":"banner" for a banner strip and "where":"top", "middle" or "bottom"; a banner can also have "tag":"Brand name", a small label on its corner (text_look takes "tag" too, and "tag":"" removes it) ; ' +
     '{"type":"text_look","text":"T1","font":"bangers","color":"yellow"} changes how words on screen look; give any of: font (inter, montserrat, bangers, playfair, bebas, courier, marker, grotesk), color, background (a colour or none), size (small, normal, big), bold, italic, uppercase (true or false), animation (none, pop, typewriter, slide, bounce), where (top, middle, bottom) or x and y (0 to 100, percent across and down) ; ' +
     '{"type":"text_time","text":"T1","from":"0:02","to":"0:08"} changes when those words show ; ' +
     '{"type":"delete_text","text":"T1"} takes those words off the video',
@@ -44,7 +44,7 @@ export const ABILITIES = {
     '{"type":"follow_person"} moves the picture to keep the person in view through each piece (add "piece":3 for one piece)',
   finish:
     '{"type":"save_version","name":"before the trims"} saves a version of the video as it is now, to come back to ; ' +
-    '{"type":"export_video"} makes the finished video file with the usual settings ; ' +
+    '{"type":"export_video"} makes the finished video file with the usual settings; add "resolution":"720", "1080", "1440" or "4k" and/or "fps":24, 30 or 60 only when the producer names them ; ' +
     '{"type":"open","what":"instagram"} opens a tool for the user: clips, trim, captions, transcript, style, text, pictures, music, reels, tiktok, recap, post, reframe, export, instagram or schedule. For a picture post in the feed or scheduling, open the tool and say the user finishes that step there',
   files:
     '{"type":"add_picture","from":"0:05","to":"0:10","where":"top","size":20} adds a picture (a logo, a photo) to the video: a picture the user pasted into the chat is used, otherwise the file window opens and the user chooses the file; from, to, where (top, middle, bottom) and size (5 to 100, percent of the width) are optional, and without from and to it shows for the whole video ; ' +
@@ -54,7 +54,8 @@ export const ABILITIES = {
     '{"type":"unstick","text":"T1"} stops them following',
   run:
     '{"type":"run_tool","what":"reels"} starts a tool\'s own job for the user: reels (make short reels from this video), moments (find the best moments for the recap), trailer (make the recap trailer) or report (run the Hook Report) ; ' +
-    '{"type":"stop_jobs"} stops whatever job is running (an export, a translation, following a person, noise clean-up)',
+    '{"type":"stop_jobs"} stops whatever job is running (an export, a translation, following a person, noise clean-up) ; ' +
+    '{"type":"undo_last"} takes back the last change made to the video, like the Undo button (use it for "undo that", "take that back", "put it how it was"; never send the opposite change instead)',
   post:
     '{"type":"post_story","song":"Timber","artist":"Pitbull","words":"TONIGHT 8PM"} posts this video to Instagram as a Story on the user\'s real account, now, through the app\'s Story window (song with artist, and words on the picture, are optional). Use it ONLY when the user plainly asks to post or share the Story now, never as your own idea and never together with other changes ; ' +
     '{"type":"post_reel","caption":"Friday night at the club"} posts this video to Instagram as a Reel on the real account, now, through the Post / Reel window (the caption is optional, plain keyboard characters). The same rule: ONLY when the user plainly asks to post the Reel now',

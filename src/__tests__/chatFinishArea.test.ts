@@ -87,6 +87,66 @@ describe("planFinish", () => {
     const r = planFinish(p, { type: "open", what: "fridge" });
     expect(r).toEqual({ refused: NOT_POSSIBLE });
   });
+
+  it("plans export_video with no settings", () => {
+    const p = makeProject();
+    const r = planFinish(p, { type: "export_video" });
+    expect(r).toEqual({
+      change: {
+        type: "export_video",
+        summary: "Export the video",
+      },
+    });
+  });
+
+  it("plans export_video with 4k and 60 fps", () => {
+    const p = makeProject();
+    const r = planFinish(p, { type: "export_video", resolution: "4k", fps: 60 });
+    expect(r).toEqual({
+      change: {
+        type: "export_video",
+        summary: "Export the video in 4K at 60 frames a second",
+        resolution: "2160",
+        fps: 60,
+      },
+    });
+  });
+
+  it("plans export_video with 1080p alone", () => {
+    const p = makeProject();
+    const r = planFinish(p, { type: "export_video", resolution: "1080p" });
+    expect(r).toEqual({
+      change: {
+        type: "export_video",
+        summary: "Export the video in 1080p",
+        resolution: "1080",
+      },
+    });
+  });
+
+  it("plans export_video with fps as string", () => {
+    const p = makeProject();
+    const r = planFinish(p, { type: "export_video", fps: "24" });
+    expect(r).toEqual({
+      change: {
+        type: "export_video",
+        summary: "Export the video at 24 frames a second",
+        fps: 24,
+      },
+    });
+  });
+
+  it("refuses export_video with invalid resolution", () => {
+    const p = makeProject();
+    const r = planFinish(p, { type: "export_video", resolution: 480 });
+    expect(r).toEqual({ refused: "I can export at 720p, 1080p, 1440p or 4K, at 24, 30 or 60 frames a second." });
+  });
+
+  it("refuses export_video with invalid fps", () => {
+    const p = makeProject();
+    const r = planFinish(p, { type: "export_video", fps: 25 });
+    expect(r).toEqual({ refused: "I can export at 720p, 1080p, 1440p or 4K, at 24, 30 or 60 frames a second." });
+  });
 });
 
 describe("applyFinish", () => {

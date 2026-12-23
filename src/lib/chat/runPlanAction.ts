@@ -28,6 +28,7 @@ export const NOTHING_TO_DO_REASONS: readonly string[] = [
   "Every long pause there has people laughing, so I left them.",
   "That would not cut anything.",
   "That part was already cut.",
+  "There is nothing to undo.",
 ];
 
 export function isNothingToDo(reason: string | undefined): boolean {
@@ -135,8 +136,14 @@ export async function runActionStep(
     await saveVersionNow(action.name);
     return { ok: true };
   } else if (action.type === "export_video") {
-    await exportNow();
+    await exportNow(action);
     return signal.aborted ? { ok: false, reason: "Stopped." } : { ok: true };
+  } else if (action.type === "undo_last") {
+    if (s.past.length === 0) {
+      return { ok: false, reason: "There is nothing to undo." };
+    }
+    s.undo();
+    return { ok: true };
   } else if (action.type === "open") {
     openNow(action.what);
     return { ok: true };

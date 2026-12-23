@@ -1,12 +1,13 @@
 import { type VideoProject } from "@/lib/models/project";
 import { type AreaResult, NOT_POSSIBLE } from "@/lib/chat/areas/shared";
 
-export const RUN_TYPES: readonly string[] = ["run_tool", "stop_jobs"];
-export const RUN_ACTIONS: readonly string[] = ["run_tool", "stop_jobs"];
+export const RUN_TYPES: readonly string[] = ["run_tool", "stop_jobs", "undo_last"];
+export const RUN_ACTIONS: readonly string[] = ["run_tool", "stop_jobs", "undo_last"];
 export type RunTarget = "reels" | "moments" | "trailer" | "report";
 export type RunChange =
   | { type: "run_tool"; summary: string; what: RunTarget }
-  | { type: "stop_jobs"; summary: string };
+  | { type: "stop_jobs"; summary: string }
+  | { type: "undo_last"; summary: string };
 
 const RUN_TABLE: Record<string, { what: RunTarget; summary: string }> = {
   reels: { what: "reels", summary: "Make reels from this video" },
@@ -47,10 +48,19 @@ export function planRun(project: VideoProject, e: Record<string, unknown>): Area
     };
   }
 
+  if (e.type === "stop_jobs") {
+    return {
+      change: {
+        type: "stop_jobs",
+        summary: "Stop what is running",
+      },
+    };
+  }
+
   return {
     change: {
-      type: "stop_jobs",
-      summary: "Stop what is running",
+      type: "undo_last",
+      summary: "Undo the last change",
     },
   };
 }
