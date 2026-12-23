@@ -1,7 +1,8 @@
 import { useEditor } from "@/store/editorStore";
 import { activeMoment } from "@/components/timeline/useActiveMoment";
 import { layoutClips } from "@/lib/models/timeline";
-import { planChanges, videoPrint } from "@/lib/chat/planChanges";
+import { videoPrint } from "@/lib/chat/planChanges";
+import { changeForStep, CLIP_MUTATING } from "@/lib/chat/stepChange";
 import { applyChanges } from "@/lib/chat/applyChanges";
 import { actionsOf, type ActionChange } from "@/lib/chat/more";
 import { runJob } from "@/lib/chat/jobs";
@@ -18,9 +19,8 @@ import type { PlannedChange } from "@/lib/chat/changeTypes";
 import { keepOnly, type LaughSpan, type Span } from "@/lib/chat/reelRanges";
 import { wholeSentenceParts } from "@/lib/chat/wholeSentences";
 import { allWords } from "@/lib/coach/editPiece";
-import { shiftForEarlierCuts } from "@/lib/chat/oneClock";
 import type { BestPart } from "@/lib/chat/chatBridge";
-import { runActionStep, formatDoneMessage, isNothingToDo, type StepResult } from "@/lib/chat/runPlanAction";
+import { runActionStep, formatDoneMessage, type StepResult } from "@/lib/chat/runPlanAction";
 import type { VideoProject } from "@/lib/models/project";
 
 export type { StepResult };
@@ -62,44 +62,6 @@ export interface RunWholeEditResult {
   doneMessage: string;
   sentence?: SentenceCheck;
 }
-
-const REPLAN_AFTER_CLIP_CHANGE = new Set([
-  "clean_noise",
-  "follow_person",
-  "sound_setting",
-  "piece_volume",
-  "zoom_piece",
-  "frame_fit",
-  "speed",
-  "join_fade",
-  "voice_loud",
-  "fit_length",
-  "cut_fillers",
-  "tighten_pauses",
-  "cut_words",
-  "trim_to_words",
-  "keep_laughs",
-  "open_with_laugh",
-  "zoom_laugh",
-]);
-
-/** Steps whose times were written on the video as it was when the plan was made. */
-const CLOCK_CUTS = new Set(["cut_time", "keep_time", "cut_start"]);
-
-const CLIP_MUTATING = new Set([
-  "cut_start",
-  "add_title",
-  "fit_length",
-  "keep_laughs",
-  "cut_words",
-  "cut_fillers",
-  "tighten_pauses",
-  "remove_piece",
-  "move_piece",
-  "trim_piece",
-  "split_piece",
-  "duplicate_piece",
-]);
 
 function clockText(t: number): string {
   const m = Math.floor(t / 60);
@@ -197,29 +159,10 @@ export async function runWholeEdit(opts: RunWholeEditOpts): Promise<RunWholeEdit
           continue;
         }
 
-        let change: PlannedChange;
-        if (
-          step.kind === "deferred" ||
-          (clipsChanged && typeof step.raw.type === "string" && REPLAN_AFTER_CLIP_CHANGE.has(step.raw.type))
-        ) {
-          const replanned = planChanges(cur, [step.raw], opts.planOpts ?? {});
-          // One request can give several steps (they share its raw object): each takes its own change.
-          const nth = opts.steps
-            .slice(0, opts.steps.indexOf(step))
-            .filter((s) => s.kind === "change" && s.raw === step.raw).length;
-          const again = replanned.changes[nth];
-          if (!again) {
-            results.push({
-              summary: step.summary,
-              ok: false,
-              reason: replanned.refused[0] ?? "Could not be done on the video as it is now.",
-              nothing: isNothingToDo(replanned.refused[0]),
-            });
-            continue;
-          }
-          change = again;
-        } else {
-          change = step.change;
+        const got = changeForStep(cur, step, opts.steps, opts.planOpts ?? {}, { clipsChanged, clockCuts });
+        if (!got.ok) {
+          results.push(got.result);
+          continue;
         }
 
         // Right before a "keep only these parts" cut, with captions for the whole video still
@@ -227,34 +170,20 @@ export async function runWholeEdit(opts: RunWholeEditOpts): Promise<RunWholeEdit
         if (
           step.kind === "change" &&
           step.raw.type === "keep_time" &&
-          change.type === "fit_length" &&
+          got.planned.type === "fit_length" &&
           !clipsChanged &&
           clockCuts.length === 0 &&
           cur.cues.length > 0
         ) {
           const total = layoutClips(cur.clips).reduce((m, l) => Math.max(m, l.end), 0);
-          const check = wholeSentenceParts(keepOnly(change.ranges, total), allWords(cur.cues), clockText);
+          const check = wholeSentenceParts(keepOnly(got.planned.ranges, total), allWords(cur.cues), clockText);
           if (check.notes.length > 0) {
             sentence = { ...check, snapshot: cur, afterProject: null, before: [...results] };
           }
         }
 
-        // A later cut by time is moved for the cuts by time already made in this run,
-        // so every step means the time the user saw when they asked.
-        let clockRanges: Span[] = [];
-        if (step.kind === "change" && CLOCK_CUTS.has(String(step.raw.type))) {
-          if (change.type === "cut_words" || change.type === "fit_length") {
-            clockRanges = change.ranges;
-            const moved = shiftForEarlierCuts(change.ranges, clockCuts);
-            if (moved.length === 0) {
-              results.push({ summary: step.summary, ok: false, nothing: true, reason: "That part was already cut." });
-              continue;
-            }
-            change = { ...change, ranges: moved };
-          } else if (change.type === "cut_start") {
-            clockRanges = [{ from: 0, to: change.seconds }];
-          }
-        }
+        const change = got.change;
+        const clockRanges = got.clockRanges;
 
         if (actionsOf([change]).length > 0) {
           const actRes = await runActionStep(change as ActionChange, signal);

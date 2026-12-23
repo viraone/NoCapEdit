@@ -1,4 +1,5 @@
 "use client";
+import { PlanPreviewButton } from "@/components/chat/PlanPreviewButton";
 import { useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import { useReelChat, type ChatMessage } from "@/lib/chat/chatStore";
@@ -142,6 +143,7 @@ export function PlanCard({ projectId, message }: { projectId: string; message: C
             ) : steps.length > 0 && now === proposal.basis ? (
               <>
                 <button type="button" data-chat-apply onClick={handleApply} className="min-h-11 rounded bg-sys-blue px-3 py-1 text-[12px] font-medium text-white hover:bg-sys-blue/90">Apply</button>
+                <PlanPreviewButton projectId={projectId} message={message} />
                 <button type="button" data-chat-no onClick={() => useReelChat.getState().dismissProposal(projectId, message.id)} className="min-h-11 rounded bg-sys-gray4 px-3 py-1 text-[12px] font-medium text-label-1 hover:bg-sys-gray4/80">No</button>
               </>
             ) : steps.length > 0 ? (
