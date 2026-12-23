@@ -139,7 +139,16 @@ contextBridge.exposeInMainWorld("nocapDesktop", {
     // The trailer's opening line and first moment, asked of DeepSeek only when the user presses Suggest.
     hook: (moments) => ipcRenderer.invoke("caption:hook", moments),
     // The AI chat about the open video: the Mac Studio, or DeepSeek when it does not answer.
-    chat: (ask) => ipcRenderer.invoke("caption:chat", ask),
+    // With onText, the words written so far are handed over while the reply is still on its way.
+    chat: (ask, onText) => {
+      if (typeof onText !== "function") return ipcRenderer.invoke("caption:chat", ask);
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const listen = (_event, got) => {
+        if (got && got.id === id && typeof got.text === "string") onText(got.text);
+      };
+      ipcRenderer.on("caption:chatProgress", listen);
+      return ipcRenderer.invoke("caption:chat", ask, id).finally(() => ipcRenderer.removeListener("caption:chatProgress", listen));
+    },
     // The hook coach: stills from the opening, sent to the Mac Studio only (never to a cloud service).
     coach: (ask) => ipcRenderer.invoke("caption:coach", ask),
     // The TikTok coach's first look: stills and speech from the whole video. Same route as the coach.

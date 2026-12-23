@@ -41,7 +41,7 @@ export type BestPart = { start: number; end: number; why: string; words: string;
 export type BestPartAnswer = { ok: true; by: string; reply: BestPart } | { ok: false; why: string };
 
 export interface DesktopChatBridge {
-  chat?(ask: { facts: string; turns: ChatTurn[] }): Promise<ChatAnswer>;
+  chat?(ask: { facts: string; turns: ChatTurn[] }, onText?: (textSoFar: string) => void): Promise<ChatAnswer>;
   coach?(ask: CoachAsk): Promise<CoachAnswer>;
   watch?(ask: WatchAsk): Promise<WatchAnswer>;
   product?(ask: { frame: { time: number; jpeg: string }; look?: string }): Promise<ProductAnswer>;
@@ -115,7 +115,7 @@ export function plainError(message: string): string {
 }
 
 /** `picture`: one pasted picture as a data address, for the newest message (the Mac Studio looks at it). */
-export async function askChat(ask: { facts: string; turns: ChatTurn[]; picture?: string }, extra?: { spare?: boolean; hint?: string }): Promise<ChatAnswer> {
+export async function askChat(ask: { facts: string; turns: ChatTurn[]; picture?: string }, extra?: { spare?: boolean; hint?: string }, onText?: (textSoFar: string) => void): Promise<ChatAnswer> {
   if (!chatAvailable()) {
     throw new Error("The AI chat only works in the desktop app.");
   }
@@ -124,7 +124,7 @@ export async function askChat(ask: { facts: string; turns: ChatTurn[]; picture?:
   if (extra?.spare !== undefined) payload.spare = extra.spare;
   if (extra?.hint !== undefined) payload.hint = extra.hint;
   try {
-    return await bridge.chat!(payload);
+    return await bridge.chat!(payload, onText);
   } catch (e) {
     throw new Error(plainError(e instanceof Error ? e.message : String(e)));
   }

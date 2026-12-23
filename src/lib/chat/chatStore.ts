@@ -64,6 +64,8 @@ interface ReelChatState {
   expanded: boolean;
   threads: Record<string, ChatMessage[]>;
   busy: Record<string, boolean>;
+  /** The words of the reply written so far, while the AI is still answering ("" when none). */
+  typing: Record<string, string>;
   error: Record<string, string>;
   prefill: { text: string; n: number; append?: boolean } | null;
   startedAt: Record<string, number>;
@@ -102,6 +104,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
   expanded: false,
   threads: {},
   busy: {},
+  typing: {},
   error: {},
   prefill: null,
   startedAt: {},
@@ -177,6 +180,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
     set((s) => ({
       threads: { ...s.threads, [projectId]: thread },
       busy: { ...s.busy, [projectId]: true },
+      typing: { ...s.typing, [projectId]: "" },
       error: { ...s.error, [projectId]: "" },
       startedAt: { ...s.startedAt, [projectId]: Date.now() },
     }));
@@ -214,8 +218,13 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
 
     const turns: ChatTurn[] = historyTurns(thread);
 
+    const onText = (textSoFar: string) => {
+      if (requestCounter[projectId] !== reqId) return;
+      set((s) => ({ typing: { ...s.typing, [projectId]: withoutFakeDone(textSoFar) } }));
+    };
+
     try {
-      const answer = await askChat(picture ? { facts, turns, picture } : { facts, turns });
+      const answer = await askChat(picture ? { facts, turns, picture } : { facts, turns }, undefined, onText);
       
       if (requestCounter[projectId] !== reqId) return;
 
@@ -237,7 +246,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
 
       if (plan && needsRetry({ changes: plan.steps, refused: plan.refused }, answer.by)) {
         try {
-          const second = await askChat(picture ? { facts, turns, picture } : { facts, turns }, { spare: true, hint: retryHint(plan.refused) });
+          const second = await askChat(picture ? { facts, turns, picture } : { facts, turns }, { spare: true, hint: retryHint(plan.refused) }, onText);
           
           if (requestCounter[projectId] !== reqId) return;
 
@@ -286,6 +295,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
       set((s) => ({
         threads: { ...s.threads, [projectId]: [...(s.threads[projectId] ?? []), aiMsg] },
         busy: { ...s.busy, [projectId]: false },
+        typing: { ...s.typing, [projectId]: "" },
         startedAt: { ...s.startedAt, [projectId]: 0 },
         queued: { ...s.queued, [projectId]: "" },
       }));
@@ -307,6 +317,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
         return {
           threads: { ...s.threads, [projectId]: withoutYou },
           busy: { ...s.busy, [projectId]: false },
+          typing: { ...s.typing, [projectId]: "" },
           error: { ...s.error, [projectId]: msg },
           startedAt: { ...s.startedAt, [projectId]: 0 },
           queued: { ...s.queued, [projectId]: "" },
@@ -364,6 +375,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
     useVoiceDraft.getState().setSpoken(false);
     set((s) => ({
       threads: { ...s.threads, [projectId]: [] },
+      typing: { ...s.typing, [projectId]: "" },
       error: { ...s.error, [projectId]: "" },
       queued: { ...s.queued, [projectId]: "" },
     }));
@@ -396,6 +408,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
     set((s) => ({
       threads: { ...s.threads, [projectId]: [...(s.threads[projectId] ?? []), stoppedMsg] },
       busy: { ...s.busy, [projectId]: false },
+      typing: { ...s.typing, [projectId]: "" },
       startedAt: { ...s.startedAt, [projectId]: 0 },
       queued: { ...s.queued, [projectId]: "" },
     }));

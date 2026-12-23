@@ -48,7 +48,8 @@ import { findStory, isPromise } from "./lib/storyFind.mjs";
 import { storyAskMessages, parseStoryReply, parseClosest } from "./lib/storyAsk.mjs";
 import { storyMissing } from "./lib/storyMissing.mjs";
 import { PARTS, partMessages, parsePartReply } from "./lib/partLines.mjs";
-import { studioChat } from "./studioProxy.mjs";
+import { studioChat, studioChatStream } from "./studioProxy.mjs";
+import { readChatStream, shownSoFar } from "./lib/sseText.mjs";
 import { asGeminiReply, keyFromFile, parseDeepseekConfig, toDeepseekRequest } from "./lib/deepseek.mjs";
 import { spareVisionRequest } from "./lib/spareVision.mjs";
 import { askStudioTwice } from "./lib/studioRetry.mjs";
@@ -90,6 +91,37 @@ async function askDeepseek(spare, request) {
     throw new Error(`DeepSeek refused the request: ${why}`);
   }
   return asGeminiReply(body);
+}
+
+/**
+ * Sends a streaming request to DeepSeek and reads its answer as it arrives.
+ * @param {{ key: string, model: string }} spare
+ * @param {Record<string, unknown>} request
+ * @param {(textSoFar: string) => void} onText
+ * @returns {Promise<string>}
+ */
+async function askDeepseekStream(spare, request, onText) {
+  let res;
+  try {
+    res = await fetch("https://api.deepseek.com/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${spare.key}` },
+      body: JSON.stringify({ ...toDeepseekRequest(/** @type {any} */ (request), spare.model), stream: true }),
+      signal: AbortSignal.timeout(45_000),
+    });
+  } catch {
+    throw new Error("DeepSeek did not answer.");
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    const why = typeof body?.error?.message === "string" ? body.error.message.slice(0, 200) : `status ${res.status}`;
+    throw new Error(`DeepSeek refused the request: ${why}`);
+  }
+  try {
+    return await readChatStream(res, onText);
+  } catch {
+    throw new Error("DeepSeek did not answer.");
+  }
 }
 
 /**
@@ -532,13 +564,17 @@ async function checkPost(ask, reply) {
  * first and the Mac Studio is the backup. A pasted picture goes only to the Mac Studio (the user's own
  * computer), never to DeepSeek, so a message with a picture still asks the Mac Studio first.
  * @param {{ facts: string, turns: { role: "you" | "ai", text: string }[], spare?: boolean, hint?: string, picture?: string }} ask
+ * @param {(textSoFar: string) => void} [onText]
  * @returns {Promise<{ reply: string, by: "Mac Studio" | "DeepSeek" }>}
  */
-async function reelChat(ask) {
+async function reelChat(ask, onText) {
+  const soFar = onText ? (/** @type {string} */ text) => onText(shownSoFar(text)) : null;
   const tiktok = isTikTokFacts(ask.facts);
   /** @returns {Promise<{ reply: string, by: "Mac Studio" | "DeepSeek" }>} */
   const fromStudio = async () => {
-    const content = await studioChat({ messages: chatMessages(ask), temperature: 0.7, max_tokens: 1200 }, 90_000);
+    const content = soFar
+      ? await studioChatStream({ messages: chatMessages(ask), temperature: 0.7, max_tokens: 1200 }, 90_000, soFar)
+      : await studioChat({ messages: chatMessages(ask), temperature: 0.7, max_tokens: 1200 }, 90_000);
     const reply = chatReply(content, tiktok);
     if (!reply) throw new Error("The Mac Studio's answer could not be used.");
     return { reply, by: "Mac Studio" };
@@ -547,8 +583,11 @@ async function reelChat(ask) {
   const fromDeepseek = async () => {
     const spare = await loadSpare();
     if (!spare) throw new Error("DeepSeek is not set up on this Mac.");
-    const reply = await askDeepseek(spare, spareRequest(chatMessages(askWithoutPicture(ask))));
-    const text = chatReply(/** @type {any} */ (reply)?.candidates?.[0]?.content?.parts?.[0]?.text, tiktok);
+    const request = spareRequest(chatMessages(askWithoutPicture(ask)));
+    const written = soFar
+      ? await askDeepseekStream(spare, request, soFar)
+      : (await askDeepseek(spare, request))?.candidates?.[0]?.content?.parts?.[0]?.text;
+    const text = chatReply(/** @type {any} */ (written), tiktok);
     if (!text) throw new Error("DeepSeek's answer could not be used.");
     const unseen = ask.picture ? "(DeepSeek answered this one. Your picture is never sent to it, so it was not looked at.)\n\n" : "";
     return { reply: `${unseen}${text}`, by: "DeepSeek" };
@@ -643,9 +682,18 @@ export function registerCaptionAi() {
     }
     return keyWords(/** @type {string[]} */ (texts));
   });
-  handle("caption:chat", async (ask) => {
+  // The reply is also sent to the page while it is written, under the id the page gave this ask.
+  ipcMain.handle("caption:chat", async (event, ask, progressId) => {
+    if (!event.senderFrame || !isAppUrl(event.senderFrame.url)) throw new Error("not allowed");
     if (!validChatAsk(ask)) throw new Error("That message could not be sent.");
-    return reelChat(await withPlaybook(/** @type {{ facts: string, turns: { role: "you" | "ai", text: string }[], spare?: boolean, hint?: string }} */ (ask)));
+    const page = event.sender;
+    const onText =
+      typeof progressId === "string" && progressId.length > 0 && progressId.length <= 60
+        ? (/** @type {string} */ text) => {
+            if (!page.isDestroyed()) page.send("caption:chatProgress", { id: progressId, text });
+          }
+        : undefined;
+    return reelChat(await withPlaybook(/** @type {{ facts: string, turns: { role: "you" | "ai", text: string }[], spare?: boolean, hint?: string }} */ (ask)), onText);
   });
   handle("caption:coach", async (ask) => {
     if (!validCoachAsk(ask)) throw new Error("That could not be sent.");

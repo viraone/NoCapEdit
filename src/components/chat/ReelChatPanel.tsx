@@ -46,6 +46,7 @@ function ReelChatPanelBody() {
   const setOpen = useReelChat((s) => s.setOpen);
   const thread = useReelChat((s) => (project ? s.threads[project.id] ?? NO_MESSAGES : NO_MESSAGES));
   const busy = useReelChat((s) => (project ? !!s.busy[project.id] : false));
+  const typing = useReelChat((s) => (project ? s.typing[project.id] ?? "" : ""));
   const error = useReelChat((s) => (project ? s.error[project.id] ?? "" : ""));
   const send = useReelChat((s) => s.send);
   const clear = useReelChat((s) => s.clear);
@@ -82,7 +83,7 @@ function ReelChatPanelBody() {
     if (visible.length === 0 && adds.length === 0) return;
     if (replying) return;
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
-  }, [visible.length, busy, replying, adds.length]);
+  }, [visible.length, busy, replying, adds.length, typing]);
 
   const openId = project?.id ?? "";
   useEffect(() => {
@@ -281,11 +282,16 @@ function ReelChatPanelBody() {
             </button>
           </div>
         )}
-        {busy && (
-          <p className="text-label-3">
+        {busy && typing ? (
+          <div data-chat-typing className="mr-6 whitespace-pre-wrap rounded-xl rounded-bl-sm bg-sys-gray4 px-3 py-2 text-label-1 [overflow-wrap:anywhere] select-text">
+            {typing}
+            <span aria-hidden className="ml-0.5 inline-block h-3 w-1.5 animate-pulse rounded-sm bg-current align-middle opacity-60" />
+          </div>
+        ) : busy ? (
+          <p data-chat-thinking className="text-label-3">
             {onWebsite() ? `Thinking… ${aiName()} can take a minute.` : "Thinking… the Mac Studio can take a minute."}
           </p>
-        )}
+        ) : null}
       </div>
 
       {error && (

@@ -12,6 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { isAppUrl, isolationHeaders } from "./lib/appUrl.mjs";
 import { addressFromDscacheutil, needsLookup, parseStudioConfig, STUDIO_PREFIX, studioUpstreamPath } from "./lib/studio.mjs";
+import { readChatStream } from "./lib/sseText.mjs";
 
 const CONFIG_FILE = process.env.NOCAP_STUDIO_CONFIG ?? path.join(os.homedir(), ".config", "nocap-edit", "studio.json");
 
@@ -113,6 +114,28 @@ export async function studioChat(body, timeout) {
   if (!res.ok) throw new Error(`The Mac Studio refused the request: status ${res.status}`);
   const reply = await res.json();
   return reply?.choices?.[0]?.message?.content;
+}
+
+/**
+ * One chat request made by the shell itself, read while it is being written. Throws when the Studio is not set up or does not answer.
+ * @param {Record<string, unknown>} body without a model
+ * @param {number} timeout milliseconds
+ * @param {(textSoFar: string) => void} onText
+ * @returns {Promise<string>} the text of the reply
+ */
+export async function studioChatStream(body, timeout, onText) {
+  const config = await loadConfig();
+  if (!config) throw new Error("The Mac Studio connection is not set up on this Mac.");
+  const key = (await fsp.readFile(config.apiKeyFile, "utf8")).trim();
+  const res = await fetch(`${await withAddress(config.baseUrl)}/chat/completions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+    // Short answers only: no reasoning first.
+    body: JSON.stringify({ ...body, model: config.model, stream: true, chat_template_kwargs: { enable_thinking: false } }),
+    signal: AbortSignal.timeout(timeout),
+  });
+  if (!res.ok) throw new Error(`The Mac Studio refused the request: status ${res.status}`);
+  return readChatStream(res, onText);
 }
 
 export function registerStudio() {
