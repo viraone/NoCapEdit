@@ -1,4 +1,5 @@
 "use client";
+import { PickModelButton } from "@/components/chat/PickModelButton";
 import ProblemLogButton from "@/components/errors/ProblemLogButton";
 import { useState } from "react";
 import { useEditor } from "@/store/editorStore";
@@ -157,7 +158,7 @@ export function HookReport({ card }: { card?: ReactNode }) {
           <BannerIdeas />
 
           {aiNote && phase !== "unfinished" && (
-            <p data-hook-note className="text-[13px] text-coach-mute">{aiNote}</p>
+            <p data-hook-note className="text-[13px] text-coach-mute">{aiNote}<PickModelButton note={aiNote} /></p>
           )}
 
           {stale && (

@@ -1,4 +1,5 @@
 "use client";
+import { PickModelButton } from "@/components/chat/PickModelButton";
 import { useEffect, useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import { useResults } from "@/lib/coach/resultsStore";
@@ -154,7 +155,7 @@ export function ResultsEntry() {
           </p>
         )}
         {note && (
-          <p data-results-note className="text-[11px] text-label-3">{note}</p>
+          <p data-results-note className="text-[11px] text-label-3">{note}<PickModelButton note={note} /></p>
         )}
       </div>
 

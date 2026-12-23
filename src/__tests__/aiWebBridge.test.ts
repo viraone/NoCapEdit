@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { webBridge, NO_KEY } from "@/lib/ai/webBridge"
+import { webBridge, NO_KEY, WORDS_ONLY_MODEL } from "@/lib/ai/webBridge"
 import { loadKey, saveKey, removeKey } from "@/lib/ai/userKey"
 import type { Fetcher } from "@/lib/ai/keyCalls"
 
@@ -20,6 +20,7 @@ function stubStorage(): Map<string, string> {
     removeItem: (k: string) => { store.delete(k) },
   }
   vi.stubGlobal("window", { localStorage: fakeStorage, addEventListener() {}, removeEventListener() {} })
+  vi.stubGlobal("localStorage", fakeStorage)
   return store
 }
 
@@ -142,5 +143,67 @@ describe("webBridge", () => {
     const askPictures = vi.fn(async () => true)
     const b = webBridge({ askPictures, fetcher })
     await expect(b.chat(chatAsk)).rejects.toThrow("Scheduling needs")
+  })
+
+  it("openrouter words-only model, no picture model: refused, no request", async () => {
+    saveKey({ company: "openrouter", key: KEY, model: "a/words", pictures: true })
+    localStorage.setItem("nocap.aiModelFacts.v1", JSON.stringify({ "a/words": false }))
+    const { fetcher, calls } = makeFetcher(coachAnswer)
+    const askPictures = vi.fn(async () => true)
+    const b = webBridge({ askPictures, fetcher })
+    const r = await b.coach(coachAsk)
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.why).toBe(WORDS_ONLY_MODEL)
+    expect(calls.length).toBe(0)
+  })
+
+  it("openrouter words-only model with picture model saved: request uses picture model", async () => {
+    saveKey({ company: "openrouter", key: KEY, model: "a/words", pictures: true })
+    localStorage.setItem("nocap.aiModelFacts.v1", JSON.stringify({ "a/words": false, "b/vision": true }))
+    localStorage.setItem("nocap.aiPictureModel.v1", "b/vision")
+    const { fetcher, calls } = makeFetcher(coachAnswer)
+    const askPictures = vi.fn(async () => true)
+    const b = webBridge({ askPictures, fetcher })
+    const r = await b.coach(coachAsk)
+    expect(r.ok).toBe(true)
+    expect(calls.length).toBe(1)
+    expect(JSON.parse(calls[0]).model).toBe("b/vision")
+  })
+
+  it("openrouter unknown model: proceeds with saved model", async () => {
+    saveKey({ company: "openrouter", key: KEY, model: "c/unknown", pictures: true })
+    const { fetcher, calls } = makeFetcher(coachAnswer)
+    const askPictures = vi.fn(async () => true)
+    const b = webBridge({ askPictures, fetcher })
+    const r = await b.coach(coachAsk)
+    expect(r.ok).toBe(true)
+    expect(calls.length).toBe(1)
+    expect(JSON.parse(calls[0]).model).toBe("c/unknown")
+  })
+
+  it("openrouter picture model known blind: refused with WORDS_ONLY_MODEL", async () => {
+    saveKey({ company: "openrouter", key: KEY, model: "c/unknown", pictures: true })
+    localStorage.setItem("nocap.aiModelFacts.v1", JSON.stringify({ "d/blind": false }))
+    localStorage.setItem("nocap.aiPictureModel.v1", "d/blind")
+    const { fetcher, calls } = makeFetcher(coachAnswer)
+    const askPictures = vi.fn(async () => true)
+    const b = webBridge({ askPictures, fetcher })
+    const r = await b.coach(coachAsk)
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.why).toBe(WORDS_ONLY_MODEL)
+    expect(calls.length).toBe(0)
+  })
+
+  it("openai company: picture model and facts ignored", async () => {
+    saveKey({ company: "openai", key: KEY, model: "gpt-4o", pictures: true })
+    localStorage.setItem("nocap.aiModelFacts.v1", JSON.stringify({ "gpt-4o": false }))
+    localStorage.setItem("nocap.aiPictureModel.v1", "b/vision")
+    const { fetcher, calls } = makeFetcher(coachAnswer)
+    const askPictures = vi.fn(async () => true)
+    const b = webBridge({ askPictures, fetcher })
+    const r = await b.coach(coachAsk)
+    expect(r.ok).toBe(true)
+    expect(calls.length).toBe(1)
+    expect(JSON.parse(calls[0]).model).toBe("gpt-4o")
   })
 })

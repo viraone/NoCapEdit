@@ -2,6 +2,7 @@ import type { DesktopChatBridge, ChatAnswer, CoachAnswer, CoverAnswer, PackageAn
 import { askCompany } from "@/lib/ai/keyCalls";
 import { loadKey, allowPictures } from "@/lib/ai/userKey";
 import { companyById } from "@/lib/ai/keyProviders";
+import { modelSees, pictureModel } from "@/lib/ai/modelMemory";
 import type { CompanyId, AiMessage } from "@/lib/ai/keyProviders";
 import type { Fetcher } from "@/lib/ai/keyCalls";
 import { validChatAsk, chatMessages, chatReply } from "../../../desktop/lib/reelChat.mjs";
@@ -12,6 +13,8 @@ import { validPackageAsk, packageMessages, parsePackageReply } from "../../../de
 import { validShotAsk, shotMessages, parseShotReply } from "../../../desktop/lib/insightsShot.mjs";
 
 export const NO_KEY = "Add your AI key first (the key button at the top of the chat).";
+
+export const WORDS_ONLY_MODEL = "This model reads words only. Pick one that sees pictures.";
 
 function stripSchedule(text: string): { text: string; removed: boolean } {
   const out = text.replace(/```schedule[\s\S]*?(```|$)/g, "");
@@ -35,6 +38,10 @@ async function runPicture<T>(
   if (!company || !company.pictures) {
     return { ok: false, why: `${company ? company.name : "This company"} reads words only. Pick another company in the AI key window to check pictures.` };
   }
+  const model = saved.company === "openrouter" ? (pictureModel() ?? saved.model) : saved.model;
+  if (saved.company === "openrouter" && modelSees(model) === false) {
+    return { ok: false, why: WORDS_ONLY_MODEL };
+  }
   const valid = kind === "coach" ? validHookAsk(ask) : kind === "coverPick" ? validCoverAsk(ask) : validShotAsk(ask);
   if (!valid) return { ok: false, why: "The pictures could not be sent." };
   if (!saved.pictures) {
@@ -48,6 +55,7 @@ async function runPicture<T>(
   }
   const by = `${company.name} (your key)`;
   let messages: AiMessage[];
+  const requestKey = { ...fresh, model };
   if (kind === "coach") {
     messages = hookMessages(ask as Parameters<typeof hookMessages>[0]) as unknown as AiMessage[];
   } else if (kind === "coverPick") {
@@ -59,7 +67,7 @@ async function runPicture<T>(
   const maxTokens = kind === "coach" ? 1400 : kind === "coverPick" ? 700 : 400;
   let text: string;
   try {
-    text = await askCompany(fresh, { messages, temperature: temp, maxTokens }, 120000, deps.fetcher);
+    text = await askCompany(requestKey, { messages, temperature: temp, maxTokens }, 120000, deps.fetcher);
   } catch (e) {
     return { ok: false, why: e instanceof Error ? e.message : String(e) };
   }

@@ -1,4 +1,5 @@
 "use client";
+import { PickModelButton } from "@/components/chat/PickModelButton";
 import { useEffect, useRef, useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import { useCover } from "@/lib/coach/coverStore";
@@ -333,7 +334,7 @@ export function CoverPicker({ onNext, nextLabel }: { onNext?: () => void; nextLa
 
           {aiNote && (
             <p data-cover-note className="text-[14px] text-label-3">
-              {aiNote} Pick a still and type a title yourself.
+              {aiNote} Pick a still and type a title yourself.<PickModelButton note={aiNote} />
             </p>
           )}
 
