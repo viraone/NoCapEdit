@@ -13,6 +13,7 @@ export interface CutPartCtx {
 const SAY_WORDS = "Say the first and the last words of the part to cut.";
 const NO_CAPTIONS = "There are no captions to search yet.";
 const TOO_SHORT = "That part is too short to cut.";
+const EDGE = 0.5;
 const TOO_MUCH = "That would cut most of the video. Say which parts to keep instead.";
 
 function wordField(value: unknown): string | null {
@@ -65,15 +66,18 @@ export function planCutPart(
       return { changes: [], refused };
     }
 
-    const from = start.range.from;
-    const to = end.range.to;
+    // A part that begins or ends within half a second of the video's edge is cut right to
+    // the edge, so no sliver of video is left before or after it.
+    const total = projectDuration(project.clips, project.uppers);
+    const from = start.range.from < EDGE ? 0 : start.range.from;
+    const to = total - end.range.to < EDGE ? total : end.range.to;
 
     if (to - from < 0.2) {
       refused.push(TOO_SHORT);
       return { changes: [], refused };
     }
 
-    if (to - from > 0.7 * projectDuration(project.clips, project.uppers)) {
+    if (to - from > 0.7 * total) {
       refused.push(TOO_MUCH);
       return { changes: [], refused };
     }

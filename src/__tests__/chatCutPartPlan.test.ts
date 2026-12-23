@@ -162,6 +162,15 @@ describe("chat cut_part through the planner", () => {
     );
   });
 
+  it("a part that begins right at the start is cut from 0:00, leaving no sliver", () => {
+    const result = planChanges(project, [
+      { type: "cut_part", about: "the opening", start_on: "with it However", end_after: "the smell" },
+    ]);
+    const change = result.changes[0];
+    if (!change || change.type !== "cut_words") throw new Error("expected cut_words");
+    expect(change.ranges[0].from).toBe(0);
+  });
+
   it("cut_part is in NEEDS_WORDS_TYPES and REPLAN_AFTER_CLIP_CHANGE", () => {
     expect(NEEDS_WORDS_TYPES.has("cut_part")).toBe(true);
     expect(REPLAN_AFTER_CLIP_CHANGE.has("cut_part")).toBe(true);
