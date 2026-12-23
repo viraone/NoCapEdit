@@ -26,6 +26,11 @@ export function OpenRouterPicker({ apiKey, value, onPick, picturesOnly }: {
       if (live) {
         setResult({ key: apiKey, turn, list, credit });
       }
+    }).catch(() => {
+      // Both calls answer with a reason instead of failing; this is only a last guard against "loading" for ever.
+      if (live) {
+        setResult({ key: apiKey, turn, list: { ok: false, why: "OpenRouter could not be reached." }, credit: null });
+      }
     });
     return () => {
       live = false;
