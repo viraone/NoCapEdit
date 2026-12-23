@@ -2,7 +2,7 @@
 
 # Local workers (added 2026-11-03)
 
-Routine typing goes to the gateway worker, which is Qwen3.8-Flash-Next on the Mac Studio, on live trial since 2026-11-21, with DeepSeek V4-Flash kept there as the fallback (the one line to go back is in `.gateway.toml`; Claude does not switch models on its own) (the `qwen-gateway` MCP tools, a historical name; config in `.gateway.toml`, which is local-only and never committed) or, only as a fallback, to cloud DeepSeek (`/pass-to-deepseek`). Claude writes the spec and reviews the diff.
+Routine typing goes to the gateway worker, which is Qwen3.8-Flash-Next on the Mac Studio, on live trial since 2026-11-21 (the local DeepSeek V4-Flash was deleted on 2026-12-22, so when Qwen fails the task goes to cloud DeepSeek; Claude does not switch models on its own) (the `qwen-gateway` MCP tools, a historical name; config in `.gateway.toml`, which is local-only and never committed) or, only as a fallback, to cloud DeepSeek (`/pass-to-deepseek`). Claude writes the spec and reviews the diff.
 The rules are the ones in `~/Developer/beezer/CLAUDE.md` ("Qwen Gateway — operating rules"); this is what differs here.
 
 ## Mac Studio first
