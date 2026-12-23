@@ -4,8 +4,9 @@ import { rippleTimeline } from "@/lib/models/ripple";
 import { duplicateClip, splitClipAt } from "@/lib/models/clipOps";
 import { type AreaResult, NOT_POSSIBLE, parseClock, fmtClock, pieceOf, pieceNumber, pieceLength } from "@/lib/chat/areas/shared";
 import { mendTargets, type MendTarget } from "@/lib/chat/finishSentence";
+import { planKeepParts } from "@/lib/chat/keepParts";
 
-export const CLIPS_ACTIONS: readonly string[] = ["finish_sentence"];
+export const CLIPS_ACTIONS: readonly string[] = ["finish_sentence", "keep_parts"];
 
 export type ClipsChange =
   | { type: "join_fade"; summary: string; clipIds: string[]; fade: "fade" | "fadeblack" | "none" }
@@ -13,7 +14,8 @@ export type ClipsChange =
   | { type: "speed"; summary: string; clipIds: string[]; speed: number }
   | { type: "duplicate_piece"; summary: string; clipId: string }
   | { type: "extend_piece"; summary: string; clipId: string; start: number; end: number }
-  | { type: "finish_sentence"; summary: string; targets: MendTarget[]; spell?: { from: string; to: string }[] };
+  | { type: "finish_sentence"; summary: string; targets: MendTarget[]; spell?: { from: string; to: string }[] }
+  | { type: "keep_parts"; summary: string; parts: string[]; leaveOut: string[]; target?: number };
 
 export function planClips(project: VideoProject, e: Record<string, unknown>): AreaResult<ClipsChange> {
   if (e.type === "join_fade") {
@@ -257,6 +259,14 @@ export function planClips(project: VideoProject, e: Record<string, unknown>): Ar
     return { change: { type: "finish_sentence", summary, targets: r } };
   }
 
+  if (e.type === "keep_parts") {
+    const got = planKeepParts(e);
+    if ("refused" in got) {
+      return { refused: got.refused };
+    }
+    return { change: got.change };
+  }
+
   return null;
 }
 
@@ -307,6 +317,9 @@ export function applyClips(draft: VideoProject, change: ClipsChange): boolean {
     return true;
   }
   if (change.type === "finish_sentence") {
+    return false;
+  }
+  if (change.type === "keep_parts") {
     return false;
   }
   return false;

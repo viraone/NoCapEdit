@@ -44,6 +44,11 @@ export interface MissedItem { asked: string; why: string }
 export interface MissedAsk { message: string; steps: string[]; refused?: string[] }
 export interface MissedAnswer { items: MissedItem[]; by: string }
 
+export interface PartsSentence { n: number; start: number; end: number; text: string }
+export interface PartsPick { part: number; first: number; last: number }
+export interface PartsAsk { sentences: PartsSentence[]; parts: string[]; leaveOut: string[]; target?: number; again?: { picks: PartsPick[]; total: number } }
+export interface PartsAnswer { picks: PartsPick[]; none: number[]; by: string }
+
 export interface DesktopChatBridge {
   chat?(ask: { facts: string; turns: ChatTurn[] }, onText?: (textSoFar: string) => void): Promise<ChatAnswer>;
   coach?(ask: CoachAsk): Promise<CoachAnswer>;
@@ -55,6 +60,7 @@ export interface DesktopChatBridge {
   insights?(ask: { jpegs: string[] }): Promise<ShotAnswer>;
   partLines?(ask: { lines: { start: number; end: number; text: string }[]; off?: string[] }): Promise<{ ok: true; reply: PartLines } | { ok: false; why: string }>;
   missed?(ask: MissedAsk): Promise<MissedAnswer>;
+  parts?(ask: PartsAsk): Promise<PartsAnswer>;
 }
 
 let cachedWebBridge: DesktopChatBridge | undefined;
@@ -240,6 +246,20 @@ export async function askMissed(ask: MissedAsk): Promise<MissedAnswer | null> {
   try {
     const answer = await bridge.missed(ask);
     if (!answer || typeof answer !== "object" || !Array.isArray((answer as MissedAnswer).items)) {
+      return null;
+    }
+    return answer;
+  } catch {
+    return null;
+  }
+}
+
+export async function askParts(ask: PartsAsk): Promise<PartsAnswer | null> {
+  const bridge = getBridge();
+  if (!bridge || typeof bridge.parts !== "function") return null;
+  try {
+    const answer = await bridge.parts(ask);
+    if (!answer || typeof answer !== "object" || !Array.isArray((answer as PartsAnswer).picks) || !Array.isArray((answer as PartsAnswer).none)) {
       return null;
     }
     return answer;

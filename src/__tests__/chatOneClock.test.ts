@@ -180,4 +180,46 @@ describe("settleKeepTime", () => {
       "The parts you listed decide what stays, so I left out the other cuts to a time or a length.",
     ]);
   });
+
+  it("settles keep_parts with fit_length and cut_part", () => {
+    const raw = [
+      { type: "keep_parts", parts: ["a"] },
+      { type: "fit_length", seconds: 45 },
+      { type: "cut_part", about: "the meter explanation", start_on: "x", end_after: "y" },
+      { type: "cut_start", seconds: 4 },
+      { type: "caption_size", size: "small" },
+    ];
+    const result = settleKeepTime(raw);
+    expect(result.raw).toEqual([
+      { type: "keep_parts", parts: ["a"], asked_length: 45, leave_out: ["the meter explanation"] },
+      { type: "caption_size", size: "small" },
+    ]);
+  });
+
+  it("does not mutate the caller's keep_parts object", () => {
+    const keepParts = { type: "keep_parts", parts: ["a"] };
+    const raw = [keepParts, { type: "fit_length", seconds: 45 }];
+    settleKeepTime(raw);
+    expect(keepParts).toEqual({ type: "keep_parts", parts: ["a"] });
+  });
+
+  it("drops keep_parts when keep_time is present", () => {
+    const raw = [
+      { type: "keep_time", keep: [] },
+      { type: "keep_parts", parts: ["a"] },
+    ];
+    const result = settleKeepTime(raw);
+    expect(result.raw).toEqual([{ type: "keep_time", keep: [] }]);
+  });
+
+  it("keeps existing asked_length on keep_parts when fit_length is dropped", () => {
+    const raw = [
+      { type: "keep_parts", parts: ["a"], asked_length: 30 },
+      { type: "fit_length", seconds: 45 },
+    ];
+    const result = settleKeepTime(raw);
+    expect(result.raw).toEqual([
+      { type: "keep_parts", parts: ["a"], asked_length: 30 },
+    ]);
+  });
 });

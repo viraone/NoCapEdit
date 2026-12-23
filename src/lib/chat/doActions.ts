@@ -13,6 +13,7 @@ import { postStoryNow, postReelNow } from "@/lib/chat/postJob";
 import { pickOpeningNow } from "@/lib/chat/pickJob";
 import { useMarkAsk } from "@/lib/watermark/markAsk";
 import { finishSentenceNow } from "@/lib/chat/finishSentenceJob";
+import { keepPartsNow } from "@/lib/chat/keepPartsJob";
 import type { ActionChange } from "@/lib/chat/more";
 
 export function doActions(actions: readonly ActionChange[]): void {
@@ -86,6 +87,19 @@ export function doActions(actions: readonly ActionChange[]): void {
         if (result !== null) {
           s.setNotice(result);
         }
+      });
+    } else if (action.type === "keep_parts") {
+      const controller = new AbortController();
+      void keepPartsNow({
+        parts: action.parts,
+        leaveOut: action.leaveOut,
+        target: action.target,
+        signal: controller.signal,
+        onProgress: (text) => {
+          s.setNotice(text);
+        },
+      }).then((result) => {
+        s.setNotice(result.ok ? result.note : result.reason);
       });
     }
   }

@@ -208,7 +208,8 @@ export async function runWholeEdit(opts: RunWholeEditOpts): Promise<RunWholeEdit
           const actRes = await runActionStep(change as ActionChange, signal);
           if (actRes.ok) {
             appliedChanges.push(change);
-            if (change.type === "add_intro_picture") {
+            // keep_parts cuts the video into new pieces while it runs, so later steps are planned again.
+            if (change.type === "add_intro_picture" || change.type === "keep_parts") {
               clipsChanged = true;
             }
           }

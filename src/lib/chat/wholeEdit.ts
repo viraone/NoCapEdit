@@ -7,6 +7,7 @@ import type { LaughSpan } from "@/lib/chat/reelRanges";
 import type { BestPart } from "@/lib/chat/chatBridge";
 import { guardOutbound } from "@/lib/chat/outboundGuard";
 import { applyPointerToRaw, type PointedTarget } from "@/lib/chat/pointer";
+import { keepListFromAsk } from "@/lib/chat/keepListAsk";
 import { layoutClips } from "@/lib/models/timeline";
 import { isTikTok } from "@/lib/coach/audience";
 import { LANGUAGES } from "@/lib/speech/languages";
@@ -60,6 +61,24 @@ export interface WholeEditPlan {
   refused: string[];
   needsCaptionsFirst: boolean;
   lengthClash?: LengthClash;
+}
+
+function buildKeepList(
+  pointed: unknown[],
+  fromAsk: { type: "keep_parts"; parts: string[]; leave_out: string[]; asked_length?: number },
+): unknown[] {
+  const filtered = pointed.filter(
+    (item) =>
+      !(item && typeof item === "object" && (item as Record<string, unknown>).type === "keep_time"),
+  );
+  const hasKeepParts = filtered.some(
+    (item) =>
+      item && typeof item === "object" && (item as Record<string, unknown>).type === "keep_parts",
+  );
+  if (hasKeepParts) {
+    return filtered;
+  }
+  return [fromAsk, ...filtered];
 }
 
 function coachPickSummary(pick: BestPart): string {
@@ -222,7 +241,10 @@ export function planWholeEdit(
     return { steps: [], changes: [], refused, needsCaptionsFirst: false };
   }
 
-  const settledKeep = settleKeepTime(applyPointerToRaw(allowed, opts.pointer ?? null));
+  const pointed = applyPointerToRaw(allowed, opts.pointer ?? null);
+  const fromAsk = keepListFromAsk(opts.askText ?? "");
+  const withKeepList = fromAsk ? buildKeepList(pointed, fromAsk) : pointed;
+  const settledKeep = settleKeepTime(withKeepList);
   const resolved = settledKeep.raw;
   refused.push(...settledKeep.refused);
 
@@ -314,7 +336,11 @@ export function planWholeEdit(
       (s) => s.kind === "deferred" && NEEDS_WORDS_TYPES.has(s.type),
     );
 
-    if (explicitMakeCaptions || hasDeferredWordStep) {
+    const hasKeepPartsChange = steps.some(
+      (s) => s.kind === "change" && s.change.type === "keep_parts",
+    );
+
+    if (explicitMakeCaptions || hasDeferredWordStep || hasKeepPartsChange) {
       const mcPlan = planChanges(project, [{ type: "make_captions" }]);
       const mc = mcPlan.changes[0];
       if (mc) {
@@ -393,6 +419,34 @@ export function planWholeEdit(
     for (const ds of deferredMusicSteps) {
       steps.push(ds);
     }
+  }
+
+  const keepPartsIndex = steps.findIndex(
+    (s) => s.kind === "change" && s.change.type === "keep_parts",
+  );
+  if (keepPartsIndex !== -1) {
+    const keepPartsStep = steps.splice(keepPartsIndex, 1)[0];
+    const makeCaptionsIndex = steps.findIndex(
+      (s) => s.kind === "change" && s.change.type === "make_captions",
+    );
+    if (makeCaptionsIndex !== -1) {
+      steps.splice(makeCaptionsIndex + 1, 0, keepPartsStep);
+    } else {
+      steps.unshift(keepPartsStep);
+    }
+  }
+
+  const firstFit = steps.findIndex(
+    (s) =>
+      (s.kind === "change" && s.change.type === "frame_fit") ||
+      (s.kind === "deferred" && s.type === "frame_fit"),
+  );
+  const formatAt = steps.findIndex(
+    (s) => s.kind === "change" && s.change.type === "format",
+  );
+  if (firstFit !== -1 && formatAt !== -1 && formatAt > firstFit) {
+    const formatStep = steps.splice(formatAt, 1)[0];
+    steps.splice(firstFit, 0, formatStep);
   }
 
   const settled = settleMends(project, steps);

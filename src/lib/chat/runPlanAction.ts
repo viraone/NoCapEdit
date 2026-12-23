@@ -14,6 +14,7 @@ import { pickOpeningNow } from "@/lib/chat/pickJob";
 import { videoPrint } from "@/lib/chat/planChanges";
 import { useMarkAsk } from "@/lib/watermark/markAsk";
 import { finishSentenceNow } from "@/lib/chat/finishSentenceJob";
+import { keepPartsNow } from "@/lib/chat/keepPartsJob";
 import type { ActionChange } from "@/lib/chat/more";
 
 export interface StepResult {
@@ -199,6 +200,24 @@ export async function runActionStep(
       return { ok: true };
     }
     return { ok: false, reason: result };
+  } else if (action.type === "keep_parts") {
+    const result = await keepPartsNow({
+      parts: action.parts,
+      leaveOut: action.leaveOut,
+      target: action.target,
+      signal,
+      onProgress: (text) => {
+        s.setNotice(text);
+      },
+    });
+    if (signal.aborted) {
+      return { ok: false, reason: "Stopped." };
+    }
+    if (!result.ok) {
+      return { ok: false, reason: result.reason };
+    }
+    s.setNotice(result.note);
+    return { ok: true };
   }
 
   return { ok: false, reason: "Unknown action." };

@@ -28,7 +28,13 @@ export function LengthNote({ message }: { message: ChatMessage }) {
   let when: "about" | "atMost" | "now" = "now";
   if (!applied) {
     // A best-part trim or the coach's pick decides the length only when it runs.
-    const unknown = steps.some((s) => s.kind === "coach_pick" || (s.kind === "deferred" && s.type === "fit_length"));
+    // Parts named in words are found only when the step runs, so the length is not known before Apply.
+    const unknown = steps.some(
+      (s) =>
+        s.kind === "coach_pick" ||
+        (s.kind === "deferred" && s.type === "fit_length") ||
+        (s.kind === "change" && s.change.type === "keep_parts"),
+    );
     if (steps.length === 0 || unknown) return null;
     const planOpts = { promise: usePromise.getState().byProject[project.id]?.promise, laughter: laughterFor(project) };
     seconds = lengthOf(draftOfPlan(project, steps, planOpts).draft.clips);

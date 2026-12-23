@@ -54,6 +54,7 @@ import { asGeminiReply, keyFromFile, parseDeepseekConfig, toDeepseekRequest } fr
 import { spareVisionRequest } from "./lib/spareVision.mjs";
 import { askStudioTwice } from "./lib/studioRetry.mjs";
 import { missedMessages, parseMissed, validMissedAsk, MISSED_MAX_TOKENS } from "./lib/missedAsks.mjs";
+import { validPartsAsk, partsMessages, trimMessages, parsePartsReply, PARTS_MAX_TOKENS } from "./lib/keepPartsAi.mjs";
 
 const DEEPSEEK_CONFIG_FILE = process.env.NOCAP_DEEPSEEK_CONFIG ?? path.join(os.homedir(), ".config", "nocap-edit", "deepseek.json");
 
@@ -630,6 +631,29 @@ async function missedAsks(ask) {
 }
 
 /**
+ * Which sentences hold each part: DeepSeek first, Mac Studio when it cannot.
+ * @param {any} ask
+ * @returns {Promise<{ picks: any[], none: number[], by: "Mac Studio" | "DeepSeek" }>}
+ */
+async function partsPick(ask) {
+  const messages = ask.again ? trimMessages(ask) : partsMessages(ask);
+  try {
+    const spare = await loadSpare();
+    if (!spare) throw new Error("DeepSeek is not set up on this Mac.");
+    const request = { ...spareRequest(messages), generationConfig: { temperature: 0.2, maxOutputTokens: PARTS_MAX_TOKENS } };
+    const written = (await askDeepseek(spare, request))?.candidates?.[0]?.content?.parts?.[0]?.text;
+    const found = parsePartsReply(written, ask.parts.length, ask.sentences.length);
+    if (!found) throw new Error("DeepSeek's answer could not be read.");
+    return { picks: found.picks, none: found.none, by: "DeepSeek" };
+  } catch {
+    const content = await studioChat({ messages, temperature: 0.2, max_tokens: PARTS_MAX_TOKENS }, 60_000);
+    const found = parsePartsReply(content, ask.parts.length, ask.sentences.length);
+    if (!found) throw new Error("The parts could not be read.");
+    return { picks: found.picks, none: found.none, by: "Mac Studio" };
+  }
+}
+
+/**
  * Opening lines for the trailer and the moment to start with: DeepSeek, or the Mac Studio when it cannot.
  * @param {{ text: string, seconds: number }[]} moments
  */
@@ -723,6 +747,11 @@ export function registerCaptionAi() {
     if (!event.senderFrame || !isAppUrl(event.senderFrame.url)) throw new Error("not allowed");
     if (!validMissedAsk(ask)) throw new Error("That list could not be made.");
     return missedAsks(ask);
+  });
+  ipcMain.handle("caption:parts", async (event, ask) => {
+    if (!event.senderFrame || !isAppUrl(event.senderFrame.url)) throw new Error("not allowed");
+    if (!validPartsAsk(ask)) throw new Error("Those parts could not be looked for.");
+    return partsPick(ask);
   });
   handle("caption:coach", async (ask) => {
     if (!validCoachAsk(ask)) throw new Error("That could not be sent.");

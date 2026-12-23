@@ -55,6 +55,15 @@ const DROP_TYPES = new Set([
   "cut_start",
 ]);
 
+const DROP_TYPES_FOR_KEEP_PARTS = new Set([
+  "fit_length",
+  "keep_laughs",
+  "cut_time",
+  "cut_start",
+  "cut_part",
+  "trim_to_words",
+]);
+
 const REFUSAL =
   "The parts you listed decide what stays, so I left out the other cuts to a time or a length.";
 
@@ -66,38 +75,117 @@ export function settleKeepTime(raw: unknown[]): { raw: unknown[]; refused: strin
       (item as { type?: unknown }).type === "keep_time"
   );
 
-  if (!hasKeepTime) {
+  const hasKeepParts = raw.some(
+    (item) =>
+      typeof item === "object" &&
+      item !== null &&
+      (item as { type?: unknown }).type === "keep_parts"
+  );
+
+  if (!hasKeepTime && !hasKeepParts) {
     return { raw, refused: [] };
   }
 
-  let keepTimeSeen = false;
+  if (hasKeepTime) {
+    let keepTimeSeen = false;
+    let dropped = false;
+    let rememberedLength: number | undefined;
+    let keepTimeIndex = -1;
+    const result: unknown[] = [];
+
+    for (const item of raw) {
+      const isObject = typeof item === "object" && item !== null;
+      const type = isObject ? (item as { type?: unknown }).type : undefined;
+
+      if (isObject && type === "keep_time") {
+        if (keepTimeSeen) {
+          dropped = true;
+          continue;
+        }
+        keepTimeSeen = true;
+        keepTimeIndex = result.length;
+        result.push(item);
+        continue;
+      }
+
+      if (isObject && type === "keep_parts") {
+        dropped = true;
+        continue;
+      }
+
+      if (isObject && typeof type === "string" && DROP_TYPES.has(type)) {
+        if (type === "fit_length") {
+          const seconds = (item as { seconds?: unknown }).seconds;
+          if (typeof seconds === "number" && Number.isFinite(seconds)) {
+            if (rememberedLength === undefined) {
+              rememberedLength = seconds;
+            }
+            continue;
+          }
+        }
+        dropped = true;
+        continue;
+      }
+
+      result.push(item);
+    }
+
+    if (
+      rememberedLength !== undefined &&
+      keepTimeIndex >= 0 &&
+      !Object.prototype.hasOwnProperty.call(result[keepTimeIndex], "asked_length")
+    ) {
+      const kept = result[keepTimeIndex] as Record<string, unknown>;
+      result[keepTimeIndex] = { ...kept, asked_length: rememberedLength };
+    }
+
+    return { raw: result, refused: dropped ? [REFUSAL] : [] };
+  }
+
+  let keepPartsSeen = false;
   let dropped = false;
   let rememberedLength: number | undefined;
-  let keepTimeIndex = -1;
+  let keepPartsIndex = -1;
+  const leaveOut: string[] = [];
   const result: unknown[] = [];
 
   for (const item of raw) {
     const isObject = typeof item === "object" && item !== null;
     const type = isObject ? (item as { type?: unknown }).type : undefined;
 
-    if (isObject && type === "keep_time") {
-      if (keepTimeSeen) {
+    if (isObject && type === "keep_parts") {
+      if (keepPartsSeen) {
         dropped = true;
         continue;
       }
-      keepTimeSeen = true;
-      keepTimeIndex = result.length;
-      result.push(item);
+      keepPartsSeen = true;
+      keepPartsIndex = result.length;
+      result.push({ ...(item as Record<string, unknown>) });
       continue;
     }
 
-    if (isObject && typeof type === "string" && DROP_TYPES.has(type)) {
+    // The kept parts are whole sentences already, so a mend the model also sent has nothing to do: no refusal line.
+    if (isObject && type === "finish_sentence") {
+      continue;
+    }
+
+    if (isObject && typeof type === "string" && DROP_TYPES_FOR_KEEP_PARTS.has(type)) {
       if (type === "fit_length") {
         const seconds = (item as { seconds?: unknown }).seconds;
         if (typeof seconds === "number" && Number.isFinite(seconds)) {
           if (rememberedLength === undefined) {
             rememberedLength = seconds;
           }
+          continue;
+        }
+      }
+      if (type === "cut_part") {
+        const about = (item as { about?: unknown }).about;
+        if (typeof about === "string" && about !== "") {
+          if (!leaveOut.includes(about) && leaveOut.length < 8) {
+            leaveOut.push(about);
+          }
+          // Folded into what the kept parts leave out, so nothing was lost: no refusal line for it.
           continue;
         }
       }
@@ -108,13 +196,26 @@ export function settleKeepTime(raw: unknown[]): { raw: unknown[]; refused: strin
     result.push(item);
   }
 
-  if (
-    rememberedLength !== undefined &&
-    keepTimeIndex >= 0 &&
-    !Object.prototype.hasOwnProperty.call(result[keepTimeIndex], "asked_length")
-  ) {
-    const kept = result[keepTimeIndex] as Record<string, unknown>;
-    result[keepTimeIndex] = { ...kept, asked_length: rememberedLength };
+  if (keepPartsIndex >= 0) {
+    const kept = result[keepPartsIndex] as Record<string, unknown>;
+    const updated = { ...kept };
+    if (
+      rememberedLength !== undefined &&
+      !Object.prototype.hasOwnProperty.call(updated, "asked_length")
+    ) {
+      updated.asked_length = rememberedLength;
+    }
+    if (leaveOut.length > 0) {
+      const existing = Array.isArray(updated.leave_out) ? updated.leave_out : [];
+      const merged = [...existing];
+      for (const s of leaveOut) {
+        if (!merged.includes(s) && merged.length < 8) {
+          merged.push(s);
+        }
+      }
+      updated.leave_out = merged;
+    }
+    result[keepPartsIndex] = updated;
   }
 
   return { raw: result, refused: dropped ? [REFUSAL] : [] };
