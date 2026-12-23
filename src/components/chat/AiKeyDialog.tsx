@@ -3,6 +3,7 @@ import ProblemLogButton from "@/components/errors/ProblemLogButton";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
+import { OpenRouterPicker } from "@/components/chat/OpenRouterPicker";
 import { listModels, testKey } from "@/lib/ai/keyCalls";
 import { pickModel, suggestedModel } from "@/lib/ai/keyReplies";
 import { loadKey } from "@/lib/ai/userKey";
@@ -36,6 +37,7 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<null | { kind: "works" } | { kind: "unchecked" } | { kind: "failed"; why: string }>(null);
+  const [orKey, setOrKey] = useState("");
   const reqRef = useRef(0);
 
   useEffect(() => () => { reqRef.current += 1; }, []);
@@ -61,6 +63,7 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
     setTypedKey("");
     setModels([]);
     setStatus("");
+    setOrKey("");
     const s = loadKey();
     const sFor = s && s.company === next ? s : null;
     setModel(sFor ? sFor.model : suggestedModel(next));
@@ -70,6 +73,7 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
   function changeKey(value: string) {
     bump();
     setTypedKey(value);
+    setOrKey("");
   }
 
   async function loadModels(): Promise<string[]> {
@@ -86,9 +90,15 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
         setModel(pickModel(company, res.models));
       }
       setStatus(`${res.models.length} models found. Pick one in the Model box.`);
+      if (company === "openrouter") {
+        setOrKey(clean);
+      } else {
+        setOrKey("");
+      }
       return res.models;
     }
     setStatus(res.why);
+    setOrKey("");
     return [];
   }
 
@@ -219,6 +229,9 @@ function KeyForm({ onSaved, onClose }: { onSaved?: () => void; onClose: () => vo
           <Button type="button" size="md" disabled={disabledReq} onClick={onTest} data-ai-test>Test</Button>
         </div>
       </div>
+      {company === "openrouter" && orKey !== "" && (
+        <OpenRouterPicker apiKey={orKey} value={model} onPick={(m) => { bump(); setModel(m.id); }} />
+      )}
       {companyInfo?.pictures ? (
         <label className="flex items-start gap-2 text-[13px] text-label-2">
           <input type="checkbox" checked={pictures} onChange={(e) => { bump(); setPictures(e.target.checked); }} className="mt-0.5" data-ai-pictures />
