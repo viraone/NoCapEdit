@@ -31,6 +31,7 @@ import { pictureForChat } from "@/lib/chat/pictureForChat";
 import { useChatPointer, pointerFacts, needsPointer } from "@/lib/chat/pointer";
 import { useVoiceDraft } from "@/lib/chat/voiceInput";
 import type { DoneInfo } from "@/lib/chat/doneInfo";
+import { loadThread, saveThread } from "@/lib/chat/chatMemory";
 
 export interface Proposal {
   changes: PlannedChange[];
@@ -88,6 +89,7 @@ interface ReelChatState {
   clear: (projectId: string) => void;
   queue: (projectId: string, text: string) => void;
   stop: (projectId: string) => string;
+  restore: (projectId: string) => void;
 }
 
 let nextId = 1;
@@ -135,6 +137,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
   },
 
   async send(projectId: string, text: string, project: VideoProject): Promise<void> {
+    get().restore(projectId);
     const trimmed = text.trim();
     if (!trimmed) return;
     if (get().busy[projectId]) return;
@@ -399,4 +402,28 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
     
     return waitingText;
   },
+
+  restore(projectId: string) {
+    if (projectId === "") return;
+    if (get().threads[projectId] !== undefined) return;
+    const messages = loadThread(projectId);
+    if (messages.length === 0) return;
+    const maxId = messages.reduce((max, m) => Math.max(max, m.id), 0);
+    if (maxId >= nextId) {
+      nextId = maxId + 1;
+    }
+    set((s) => ({
+      threads: { ...s.threads, [projectId]: messages },
+    }));
+  },
 }));
+
+useReelChat.subscribe((state, prev) => {
+  if (state.threads === prev.threads) return;
+  const ids = new Set([...Object.keys(state.threads), ...Object.keys(prev.threads)]);
+  for (const id of ids) {
+    if (state.threads[id] !== prev.threads[id]) {
+      saveThread(id, state.threads[id] ?? []);
+    }
+  }
+});

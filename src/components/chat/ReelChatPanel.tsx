@@ -84,6 +84,11 @@ function ReelChatPanelBody() {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
   }, [visible.length, busy, replying, adds.length]);
 
+  const openId = project?.id ?? "";
+  useEffect(() => {
+    useReelChat.getState().restore(openId);
+  }, [openId]);
+
   useEffect(() => {
     let lastN = useReelChat.getState().prefill?.n ?? 0;
     let raf = 0;
