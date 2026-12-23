@@ -11,7 +11,7 @@ export function PickModelButton({ note }: { note: string | null | undefined }) {
       type="button"
       data-pick-model
       onClick={() => useModelUi.getState().show(true)}
-      className="ml-2 inline-flex min-h-7 items-center rounded-lg border border-coach-line px-2.5 text-[12px] text-white hover:bg-white/10"
+      className="ml-2 inline-flex min-h-7 self-start items-center rounded-lg border border-coach-line px-2.5 text-[12px] text-white hover:bg-white/10"
     >
       Pick a model
     </button>

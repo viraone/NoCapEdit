@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { AlertTriangle, Check, Loader2, Minus, RefreshCw, X } from "lucide-react";
 import type { HookVerdict } from "@/lib/coach/hookVerdict";
 import { hookSummary } from "@/lib/coach/hookSummary";
@@ -90,11 +91,13 @@ export function HookUnfinished({
   verdict,
   pending,
   onAgain,
+  extra,
 }: {
   title: string;
   verdict: HookVerdict;
   pending: string[];
   onAgain: () => void;
+  extra?: ReactNode;
 }) {
   const { passed, total } = hookSummary(verdict);
 
@@ -114,16 +117,19 @@ export function HookUnfinished({
             {unfinishedSummary(passed, total, pending.length)}
           </div>
         </div>
-        <button
-          type="button"
-          data-hook-again
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={onAgain}
-          className="flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-coach-edge bg-coach-raise px-2.5 py-1.5 text-[13px] text-white"
-        >
-          <RefreshCw size={12} />
-          Try again
-        </button>
+        <div className="flex shrink-0 items-center gap-2 self-start">
+          {extra}
+          <button
+            type="button"
+            data-hook-again
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={onAgain}
+            className="flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-coach-edge bg-coach-raise px-2.5 py-1.5 text-[13px] text-white"
+          >
+            <RefreshCw size={12} />
+            Try again
+          </button>
+        </div>
       </div>
 
       <div>

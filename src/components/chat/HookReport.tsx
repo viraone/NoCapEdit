@@ -127,6 +127,7 @@ export function HookReport({ card }: { card?: ReactNode }) {
                 verdict={verdict}
                 pending={pending}
                 onAgain={() => measureAgain()}
+                extra={<PickModelButton note={aiNote} />}
               />
               {card}
               {stills.length > 0 && <HookSeconds stills={stills} measures={measures} />}
