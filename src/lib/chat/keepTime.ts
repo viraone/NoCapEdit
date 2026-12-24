@@ -1,9 +1,10 @@
 import type { PlannedChange } from "@/lib/chat/changeTypes";
+import { snapToQuote, type SpokenWord } from "@/lib/chat/quotedParts";
 import { keepOnly, type Line, type Span } from "@/lib/chat/reelRanges";
 
 export function planKeepTime(
   entry: Record<string, unknown>,
-  ctx: { total: number; must: Line | null; hasMusic: boolean; toSec: (v: unknown) => number | null; clock: (t: number) => string }
+  ctx: { total: number; must: Line | null; hasMusic: boolean; toSec: (v: unknown) => number | null; clock: (t: number) => string; words?: SpokenWord[] }
 ): { change: PlannedChange } | { refused: string } {
   const keep = entry.keep;
   if (!Array.isArray(keep) || keep.length < 1 || keep.length > 20) {
@@ -11,6 +12,7 @@ export function planKeepTime(
   }
 
   const parts: Span[] = [];
+  let quoted = false;
   for (const item of keep) {
     if (typeof item !== "object" || item === null) {
       return { refused: "Give the parts to keep as times, for example from 0:50 to 0:56." };
@@ -34,6 +36,12 @@ export function planKeepTime(
     }
     if (to > ctx.total) {
       to = ctx.total;
+    }
+    if (typeof rec.quote === "string" && ctx.words?.length) {
+      const s = snapToQuote({ from, to, quote: rec.quote }, ctx.words);
+      from = s.from;
+      to = Math.min(s.to, ctx.total);
+      quoted = quoted || s.startFound || s.endFound;
     }
     parts.push({ from, to });
   }
@@ -64,7 +72,7 @@ export function planKeepTime(
 
   const n = asked.length;
   const list = asked.map((p) => `${ctx.clock(p.from)} to ${ctx.clock(p.to)}`).join(", ");
-  let summary = `Keep only ${n} ${n === 1 ? "part" : "parts"}: ${list} (about ${Math.round(kept)} seconds long). Everything else is cut`;
+  let summary = `Keep only ${n} ${n === 1 ? "part" : "parts"}: ${list} (about ${Math.round(kept)} seconds long)${quoted ? ", cut on the words you quoted" : ""}. Everything else is cut`;
   if (mustAdded) {
     summary += ". Your promise line is kept too";
   }

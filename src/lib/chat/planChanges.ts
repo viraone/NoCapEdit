@@ -18,6 +18,7 @@ import { planKeepTime } from "@/lib/chat/keepTime";
 import { planTrimToWords } from "@/lib/chat/trimToWords";
 import { planCutPart } from "@/lib/chat/cutPart";
 import { fixAcrossTwo, captionsNear } from "@/lib/chat/captionAcross";
+import { allWords } from "@/lib/coach/editPiece";
 
 const MAX_ENTRIES = 20;
 const MIN_CUT_LEN = 0.1999;
@@ -541,7 +542,7 @@ function planOnce(project: VideoProject, raw: unknown[], opts: { promise?: strin
       });
     } else if (type === "keep_time") {
       const total = layouts.length ? Math.max(...layouts.map((l) => l.end)) : 0;
-      const res = planKeepTime(e, { total, must, hasMusic: !!project.music, toSec, clock });
+      const res = planKeepTime(e, { total, must, hasMusic: !!project.music, toSec, clock, words: allWords(project.cues) });
       if ("refused" in res) {
         refused.push(res.refused);
         continue;

@@ -48,6 +48,7 @@ export type TextChange =
       y: number | null;
       tag?: string;
       small?: boolean;
+      last?: number;
       spans?: { assetId: string; from: number; to: number }[];
     }
   | { type: "text_look"; summary: string; overlayId: string; set: TextSet; tag?: string | null }
@@ -161,12 +162,20 @@ export function planText(
     const variant = e.style === "banner" ? "banner" : "title";
     const small = e.size === "small";
     const len = videoLength(project);
+    const rawLast = typeof e.last === "string" ? Number(e.last) : e.last;
+    const last =
+      typeof rawLast === "number" && Number.isFinite(rawLast) && rawLast > 0 && rawLast <= 60
+        ? rawLast
+        : undefined;
     const onFrom = typeof e.on_from === "number" ? e.on_from : undefined;
     const onTo = typeof e.on_to === "number" ? e.on_to : undefined;
     let start: number;
     let end: number;
     let spans: { assetId: string; from: number; to: number }[] | undefined;
-    if (
+    if (last !== undefined) {
+      start = Math.max(0, len - last);
+      end = len;
+    } else if (
       onFrom !== undefined &&
       onTo !== undefined &&
       Number.isFinite(onFrom) &&
@@ -198,7 +207,12 @@ export function planText(
       end = range.end;
     }
     const y = whereY(e.where);
-    let summary = `Add "${words}" from ${fmtClock(start)} to ${fmtClock(end)}`;
+    let summary: string;
+    if (last !== undefined) {
+      summary = `Add "${words}" during the last ${last} seconds`;
+    } else {
+      summary = `Add "${words}" from ${fmtClock(start)} to ${fmtClock(end)}`;
+    }
     if (e.where === "top") {
       summary += ", at the top";
     } else if (e.where === "middle") {
@@ -234,6 +248,7 @@ export function planText(
         y,
         ...(small ? { small: true } : {}),
         tag,
+        ...(last !== undefined ? { last } : {}),
         spans,
       },
     };
@@ -398,7 +413,11 @@ export function applyText(draft: VideoProject, change: TextChange): boolean {
   if (change.type === "add_text") {
     let start = change.start;
     let end = change.end;
-    if (change.spans && change.spans.length > 0) {
+    if (change.last !== undefined) {
+      const endNow = Math.max(0, ...layoutClips(draft.clips).map((l) => l.end));
+      start = Math.max(0, endNow - change.last);
+      end = endNow;
+    } else if (change.spans && change.spans.length > 0) {
       let minStart = Infinity;
       let maxEnd = -Infinity;
       for (const l of layoutClips(draft.clips)) {

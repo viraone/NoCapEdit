@@ -80,8 +80,12 @@ export function changeForStep(
     typeof step.raw.from === "string" &&
     typeof step.raw.to === "string";
 
+  const keep = step.raw.type === "keep_time" ? (step.raw as { keep?: unknown }).keep : null;
+  const quotedKeep = Array.isArray(keep) && keep.some((k) => !!(k as { quote?: unknown } | null)?.quote);
+
   if (
     step.kind === "deferred" ||
+    quotedKeep ||
     (clipsChanged &&
       typeof step.raw.type === "string" &&
       REPLAN_AFTER_CLIP_CHANGE.has(step.raw.type) &&

@@ -4,6 +4,8 @@ import { CAPTION_PRESETS } from "@/lib/captions/presets";
 import { fixOverlaps, countOverlaps } from "@/lib/captions/fixOverlaps";
 import { regroupCues, buildCues, CAPTION_RULES } from "@/lib/speech/captionBuilder";
 import { LANGUAGES } from "@/lib/speech/languages";
+import { respell } from "@/lib/chat/respell";
+import { tidyCues } from "@/lib/chat/tidyCues";
 
 export const CAPTION_TYPES: readonly string[] = [
   "caption_look",
@@ -16,6 +18,8 @@ export const CAPTION_TYPES: readonly string[] = [
   "regroup_captions",
   "translate_captions",
   "original_captions",
+  "respell",
+  "tidy_captions",
 ];
 export const CAPTION_ACTIONS: readonly string[] = ["translate_captions"];
 
@@ -29,7 +33,9 @@ export type CaptionsChange =
   | { type: "remove_captions"; summary: string }
   | { type: "regroup_captions"; summary: string; words: number }
   | { type: "translate_captions"; summary: string; to: string }
-  | { type: "original_captions"; summary: string };
+  | { type: "original_captions"; summary: string }
+  | { type: "respell"; summary: string; from: string; to: string }
+  | { type: "tidy_captions"; summary: string };
 
 const COLOUR_NAMES: Record<string, string> = {
   white: "#ffffff",
@@ -272,6 +278,44 @@ export function planCaptions(project: VideoProject, e: Record<string, unknown>):
     return { change: { type: "original_captions", summary: "Show the original captions" } };
   }
 
+  if (e.type === "respell") {
+    const from = e.from;
+    const to = e.to;
+    if (typeof from !== "string" || typeof to !== "string") {
+      return { refused: "Say the wrong and the right spelling, with the same number of words." };
+    }
+    const fromTrimmed = from.trim();
+    const toTrimmed = to.trim();
+    if (fromTrimmed === "" || toTrimmed === "") {
+      return { refused: "Say the wrong and the right spelling, with the same number of words." };
+    }
+    if (fromTrimmed.length > 60 || toTrimmed.length > 60) {
+      return { refused: "Say the wrong and the right spelling, with the same number of words." };
+    }
+    const fromWords = fromTrimmed.split(/\s+/).filter((w) => w.length > 0);
+    const toWords = toTrimmed.split(/\s+/).filter((w) => w.length > 0);
+    if (fromWords.length !== toWords.length) {
+      return { refused: "Say the wrong and the right spelling, with the same number of words." };
+    }
+    return {
+      change: {
+        type: "respell",
+        summary: `Spell "${toTrimmed}" (not "${fromTrimmed}") everywhere in the captions`,
+        from: fromTrimmed,
+        to: toTrimmed,
+      },
+    };
+  }
+
+  if (e.type === "tidy_captions") {
+    return {
+      change: {
+        type: "tidy_captions",
+        summary: "Tidy the captions (whole numbers, capital letters, no one-word flashes)",
+      },
+    };
+  }
+
   return null;
 }
 
@@ -335,6 +379,17 @@ export function applyCaptions(draft: VideoProject, change: CaptionsChange): bool
   }
   if (change.type === "translate_captions") {
     return false;
+  }
+  if (change.type === "respell") {
+    // Copies first: respell changes word objects in place, and Undo still holds the old ones.
+    const copy = draft.cues.map((c) => ({ ...c, words: c.words?.map((w) => ({ ...w })) }));
+    respell(copy, change.from, change.to);
+    draft.cues = copy;
+    return true;
+  }
+  if (change.type === "tidy_captions") {
+    draft.cues = tidyCues(draft.cues);
+    return true;
   }
   return false;
 }

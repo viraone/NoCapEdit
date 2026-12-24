@@ -14,6 +14,7 @@ import { LANGUAGES } from "@/lib/speech/languages";
 import { rawsForChanges } from "@/lib/chat/stepRaws";
 import { withProducerWords } from "@/lib/chat/producerQuotes";
 import { fixFromAsk } from "@/lib/chat/askFixes";
+import { fixFromQuotes } from "@/lib/chat/askQuotes";
 import { fillFromClipList } from "@/lib/chat/clipFill";
 import { contractionVariants } from "@/lib/chat/trimToWords";
 import { findPhraseRanges } from "@/lib/chat/transcriptCuts";
@@ -234,7 +235,7 @@ export function planWholeEdit(
   const overlapInVideo = (a: string, b: string): boolean =>
     rangesOf(a).some((ra) => rangesOf(b).some((rb) => ra.from < rb.to && rb.from < ra.to));
   const videoLen = layoutClips(project.clips).reduce((m, l) => Math.max(m, l.end), 0);
-  const entries = fixFromAsk(fillFromClipList(withProducerWords(raw, opts.askText ?? "", inCaptions, overlapInVideo), opts.askText ?? "", videoLen), opts.askText ?? "");
+  const entries = fixFromQuotes(fixFromAsk(fillFromClipList(withProducerWords(raw, opts.askText ?? "", inCaptions, overlapInVideo), opts.askText ?? "", videoLen), opts.askText ?? ""), opts.askText ?? "");
 
   const guarded = guardOutbound(entries, opts.askText ?? "", { spoken: opts.spoken });
   const allowed = guarded.allowed;
@@ -343,7 +344,17 @@ export function planWholeEdit(
       (s) => s.kind === "change" && s.change.type === "keep_parts",
     );
 
-    if (explicitMakeCaptions || hasDeferredWordStep || hasKeepPartsChange) {
+    const hasQuotedKeep = steps.some(
+      (s) =>
+        s.kind === "change" &&
+        s.raw.type === "keep_time" &&
+        Array.isArray(s.raw.keep) &&
+        (s.raw.keep as unknown[]).some(
+          (k) => !!(k as { quote?: unknown } | null)?.quote,
+        ),
+    );
+
+    if (explicitMakeCaptions || hasDeferredWordStep || hasKeepPartsChange || hasQuotedKeep) {
       const mcPlan = planChanges(project, [{ type: "make_captions" }]);
       const mc = mcPlan.changes[0];
       if (mc) {
