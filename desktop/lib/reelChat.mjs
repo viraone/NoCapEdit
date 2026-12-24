@@ -3,6 +3,7 @@
 import { isTikTokFacts, TIKTOK_ROLE, TIKTOK_RULES } from "./tiktokCoach.mjs";
 import { MORE_CHANGES } from "./chatAbilities.mjs";
 import { attachPicture, validPicture } from "./chatPicture.mjs";
+import { properFence } from "./planFence.mjs";
 
 export const CHAT_MAX_TOKENS = 2000;
 export const CUT_NOTE = "The answer was too long and got cut off, so it made no steps. Ask again, or ask for one part at a time.";
@@ -231,6 +232,7 @@ export function spareRequest(messages) {
  */
 export function chatReply(content, isTikTok = false) {
   if (typeof content !== "string") return null;
+  content = properFence(content);
   let s = content.trim();
   if (!s) return null;
   if (isTikTok) {

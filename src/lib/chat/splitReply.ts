@@ -1,8 +1,11 @@
+import { properFence } from "./planFence";
+
 export function splitReply(reply: string): { text: string; raw: unknown[]; broken: boolean } {
+  const processedReply = properFence(reply);
   const fence = /```(changes|json)\s*\n([\s\S]*?)\n```/g;
   let raw: unknown[] = [];
   let broken = false;
-  const text = reply.replace(fence, (match, lang: string, body: string) => {
+  const text = processedReply.replace(fence, (match, lang: string, body: string) => {
     let parsed: unknown;
     try {
       parsed = JSON.parse(body);

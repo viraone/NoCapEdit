@@ -1,0 +1,70 @@
+export function properFence(reply) {
+  if (typeof reply !== "string") {
+    return reply;
+  }
+
+  if (/```(changes|json)/i.test(reply)) {
+    return reply;
+  }
+
+  const lines = reply.split("\n");
+  const markerRegex = /^\s*`{1,2}\s*changes\s*`{0,2}\s*$/i;
+  const closingRegex = /^\s*`{1,3}\s*$/;
+
+  let markerIndex = -1;
+  for (let i = 0; i < lines.length; i++) {
+    if (markerRegex.test(lines[i])) {
+      markerIndex = i;
+      break;
+    }
+  }
+
+  if (markerIndex === -1) {
+    return reply;
+  }
+
+  const afterMarker = lines.slice(markerIndex + 1).join("\n");
+  if (!afterMarker.trimStart().startsWith("[")) {
+    return reply;
+  }
+
+  let closingLineIndex = -1;
+  for (let i = markerIndex + 1; i < lines.length; i++) {
+    if (closingRegex.test(lines[i])) {
+      closingLineIndex = i;
+      break;
+    }
+  }
+
+  let body;
+  let textAfter;
+
+  if (closingLineIndex !== -1) {
+    body = lines.slice(markerIndex + 1, closingLineIndex).join("\n");
+    textAfter = lines.slice(closingLineIndex + 1).join("\n");
+  } else {
+    const lastBracketIndex = reply.lastIndexOf("]");
+    if (lastBracketIndex === -1) {
+      return reply;
+    }
+    body = reply.slice(reply.indexOf("[", reply.indexOf(lines[markerIndex]) + lines[markerIndex].length), lastBracketIndex + 1);
+    textAfter = reply.slice(lastBracketIndex + 1);
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return reply;
+  }
+
+  if (!Array.isArray(parsed)) {
+    return reply;
+  }
+
+  const textBefore = lines.slice(0, markerIndex).join("\n");
+  const fence = "`".repeat(3);
+  const newBlock = `${fence}changes\n${body.trim()}\n${fence}`;
+  
+  return textBefore + newBlock + textAfter;
+}
