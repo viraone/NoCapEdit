@@ -271,4 +271,9 @@ describe("desktop tiktok prompts", () => {
     const systemText = messages[0].content as string;
     expect(systemText).not.toContain("First work out what the video is about");
   });
+
+  it("MORE_CHANGES mentions the playhead move rule", () => {
+    expect(MORE_CHANGES).toContain('typing "go to 0:02" by itself moves the playhead');
+    expect(MORE_CHANGES).toContain("never propose opening a tool for it");
+  });
 });

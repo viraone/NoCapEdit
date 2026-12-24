@@ -26,6 +26,9 @@ import { useCoachPick, pickFacts } from "@/lib/coach/pickForChat";
 import { usePickAsk, heardFacts } from "@/lib/coach/pickAsk";
 import { coachPrint } from "@/lib/coach/banner";
 import { useEditor } from "@/store/editorStore";
+import { engine } from "@/lib/playback/engine";
+import { goToAsk, goToReply } from "@/lib/chat/goToAsk";
+import { videoLength } from "@/lib/chat/areas/shared";
 import { pastedFacts, usePastedPicture } from "@/lib/chat/pastedPicture";
 import { pictureForChat } from "@/lib/chat/pictureForChat";
 import { asksToLook, makeSheet, SHEET_NOTE } from "@/lib/chat/lookAtVideo";
@@ -161,6 +164,18 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
       stopNow();
       const youMsg: ChatMessage = { id: nextId++, role: "you", text: trimmed };
       const aiMsg: ChatMessage = { id: nextId++, role: "ai", text: "Stopped." };
+      set((s) => ({
+        threads: { ...s.threads, [projectId]: [...(s.threads[projectId] ?? []), youMsg, aiMsg] },
+      }));
+      return;
+    }
+
+    const goTo = goToAsk(trimmed, videoLength(project));
+    if (goTo) {
+      useEditor.getState().seek(goTo.seconds);
+      if (goTo.play) engine.play();
+      const youMsg: ChatMessage = { id: nextId++, role: "you", text: trimmed };
+      const aiMsg: ChatMessage = { id: nextId++, role: "ai", text: goToReply(goTo) };
       set((s) => ({
         threads: { ...s.threads, [projectId]: [...(s.threads[projectId] ?? []), youMsg, aiMsg] },
       }));
