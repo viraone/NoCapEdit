@@ -1,17 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { missedMessages } from "../../desktop/lib/missedAsks.mjs";
+import { withoutKept } from "@/lib/chat/missedCheck";
 
-describe("the keep-it-the-same clause", () => {
-  const sent = (ask: string) => JSON.stringify(missedMessages(ask, ["Shorten long pauses"], undefined));
+const ASK = 'Keep the exact same 16:9 letterbox framing, top hook banner, PURRIFIEDAIR.COM end CTA, and caption styling/spelling, and fix these 2 issues:\n- Shift the start of the "Overall" clip back 0.4 seconds';
+const left = (ask: string, ...asked: string[]) => withoutKept(asked.map((a) => ({ asked: a, why: "" })), ask).map((i) => i.asked);
 
-  it("is left out of what the check is shown, and the asks stay", () => {
-    const text = sent('Keep the exact same letterbox framing and caption styling, and fix these 2 issues:\n- Shift the start back 0.4 seconds');
-    expect(text).not.toContain("letterbox framing");
-    expect(text).toContain("fix these 2 issues");
-    expect(text).toContain("Shift the start back 0.4 seconds");
+describe("withoutKept", () => {
+  it("drops keep-it-the-same lines and leaves real misses", () => {
+    expect(left(ASK, "exact same 16:9 letterbox framing", "top hook banner", "PURRIFIEDAIR.COM end CTA", "caption styling/spelling", 'Shift the start of the "Overall" clip back ~0.4 seconds'))
+      .toEqual(['Shift the start of the "Overall" clip back ~0.4 seconds']);
   });
 
-  it("leaves a list of parts to keep alone", () => {
-    expect(sent("Keep: the hook -> the test -> the end logo")).toContain("Keep: the hook");
+  it("drops nothing when the message has no such opening", () => {
+    expect(left("Add a top hook banner.", "top hook banner")).toEqual(["top hook banner"]);
   });
 });

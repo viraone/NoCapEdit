@@ -20,7 +20,7 @@ import { keepOnly, type LaughSpan, type Span } from "@/lib/chat/reelRanges";
 import { isTimeCut, timeCutRanges, cutSentenceOffer, keptOutside } from "@/lib/chat/cutSentences";
 import { allWords } from "@/lib/coach/editPiece";
 import type { BestPart } from "@/lib/chat/chatBridge";
-import { runActionStep, formatDoneMessage, type StepResult } from "@/lib/chat/runPlanAction";
+import { runActionStep, formatDoneMessage, blindFixReason, type StepResult } from "@/lib/chat/runPlanAction";
 import type { VideoProject } from "@/lib/models/project";
 import { endAtPause } from "@/lib/chat/quietEnd";
 
@@ -115,6 +115,7 @@ export async function runWholeEdit(opts: RunWholeEditOpts): Promise<RunWholeEdit
   const doneBefore = opts.startFrom ? opts.doneBefore ?? [] : [];
   let hadCutOrTitle = false;
 
+  const hadNoCaptions = useEditor.getState().project?.cues.length === 0;
   try {
     const outcome = await runJob("Applying edit plan", async (signal) => {
       for (const step of opts.steps) {
@@ -246,6 +247,15 @@ export async function runWholeEdit(opts: RunWholeEditOpts): Promise<RunWholeEdit
             }
             results.push({ summary, ok: true });
           }
+        }
+      }
+
+      // A spelling fix guessed before there were captions, that the new ones turn out not to need, is not a failure.
+      if (hadNoCaptions) {
+        for (const r of results) {
+          if (r.ok || !r.summary.startsWith("Fix caption")) continue;
+          const reason = blindFixReason("fix_caption", r.reason ?? "", true);
+          if (reason !== r.reason) Object.assign(r, { reason, nothing: true });
         }
       }
     });

@@ -38,7 +38,7 @@ import { useVoiceDraft } from "@/lib/chat/voiceInput";
 import type { DoneInfo } from "@/lib/chat/doneInfo";
 import { loadThread, saveThread } from "@/lib/chat/chatMemory";
 import { askMissed } from "@/lib/chat/chatBridge";
-import { shouldCheckMissed, missedAskFor, withMissed, withoutStaleChecks, CHECKING, FAILED, type MissedState } from "@/lib/chat/missedCheck";
+import { shouldCheckMissed, missedAskFor, withoutKept, withMissed, withoutStaleChecks, CHECKING, FAILED, type MissedState } from "@/lib/chat/missedCheck";
 import type { LengthClash } from "@/lib/chat/lengthClash";
 import { clashLine, withTrimStep } from "@/lib/chat/lengthClash";
 import { secondLook } from "@/lib/chat/secondLook";
@@ -380,7 +380,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
           set((s) => ({
             threads: {
               ...s.threads,
-              [projectId]: withMissed(s.threads[projectId] ?? [], aiMsg.id, answer ? { state: "done", items: answer.items } : FAILED),
+              [projectId]: withMissed(s.threads[projectId] ?? [], aiMsg.id, answer ? { state: "done", items: withoutKept(answer.items, trimmed) } : FAILED),
             },
           }));
         });

@@ -33,7 +33,18 @@ export const NOTHING_TO_DO_REASONS: readonly string[] = [
   "That part was already cut.",
   "There is nothing to undo.",
   "The sentence is already whole there.",
+  "The new captions do not have that mistake.",
 ];
+
+export function blindFixReason(type: string, reason: string, madeCaptions: boolean): string {
+  if (type !== "fix_caption" || !madeCaptions) {
+    return reason;
+  }
+  if (reason.startsWith("No caption says") || reason.startsWith("No matching caption near that time")) {
+    return "The new captions do not have that mistake.";
+  }
+  return reason;
+}
 
 export function isNothingToDo(reason: string | undefined): boolean {
   if (reason === undefined) {

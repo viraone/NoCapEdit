@@ -41,6 +41,20 @@ export function missedAskFor(
   return ask;
 }
 
+// "Keep the exact same framing, banner and styling, and fix…" asks for no step, yet it came back listed as missed.
+// Filtered on the way back: hiding the sentence from the check made it overlook steps that really were missing.
+const KEEP_SAME = /^\s*keep\b[^\n]*?\bsame\b[^\n]*?(?=\bfix\b|$)/im;
+const FILLER = new Set(["keep", "the", "exact", "same", "and", "a", "as", "is", "of"]);
+const wordsOf = (text: string) => (text.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter((w) => !FILLER.has(w));
+
+export function withoutKept(items: MissedItem[], askText: string): MissedItem[] {
+  const kept = new Set(wordsOf(KEEP_SAME.exec(askText)?.[0] ?? ""));
+  return items.filter((item) => {
+    const words = wordsOf(item.asked);
+    return !words.length || !words.every((w) => kept.has(w));
+  });
+}
+
 export function withMissed<T extends { id: number; missed?: MissedState }>(
   thread: T[],
   messageId: number,

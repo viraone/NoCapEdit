@@ -79,7 +79,7 @@ describe("extend_piece captions", () => {
     const result = planClips(p, { type: "extend_piece", piece: 2, start: 0.4, end: 0.15 });
 
     expect(JSON.stringify(result)).toContain("Make piece 2 (at 0:10.0, the final clip) longer");
-    expect(JSON.stringify(result)).toContain("the captions still end \\\"…seem to have any equal.");
+    expect(JSON.stringify(result)).toContain("\\\"equal.\\\" still shows as the last word of the captions");
   });
 });
 

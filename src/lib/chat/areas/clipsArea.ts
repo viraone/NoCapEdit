@@ -195,7 +195,9 @@ export function planClips(project: VideoProject, e: Record<string, unknown>): Ar
     if (roundedEnd > 0) {
       // The words are quoted so that a producer's "make sure that word shows" is seen to be covered.
       const tail = project.cues.map((c) => c.text.trim()).join(" ").split(/\s+/).filter(Boolean).slice(-9).join(" ");
-      const kept = pieceNum === project.clips.length && tail ? `, and the captions still end "…${tail}"` : "";
+      const kept = pieceNum === project.clips.length && tail
+        ? `, and "${tail.split(" ").pop()}" still shows as the last word of the captions ("…${tail}")`
+        : "";
       parts.push(`${roundedEnd} s more at the end${kept}`);
     }
 
