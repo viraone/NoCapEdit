@@ -193,7 +193,7 @@ export function planClips(project: VideoProject, e: Record<string, unknown>): Ar
       parts.push(`${roundedStart} s more at the start`);
     }
     if (roundedEnd > 0) {
-      parts.push(`${roundedEnd} s more at the end`);
+      parts.push(`${roundedEnd} s more at the end, the last words kept in the last caption`);
     }
 
     let summary = `Make piece ${pieceNum} longer: ${parts.join(" and ")}`;
@@ -314,6 +314,57 @@ export function applyClips(draft: VideoProject, change: ClipsChange): boolean {
     clip.inPoint = Math.max(0, clip.inPoint - change.start * clip.speed);
     clip.outPoint = Math.min(clip.duration, clip.outPoint + change.end * clip.speed);
     rippleTimeline(base, draft);
+    const layouts = layoutClips(draft.clips);
+    // Text or a picture that stayed up to the end of the video (an end card) still does.
+    const oldEnd = Math.max(...layoutClips(base.clips).map((l) => l.end));
+    const newEnd = Math.max(...layouts.map((l) => l.end));
+    if (change.end > 0 && newEnd > oldEnd) {
+      const held = new Set(base.overlays.filter((o) => o.end >= oldEnd - 0.1).map((o) => o.id));
+      draft.overlays = draft.overlays.map((o) => (held.has(o.id) ? { ...o, end: newEnd } : o));
+    }
+    const layout = layouts.find((l) => l.clip.id === change.clipId);
+    if (layout) {
+      const S = layout.start;
+      const E = layout.end;
+      if (change.start > 0) {
+        const first = draft.cues.find((c) => c.start >= S && c.start <= S + change.start + 0.15);
+        if (first) {
+          draft.cues = draft.cues.map((cue) => {
+            if (cue.id !== first.id) {
+              return cue;
+            }
+            const words = cue.words
+              ? cue.words.map((w, i) => (i === 0 ? { ...w, start: S } : w))
+              : cue.words;
+            return { ...cue, start: S, words };
+          });
+        }
+      }
+      if (change.end > 0) {
+        // A caption may already run past the video's end: it counts too, and is brought back to the end.
+        const candidates = draft.cues.filter((c) => c.start >= S && c.start < E && c.end >= E - change.end - 0.15);
+        const last = candidates[candidates.length - 1];
+        if (last) {
+          draft.cues = draft.cues.map((cue) => {
+            if (cue.id !== last.id) {
+              return cue;
+            }
+            const words = cue.words
+              ? cue.words.map((w, i) => (i === cue.words!.length - 1 ? { ...w, end: E } : w))
+              : cue.words;
+            return { ...cue, end: E, words };
+          });
+          // A last word left alone in its own caption joins the line it finishes.
+          const at = draft.cues.findIndex((c) => c.id === last.id);
+          const word = draft.cues[at];
+          const line = draft.cues[at - 1];
+          if (line && !word.text.trim().includes(" ") && word.start - line.end < 0.1 && !/[.!?]$/.test(line.text.trim())) {
+            const joined = { ...line, end: word.end, text: `${line.text.trim()} ${word.text.trim()}`, words: line.words && word.words ? [...line.words, ...word.words] : undefined };
+            draft.cues = [...draft.cues.slice(0, at - 1), joined, ...draft.cues.slice(at + 1)];
+          }
+        }
+      }
+    }
     return true;
   }
   if (change.type === "finish_sentence") {

@@ -248,6 +248,10 @@ function audioChain(c: ClipInputPlan, i: number): string {
     ...notchFilters(clip.feedbackNotches),
     ...audioFx(clip.audioFx).ffmpeg,
     AFORMAT,
+    // loudnorm ("Loud") hands on timestamps with holes in them, so sound went missing and ran ahead of the
+    // picture. Count the clock again from the samples, and pad so the piece is exactly as long as its picture.
+    `asetpts=N/SR/TB`,
+    `apad`,
     `atrim=duration=${dur}`,
     `asetpts=PTS-STARTPTS`,
   ];

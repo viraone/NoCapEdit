@@ -15,6 +15,7 @@ import { rawsForChanges } from "@/lib/chat/stepRaws";
 import { withProducerWords } from "@/lib/chat/producerQuotes";
 import { fixFromAsk } from "@/lib/chat/askFixes";
 import { fixFromQuotes } from "@/lib/chat/askQuotes";
+import { fixNudges } from "@/lib/chat/askNudges";
 import { fillFromClipList } from "@/lib/chat/clipFill";
 import { contractionVariants } from "@/lib/chat/trimToWords";
 import { findPhraseRanges } from "@/lib/chat/transcriptCuts";
@@ -200,7 +201,8 @@ function validateDeferredMusicStep(e: Record<string, unknown>): { summary: strin
     if (outVal !== undefined && (typeof outVal !== "number" || !Number.isFinite(outVal) || outVal < 0 || outVal > 10)) {
       return { refused: "A music fade can be from 0 to 10 seconds." };
     }
-    return { summary: "Fade the music" };
+    const fades = [inVal ? `in over the first ${inVal} s` : "", outVal ? `out over the last ${outVal} s` : ""].filter(Boolean);
+    return { summary: fades.length ? `Fade the music ${fades.join(" and ")}` : "Fade the music" };
   }
   if (type === "music_duck") {
     if (typeof e.on !== "boolean") {
@@ -235,7 +237,7 @@ export function planWholeEdit(
   const overlapInVideo = (a: string, b: string): boolean =>
     rangesOf(a).some((ra) => rangesOf(b).some((rb) => ra.from < rb.to && rb.from < ra.to));
   const videoLen = layoutClips(project.clips).reduce((m, l) => Math.max(m, l.end), 0);
-  const entries = fixFromQuotes(fixFromAsk(fillFromClipList(withProducerWords(raw, opts.askText ?? "", inCaptions, overlapInVideo), opts.askText ?? "", videoLen), opts.askText ?? ""), opts.askText ?? "");
+  const entries = fixNudges(fixFromQuotes(fixFromAsk(fillFromClipList(withProducerWords(raw, opts.askText ?? "", inCaptions, overlapInVideo), opts.askText ?? "", videoLen), opts.askText ?? ""), opts.askText ?? ""), opts.askText ?? "", layoutClips(project.clips));
 
   const guarded = guardOutbound(entries, opts.askText ?? "", { spoken: opts.spoken });
   const allowed = guarded.allowed;

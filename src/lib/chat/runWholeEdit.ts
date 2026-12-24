@@ -22,6 +22,7 @@ import { allWords } from "@/lib/coach/editPiece";
 import type { BestPart } from "@/lib/chat/chatBridge";
 import { runActionStep, formatDoneMessage, type StepResult } from "@/lib/chat/runPlanAction";
 import type { VideoProject } from "@/lib/models/project";
+import { endAtPause } from "@/lib/chat/quietEnd";
 
 export type { StepResult };
 
@@ -201,8 +202,15 @@ export async function runWholeEdit(opts: RunWholeEditOpts): Promise<RunWholeEdit
           }
         }
 
-        const change = got.change;
+        let change = got.change;
         const clockRanges = got.clockRanges;
+        let summary = step.summary;
+
+        if (change.type === "extend_piece") {
+          const adjusted = await endAtPause(useEditor.getState().project!, change);
+          change = adjusted;
+          summary = adjusted.summary;
+        }
 
         if (actionsOf([change]).length > 0) {
           const actRes = await runActionStep(change as ActionChange, signal);
@@ -213,7 +221,7 @@ export async function runWholeEdit(opts: RunWholeEditOpts): Promise<RunWholeEdit
               clipsChanged = true;
             }
           }
-          results.push({ summary: step.summary, ok: actRes.ok, reason: actRes.reason });
+          results.push({ summary, ok: actRes.ok, reason: actRes.reason });
         } else {
           const beforeStep = videoPrint(cur);
           let skipped = 0;
@@ -223,7 +231,7 @@ export async function runWholeEdit(opts: RunWholeEditOpts): Promise<RunWholeEdit
           const afterStep = useEditor.getState().project;
           if (!afterStep || videoPrint(afterStep) === beforeStep) {
             results.push({
-              summary: step.summary,
+              summary,
               ok: false,
               reason: skipped > 0 ? "That cut could not be made there." : "Nothing changed.",
             });
@@ -236,7 +244,7 @@ export async function runWholeEdit(opts: RunWholeEditOpts): Promise<RunWholeEdit
             if (change.type === "cut_start" || change.type === "add_title" || change.type === "fit_length") {
               hadCutOrTitle = true;
             }
-            results.push({ summary: step.summary, ok: true });
+            results.push({ summary, ok: true });
           }
         }
       }

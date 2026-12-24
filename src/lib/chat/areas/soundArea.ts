@@ -152,12 +152,17 @@ export function planSound(project: VideoProject, e: Record<string, unknown>): Ar
     }
     const parts: string[] = [];
     if (inGiven) {
-      parts.push(`in ${fadeIn} s`);
+      parts.push(`in over the first ${fadeIn} s`);
     }
     if (outGiven) {
-      parts.push(`out ${fadeOut} s`);
+      parts.push(`out over the last ${fadeOut} s`);
     }
-    const summary = `Fade the music: ${parts.join(", ")}`;
+    let summary: string;
+    if (parts.length === 1) {
+      summary = `Fade the music ${parts[0]}`;
+    } else {
+      summary = `Fade the music: ${parts.join(", ")}`;
+    }
     return { change: { type: "music_fade", summary, fadeIn, fadeOut } };
   }
 

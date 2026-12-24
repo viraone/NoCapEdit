@@ -101,14 +101,14 @@ describe("upper layer in export graph", () => {
     const plan = makePlan({ mainDuration: 10, duration: 10 });
     const { graph } = buildFilterGraph(plan);
     expect(graph).not.toContain("tpad=stop_mode=add");
-    expect(graph).not.toContain("apad");
+    expect(graph).not.toContain("apad=pad_dur");
   });
 
   it("absent mainDuration adds no padding", () => {
     const plan = makePlan();
     const { graph } = buildFilterGraph(plan);
     expect(graph).not.toContain("tpad=stop_mode=add");
-    expect(graph).not.toContain("apad");
+    expect(graph).not.toContain("apad=pad_dur");
   });
 
   it("framesInput path pads audio only", () => {
@@ -187,5 +187,11 @@ describe("upper layer in export graph", () => {
     const { graph: graphNo } = buildFilterGraph(planNoUppers);
     const { graph: graphEmpty } = buildFilterGraph(planEmptyUppers);
     expect(graphEmpty).toBe(graphNo);
+  });
+
+  it("clip audio chain includes asetpts, apad and atrim", () => {
+    const plan = makePlan();
+    const { graph } = buildFilterGraph(plan);
+    expect(graph).toContain("asetpts=N/SR/TB,apad,atrim=duration=");
   });
 });
