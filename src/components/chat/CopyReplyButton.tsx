@@ -33,7 +33,7 @@ export function CopyReplyButton({ text }: { text: string }) {
       aria-label={copied ? "Copied" : "Copy reply"}
       title={copied ? "Copied" : "Copy"}
       onClick={handleClick}
-      className="flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md text-label-3 hover:bg-white/10 hover:text-white md:min-h-7 md:min-w-7"
+      className="flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md text-label-2 hover:bg-white/10 hover:text-white md:min-h-7 md:min-w-7"
     >
       {copied ? (
         <>

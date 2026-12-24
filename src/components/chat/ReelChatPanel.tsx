@@ -233,7 +233,6 @@ function ReelChatPanelBody() {
                   ),
                 )}
               </p>
-              <CopyReplyButton text={replyCopyText(m)} />
               <ChangeCard projectId={project.id} message={m} />
               {!tiktok && <ScheduleCard projectId={project.id} message={m} />}
               <div className="flex items-center gap-2">
@@ -245,6 +244,7 @@ function ReelChatPanelBody() {
                       : "Mac Studio"}
                 </span>
               </div>
+              <CopyReplyButton text={replyCopyText(m)} />
             </div>
           ),
         )}

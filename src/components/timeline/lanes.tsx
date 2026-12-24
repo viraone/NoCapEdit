@@ -19,6 +19,7 @@ import { editCaptionInCoach } from "@/lib/coach/coachCaption";
 import { musicLoops, musicSpan } from "@/lib/models/musicTrim";
 import { trackStart } from "@/lib/audio/trackClock";
 import { runBetween } from "@/lib/edit/clipRun";
+import { engine } from "@/lib/playback/engine";
 
 /** Compute shown/used for a music track given the available duration. */
 export function musicShownUsed(music: MusicTrack, availableDuration: number): { shown: number; used: number } {
@@ -99,7 +100,7 @@ export function Playhead({ pxPerSec, scrollRef, height }: { pxPerSec: number; sc
 }
 
 function CueBlock({ cue, pxPerSec, selected, active, showTranslated }: { cue: CaptionCue; pxPerSec: number; selected: boolean; active: boolean; showTranslated: boolean }) {
-  const { update, beginTransaction, endTransaction, select, seek, setTool } = useEditor.getState();
+  const { update, beginTransaction, endTransaction, select, seek, setTool, requestEdit } = useEditor.getState();
   const drag = useRef<{ mode: "move" | "l" | "r"; startX: number; start: number; end: number; moved: boolean } | null>(null);
   const width = Math.max(4, (cue.end - cue.start) * pxPerSec);
   // Zoomed out, a caption is a few px wide: letters cut to "i…" mean nothing, a bar shows where speech is.
@@ -127,8 +128,9 @@ function CueBlock({ cue, pxPerSec, selected, active, showTranslated }: { cue: Ca
       onPointerMove={(e) => {
         const d = drag.current;
         if (!d) return;
+        if (Math.abs(e.clientX - d.startX) < CLICK_SLOP) return;
+        d.moved = true;
         const dt = (e.clientX - d.startX) / pxPerSec;
-        if (Math.abs(e.clientX - d.startX) > 2) d.moved = true;
         update(
           (p) => {
             const c = p.cues.find((c) => c.id === cue.id);
@@ -149,7 +151,11 @@ function CueBlock({ cue, pxPerSec, selected, active, showTranslated }: { cue: Ca
         drag.current = null;
         endTransaction();
         e.currentTarget.releasePointerCapture(e.pointerId);
-        if (d && !d.moved) seek(cue.start);
+        if (d && !d.moved && e.type === "pointerup") {
+          seek(cue.start);
+          engine.pause();
+          if (!editCaptionInCoach(cue.id)) requestEdit({ kind: "cue", id: cue.id });
+        }
       }}
       onDoubleClick={(e) => {
         e.stopPropagation();
