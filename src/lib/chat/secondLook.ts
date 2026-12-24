@@ -26,6 +26,7 @@ export function extraRequests(more: unknown[], planned: unknown[]): unknown[] {
   const plannedTypes = new Set<string>();
   const plannedFrameFits = new Set<string>();
   const plannedFinishSentences = new Set<string>();
+  let plannedWholeFrameFit = false;
   for (const p of planned) {
     if (p && typeof p === "object" && typeof (p as Record<string, unknown>).type === "string") {
       const obj = p as Record<string, unknown>;
@@ -33,6 +34,9 @@ export function extraRequests(more: unknown[], planned: unknown[]): unknown[] {
       plannedTypes.add(type);
       if (type === "frame_fit" && typeof obj.from === "string" && typeof obj.to === "string") {
         plannedFrameFits.add(`${obj.from}|${obj.to}`);
+      }
+      if (type === "frame_fit" && obj.mode === "whole" && obj.from === undefined && obj.to === undefined) {
+        plannedWholeFrameFit = true;
       }
       if (type === "finish_sentence" && (typeof obj.at === "string" || typeof obj.at === "number")) {
         plannedFinishSentences.add(String(obj.at));
@@ -63,6 +67,9 @@ export function extraRequests(more: unknown[], planned: unknown[]): unknown[] {
       continue;
     }
     if (type === "frame_fit") {
+      if (plannedWholeFrameFit) {
+        continue;
+      }
       if (typeof obj.from === "string" && typeof obj.to === "string") {
         const key = `${obj.from}|${obj.to}`;
         if (plannedFrameFits.has(key) || seenFrameFits.has(key)) {

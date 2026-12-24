@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { applyClips } from "@/lib/chat/areas/clipsArea";
+import { applyClips, planClips } from "@/lib/chat/areas/clipsArea";
 import { createProject, createClip, createTextOverlay } from "@/lib/models/project";
 import { layoutClips } from "@/lib/models/timeline";
 
@@ -69,4 +69,17 @@ describe("extend_piece captions", () => {
 
     expect(p.overlays.map((o) => o.end)).toEqual([3, 10.5]);
   });
+
+  it("names the piece by its time and quotes how the captions end", () => {
+    const p = createProject({ name: "t" });
+    const clip = (id: string, inPoint: number) => ({ ...createClip({ assetId: "a", name: id, duration: 100, width: 1920, height: 1080, hasAudio: true }), id, inPoint, outPoint: inPoint + 10.9 });
+    p.clips = [clip("A", 0), clip("B", 20)];
+    p.cues = [{ id: "1", start: 20, end: 21.8, text: "seem to have any equal." }];
+
+    const result = planClips(p, { type: "extend_piece", piece: 2, start: 0.4, end: 0.15 });
+
+    expect(JSON.stringify(result)).toContain("Make piece 2 (at 0:10.0, the final clip) longer");
+    expect(JSON.stringify(result)).toContain("the captions still end \\\"…seem to have any equal.");
+  });
 });
+

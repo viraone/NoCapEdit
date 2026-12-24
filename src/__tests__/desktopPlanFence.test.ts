@@ -12,6 +12,8 @@ describe("desktop planFence agreement with page planFence", () => {
     `Proper block:\n${fence}changes\n[{"type":"voice_loud"}]\n${fence}\nEnd`,
     `The word changes is in a sentence here.`,
     `Bad JSON:\n\`changes\n[{"type":"cut_fillers",}]\n\`\n`,
+    `Plan:\n\n${fence}\n[{"type":"voice_loud"}]\n${fence}\n\nMusic is next.`,
+    `Numbers:\n${fence}\n[1, 2]\n${fence}`,
   ];
 
   for (const reply of replies) {
@@ -19,4 +21,10 @@ describe("desktop planFence agreement with page planFence", () => {
       expect(desktopProperFence(reply)).toBe(pageProperFence(reply));
     });
   }
+
+  it("gives an unmarked block of requests its label, and leaves other blocks alone", () => {
+    expect(pageProperFence(replies[6])).toContain(`${fence}changes\n[{"type":"voice_loud"}]\n${fence}\n\nMusic is next.`);
+    expect(pageProperFence(replies[7])).toBe(replies[7]);
+  });
 });
+

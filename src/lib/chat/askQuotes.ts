@@ -5,6 +5,13 @@ type Entry = Record<string, unknown>;
 const SPELL = /\bspell\s+["“]([^"”]+)["”]\s*\(never\s+["“]([^"”]+)["”]/gi;
 const LAST = /\b(?:final|last)\s+(\d{1,2})\s+seconds\b[^"“\n]*["“]([^"”\n]+)["”]/gi;
 
+// A "final N seconds" line that asks for words ON the video, not for something to be cut there.
+const SHOWN = /\b(cta|text|title|end ?card|on[- ]screen)\b/i;
+const CUTTING = /\b(cut|remove|trim|delete|mute)\b/i;
+
+// "a clean 1-second fade-out", "fading out smoothly over the final 1 second".
+const FADE_OUT = /\b(\d(?:\.\d)?)[- ]?second fade[- ]?out\b|\bfad(?:e|es|ing)[- ]?out\b[^.\n]{0,30}?\b(?:final|last)\s+(\d(?:\.\d)?)\s*seconds?\b/i;
+
 const SMALL_CAPTIONS = /\bcaptions\s*:\s*small\b|\bsmall\b[^.\n]{0,20}\bcaptions\b/i;
 
 const bare = (s: unknown) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -49,8 +56,20 @@ export function fixFromQuotes(entries: unknown[], askText: string): unknown[] {
   // Cutting on words leaves a caption's first word on its own, or starting small: tidy them after the cut.
   if (parts.length && !has("tidy_captions")) list.push({ type: "tidy_captions" });
 
-  for (const [, seconds, words] of askText.matchAll(LAST)) {
+  // Music asked for with a fade: the model sometimes sends the music and forgets the fade.
+  const fade = FADE_OUT.exec(askText);
+  if (fade && has("add_music") && !has("music_fade")) list.push({ type: "music_fade", out: Number(fade[1] ?? fade[2]) });
+
+  for (const match of askText.matchAll(LAST)) {
+    const [, seconds, words] = match;
     list = list.map((e) => (e.type === "add_text" && bare(e.words) === bare(words) ? { ...e, last: Number(seconds) } : e));
+    // The model sometimes leaves the end card out altogether ("I can't count the final seconds"): the app can.
+    const line = askText.slice(askText.lastIndexOf("\n", match.index) + 1).split("\n")[0];
+    const there = list.some((e) => /^add_(text|title)$/.test(String(e.type)) && bare(e.words ?? e.text).includes(bare(words)));
+    if (!there && SHOWN.test(line) && !CUTTING.test(line)) {
+      const where = /\bbottom\b/i.test(line) ? "bottom" : "top";
+      list.push({ type: "add_text", words, from: "0:00", to: clock(Number(seconds)), where, last: Number(seconds) });
+    }
   }
   return list;
 }

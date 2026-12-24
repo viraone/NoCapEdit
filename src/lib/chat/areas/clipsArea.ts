@@ -193,10 +193,16 @@ export function planClips(project: VideoProject, e: Record<string, unknown>): Ar
       parts.push(`${roundedStart} s more at the start`);
     }
     if (roundedEnd > 0) {
-      parts.push(`${roundedEnd} s more at the end, the last words kept in the last caption`);
+      // The words are quoted so that a producer's "make sure that word shows" is seen to be covered.
+      const tail = project.cues.map((c) => c.text.trim()).join(" ").split(/\s+/).filter(Boolean).slice(-9).join(" ");
+      const kept = pieceNum === project.clips.length && tail ? `, and the captions still end "…${tail}"` : "";
+      parts.push(`${roundedEnd} s more at the end${kept}`);
     }
 
-    let summary = `Make piece ${pieceNum} longer: ${parts.join(" and ")}`;
+    // The piece is named by where it starts, as the producer names it ("the 00:45 clip", "the final clip").
+    const at = layoutClips(project.clips)[pieceNum - 1]?.start ?? 0;
+    const which = pieceNum === project.clips.length && pieceNum > 1 ? ", the final clip" : "";
+    let summary = `Make piece ${pieceNum} (at ${fmtClock(Math.floor(at))}${which}) longer: ${parts.join(" and ")}`;
     if (roundedStart < startVal || roundedEnd < endVal) {
       summary += " (that is all there is)";
     }

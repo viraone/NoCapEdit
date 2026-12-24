@@ -1,3 +1,12 @@
+function isRequestList(body) {
+  try {
+    const list = JSON.parse(body);
+    return Array.isArray(list) && list.length > 0 && list.every((e) => typeof e?.type === "string");
+  } catch {
+    return false;
+  }
+}
+
 export function properFence(reply) {
   if (typeof reply !== "string") {
     return reply;
@@ -5,6 +14,12 @@ export function properFence(reply) {
 
   if (/```(changes|json)/i.test(reply)) {
     return reply;
+  }
+
+  // A block with no word after the backticks still makes the card when it holds a list of requests.
+  const bare = /^```[ \t]*\n(\[[\s\S]*?\])[ \t]*\n```[ \t]*$/m.exec(reply);
+  if (bare && isRequestList(bare[1])) {
+    return reply.replace(bare[0], () => `\`\`\`changes\n${bare[1]}\n\`\`\``);
   }
 
   const lines = reply.split("\n");

@@ -216,4 +216,10 @@ describe("secondLook", () => {
     expect(res?.added).toEqual(["voice_loud"]);
     expect(res?.raw).toEqual([{ type: "caption_size" }, { type: "voice_loud" }]);
   });
+
+  it("adds no framing when the whole video is already framed", () => {
+    const planned = [{ type: "frame_fit", mode: "whole" }];
+    expect(extraRequests([{ type: "frame_fit", mode: "whole", from: "0:00", to: "0:05" }, { type: "frame_fit", mode: "whole" }], planned)).toEqual([]);
+  });
 });
+
