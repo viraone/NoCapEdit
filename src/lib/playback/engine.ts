@@ -12,6 +12,7 @@ import { audioFx, type AudioFxPreset } from "@/lib/audio/fx";
 import { MAX_NOTCHES, notchQ } from "@/lib/audio/feedback";
 import { duckGain, speechSpans, type SpeechSpan } from "@/lib/audio/duck";
 import { trackClock } from "@/lib/audio/trackClock";
+import { cueLead } from "@/lib/playback/cueLead";
 
 interface FxChain {
   source: MediaElementAudioSourceNode;
@@ -57,6 +58,9 @@ export class PlaybackEngine {
   private primaryIndex = -1;
   private mainEnd = 0;
   private speechSpans: SpeechSpan[] = [];
+  /** The piece whose following piece was put ahead for the coming cut, and where (source seconds; -1 when it was left alone). */
+  private cuedFor = -1;
+  private cuedSource = -1;
 
   time = 0;
   playing = false;
@@ -413,16 +417,52 @@ export class PlaybackEngine {
     return this.inTail() ? null : locateFrame(this.layouts, t);
   }
 
-  private activate(play: boolean) {
+  /**
+   * Shortly before a cut, puts the next piece a little ahead when it makes no sound of its own,
+   * by as much as the music is ahead of the picture. The picture then catches up with the music,
+   * instead of the music being pulled back, which is heard as a skip.
+   */
+  private cueNext(primary: ClipLayout) {
+    if (this.cuedFor === primary.index || primary.end - this.time > 0.5) return;
+    this.cuedFor = primary.index;
+    this.cuedSource = -1;
+    const next = this.layouts[primary.index + 1];
+    const music = this.music;
+    const mt = this.musicTime(this.time);
+    if (!next || !music || music.paused || mt === null) return;
+    const silent = !!this.project?.muteMain || next.clip.volume <= 0;
+    const nv = this.videos.get(next.clip.id);
+    if (!silent || !nv || !nv.paused) return;
+    if (locateFrame(this.layouts, primary.end - 0.001)?.secondary) return;
+    const ahead = music.currentTime - mt;
+    const lead = cueLead(Math.abs(ahead) < 0.3 ? ahead : null, next.end - next.start);
+    if (lead <= 0) return;
+    this.cuedSource = next.clip.inPoint + lead * next.clip.speed;
+    nv.currentTime = this.cuedSource;
+  }
+
+  /** Where on the timeline the piece after the playing one starts when it was put ahead for this cut, else null. */
+  private cuedStart(after: ClipLayout): number | null {
+    const av = this.videos.get(after.clip.id);
+    if (this.cuedFor !== this.primaryIndex || this.cuedSource < 0 || !av) return null;
+    if (Math.abs(av.currentTime - this.cuedSource) >= 0.05) return null;
+    return clamp(toProjectTime(after, this.cuedSource), after.start, after.end);
+  }
+
+  /**
+   * crossing: playback simply ran on into the next piece, so the free-running sound (music, voice-over, top track) is left alone unless it has drifted.
+   */
+  private activate(play: boolean, crossing = false) {
+    if (!crossing) this.cuedFor = -1;
     const loc = this.locate(this.time);
     if (!loc) {
       for (const v of this.videos.values()) if (!v.paused) v.pause();
       for (const a of this.clipAudio.values()) if (!a.paused) a.pause();
       this.primaryIndex = -1;
-      this.syncMusic(true);
-      this.syncMusic2(true);
-      this.syncVoiceovers(true);
-      this.syncUpper(true);
+      this.syncMusic(!crossing);
+      this.syncMusic2(!crossing);
+      this.syncVoiceovers(!crossing);
+      this.syncUpper(!crossing);
       return;
     }
     this.primaryIndex = loc.primary.index;
@@ -437,10 +477,10 @@ export class PlaybackEngine {
       const nv = this.videos.get(next.clip.id);
       if (nv && Math.abs(nv.currentTime - next.clip.inPoint) > 0.25) nv.currentTime = next.clip.inPoint;
     }
-    this.syncMusic(true);
-    this.syncMusic2(true);
-    this.syncVoiceovers(true);
-    this.syncUpper(true);
+    this.syncMusic(!crossing);
+    this.syncMusic2(!crossing);
+    this.syncVoiceovers(!crossing);
+    this.syncUpper(!crossing);
   }
 
   /**
@@ -530,11 +570,12 @@ export class PlaybackEngine {
         let t = ended ? primary.end : toProjectTime(primary, v.currentTime);
         t = clamp(t, primary.start, primary.end);
         this.time = t;
+        this.cueNext(primary);
         const isLast = this.primaryIndex === this.layouts.length - 1;
         if (isLast && ended) {
           if (this.duration > this.mainEnd + 1e-6) {
             this.time = this.mainEnd;
-            this.activate(true);
+            this.activate(true, true);
             this.onTime?.(this.time);
             return this.frame();
           }
@@ -547,10 +588,12 @@ export class PlaybackEngine {
         const loc = locateFrame(this.layouts, this.time);
         if (loc) {
           if (ended && loc.primary.index === this.primaryIndex) {
-            this.time = this.layouts[this.primaryIndex + 1].start;
-            this.activate(true);
+            const after = this.layouts[this.primaryIndex + 1];
+            this.time = this.cuedStart(after) ?? after.start;
+            this.activate(true, true);
           } else if (loc.primary.index !== this.primaryIndex) {
-            this.activate(true);
+            if (loc.primary.index === this.primaryIndex + 1) this.time = this.cuedStart(loc.primary) ?? this.time;
+            this.activate(true, true);
           } else if (loc.secondary) {
             const sv = this.videos.get(loc.secondary.clip.id);
             if (sv) {
