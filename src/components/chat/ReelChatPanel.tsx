@@ -25,6 +25,8 @@ import { sourceWords } from "@/lib/coach/pickMemory";
 import { clipsKey } from "@/lib/coach/listenVideo";
 import { layoutClips } from "@/lib/models/timeline";
 import { boldParts } from "@/lib/chat/boldParts";
+import { CopyReplyButton } from "@/components/chat/CopyReplyButton";
+import { replyCopyText } from "@/lib/chat/replyCopy";
 
 const WRITE_BUTTONS = [
   { label: "Caption", message: "Write an Instagram caption for this video." },
@@ -58,7 +60,6 @@ function ReelChatPanelBody() {
   const queued = useReelChat((s) => (project ? s.queued[project.id] ?? "" : ""));
 
   const [draft, setDraft] = useState("");
-  const [copiedId, setCopiedId] = useState<number | null>(null);
   const [adds, setAdds] = useState<{ id: number; text: string; plan: AddPlan | null; snapshot: string }[]>([]);
   const listRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -144,12 +145,6 @@ function ReelChatPanelBody() {
     await send(project.id, trimmed, project);
     const err = useReelChat.getState().error[project.id];
     if (err && isDraft) setDraft((d) => d || trimmed);
-  };
-
-  const copy = (id: number, text: string) => {
-    void navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId((c) => (c === id ? null : c)), 1500);
   };
 
   return (
@@ -238,16 +233,10 @@ function ReelChatPanelBody() {
                   ),
                 )}
               </p>
+              <CopyReplyButton text={replyCopyText(m)} />
               <ChangeCard projectId={project.id} message={m} />
               {!tiktok && <ScheduleCard projectId={project.id} message={m} />}
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => copy(m.id, m.text)}
-                  className="text-[11px] text-label-3 hover:text-white"
-                >
-                  {copiedId === m.id ? "Copied" : "Copy"}
-                </button>
                 <span className="text-[11px] text-label-3">
                   {onWebsite()
                     ? m.by

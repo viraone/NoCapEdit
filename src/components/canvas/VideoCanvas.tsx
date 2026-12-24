@@ -333,6 +333,10 @@ export function VideoCanvas() {
     } catch {
       /* not captured */
     }
+    if (e.type === "pointerup" && d.kind === "move" && d.elKind === "cue" && !d.moved && d.id) {
+      engine.pause();
+      if (!editCaptionInCoach(d.id)) requestEdit({ kind: "cue", id: d.id });
+    }
   };
 
   const onDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
