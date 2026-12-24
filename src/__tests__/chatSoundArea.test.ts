@@ -90,7 +90,7 @@ describe("planSound", () => {
     p.music = music();
     const r = planSound(p, { type: "music_fade", in: 2, out: 3 });
     const c = changeOf(r);
-    expect(c.summary).toBe("Music fades in over 2 s and out over 3 s");
+    expect(c.summary).toBe("Fade the music: in 2 s, out 3 s");
     expect(applySound(p, c)).toBe(true);
     expect(p.music?.fadeIn).toBe(2);
     expect(p.music?.fadeOut).toBe(3);

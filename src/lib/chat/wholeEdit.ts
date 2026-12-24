@@ -13,6 +13,8 @@ import { isTikTok } from "@/lib/coach/audience";
 import { LANGUAGES } from "@/lib/speech/languages";
 import { rawsForChanges } from "@/lib/chat/stepRaws";
 import { withProducerWords } from "@/lib/chat/producerQuotes";
+import { fixFromAsk } from "@/lib/chat/askFixes";
+import { fillFromClipList } from "@/lib/chat/clipFill";
 import { contractionVariants } from "@/lib/chat/trimToWords";
 import { findPhraseRanges } from "@/lib/chat/transcriptCuts";
 import type { LengthClash } from "@/lib/chat/lengthClash";
@@ -231,7 +233,8 @@ export function planWholeEdit(
   // The model's words and the producer's quoted words said at the same place in the video.
   const overlapInVideo = (a: string, b: string): boolean =>
     rangesOf(a).some((ra) => rangesOf(b).some((rb) => ra.from < rb.to && rb.from < ra.to));
-  const entries = withProducerWords(raw, opts.askText ?? "", inCaptions, overlapInVideo);
+  const videoLen = layoutClips(project.clips).reduce((m, l) => Math.max(m, l.end), 0);
+  const entries = fixFromAsk(fillFromClipList(withProducerWords(raw, opts.askText ?? "", inCaptions, overlapInVideo), opts.askText ?? "", videoLen), opts.askText ?? "");
 
   const guarded = guardOutbound(entries, opts.askText ?? "", { spoken: opts.spoken });
   const allowed = guarded.allowed;
@@ -449,21 +452,37 @@ export function planWholeEdit(
     steps.splice(firstFit, 0, formatStep);
   }
 
-  const settled = settleMends(project, steps);
+  const settledRaw = settleMends(project, steps);
+
+  // On-screen words go on last: their times are on the finished video, after every cut and speed step.
+  const isScreenText = (s: PlanStep): boolean => s.kind === "change" && s.change.type === "add_text";
+
+  const settled = [...settledRaw.filter((s) => !isScreenText(s)), ...settledRaw.filter(isScreenText)];
 
   const changes: PlannedChange[] = settled
     .filter((s): s is Extract<PlanStep, { kind: "change" }> => s.kind === "change")
     .map((s) => s.change);
 
   const plan: WholeEditPlan = { steps: settled, changes, refused, needsCaptionsFirst };
-  const clash = findLengthClash(settled, total);
+  const clash = findLengthClash(settled, total, project);
   if (clash) {
     plan.lengthClash = clash;
   }
   return plan;
 }
 
-function findLengthClash(steps: PlanStep[], total: number): LengthClash | null {
+function findLengthClash(steps: PlanStep[], total: number, project: VideoProject): LengthClash | null {
+  let speedMultiplier = 1;
+  const currentSpeed = project.clips[0]?.speed ?? 1;
+  for (const step of steps) {
+    if (step.kind === "change" && step.change.type === "speed") {
+      const speedChange = step.change as { clipIds: string[]; speed: number };
+      if (speedChange.clipIds.length === project.clips.length) {
+        speedMultiplier = currentSpeed / speedChange.speed;
+      }
+    }
+  }
+
   for (const step of steps) {
     if (step.kind !== "change") {
       continue;
@@ -478,7 +497,8 @@ function findLengthClash(steps: PlanStep[], total: number): LengthClash | null {
     if (!ranges) {
       continue;
     }
-    const clash = lengthClash(askedLengthOf(step.raw), keptAfter(total, ranges));
+    const kept = keptAfter(total, ranges) * speedMultiplier;
+    const clash = lengthClash(askedLengthOf(step.raw), kept);
     if (clash) {
       return clash;
     }

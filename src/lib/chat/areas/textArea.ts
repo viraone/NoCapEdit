@@ -5,6 +5,8 @@ import {
   type TextAnimation,
   createTextOverlay,
 } from "@/lib/models/project";
+import { layoutClips } from "@/lib/models/timeline";
+import { getFormat } from "@/lib/models/formats";
 import { FONT_KEYS } from "@/lib/captions/fonts";
 import { stickerLook } from "@/lib/captions/bannerLook";
 import {
@@ -45,6 +47,8 @@ export type TextChange =
       end: number;
       y: number | null;
       tag?: string;
+      small?: boolean;
+      spans?: { assetId: string; from: number; to: number }[];
     }
   | { type: "text_look"; summary: string; overlayId: string; set: TextSet; tag?: string | null }
   | { type: "text_time"; summary: string; overlayId: string; start: number; end: number }
@@ -155,13 +159,56 @@ export function planText(
       return { refused: "Give the words to show, up to 80 characters." };
     }
     const variant = e.style === "banner" ? "banner" : "title";
+    const small = e.size === "small";
     const len = videoLength(project);
-    const range = timeRange(e, 0, len, len);
-    if ("refused" in range) {
-      return { refused: range.refused };
+    const onFrom = typeof e.on_from === "number" ? e.on_from : undefined;
+    const onTo = typeof e.on_to === "number" ? e.on_to : undefined;
+    let start: number;
+    let end: number;
+    let spans: { assetId: string; from: number; to: number }[] | undefined;
+    if (
+      onFrom !== undefined &&
+      onTo !== undefined &&
+      Number.isFinite(onFrom) &&
+      Number.isFinite(onTo) &&
+      onTo > onFrom
+    ) {
+      spans = [];
+      for (const l of layoutClips(project.clips)) {
+        const overlap = Math.min(onTo, l.end) - Math.max(onFrom, l.start);
+        if (overlap > 0.05) {
+          spans.push({
+            assetId: l.clip.assetId,
+            from: l.clip.inPoint + (Math.max(onFrom, l.start) - l.start) * l.clip.speed,
+            to: l.clip.inPoint + (Math.min(onTo, l.end) - l.start) * l.clip.speed,
+          });
+        }
+      }
+      if (spans.length === 0) {
+        return { refused: NOT_POSSIBLE };
+      }
+      start = Math.max(0, Math.min(onFrom, len));
+      end = Math.max(0, Math.min(onTo, len));
+    } else {
+      const range = timeRange(e, 0, len, len);
+      if ("refused" in range) {
+        return { refused: range.refused };
+      }
+      start = range.start;
+      end = range.end;
     }
     const y = whereY(e.where);
-    let summary = `Add "${words}" from ${fmtClock(range.start)} to ${fmtClock(range.end)}`;
+    let summary = `Add "${words}" from ${fmtClock(start)} to ${fmtClock(end)}`;
+    if (e.where === "top") {
+      summary += ", at the top";
+    } else if (e.where === "middle") {
+      summary += ", in the middle";
+    } else if (e.where === "bottom") {
+      summary += ", at the bottom";
+    }
+    if (small) {
+      summary += ", small";
+    }
     let tag: string | undefined;
     if (variant === "banner" && e.tag !== undefined) {
       if (typeof e.tag !== "string") {
@@ -182,10 +229,12 @@ export function planText(
         summary,
         variant,
         text: words,
-        start: range.start,
-        end: range.end,
+        start,
+        end,
         y,
+        ...(small ? { small: true } : {}),
         tag,
+        spans,
       },
     };
   }
@@ -347,7 +396,37 @@ export function planText(
 
 export function applyText(draft: VideoProject, change: TextChange): boolean {
   if (change.type === "add_text") {
-    const o = createTextOverlay(change.variant, change.start, change.end);
+    let start = change.start;
+    let end = change.end;
+    if (change.spans && change.spans.length > 0) {
+      let minStart = Infinity;
+      let maxEnd = -Infinity;
+      for (const l of layoutClips(draft.clips)) {
+        for (const span of change.spans) {
+          if (span.assetId !== l.clip.assetId) {
+            continue;
+          }
+          const a = Math.max(span.from, l.clip.inPoint);
+          const b = Math.min(span.to, l.clip.outPoint);
+          if (b - a > 0.05) {
+            const pieceStart = l.start + (a - l.clip.inPoint) / l.clip.speed;
+            const pieceEnd = l.start + (b - l.clip.inPoint) / l.clip.speed;
+            if (pieceStart < minStart) {
+              minStart = pieceStart;
+            }
+            if (pieceEnd > maxEnd) {
+              maxEnd = pieceEnd;
+            }
+          }
+        }
+      }
+      if (minStart === Infinity || maxEnd === -Infinity) {
+        return false;
+      }
+      start = minStart;
+      end = maxEnd;
+    }
+    const o = createTextOverlay(change.variant, start, end);
     if (change.variant === "banner") {
       stickerLook(o);
     }
@@ -357,6 +436,22 @@ export function applyText(draft: VideoProject, change: TextChange): boolean {
     }
     if (change.tag !== undefined) {
       o.tag = change.tag;
+    }
+    if (change.spans && change.spans.length > 0 && change.y === 0.85) {
+      o.fontSize = 0.028;
+    } else if (change.small) {
+      o.fontSize = 0.038;
+    }
+    if (o.y === 0.85) {
+      const f = getFormat(draft.formatId);
+      if (f.height > f.width) {
+        o.y = 0.71;
+      }
+    } else if (o.y === 0.15 && change.variant !== "banner") {
+      const f = getFormat(draft.formatId);
+      if (f.height > f.width) {
+        o.y = 0.2;
+      }
     }
     draft.overlays.push(o);
     return true;

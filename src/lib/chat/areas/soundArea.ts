@@ -107,7 +107,16 @@ export function planSound(project: VideoProject, e: Record<string, unknown>): Ar
       return { refused: "That is already the volume." };
     }
     const clipIds = targets.map((c) => c.id);
-    const summary = `Sound of ${targetLabel(targets.length)} at ${percent}%`;
+    let summary: string;
+    if (e.piece === undefined) {
+      if (percent === 0) {
+        summary = "Mute the video's own sound (every clip)";
+      } else {
+        summary = `Video's own sound at ${percent}% (every clip)`;
+      }
+    } else {
+      summary = `Sound of ${targetLabel(targets.length)} at ${percent}%`;
+    }
     return { change: { type: "piece_volume", summary, clipIds, volume } };
   }
 
@@ -141,14 +150,14 @@ export function planSound(project: VideoProject, e: Record<string, unknown>): Ar
     if (already) {
       return { refused: "The music already fades that way." };
     }
-    let summary: string;
-    if (inGiven && outGiven) {
-      summary = `Music fades in over ${fadeIn} s and out over ${fadeOut} s`;
-    } else if (inGiven) {
-      summary = `Music fades in over ${fadeIn} s`;
-    } else {
-      summary = `Music fades out over ${fadeOut} s`;
+    const parts: string[] = [];
+    if (inGiven) {
+      parts.push(`in ${fadeIn} s`);
     }
+    if (outGiven) {
+      parts.push(`out ${fadeOut} s`);
+    }
+    const summary = `Fade the music: ${parts.join(", ")}`;
     return { change: { type: "music_fade", summary, fadeIn, fadeOut } };
   }
 

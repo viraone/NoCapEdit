@@ -86,4 +86,57 @@ describe("planWholeEdit length clash", () => {
     const plan = planWholeEdit(project, raw, { askText: "keep these parts" });
     expect(plan.lengthClash).toBeUndefined();
   });
+
+  it("keep_time with speed change covering all clips adjusts kept length", () => {
+    const p = createProject({ name: "t" });
+    const clip = (id: string, duration: number, extra = {}) => ({
+      ...createClip({ assetId: "a", name: id, duration, width: 1920, height: 1080, hasAudio: true }),
+      id,
+      ...extra,
+    });
+    p.clips = [clip("A", 60)];
+    p.cues = [];
+
+    const raw = [
+      { type: "keep_time", keep: [{ from: "0:00", to: "0:45" }], asked_length: 38 },
+      { type: "speed", speed: 1.25 },
+    ];
+    const plan = planWholeEdit(p, raw, { askText: "keep 45s and speed up" });
+    expect(plan.lengthClash).toBeUndefined();
+  });
+
+  it("keep_time without speed change reports clash", () => {
+    const p = createProject({ name: "t" });
+    const clip = (id: string, duration: number, extra = {}) => ({
+      ...createClip({ assetId: "a", name: id, duration, width: 1920, height: 1080, hasAudio: true }),
+      id,
+      ...extra,
+    });
+    p.clips = [clip("A", 60)];
+    p.cues = [];
+
+    const raw = [
+      { type: "keep_time", keep: [{ from: "0:00", to: "0:45" }], asked_length: 38 },
+    ];
+    const plan = planWholeEdit(p, raw, { askText: "keep 45s" });
+    expect(plan.lengthClash).toEqual({ asked: 38, kept: 45 });
+  });
+
+  it("keep_time with speed change and larger kept reports clash", () => {
+    const p = createProject({ name: "t" });
+    const clip = (id: string, duration: number, extra = {}) => ({
+      ...createClip({ assetId: "a", name: id, duration, width: 1920, height: 1080, hasAudio: true }),
+      id,
+      ...extra,
+    });
+    p.clips = [clip("A", 60)];
+    p.cues = [];
+
+    const raw = [
+      { type: "keep_time", keep: [{ from: "0:00", to: "0:55" }], asked_length: 30 },
+      { type: "speed", speed: 1.25 },
+    ];
+    const plan = planWholeEdit(p, raw, { askText: "keep 55s and speed up" });
+    expect(plan.lengthClash).toEqual({ asked: 30, kept: 44 });
+  });
 });
