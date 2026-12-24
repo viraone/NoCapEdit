@@ -13,6 +13,7 @@ import { freePanLimit } from "@/lib/models/placement";
 import { manualPan, setManualPan, ZOOM_MAX, ZOOM_MIN } from "@/lib/models/project";
 import { Button } from "@/components/ui/Button";
 import { SafeZoneGuide } from "./SafeZoneGuide";
+import { ArrivedBadge } from "./ArrivedBadge";
 import { useChatPreview } from "@/lib/chat/previewDraft";
 import { useReelChat } from "@/lib/chat/chatStore";
 import { editCaptionInCoach } from "@/lib/coach/coachCaption";
@@ -421,6 +422,7 @@ export function VideoCanvas() {
       <div ref={canvasRef} className="relative shrink-0 overflow-hidden rounded-2xl shadow-2xl shadow-black/60" style={{ width: cssW, height: cssH }}>
         <CanvasRenderer project={draft ?? project} frame={frame} cssWidth={cssW} cssHeight={cssH} tick={tick} images={getImage} onFrame={onFrame} className="block h-full w-full bg-black" />
         <SafeZoneGuide kind={project.safeZone} />
+        <ArrivedBadge />
         {guides.map((g, i) => (
           <div
             key={i}

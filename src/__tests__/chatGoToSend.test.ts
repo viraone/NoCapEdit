@@ -4,6 +4,7 @@ import { createProject, createClip } from "@/lib/models/project";
 import { useReelChat } from "@/lib/chat/chatStore";
 import { useEditor } from "@/store/editorStore";
 import { engine } from "@/lib/playback/engine";
+import { useDoneFlash } from "@/lib/chat/doneFlash";
 
 vi.mock("@/lib/chat/chatBridge", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/chat/chatBridge")>()),
@@ -46,6 +47,7 @@ describe("chat go-to send", () => {
   afterEach(() => {
     useEditor.setState({ seek: realSeek });
     playSpy.mockRestore();
+    useDoneFlash.getState().clear();
   });
 
   it("go to 00:02 seeks and does not play", async () => {
@@ -93,5 +95,43 @@ describe("chat go-to send", () => {
     await useReelChat.getState().send(pid, "GO TO 00:02", project);
 
     expect(useReelChat.getState().busy[pid]).toBeFalsy();
+  });
+
+  it("go to 00:02 flashes You're here", async () => {
+    const pid = "go-to-4";
+    const project = makeProject(pid);
+    useEditor.setState({ project });
+
+    await useReelChat.getState().send(pid, "GO TO 00:02", project);
+
+    const flash = useDoneFlash.getState();
+    expect(flash.at).toBe(2);
+    expect(flash.label).toBe("You're here");
+    expect(flash.preview).toBe("✓ At 0:02");
+  });
+
+  it("play from 0:01 flashes From here", async () => {
+    const pid = "go-to-5";
+    const project = makeProject(pid);
+    useEditor.setState({ project });
+
+    await useReelChat.getState().send(pid, "play from 0:01", project);
+
+    const flash = useDoneFlash.getState();
+    expect(flash.label).toBe("From here");
+    expect(flash.preview).toBe("▶ Playing from 0:01");
+  });
+
+  it("go to 9:59 on a 10s video flashes The end", async () => {
+    const pid = "go-to-6";
+    const project = makeProject(pid);
+    useEditor.setState({ project });
+
+    await useReelChat.getState().send(pid, "go to 9:59", project);
+
+    const flash = useDoneFlash.getState();
+    expect(flash.at).toBe(10);
+    expect(flash.preview).toBe("✓ At 0:10 (the end)");
+    expect(flash.label).toBe("The end");
   });
 });

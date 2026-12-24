@@ -27,7 +27,8 @@ import { usePickAsk, heardFacts } from "@/lib/coach/pickAsk";
 import { coachPrint } from "@/lib/coach/banner";
 import { useEditor } from "@/store/editorStore";
 import { engine } from "@/lib/playback/engine";
-import { goToAsk, goToReply } from "@/lib/chat/goToAsk";
+import { goToAsk, goToReply, goToMark } from "@/lib/chat/goToAsk";
+import { useDoneFlash } from "@/lib/chat/doneFlash";
 import { videoLength } from "@/lib/chat/areas/shared";
 import { pastedFacts, usePastedPicture } from "@/lib/chat/pastedPicture";
 import { pictureForChat } from "@/lib/chat/pictureForChat";
@@ -174,6 +175,7 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
     if (goTo) {
       useEditor.getState().seek(goTo.seconds);
       if (goTo.play) engine.play();
+      useDoneFlash.getState().flash(goTo.seconds, goToMark(goTo));
       const youMsg: ChatMessage = { id: nextId++, role: "you", text: trimmed };
       const aiMsg: ChatMessage = { id: nextId++, role: "ai", text: goToReply(goTo) };
       set((s) => ({

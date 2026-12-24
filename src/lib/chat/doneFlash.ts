@@ -2,7 +2,13 @@ import { create } from "zustand";
 
 interface DoneFlashState {
   at: number | null;
-  flash: (at: number | null) => void;
+  label: string;
+  preview: string | null;
+  count: number;
+  flash: (
+    at: number | null,
+    words?: { label?: string; preview?: string }
+  ) => void;
   clear: () => void;
 }
 
@@ -10,14 +16,25 @@ let timerId: ReturnType<typeof setTimeout> | null = null;
 
 export const useDoneFlash = create<DoneFlashState>((set) => ({
   at: null,
-  flash: (at: number | null) => {
+  label: "Changed here",
+  preview: null,
+  count: 0,
+  flash: (
+    at: number | null,
+    words?: { label?: string; preview?: string }
+  ) => {
     if (at === null) return;
     if (timerId !== null) {
       clearTimeout(timerId);
     }
-    set({ at });
+    set((state) => ({
+      at,
+      label: words?.label ?? "Changed here",
+      preview: words?.preview ?? null,
+      count: state.count + 1,
+    }));
     timerId = setTimeout(() => {
-      set({ at: null });
+      set({ at: null, preview: null });
       timerId = null;
     }, 4000);
   },
@@ -26,6 +43,6 @@ export const useDoneFlash = create<DoneFlashState>((set) => ({
       clearTimeout(timerId);
       timerId = null;
     }
-    set({ at: null });
+    set({ at: null, preview: null });
   },
 }));

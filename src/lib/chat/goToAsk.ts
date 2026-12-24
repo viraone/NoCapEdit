@@ -214,3 +214,14 @@ export function goToReply(found: GoToAsk): string {
   }
   return `Moved to ${time}.`;
 }
+
+export function goToMark(found: GoToAsk): { label: string; preview: string } {
+  const time = formatTime(found.seconds);
+  if (found.past) {
+    return { label: "The end", preview: `✓ At ${time} (the end)` };
+  }
+  if (found.play) {
+    return { label: "From here", preview: `▶ Playing from ${time}` };
+  }
+  return { label: "You're here", preview: `✓ At ${time}` };
+}
