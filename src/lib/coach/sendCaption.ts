@@ -1,4 +1,6 @@
 import { untypeable } from "@/lib/phone/reelChoices";
+import { withCredit, type Voice } from "@/lib/coach/postVoice";
+import { tiktokTags } from "@/lib/coach/tiktokTags";
 
 /**
  * Builds the text for the Instagram Reel caption box: joins caption and hashtags with a blank
@@ -50,4 +52,14 @@ export function copyCaption(words: { caption: string; hashtags: string }): strin
   const hashtags = words.hashtags.trim();
   if (caption && hashtags) return `${caption}\n\n${hashtags}`;
   return caption || hashtags;
+}
+
+/**
+ * The text copied and typed into TikTok, with the credit line the Ready to copy box shows.
+ */
+export function tiktokText(words: { caption: string; hashtags: string; voice: Voice }): string {
+  return copyCaption({
+    caption: withCredit(words.caption, words.voice),
+    hashtags: tiktokTags(words.hashtags).kept,
+  });
 }

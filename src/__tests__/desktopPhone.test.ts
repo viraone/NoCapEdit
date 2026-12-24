@@ -53,6 +53,10 @@ describe("what is sent to the phone's shell", () => {
     expect(typeable("one\r\ntwo").lines).toEqual(["one", "two"]);
   });
 
+  it("types the middle dot as a dash", () => {
+    expect(typeable("Review: Floppy Cats · Paid review")).toEqual({ lines: ["Review: Floppy Cats - Paid review"], dropped: [] });
+  });
+
   it("types spaces as %s without turning the user's own %s into a space", () => {
     expect(inputTextPieces("a b")).toEqual(["a%sb"]);
     const pieces = inputTextPieces("50%s off");

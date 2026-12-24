@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { sendCaption, copyCaption } from "@/lib/coach/sendCaption";
+import { sendCaption, copyCaption, tiktokText } from "@/lib/coach/sendCaption";
 import { typeableNote } from "@/lib/phone/reelChoices";
+import type { Voice } from "@/lib/coach/postVoice";
 
 describe("sendCaption", () => {
   it("joins caption and hashtags with a blank line", () => {
@@ -71,5 +72,59 @@ describe("copyCaption", () => {
   it("keeps emoji, accents and curly quotes", () => {
     const input = { caption: "\u2018Hi\u2019 \u{1F389} caf\u00E9", hashtags: "#caf\u00E9" };
     expect(copyCaption(input)).toBe("\u2018Hi\u2019 \u{1F389} caf\u00E9\n\n#caf\u00E9");
+  });
+});
+
+describe("tiktokText", () => {
+  const reviewVoice: Voice = {
+    speaker: "review",
+    name: "Floppy Cats",
+    got: "nothing",
+    brand: "Purrified Air",
+  };
+
+  it("adds review credit line", () => {
+    const result = tiktokText({
+      caption: "Hello",
+      hashtags: "#a #b",
+      voice: reviewVoice,
+    });
+    expect(result).toBe("Hello\nReview: Floppy Cats\n\n#a #b");
+  });
+
+  it("adds paid review credit line", () => {
+    const result = tiktokText({
+      caption: "Hello",
+      hashtags: "#a #b",
+      voice: { ...reviewVoice, got: "money" },
+    });
+    expect(result).toBe("Hello\nReview: Floppy Cats · Paid review\n\n#a #b");
+  });
+
+  it("adds gifted product credit line when name is empty", () => {
+    const result = tiktokText({
+      caption: "Hello",
+      hashtags: "#a #b",
+      voice: { ...reviewVoice, got: "product", name: "" },
+    });
+    expect(result).toBe("Hello\nGifted product\n\n#a #b");
+  });
+
+  it("no credit line for speaker me", () => {
+    const result = tiktokText({
+      caption: "Hello",
+      hashtags: "#a #b",
+      voice: { ...reviewVoice, speaker: "me" },
+    });
+    expect(result).toBe("Hello\n\n#a #b");
+  });
+
+  it("does not duplicate existing credit line", () => {
+    const result = tiktokText({
+      caption: "Hello\nReview: Floppy Cats",
+      hashtags: "#a #b",
+      voice: reviewVoice,
+    });
+    expect(result).toBe("Hello\nReview: Floppy Cats\n\n#a #b");
   });
 });

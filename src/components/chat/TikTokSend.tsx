@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import { usePackage } from "@/lib/coach/packageStore";
-import { copyCaption } from "@/lib/coach/sendCaption";
-import { tiktokTags } from "@/lib/coach/tiktokTags";
+import { tiktokText } from "@/lib/coach/sendCaption";
 import { phoneBridge, sendToPhone } from "@/lib/phone/phoneBridge";
 import { usePhone } from "@/lib/phone/phoneStore";
 import { exportFits } from "@/lib/phone/exportFits";
@@ -31,6 +30,7 @@ export function TikTokSend() {
   const packageProjectId = usePackage((s) => s.projectId);
   const caption = usePackage((s) => s.caption);
   const hashtags = usePackage((s) => s.hashtags);
+  const voice = usePackage((s) => s.voice);
   const [status, setStatus] = useState<Status>(null);
   const [making, setMaking] = useState<number | null>(null);
   const [running, setRunning] = useState(false);
@@ -53,7 +53,7 @@ export function TikTokSend() {
     let text = "";
     if (wordsOk) {
       // TikTok takes 5 hashtags; a sixth would be typed as a plain word.
-      text = copyCaption({ caption, hashtags: tiktokTags(hashtags).kept });
+      text = tiktokText({ caption, hashtags, voice });
       if (text) {
         hasCaption = true;
         try {

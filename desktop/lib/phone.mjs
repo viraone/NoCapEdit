@@ -70,6 +70,9 @@ const PLAIN = new Map([
   ["‘", "'"], ["’", "'"], ["“", '"'], ["”", '"'], ["–", "-"], ["—", "-"], ["…", "..."], [" ", " "],
 ]);
 
+// The TikTok credit line joins its parts with a middle dot.
+PLAIN.set("\u00b7", "-");
+
 /**
  * Text as the phone's `input text` can type it: plain ASCII only (it crashes on anything else,
  * measured on Android 16). Returns the lines to type and what had to be left out.
