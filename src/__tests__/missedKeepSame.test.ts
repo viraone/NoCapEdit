@@ -13,4 +13,9 @@ describe("withoutKept", () => {
   it("drops nothing when the message has no such opening", () => {
     expect(left("Add a top hook banner.", "top hook banner")).toEqual(["top hook banner"]);
   });
+
+  it("drops a keep-it-the-same line whatever its capital letters", () => {
+    expect(left(ASK, "TOP HOOK BANNER", "Caption Styling/Spelling", "Extend the final clip by 0.15 seconds"))
+      .toEqual(["Extend the final clip by 0.15 seconds"]);
+  });
 });

@@ -40,7 +40,9 @@ Dec 17: 129 tasks here, 67% passed first time, 14% never passed. First-time pass
 - **Thinking is capped** at 8,000 tokens and 120 s; if it wrote nothing, the same attempt is asked again with thinking off. **Never ask for `thinking: "on"`** (audit 2026-12-20): since 11-27 those tasks passed first time 7% of the time and failed 76%, against 62% and 14% with it off.
 - **A stale gateway process runs the task in a fresh process** instead of refusing it. Restarting the session is no longer needed after `gateway.py` changes.
 - **Unused names:** an unused name in a one-line named import (usually `vi` in a test) is removed by the gateway without a retry. For a helper the next task will wire in, put `UNUSED OK: name, name` in the spec.
-- **Every spec:** 2 files (3 only when they cannot be split; first-time pass since 11-27 was 79% for 1, 69% for 2, 58% for 3, 42% for 4 or more) and one change. Paste the real types and import paths it needs: since 12-18 about 70% of retries and failures were type errors or failing tests. A test task says "tests only, no source change", names an example test file and pastes its fixture setup; edits are written as normal multi-line code (also in the gateway's own system prompt now).
+- **Every spec:** 2 files (3 only when they cannot be split; first-time pass since 12-21 was 93% for 1, 78% for 2, 67% for 3, 59% for 4 or more) and one change. Paste the real types and import paths it needs: since 12-18 about 70% of retries and failures were type errors or failing tests. A test task says "tests only, no source change", names an example test file and pastes its fixture setup; edits are written as normal multi-line code (also in the gateway's own system prompt now).
+- **A helper and its test are two tasks** (audit 2026-12-24: sent together they passed first time 62% of the time and 21% never passed, against 80% for the helper alone): the helper first, then a "tests only" task. When they must go together, the spec gives exact examples of input and output. Either way the spec **names the existing tests the change will break** and says how they change; a spec that forbids touching them fails.
+- **Lint in the check looks only at the task's files** (since 2026-12-24): `{files}` in a `.gateway.toml` gate command is filled in by the gateway, 0.6 s here against 12.8 s for the whole project. The whole-project lint still runs in `scripts/build-app.sh` and before a push. A result may carry `long_reply` (the first reply was over about 3,000 tokens and it did not pass first time): split the next task, do not resend it.
 
 ## Anything that posts, or saves a result about a post
 - For every saved result (a rehearsal, a warning, a copy), name what makes it out of date, and test it: do it, change the item, look again.
@@ -86,7 +88,7 @@ Dec 17: 129 tasks here, 67% passed first time, 14% never passed. First-time pass
 ## What this repo expects (put it in every spec)
 - Tests live in `src/__tests__/<name>.test.ts`, use `import { describe, expect, it } from "vitest"`, import code
   through the `@/` alias (= `src/`), and run in the node environment (no DOM, no window).
-- The gate is `npm run lint`, `npm run typecheck`, `npm test`, in that order (434 tests, about 15 s together).
+- The gate is `npm run lint`, `npm run typecheck`, `npm test`, in that order (about 20 s together; the Studio worker's own check lints only the task's files since 2026-12-24, about 8 s).
   Only lint errors fail it (warnings pass). eslint ignores `public/` (copied ffmpeg and MediaPipe bundles)
   since 2026-11-03; before that a clean tree had 19 errors from those bundles. Every spec says "no new lint errors in
   the files you touch", and Claude runs `npx eslint <those files>` in review.
