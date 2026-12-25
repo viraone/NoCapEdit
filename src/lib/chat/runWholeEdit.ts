@@ -23,6 +23,7 @@ import type { BestPart } from "@/lib/chat/chatBridge";
 import { runActionStep, formatDoneMessage, blindFixReason, type StepResult } from "@/lib/chat/runPlanAction";
 import type { VideoProject } from "@/lib/models/project";
 import { endAtPause } from "@/lib/chat/quietEnd";
+import { hasQuotedPart, startsOnSound } from "@/lib/chat/startOnSound";
 import { rememberSpellings } from "@/lib/chat/rememberSpellings";
 
 export type { StepResult };
@@ -212,6 +213,23 @@ export async function runWholeEdit(opts: RunWholeEditOpts): Promise<RunWholeEdit
           const adjusted = await endAtPause(useEditor.getState().project!, change);
           change = adjusted;
           summary = adjusted.summary;
+        }
+
+        if (
+          step.kind === "change" &&
+          step.raw.type === "keep_time" &&
+          change.type === "fit_length" &&
+          hasQuotedPart(step.raw as Record<string, unknown>)
+        ) {
+          const onSound = await startsOnSound(useEditor.getState().project!, change, allWords(cur.cues));
+          change = onSound.change;
+          if (onSound.moved > 0) {
+            const n = onSound.moved;
+            summary +=
+              n === 1
+                ? " (1 part starts a little earlier, where its first word's sound begins)"
+                : ` (${n} parts start a little earlier, where their first word's sound begins)`;
+          }
         }
 
         if (actionsOf([change]).length > 0) {

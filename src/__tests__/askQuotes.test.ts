@@ -51,3 +51,26 @@ describe("fixFromQuotes", () => {
   });
 });
 
+describe("spelling asked once", () => {
+  const spellings = (list: Record<string, unknown>[]) => list.filter((e) => e.type === "respell" || e.type === "fix_spelling");
+  const ASK = 'Fix transcript spelling everywhere: always spell "Purrified Air" (never "purified air").';
+
+  it("does not add a respell when the AI already sent a fix_spelling for the same wrong spelling", () => {
+    const out = fixFromQuotes([{ type: "fix_spelling", from: "purified air", to: "Purrified Air" }], ASK) as Record<string, unknown>[];
+    expect(spellings(out)).toHaveLength(1);
+    expect(out.some((e) => e.type === "respell")).toBe(false);
+  });
+
+  it("keeps the AI's fix_spelling (with remember) when capitals differ", () => {
+    const out = fixFromQuotes([{ type: "fix_spelling", from: "Purified Air", to: "Purrified Air", remember: true }], ASK) as Record<string, unknown>[];
+    expect(spellings(out)).toHaveLength(1);
+    expect(spellings(out)[0].remember).toBe(true);
+  });
+
+  it("adds a respell when the AI sent no spelling request", () => {
+    const out = fixFromQuotes([], ASK) as Record<string, unknown>[];
+    expect(spellings(out)).toHaveLength(1);
+    expect(out.find((e) => e.type === "respell")).toEqual({ type: "respell", from: "purified air", to: "Purrified Air" });
+  });
+});
+

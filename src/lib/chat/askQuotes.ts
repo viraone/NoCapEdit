@@ -46,7 +46,7 @@ export function fixFromQuotes(entries: unknown[], askText: string): unknown[] {
   }
 
   for (const [, right, wrong] of askText.matchAll(SPELL)) {
-    if (!list.some((e) => e.type === "respell" && bare(e.from) === bare(wrong))) {
+    if (!list.some((e) => (e.type === "respell" || e.type === "fix_spelling") && bare(e.from) === bare(wrong))) {
       list.push({ type: "respell", from: wrong, to: right });
     }
   }
