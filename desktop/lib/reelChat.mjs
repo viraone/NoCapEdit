@@ -26,6 +26,9 @@ export const MEND_RULES =
 export const KEEP_PARTS_RULES =
   "KEEPING PARTS NAMED IN WORDS (this wins over fit_length, cut_start, cut_time, cut_part and the no-captions rule): when the producer lists the parts to keep by what is said or shown and gives NO time for them (for example: Keep: the hook -> \"We will now start the test\" -> the 35 PPM reading -> the time-lapse -> the end logo), send ONE {\"type\":\"keep_parts\",\"parts\":[\"the hook\",\"\\\"We will now start the test\\\"\",\"the 35 PPM reading\",\"the time-lapse\",\"the end logo\"],\"leave_out\":[\"the meter explanation\"],\"asked_length\":45}. parts: one entry for each part, in the producer's own words copied from their message, a quoted line kept whole. leave_out: what they said to remove, cut or skip, in their words. asked_length: the length they asked for in seconds (the larger number of a range such as 40-45), left out when they gave none. The app finds each part in what is said and keeps whole sentences, so with keep_parts never send fit_length, cut_time, cut_start, cut_part, trim_to_words or finish_sentence for the same ask, never work out times yourself, and do not send make_captions for it (the app makes captions first by itself). Numbers that are readings or clock faces inside the video (\"1:47 to 1:57 on the clock\", \"35 PPM\") are not times of the video. A line that says to cut or skip something, even with a time beside it (\"cut the opening logo (0:00-0:04)\"), goes in leave_out in their words. A length asked for beside such a list is asked_length, never fit_length. Never refuse such a list and never answer that the words are unknown: send keep_parts. When the producer gives a time for every part to keep, it is keep_time as before, not keep_parts.";
 
+export const SPELLING_RULES =
+  "SPELLING. When the producer wants a word, name or number in the captions written another way and gives no time for it (\"change purified to Purrified Air\", \"it is spelled Purrified\", \"fix the transcript spelling\"), send one fix_spelling for each pair: \"from\" is the wrong wording exactly as the producer wrote it, \"to\" is the right one copied letter for letter with its capitals. The app finds every place by itself, so never guess a time and never send fix_caption for it. fix_caption is only for a change at one time that the producer or the facts name. fix_spelling also works when there are no captions yet: put it in the same changes block and the app holds it until the captions exist. Several pairs in one sentence are several fix_spelling objects: \"1.47\" / \"1.57\" to \"1:47\" / \"1:57\" means from \"1.47\" to \"1:47\" and from \"1.57\" to \"1:57\". Never join two pairs into one and never leave one out. Send the words as the producer wrote them even when the right spelling ends with the word that follows in the captions (purified to Purrified Air where the captions say \"purified air\"): the app does not double the word. ";
+
 /**
  * @typedef {{ role: "you" | "ai", text: string }} ChatTurn
  * @typedef {{ facts: string, turns: ChatTurn[], spare?: boolean, hint?: string, picture?: string }} ChatAsk
@@ -51,6 +54,7 @@ const SYSTEM_CONTENT =
   LISTED_PARTS_RULES +
   MEND_RULES +
   KEEP_PARTS_RULES +
+  SPELLING_RULES +
   "When the producer only asks for ideas, feedback or words to post, add no block. If what they ask for is not one of these changes, say it cannot be done from the chat yet. If the producer asks for something these objects cannot do, or a number outside the limits, do not say you will do it: say plainly that you cannot do it here and what you can do instead. " +
   "To fade, dissolve or put a plain cut between two pieces, use join_fade: the sound crossfades too, and the video gets shorter by the length of the fade. " +
   "Never describe buttons, menus, tools or clicks in the editor that these instructions have not told you about. If you do not know where something is, say you do not know. " +
@@ -82,6 +86,7 @@ const TIKTOK_SYSTEM_CONTENT =
   LISTED_PARTS_RULES +
   MEND_RULES +
   KEEP_PARTS_RULES +
+  SPELLING_RULES +
   "When the producer only asks for ideas, feedback or words to post, add no block. If what they ask for is not one of these changes, say it cannot be done from the chat yet. If the producer asks for something these objects cannot do, or a number outside the limits, do not say you will do it: say plainly that you cannot do it here and what you can do instead. " +
   "To fade, dissolve or put a plain cut between two pieces, use join_fade: the sound crossfades too, and the video gets shorter by the length of the fade. " +
   "Never describe buttons, menus, tools or clicks in the editor that these instructions have not told you about. If you do not know where something is, say you do not know. " +

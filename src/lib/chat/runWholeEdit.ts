@@ -23,6 +23,7 @@ import type { BestPart } from "@/lib/chat/chatBridge";
 import { runActionStep, formatDoneMessage, blindFixReason, type StepResult } from "@/lib/chat/runPlanAction";
 import type { VideoProject } from "@/lib/models/project";
 import { endAtPause } from "@/lib/chat/quietEnd";
+import { rememberSpellings } from "@/lib/chat/rememberSpellings";
 
 export type { StepResult };
 
@@ -229,13 +230,18 @@ export async function runWholeEdit(opts: RunWholeEditOpts): Promise<RunWholeEdit
           useEditor.getState().update((draft) => {
             skipped = applyChanges(draft, [change]);
           });
+          const remembered = rememberSpellings([change]);
           const afterStep = useEditor.getState().project;
           if (!afterStep || videoPrint(afterStep) === beforeStep) {
-            results.push({
-              summary,
-              ok: false,
-              reason: skipped > 0 ? "That cut could not be made there." : "Nothing changed.",
-            });
+            if (remembered > 0) {
+              results.push({ summary, ok: true });
+            } else {
+              results.push({
+                summary,
+                ok: false,
+                reason: skipped > 0 ? "That cut could not be made there." : "Nothing changed.",
+              });
+            }
           } else {
             appliedChanges.push(change);
             clockCuts.push(...clockRanges);

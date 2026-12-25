@@ -14,6 +14,7 @@ import { buildCues, cuesEditedSince, sortCues, type CaptionRules } from "./capti
 import { sliceSamples, wordsToProjectTime, type DevicePreference } from "./transcriber";
 import { buildSpeakerCues, transcribeWithSpeakers, type SpeakerSegment } from "@/lib/transcriptionEngine";
 import { whileBusy } from "@/lib/utils/busy";
+import { applyMySpellings, type MySpellings } from "@/lib/captions/mySpellings";
 
 export interface CaptionJobProgress {
   message: string;
@@ -121,9 +122,11 @@ async function generateCaptionsInner(o: GenerateCaptionsOptions): Promise<Genera
  * moved onto the clips as they are now, so they stay on the speech. Undo
  * reverts the whole step.
  */
-export function applyGeneratedCaptions(p: VideoProject, cuesAtStart: CaptionCue[], g: GeneratedCaptions, language: string, diarize: boolean, clipsAtStart?: Clip[]): number {
+export function applyGeneratedCaptions(p: VideoProject, cuesAtStart: CaptionCue[], g: GeneratedCaptions, language: string, diarize: boolean, clipsAtStart?: Clip[], spellings?: MySpellings): number {
   const edited = cuesEditedSince(cuesAtStart, p.cues);
-  const fresh = clipsAtStart ? rippleCues(clipsAtStart, p.clips, g.cues) : g.cues;
+  // The user's own spellings ("My spellings" in the Subtitles tool) go on every time captions are made.
+  const made = applyMySpellings(g.cues, spellings).cues;
+  const fresh = clipsAtStart ? rippleCues(clipsAtStart, p.clips, made) : made;
   p.cues = edited.length ? sortCues([...edited, ...fresh]) : fresh;
   p.captions.sourceLanguage = language;
   if (diarize && g.hasSpeakers) p.subtitleStyle.speakerColors = true;

@@ -21,6 +21,7 @@ import { contractionVariants } from "@/lib/chat/trimToWords";
 import { findPhraseRanges } from "@/lib/chat/transcriptCuts";
 import type { LengthClash } from "@/lib/chat/lengthClash";
 import { askedLengthOf, keptAfter, lengthClash } from "@/lib/chat/lengthClash";
+import { spellingSummary } from "@/lib/chat/areas/captionsArea";
 
 export const NEEDS_WORDS_TYPES: ReadonlySet<string> = new Set([
   "fit_length",
@@ -35,6 +36,8 @@ export const NEEDS_WORDS_TYPES: ReadonlySet<string> = new Set([
   "keep_laughs",
   "trim_to_words",
   "cut_part",
+  "respell",
+  "fix_spelling",
 ]);
 
 export const NEEDS_MUSIC_TYPES: ReadonlySet<string> = new Set([
@@ -176,6 +179,14 @@ function validateDeferredWordStep(
     if (startOn.length > 0) parts.push(`Start the clip on "${startOn}"`);
     if (endAfter.length > 0) parts.push(`${parts.length > 0 ? "end it" : "End the clip"} after "${endAfter}"`);
     return { summary: parts.join(" and ") };
+  }
+  if (type === "respell" || type === "fix_spelling") {
+    const from = e.from;
+    const to = e.to;
+    if (typeof from !== "string" || typeof to !== "string" || from.trim().length === 0 || to.trim().length === 0) {
+      return { refused: "Say the wrong spelling and the right one." };
+    }
+    return { summary: spellingSummary(from.trim(), to.trim(), e.remember === true) };
   }
   return { refused: "It suggested something that is not possible here yet." };
 }

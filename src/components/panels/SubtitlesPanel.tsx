@@ -7,6 +7,7 @@ import { CueRow } from "./subtitles/CueRow";
 import { DoubledWordsRow } from "./subtitles/DoubledWordsRow";
 import { OverlapRow } from "./subtitles/OverlapRow";
 import { CutWordsRow } from "./subtitles/CutWordsRow";
+import { MySpellingsSection } from "./subtitles/MySpellingsSection";
 import { engine } from "@/lib/playback/engine";
 import type { CaptionCue, WordTiming } from "@/lib/models/project";
 import { buildCues, cuesEditedSince, mergeCues, regroupCues, splitCue, sortCues, CAPTION_RULES } from "@/lib/speech/captionBuilder";
@@ -420,6 +421,7 @@ export function SubtitlesPanel() {
           </Field>
         )}
       </CalmRow>
+      <MySpellingsSection />
       <CalmRow id="subs-highlights" title="Highlights" summary="Find the best moments">
         {aiAvailable && (
           <div className="grid grid-cols-2 gap-0.5 rounded-lg bg-sys-gray5 p-0.5" role="group" aria-label="Highlight finder">

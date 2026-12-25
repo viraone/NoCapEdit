@@ -15,6 +15,12 @@ export interface FixHit {
 
 type Field = "text" | "translatedText";
 
+export interface TokenEdit {
+  at: number;
+  count: number;
+  put: string[];
+}
+
 function split(token: string): { lead: string; core: string; trail: string } {
   const m = token.match(/^([^\p{L}\p{N}']*)(.*?)([^\p{L}\p{N}']*)$/u);
   if (!m) {
@@ -58,6 +64,128 @@ const STOPWORDS = new Set([
   "if",
   "as",
 ]);
+
+export function findTokenEdits(
+  tokens: string[],
+  fix: WordFix,
+  exact?: boolean
+): TokenEdit[] {
+  const f = fix.from.split(/\s+/).filter((w) => w.length > 0);
+  const t = fix.to.split(/\s+/).filter((w) => w.length > 0);
+  if (f.length === 0 || t.length === 0) {
+    return [];
+  }
+
+  const edits: TokenEdit[] = [];
+  let i = 0;
+  while (i < tokens.length) {
+    const match = tryMatch(tokens, i, f);
+    if (match === null) {
+      i++;
+      continue;
+    }
+    const n = match.count;
+    let count = n;
+    if (t.length > f.length) {
+      for (let k = t.length - 1; k >= 1; k--) {
+        if (i + n + k > tokens.length) {
+          continue;
+        }
+        let same = true;
+        for (let j = 0; j < k; j++) {
+          const tokCore = split(tokens[i + n + j]).core.toLowerCase();
+          const wordCore = split(t[t.length - k + j]).core.toLowerCase();
+          if (tokCore !== wordCore) {
+            same = false;
+            break;
+          }
+        }
+        if (same) {
+          count = n + k;
+          break;
+        }
+      }
+    }
+
+    const put = [...t];
+    if (!exact) {
+      const firstCore = split(tokens[i]).core;
+      if (
+        firstCore.length > 0 &&
+        firstCore[0] === firstCore[0].toUpperCase() &&
+        firstCore[0] !== firstCore[0].toLowerCase()
+      ) {
+        put[0] = put[0].charAt(0).toUpperCase() + put[0].slice(1);
+      }
+    }
+    const lead = split(tokens[i]).lead;
+    const trail = split(tokens[i + count - 1]).trail;
+    put[0] = lead + put[0];
+    put[put.length - 1] = put[put.length - 1] + trail;
+
+    const consumed = tokens.slice(i, i + count);
+    const isSame =
+      consumed.length === put.length &&
+      consumed.every((tok, idx) => tok === put[idx]);
+    if (!isSame) {
+      edits.push({ at: i, count, put });
+    }
+    i += count;
+  }
+
+  return edits;
+}
+
+function tryMatch(
+  tokens: string[],
+  start: number,
+  f: string[]
+): { count: number } | null {
+  let pos = start;
+  for (let j = 0; j < f.length; j++) {
+    const fromWord = f[j];
+    const fromCore = split(fromWord).core.toLowerCase();
+    if (pos >= tokens.length) {
+      return null;
+    }
+    const tokCore = split(tokens[pos]).core.toLowerCase();
+    if (tokCore === fromCore) {
+      pos++;
+      continue;
+    }
+    if (/^\d+\.\d+$/.test(fromWord)) {
+      const dot = fromWord.indexOf(".");
+      const before = fromWord.slice(0, dot);
+      const after = fromWord.slice(dot + 1);
+      if (pos + 1 < tokens.length) {
+        const first = split(tokens[pos]);
+        const second = split(tokens[pos + 1]);
+        if (
+          first.core.toLowerCase() === before.toLowerCase() &&
+          second.lead.endsWith(".") &&
+          second.core.toLowerCase() === after.toLowerCase()
+        ) {
+          pos += 2;
+          continue;
+        }
+      }
+    }
+    return null;
+  }
+  return { count: pos - start };
+}
+
+export function applyTokenEdits(
+  tokens: string[],
+  edits: TokenEdit[]
+): string[] {
+  const result = [...tokens];
+  for (let e = edits.length - 1; e >= 0; e--) {
+    const edit = edits[e];
+    result.splice(edit.at, edit.count, ...edit.put);
+  }
+  return result;
+}
 
 export function wordFixes(before: string, after: string): WordFix[] {
   const a = before.split(/\s+/).filter((t) => t.length > 0);
@@ -145,41 +273,12 @@ export function findFixHits(
       continue;
     }
 
-    const tokens = original.split(/\s+/).filter((t) => t.length > 0);
+    let tokens = original.split(/\s+/).filter((t) => t.length > 0);
     const originalJoined = tokens.join(" ");
 
     for (const fix of fixes) {
-      const f = fix.from.split(" ");
-      const t = fix.to.split(" ");
-      let i = 0;
-      while (i < tokens.length) {
-        let matched = true;
-        if (i + f.length > tokens.length) {
-          break;
-        }
-        for (let j = 0; j < f.length; j++) {
-          const core = split(tokens[i + j]).core;
-          if (core.toLowerCase() !== f[j].toLowerCase()) {
-            matched = false;
-            break;
-          }
-        }
-        if (matched) {
-          const replacement = [...t];
-          const firstCore = split(tokens[i]).core;
-          if (firstCore.length > 0 && firstCore[0] === firstCore[0].toUpperCase() && firstCore[0] !== firstCore[0].toLowerCase()) {
-            replacement[0] = replacement[0].charAt(0).toUpperCase() + replacement[0].slice(1);
-          }
-          const lead = split(tokens[i]).lead;
-          const trail = split(tokens[i + f.length - 1]).trail;
-          replacement[0] = lead + replacement[0];
-          replacement[replacement.length - 1] = replacement[replacement.length - 1] + trail;
-          tokens.splice(i, f.length, ...replacement);
-          i += replacement.length;
-        } else {
-          i++;
-        }
-      }
+      const edits = findTokenEdits(tokens, fix);
+      tokens = applyTokenEdits(tokens, edits);
     }
 
     const fixed = tokens.join(" ");

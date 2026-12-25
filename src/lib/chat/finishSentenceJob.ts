@@ -5,6 +5,7 @@ import { useEditor } from "@/store/editorStore";
 import { whileBusy } from "@/lib/utils/busy";
 import { listenWindows, wordsToSource, type MendTarget } from "@/lib/chat/finishSentence";
 import { mendProject, type MendResult } from "@/lib/chat/mendProject";
+import { applyMySpellings } from "@/lib/captions/mySpellings";
 
 export async function finishSentenceNow(opts: {
   targets: MendTarget[];
@@ -65,6 +66,7 @@ export async function finishSentenceNow(opts: {
 
       useEditor.getState().update((p) => {
         result = mendProject(p, opts.targets, heard, { maxWords, spell: opts.spell });
+        p.cues = applyMySpellings(p.cues).cues;
       });
     });
 

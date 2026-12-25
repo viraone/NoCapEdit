@@ -50,7 +50,11 @@ export function isNothingToDo(reason: string | undefined): boolean {
   if (reason === undefined) {
     return false;
   }
-  return NOTHING_TO_DO_REASONS.includes(reason) || reason.startsWith("The clip already ");
+  return (
+    NOTHING_TO_DO_REASONS.includes(reason) ||
+    reason.startsWith("The clip already ") ||
+    reason.startsWith("No caption has the spelling ")
+  );
 }
 
 export function doneHeader(

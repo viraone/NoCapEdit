@@ -3,6 +3,7 @@ import { useEditor } from "@/store/editorStore";
 import { useReelChat, type ChatMessage } from "@/lib/chat/chatStore";
 import { videoPrint } from "@/lib/chat/planChanges";
 import { applyChanges } from "@/lib/chat/applyChanges";
+import { rememberSpellings } from "@/lib/chat/rememberSpellings";
 import { actionsOf } from "@/lib/chat/more";
 import { doActions } from "@/lib/chat/doActions";
 import { activeMoment } from "@/components/timeline/useActiveMoment";
@@ -127,11 +128,12 @@ export function ChangeCard({ projectId, message }: { projectId: string; message:
                 s.update((draft) => {
                   skipped = applyChanges(draft, proposal.changes);
                 });
+                const remembered = rememberSpellings(proposal.changes);
                 s.select(null);
                 const actions = actionsOf(proposal.changes);
 
                 const afterProject = useEditor.getState().project;
-                if (actions.length === 0 && afterProject && videoPrint(afterProject) === videoPrint(before)) {
+                if (actions.length === 0 && afterProject && videoPrint(afterProject) === videoPrint(before) && remembered === 0) {
                   setError("Nothing changed. That cut could not be made there.");
                   return;
                 }

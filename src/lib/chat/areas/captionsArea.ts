@@ -4,7 +4,7 @@ import { CAPTION_PRESETS } from "@/lib/captions/presets";
 import { fixOverlaps, countOverlaps } from "@/lib/captions/fixOverlaps";
 import { regroupCues, buildCues, CAPTION_RULES } from "@/lib/speech/captionBuilder";
 import { LANGUAGES } from "@/lib/speech/languages";
-import { respell } from "@/lib/chat/respell";
+import { spellCues } from "@/lib/captions/spellCues";
 import { tidyCues } from "@/lib/chat/tidyCues";
 
 export const CAPTION_TYPES: readonly string[] = [
@@ -19,6 +19,7 @@ export const CAPTION_TYPES: readonly string[] = [
   "translate_captions",
   "original_captions",
   "respell",
+  "fix_spelling",
   "tidy_captions",
 ];
 export const CAPTION_ACTIONS: readonly string[] = ["translate_captions"];
@@ -34,8 +35,16 @@ export type CaptionsChange =
   | { type: "regroup_captions"; summary: string; words: number }
   | { type: "translate_captions"; summary: string; to: string }
   | { type: "original_captions"; summary: string }
-  | { type: "respell"; summary: string; from: string; to: string }
+  | { type: "respell"; summary: string; from: string; to: string; remember?: boolean }
   | { type: "tidy_captions"; summary: string };
+
+export function spellingSummary(from: string, to: string, remember: boolean): string {
+  const base = `Spell "${to}" (not "${from}") everywhere in the captions`;
+  if (remember) {
+    return `${base}, and remember it for every video`;
+  }
+  return base;
+}
 
 const COLOUR_NAMES: Record<string, string> = {
   white: "#ffffff",
@@ -278,31 +287,37 @@ export function planCaptions(project: VideoProject, e: Record<string, unknown>):
     return { change: { type: "original_captions", summary: "Show the original captions" } };
   }
 
-  if (e.type === "respell") {
-    const from = e.from;
-    const to = e.to;
-    if (typeof from !== "string" || typeof to !== "string") {
-      return { refused: "Say the wrong and the right spelling, with the same number of words." };
+  if (e.type === "respell" || e.type === "fix_spelling") {
+    const fromRaw = e.from;
+    const toRaw = e.to;
+    if (typeof fromRaw !== "string" || typeof toRaw !== "string") {
+      return { refused: "Say the wrong spelling and the right one." };
     }
-    const fromTrimmed = from.trim();
-    const toTrimmed = to.trim();
-    if (fromTrimmed === "" || toTrimmed === "") {
-      return { refused: "Say the wrong and the right spelling, with the same number of words." };
+    const from = fromRaw.trim().replace(/\s+/g, " ");
+    const to = toRaw.trim().replace(/\s+/g, " ");
+    if (from === "" || to === "") {
+      return { refused: "Say the wrong spelling and the right one." };
     }
-    if (fromTrimmed.length > 60 || toTrimmed.length > 60) {
-      return { refused: "Say the wrong and the right spelling, with the same number of words." };
+    if (from.length > 60 || to.length > 60) {
+      return { refused: "Say the wrong spelling and the right one." };
     }
-    const fromWords = fromTrimmed.split(/\s+/).filter((w) => w.length > 0);
-    const toWords = toTrimmed.split(/\s+/).filter((w) => w.length > 0);
-    if (fromWords.length !== toWords.length) {
-      return { refused: "Say the wrong and the right spelling, with the same number of words." };
+    if (from === to) {
+      return { refused: "Both spellings are the same." };
+    }
+    const remember = e.remember === true;
+    if (project.cues.length > 0 && !remember) {
+      const probe = spellCues(project.cues, [{ from, to }], { exact: true });
+      if (probe.changed === 0) {
+        return { refused: `No caption has the spelling "${from}", so there is nothing to change.` };
+      }
     }
     return {
       change: {
         type: "respell",
-        summary: `Spell "${toTrimmed}" (not "${fromTrimmed}") everywhere in the captions`,
-        from: fromTrimmed,
-        to: toTrimmed,
+        summary: spellingSummary(from, to, remember),
+        from,
+        to,
+        ...(remember ? { remember: true } : {}),
       },
     };
   }
@@ -381,11 +396,9 @@ export function applyCaptions(draft: VideoProject, change: CaptionsChange): bool
     return false;
   }
   if (change.type === "respell") {
-    // Copies first: respell changes word objects in place, and Undo still holds the old ones.
-    const copy = draft.cues.map((c) => ({ ...c, words: c.words?.map((w) => ({ ...w })) }));
-    respell(copy, change.from, change.to);
-    draft.cues = copy;
-    return true;
+    const r = spellCues(draft.cues, [{ from: change.from, to: change.to }], { exact: true });
+    draft.cues = r.cues;
+    return r.changed > 0;
   }
   if (change.type === "tidy_captions") {
     draft.cues = tidyCues(draft.cues);
