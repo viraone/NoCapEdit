@@ -5,5 +5,5 @@ import { sameProject } from "@/lib/utils/same";
 export function exportFits(done: { project: VideoProject } | null, project: VideoProject | null): boolean {
   if (!done || !project) return false;
   if (done.project.id !== project.id) return false;
-  return sameProject({ ...done.project, updatedAt: 0 }, { ...project, updatedAt: 0 });
+  return sameProject({ ...done.project, updatedAt: 0, name: "" }, { ...project, updatedAt: 0, name: "" });
 }

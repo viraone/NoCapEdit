@@ -16,10 +16,12 @@ import { backupAllProjects, pickBackupFolder, supportsBackupFolder } from "@/lib
 import { requestDiskSink, createBlobSink } from "@/lib/ffmpeg/sinks";
 import { downloadBlob, safeFilename } from "@/lib/utils/download";
 import { createProject, type VideoProject } from "@/lib/models/project";
+import { renamedDateProjectName } from "@/lib/models/dateName";
 import { FRAME_FORMATS, getFormat } from "@/lib/models/formats";
 import { projectDuration } from "@/lib/models/timeline";
 import {
   listProjects,
+  getProject,
   saveProject,
   deleteProject,
   duplicateProject,
@@ -195,6 +197,24 @@ export function StartScreen() {
   }, [refresh]);
 
   const openProject = (id: string) => router.push(`/editor?id=${id}`);
+
+  const openProjectCard = async (p: VideoProject) => {
+    const nextName = renamedDateProjectName(p.name);
+    if (nextName) {
+      try {
+        const fresh = await getProject(p.id);
+        if (fresh) {
+          const renamed = renamedDateProjectName(fresh.name);
+          if (renamed) {
+            await saveProject({ ...fresh, name: renamed });
+          }
+        }
+      } catch {
+        // Rename failure must never block opening the project.
+      }
+    }
+    openProject(p.id);
+  };
 
   const createWith = async (projectName: string, projectFormatId: string) => {
     const project = createProject({ name: projectName.trim() || "Untitled reel", formatId: projectFormatId });
@@ -401,7 +421,7 @@ export function StartScreen() {
               const fmt = getFormat(p.formatId);
               return (
                 <div key={p.id} className="card group overflow-hidden rounded-3xl transition-all duration-200 hover:-translate-y-1 hover:border-sys-gray2 hover:shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
-                  <button type="button" onClick={() => openProject(p.id)} className="block w-full">
+                  <button type="button" onClick={() => void openProjectCard(p)} className="block w-full">
                     <div className="relative aspect-[16/10] w-full overflow-hidden bg-sys-gray6">
                       {thumbs[p.id] ? (
                         // eslint-disable-next-line @next/next/no-img-element

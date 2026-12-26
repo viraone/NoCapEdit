@@ -24,10 +24,10 @@ describe("exportFits", () => {
     expect(exportFits({ project: a }, b)).toBe(false);
   });
 
-  it("a changed name false", () => {
+  it("a changed name true (renaming does not change the video)", () => {
     const a = p("a", "One", 1, [{ id: "c1", in: 0 }]);
     const b = p("a", "Two", 1, [{ id: "c1", in: 0 }]);
-    expect(exportFits({ project: a }, b)).toBe(false);
+    expect(exportFits({ project: a }, b)).toBe(true);
   });
 
   it("a changed clip value false", () => {
