@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, Trash2, Type, ArrowLeft, AlignLeft, AlignCenter, AlignRight, Bold, Italic } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
 import { useProject, useSliderTx } from "./shared";
@@ -22,6 +22,7 @@ import { AiStyleCard } from "@/components/phone/AiStyleCard";
 import { useStoryReturn } from "@/lib/phone/storyReturn";
 import { applyDefaultTitleStyle } from "@/lib/coach/titleEdit";
 import { TAG_MAX, bannerLookOf, barLook, stickerLook } from "@/lib/captions/bannerLook";
+import { EditBannerDialog } from "./EditBannerDialog";
 
 export function TextPanel() {
   const project = useProject();
@@ -36,6 +37,7 @@ export function TextPanel() {
   const textRef = useRef<HTMLTextAreaElement>(null);
   const selectedId = selected?.id ?? null;
   const textTx = useRef(false);
+  const [editBannerOpen, setEditBannerOpen] = useState(false);
   const closeTextTx = () => {
     if (!textTx.current) return;
     textTx.current = false;
@@ -95,12 +97,17 @@ export function TextPanel() {
       />
       <CalmPanel
         bar={
-          <div className="grid grid-cols-2 gap-2">
-            <button type="button" className={calmPrimary} onClick={() => add("title")} disabled={!project.clips.length}>
-              <Plus size={14} /> Title
-            </button>
-            <button type="button" className={calmSecondary} onClick={() => add("banner")} disabled={!project.clips.length}>
-              <Plus size={14} /> Banner
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" className={calmPrimary} onClick={() => add("title")} disabled={!project.clips.length}>
+                <Plus size={14} /> Title
+              </button>
+              <button type="button" className={calmSecondary} onClick={() => add("banner")} disabled={!project.clips.length}>
+                <Plus size={14} /> Banner
+              </button>
+            </div>
+            <button type="button" className={`${calmSecondary} w-full`} data-banner-open onClick={() => setEditBannerOpen(true)} disabled={!project.clips.length}>
+              Edit burned-in banner…
             </button>
           </div>
         }
@@ -264,6 +271,7 @@ export function TextPanel() {
         </>
       )}
       </CalmPanel>
+      {editBannerOpen && <EditBannerDialog onClose={() => setEditBannerOpen(false)} />}
     </>
   );
 }
