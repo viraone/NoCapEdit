@@ -120,7 +120,11 @@ export function TikTokSend() {
 
         // Status line after success.
         if (!hasCaption) {
-          setStatus({ text: "TikTok is open on the virtual phone. No caption was copied: write it in Post words first.", kind: "ok" });
+          if (res && res.problems.length > 0) {
+            setStatus({ text: res.problems.join(" "), kind: "error" });
+          } else {
+            setStatus({ text: "TikTok is open on the Post screen. Add your caption there, then tap Post yourself.", kind: "ok" });
+          }
         } else if (res && res.problems.length === 0) {
           setStatus({ text: "Your caption is typed in TikTok. Check it, then tap Post yourself.", kind: "ok" });
         } else if (res) {

@@ -3,7 +3,7 @@ import { layoutClips, locateFrame, toSourceTime, type ClipLayout } from "@/lib/m
 import { getAsset } from "@/lib/storage/db";
 import { seekFrame } from "@/lib/media/seekFrame";
 import { withBase } from "@/lib/basePath";
-import { pickSampleMoments, judgeOnScreenText, type ScanVerdict } from "./onScreenText";
+import { pickSampleMoments, pickTimelineMoments, judgeOnScreenText, judgeChangingSubtitles, type ScanVerdict } from "./onScreenText";
 
 const FRAME_WIDTH = 720;
 const DEFAULT_TIMEOUT_MS = 90_000;
@@ -164,10 +164,14 @@ export async function scanForSubtitles(
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
   if (!isEnglish(project.captions.sourceLanguage)) return null;
-  const moments = pickSampleMoments(project.cues, 8);
-  if (moments.length < 3) return null;
 
   const layouts = layoutClips(project.clips);
+  const cueMoments = pickSampleMoments(project.cues, 8);
+  const hasCues = cueMoments.length >= 3;
+  const totalDuration = layouts.reduce((max, l) => Math.max(max, l.end), 0);
+  const moments = hasCues ? cueMoments : pickTimelineMoments(totalDuration, 6);
+  if (moments.length < 3) return null;
+
   const targets = moments
     .map((m) => {
       const loc = locateFrame(layouts, m.time);
@@ -279,7 +283,7 @@ export async function scanForSubtitles(
     }
 
     if (frames.length < 3) return null;
-    return judgeOnScreenText(frames);
+    return hasCues ? judgeOnScreenText(frames) : judgeChangingSubtitles(frames);
   };
 
   try {

@@ -1,26 +1,13 @@
 import type { VideoProject } from "@/lib/models/project";
 
-export type ReminderId =
-  | "consent"
-  | "rights"
-  | "gift"
-  | "disclose"
-  | "realVoice"
-  | "smellProof"
-  | "creditReviewer"
-  | "paidReviewer"
-  | "priceCurrent";
-
-export const REMINDERS: { id: ReminderId; text: string }[] = [
-  { id: "consent", text: "Everyone shown on camera has agreed (or nobody is shown)" },
-  { id: "rights", text: "The store owns this footage, or has permission to use it" },
-  { id: "gift", text: "Not a gifted clip, or the caption says it was" },
-  { id: "disclose", text: "When posting: turn on Disclose commercial content, pick Your brand" },
-  { id: "realVoice", text: "Use your real voice. No AI voice or text-to-speech." },
-  { id: "smellProof", text: "Smell can't be seen: don't use a before/after as proof the smell is gone." },
-  { id: "creditReviewer", text: 'Credit the reviewer on screen, for example "Review: All About Cats".' },
-  { id: "paidReviewer", text: "Say in the caption if the reviewer was paid or gifted." },
-  { id: "priceCurrent", text: "Check the price and guarantee are current before they appear in the video." },
+export type ReminderId = "rights" | "claims" | "disclose" | "reviewCredit";
+export type SpeakerKind = "me" | "review" | null;
+export interface ReminderItem { id: ReminderId; text: string; reviewOnly?: boolean; }
+export const REMINDERS: ReminderItem[] = [
+  { id: "rights", text: "Store owns or has permission for this footage and anyone shown." },
+  { id: "claims", text: "Real voice only, no unproven smell-gone proof, and current prices/guarantees." },
+  { id: "disclose", text: "When posting: turn on Disclose commercial content, pick Your brand." },
+  { id: "reviewCredit", text: "Credit the reviewer on screen and note any gift or payment in the caption.", reviewOnly: true },
 ];
 
 const STORAGE_KEY = "reelflow.tiktokReminders";
@@ -63,15 +50,10 @@ function writeStore(store: Store, storage?: Pick<Storage, "getItem" | "setItem">
 
 function isReminderId(v: unknown): v is ReminderId {
   return (
-    v === "consent" ||
     v === "rights" ||
-    v === "gift" ||
+    v === "claims" ||
     v === "disclose" ||
-    v === "realVoice" ||
-    v === "smellProof" ||
-    v === "creditReviewer" ||
-    v === "paidReviewer" ||
-    v === "priceCurrent"
+    v === "reviewCredit"
   );
 }
 
@@ -134,7 +116,13 @@ export function setTick(
   return ticked;
 }
 
+export function visibleReminders(speaker: SpeakerKind = null): ReminderItem[] {
+  if (speaker === "me") return REMINDERS.filter((r) => !r.reviewOnly);
+  return REMINDERS;
+}
+
 /** How many reminders are still unticked. */
-export function unticked(ticked: ReminderId[]): number {
-  return REMINDERS.length - ticked.length;
+export function unticked(ticked: ReminderId[], speaker: SpeakerKind = null): number {
+  const visible = visibleReminders(speaker);
+  return visible.filter((r) => !ticked.includes(r.id)).length;
 }

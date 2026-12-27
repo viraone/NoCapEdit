@@ -68,6 +68,17 @@ function matched(heardWord: string, seenWords: Set<string>): boolean {
   return false;
 }
 
+/** Shared scenery filter: words appearing in >=70% of the seen sets are considered fixed scenery. */
+function sceneryWords(seenSets: Set<string>[]): Set<string> {
+  if (seenSets.length < 4) return new Set();
+  const counts = new Map<string, number>();
+  for (const set of seenSets) {
+    for (const w of set) counts.set(w, (counts.get(w) ?? 0) + 1);
+  }
+  const threshold = Math.ceil(seenSets.length * 0.7);
+  return new Set([...counts.entries()].filter(([, c]) => c >= threshold).map(([w]) => w));
+}
+
 /** Verdict on whether subtitles are burned in, from frames of read vs seen words. */
 export function judgeOnScreenText(frames: ReadFrame[]): ScanVerdict {
   if (frames.length === 0) return "no";
@@ -76,15 +87,7 @@ export function judgeOnScreenText(frames: ReadFrame[]): ScanVerdict {
   const seenSets = frames.map((f) => new Set(words(f.seen)));
 
   // Fixed scenery: with 4+ frames, a word read in 70%+ of them never counts.
-  let scenery = new Set<string>();
-  if (frames.length >= 4) {
-    const counts = new Map<string, number>();
-    for (const set of seenSets) {
-      for (const w of set) counts.set(w, (counts.get(w) ?? 0) + 1);
-    }
-    const threshold = Math.ceil(frames.length * 0.7);
-    scenery = new Set([...counts.entries()].filter(([, c]) => c >= threshold).map(([w]) => w));
-  }
+  const scenery = sceneryWords(seenSets);
 
   let hits = 0;
   const allMatched = new Set<string>();
@@ -110,5 +113,37 @@ export function judgeOnScreenText(frames: ReadFrame[]): ScanVerdict {
 
   if (hits >= 3 && hits >= frames.length / 2 && allMatched.size >= 4) return "yes";
   if (hits >= 2 && allMatched.size >= 3) return "unsure";
+  return "no";
+}
+
+/** Pick evenly spaced timeline moments for a cue-free video. */
+export function pickTimelineMoments(durationSeconds: number, count = 6): HeardMoment[] {
+  if (durationSeconds < 3 || count <= 0) return [];
+  const start = 0.12 * durationSeconds;
+  const end = 0.88 * durationSeconds;
+  const moments: HeardMoment[] = [];
+  for (let i = 0; i < count; i++) {
+    const t = count === 1 ? start : start + (i * (end - start)) / (count - 1);
+    moments.push({ time: t, heard: "" });
+  }
+  return moments;
+}
+
+/** Verdict for cue-free pre-made videos by detecting changing non-scenery words across frames. */
+export function judgeChangingSubtitles(frames: ReadFrame[]): ScanVerdict {
+  if (frames.length === 0) return "no";
+  const seenSets = frames.map((f) => new Set(words(f.seen)));
+  const scenery = sceneryWords(seenSets);
+  let hits = 0;
+  const allChanging = new Set<string>();
+  for (const seen of seenSets) {
+    const nonScenery = [...seen].filter((w) => !scenery.has(w));
+    if (nonScenery.length >= 2) {
+      hits++;
+      for (const w of nonScenery) allChanging.add(w);
+    }
+  }
+  if (hits >= 3 && hits >= frames.length / 2 && allChanging.size >= 6) return "yes";
+  if (hits >= 2 && allChanging.size >= 4) return "unsure";
   return "no";
 }

@@ -13,6 +13,7 @@ import { OnThePhone } from "@/components/chat/OnThePhone";
 import { tiktokTags } from "@/lib/coach/tiktokTags";
 import { tickedFor, unticked } from "@/lib/coach/tiktokReminders";
 import { useReminderBus } from "@/lib/coach/reminderBus";
+import { loadVoice } from "@/lib/coach/postVoice";
 
 export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
   const project = useEditor((s) => s.project);
@@ -20,6 +21,7 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
   const written = usePackage((s) => s.written);
   const packageProjectId = usePackage((s) => s.projectId);
   const hashtags = usePackage((s) => s.hashtags);
+  const voiceSpeaker = usePackage((s) => s.voice.speaker);
   const readyItems = useReadyItems();
   const tiktok = isTikTok(project);
   useReminderBus((s) => s.n);
@@ -34,7 +36,8 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
   const leftOut = wordsOk && tiktok ? tiktokTags(hashtags).left : [];
   const problems = (readyItems ?? []).filter((i) => i.level !== "ok");
   const okCount = (readyItems ?? []).filter((i) => i.level === "ok").length;
-  const boxesLeft = tiktok ? unticked(tickedFor(project)) : 0;
+  const speaker = packageProjectId === project.id ? voiceSpeaker : loadVoice(project.id).speaker;
+  const boxesLeft = tiktok ? unticked(tickedFor(project), speaker) : 0;
 
   return (
     <div data-send-step className="rounded-xl border border-coach-line p-4 space-y-3">

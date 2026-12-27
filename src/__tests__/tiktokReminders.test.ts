@@ -5,6 +5,7 @@ import {
   tickedFor,
   setTick,
   unticked,
+  visibleReminders,
   type ReminderId,
 } from "@/lib/coach/tiktokReminders";
 import { createProject, createClip, createTextOverlay, type VideoProject } from "@/lib/models/project";
@@ -71,24 +72,24 @@ describe("tickedFor / setTick", () => {
   it("ticks and reads back", () => {
     const storage = fakeStorage();
     const p = projectWithClips(["a"]);
-    const result = setTick(p, "consent", true, storage);
-    expect(result).toEqual(["consent"]);
-    expect(tickedFor(p, storage)).toEqual(["consent"]);
+    const result = setTick(p, "rights", true, storage);
+    expect(result).toEqual(["rights"]);
+    expect(tickedFor(p, storage)).toEqual(["rights"]);
   });
 
   it("keeps REMINDERS order", () => {
     const storage = fakeStorage();
     const p = projectWithClips(["a"]);
     setTick(p, "disclose", true, storage);
-    const result = setTick(p, "consent", true, storage);
-    expect(result).toEqual(["consent", "disclose"]);
+    const result = setTick(p, "rights", true, storage);
+    expect(result).toEqual(["rights", "disclose"]);
   });
 
   it("unticks", () => {
     const storage = fakeStorage();
     const p = projectWithClips(["a"]);
-    setTick(p, "consent", true, storage);
-    const result = setTick(p, "consent", false, storage);
+    setTick(p, "rights", true, storage);
+    const result = setTick(p, "rights", false, storage);
     expect(result).toEqual([]);
     expect(tickedFor(p, storage)).toEqual([]);
   });
@@ -97,14 +98,14 @@ describe("tickedFor / setTick", () => {
     const storage = fakeStorage();
     const p1 = projectWithClips(["a"]);
     const p2 = projectWithClips(["b"]);
-    setTick(p1, "consent", true, storage);
+    setTick(p1, "rights", true, storage);
     expect(tickedFor(p2, storage)).toEqual([]);
   });
 
   it("changing the clips' assetId empties the ticks", () => {
     const storage = fakeStorage();
     const p = projectWithClips(["a"]);
-    setTick(p, "consent", true, storage);
+    setTick(p, "rights", true, storage);
     p.clips[0].assetId = "b";
     expect(tickedFor(p, storage)).toEqual([]);
   });
@@ -112,9 +113,9 @@ describe("tickedFor / setTick", () => {
   it("adding a text overlay keeps them", () => {
     const storage = fakeStorage();
     const p = projectWithClips(["a"]);
-    setTick(p, "consent", true, storage);
+    setTick(p, "rights", true, storage);
     p.overlays.push(createTextOverlay("title", 0, 2));
-    expect(tickedFor(p, storage)).toEqual(["consent"]);
+    expect(tickedFor(p, storage)).toEqual(["rights"]);
   });
 
   it("broken JSON gives []", () => {
@@ -131,69 +132,48 @@ describe("tickedFor / setTick", () => {
 });
 
 describe("unticked", () => {
-  it("counts remaining", () => {
-    expect(unticked([])).toBe(REMINDERS.length);
-    expect(unticked(["consent"])).toBe(REMINDERS.length - 1);
-    const all: ReminderId[] = REMINDERS.map((r) => r.id);
-    expect(unticked(all)).toBe(0);
+  it("default / speaker = null", () => {
+    expect(unticked([])).toBe(4);
+    expect(unticked(["rights"])).toBe(3);
+    expect(unticked(["rights", "claims", "disclose"])).toBe(1);
+    expect(unticked(["rights", "claims", "disclose", "reviewCredit"])).toBe(0);
+  });
+
+  it("speaker = review", () => {
+    expect(unticked([], "review")).toBe(4);
+    expect(unticked(["rights"], "review")).toBe(3);
+    expect(unticked(["rights", "claims", "disclose"], "review")).toBe(1);
+    expect(unticked(["rights", "claims", "disclose", "reviewCredit"], "review")).toBe(0);
+  });
+
+  it("speaker = me", () => {
+    expect(unticked([], "me")).toBe(3);
+    expect(unticked(["rights", "claims", "disclose"], "me")).toBe(0);
   });
 });
 
-describe("new reminders", () => {
-  it("realVoice reminder text is present", () => {
-    const r = REMINDERS.find((x) => x.id === "realVoice");
-    expect(r).toBeDefined();
-    expect(r!.text).toBe("Use your real voice. No AI voice or text-to-speech.");
+describe("visibleReminders", () => {
+  it("default / speaker = null returns 4 items including reviewCredit", () => {
+    const items = visibleReminders();
+    expect(items.length).toBe(4);
+    expect(items.find((r) => r.id === "reviewCredit")).toBeDefined();
   });
 
-  it("smellProof reminder text is present", () => {
-    const r = REMINDERS.find((x) => x.id === "smellProof");
-    expect(r).toBeDefined();
-    expect(r!.text).toBe("Smell can't be seen: don't use a before/after as proof the smell is gone.");
+  it("speaker = null returns 4 items including reviewCredit", () => {
+    const items = visibleReminders(null);
+    expect(items.length).toBe(4);
+    expect(items.find((r) => r.id === "reviewCredit")).toBeDefined();
   });
 
-  it("creditReviewer reminder text is present", () => {
-    const r = REMINDERS.find((x) => x.id === "creditReviewer");
-    expect(r).toBeDefined();
-    expect(r!.text).toBe('Credit the reviewer on screen, for example "Review: All About Cats".');
+  it("speaker = review returns 4 items including reviewCredit", () => {
+    const items = visibleReminders("review");
+    expect(items.length).toBe(4);
+    expect(items.find((r) => r.id === "reviewCredit")).toBeDefined();
   });
 
-  it("paidReviewer reminder text is present", () => {
-    const r = REMINDERS.find((x) => x.id === "paidReviewer");
-    expect(r).toBeDefined();
-    expect(r!.text).toBe("Say in the caption if the reviewer was paid or gifted.");
-  });
-
-  it("priceCurrent reminder text is present", () => {
-    const r = REMINDERS.find((x) => x.id === "priceCurrent");
-    expect(r).toBeDefined();
-    expect(r!.text).toBe("Check the price and guarantee are current before they appear in the video.");
-  });
-
-  it("existing reminders still present", () => {
-    expect(REMINDERS.find((x) => x.id === "consent")).toBeDefined();
-    expect(REMINDERS.find((x) => x.id === "rights")).toBeDefined();
-    expect(REMINDERS.find((x) => x.id === "gift")).toBeDefined();
-    expect(REMINDERS.find((x) => x.id === "disclose")).toBeDefined();
-  });
-
-  it("new reminders can be ticked and read back", () => {
-    const storage = fakeStorage();
-    const p = projectWithClips(["a"]);
-    const result = setTick(p, "realVoice", true, storage);
-    expect(result).toEqual(["realVoice"]);
-    expect(tickedFor(p, storage)).toEqual(["realVoice"]);
-  });
-
-  it("all new reminders tick together in REMINDERS order", () => {
-    const storage = fakeStorage();
-    const p = projectWithClips(["a"]);
-    setTick(p, "priceCurrent", true, storage);
-    setTick(p, "realVoice", true, storage);
-    setTick(p, "smellProof", true, storage);
-    setTick(p, "creditReviewer", true, storage);
-    setTick(p, "paidReviewer", true, storage);
-    const result = tickedFor(p, storage);
-    expect(result).toEqual(["realVoice", "smellProof", "creditReviewer", "paidReviewer", "priceCurrent"]);
+  it("speaker = me returns 3 items, no reviewCredit", () => {
+    const items = visibleReminders("me");
+    expect(items.length).toBe(3);
+    expect(items.find((r) => r.id === "reviewCredit")).toBeUndefined();
   });
 });

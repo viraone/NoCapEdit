@@ -7,6 +7,7 @@ export interface ReadyInput {
   hidden: string[];
   watermarks: string | null;
   tiktok?: boolean;
+  burnedCaptions?: boolean;
 }
 
 export interface ReadyItem {
@@ -78,12 +79,19 @@ export function readyCheck(input: ReadyInput): ReadyItem[] {
         level: "ok",
         text: `${Math.round(input.duration)} seconds.`,
       });
+    } else if (input.duration <= 60) {
+      items.push({
+        id: "length",
+        label: "Length",
+        level: "look",
+        text: `${Math.round(input.duration)} seconds — demos do best at 15 to 30 seconds.`,
+      });
     } else {
       items.push({
         id: "length",
         label: "Length",
         level: "warn",
-        text: "Over 30 seconds. Aim for 7 to 15 for a cat clip, 15 to 30 for a demo.",
+        text: "Over 60 seconds. Try cutting to the best 15 to 30 seconds.",
       });
     }
   } else {
@@ -138,12 +146,21 @@ export function readyCheck(input: ReadyInput): ReadyItem[] {
 
   // captions
   if (input.captionPercent === null || input.captionPercent === 0) {
-    items.push({
-      id: "captions",
-      label: "Captions",
-      level: "warn",
-      text: "No captions. Many people watch with the sound off.",
-    });
+    if (input.burnedCaptions === true) {
+      items.push({
+        id: "captions",
+        label: "Captions",
+        level: "ok",
+        text: "Burned-in captions seen on the video.",
+      });
+    } else {
+      items.push({
+        id: "captions",
+        label: "Captions",
+        level: "warn",
+        text: "No captions. Many people watch with the sound off.",
+      });
+    }
   } else {
     const rounded = Math.round(input.captionPercent);
     items.push({

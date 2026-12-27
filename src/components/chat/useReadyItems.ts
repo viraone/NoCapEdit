@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { create } from "zustand";
 import { useEditor } from "@/store/editorStore";
 import { useCoach } from "@/lib/coach/coachStore";
 import { useCover } from "@/lib/coach/coverStore";
@@ -10,6 +11,13 @@ import { getFormat } from "@/lib/models/formats";
 import { bakedMusicName } from "@/lib/phone/bakedMusic";
 import { readyCheck, type ReadyItem } from "@/lib/coach/readyCheck";
 import { isTikTok } from "@/lib/coach/audience";
+import { clipsSignature, readMemory } from "@/lib/edit/reelSubtitles";
+import { checkReelSubtitles } from "@/lib/edit/checkReelSubtitles";
+
+const useSubtitleScanBus = create<{ n: number; bump: () => void }>((set) => ({
+  n: 0,
+  bump: () => set((s) => ({ n: s.n + 1 })),
+}));
 
 export function useReadyItems(): ReadyItem[] | null {
   const project = useEditor((s) => s.project);
@@ -19,6 +27,24 @@ export function useReadyItems(): ReadyItem[] | null {
   const coverStatus = useCover((s) => s.status);
   const coverPrint = useCover((s) => s.print);
   const coverWatermarks = useCover((s) => s.watermarks);
+  const scanTick = useSubtitleScanBus((s) => s.n);
+
+  const sig = project ? clipsSignature(project.clips) : "";
+
+  useEffect(() => {
+    if (!project || project.clips.length === 0) return;
+    const needsScan = project.cues.length === 0 || !project.captions.visible;
+    if (!needsScan) return;
+    const mem = readMemory(project.id, sig);
+    if (mem.found !== null || mem.choice !== null) return;
+    const ac = new AbortController();
+    void checkReelSubtitles(project, { signal: ac.signal })
+      .then(() => {
+        if (!ac.signal.aborted) useSubtitleScanBus.getState().bump();
+      })
+      .catch(() => {});
+    return () => ac.abort();
+  }, [project, sig]);
 
   return useMemo(() => {
     if (!project) return null;
@@ -37,6 +63,11 @@ export function useReadyItems(): ReadyItem[] | null {
       watermarks = coverWatermarks;
     }
 
+    const burnedCaptions =
+      project.clips.length > 0 && (project.cues.length === 0 || !project.captions.visible) && scanTick >= 0
+        ? readMemory(project.id, sig).found === "yes"
+        : false;
+
     const items = readyCheck({
       duration,
       width: fmt.width,
@@ -46,8 +77,9 @@ export function useReadyItems(): ReadyItem[] | null {
       hidden: numbers.hidden,
       watermarks,
       tiktok,
+      burnedCaptions,
     });
 
     return items;
-  }, [project, coachProjectId, coachPeaks, coverProjectId, coverStatus, coverPrint, coverWatermarks]);
+  }, [project, coachProjectId, coachPeaks, coverProjectId, coverStatus, coverPrint, coverWatermarks, scanTick, sig]);
 }

@@ -18,7 +18,6 @@ export async function walkTikTok(phone, caption) {
   const want = lines.join("\n").trim();
   const problems = dropped.length ? [`These could not be typed, add them yourself: ${dropped.join(" ")}`] : [];
   const stop = (/** @type {string} */ why) => [...problems, why];
-  if (!want) return stop("There was nothing in the caption that could be typed.");
 
   const until = async (/** @type {(nodes: UiNode[]) => UiNode | undefined} */ pick) => {
     for (let i = 0; i < 8 && !phone.cancelled(); i++) {
@@ -30,10 +29,15 @@ export async function walkTikTok(phone, caption) {
   };
 
   const first = await until((nodes) => captionBox(nodes) ?? nextButton(nodes));
-  if (!first) return stop("TikTok's Next button did not show. Tap Next and paste the caption yourself.");
+  if (!first) {
+    return stop(want ? "TikTok's Next button did not show. Tap Next and paste the caption yourself." : "TikTok's Next button did not show. Tap Next yourself.");
+  }
   if (first.cls !== "EditText") await phone.tap(first);
   const box = await until(captionBox);
-  if (!box) return stop("TikTok's caption box did not show. Paste the caption yourself.");
+  if (!box) {
+    return stop(want ? "TikTok's caption box did not show. Paste the caption yourself." : "TikTok's Post screen did not open. Tap Next yourself.");
+  }
+  if (!want) return problems;
   // An empty box shows TikTok's own hint. Anything else is somebody's words: leave them alone.
   if (!/^(add description.*)?$/i.test(box.text)) return stop("The caption box already had words in it, so nothing was typed.");
 

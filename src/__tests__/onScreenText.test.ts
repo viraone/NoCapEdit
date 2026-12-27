@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { judgeOnScreenText, pickSampleMoments } from "@/lib/captions/onScreenText";
+import { judgeOnScreenText, pickSampleMoments, pickTimelineMoments, judgeChangingSubtitles } from "@/lib/captions/onScreenText";
 
 const S = [
   "alpha bravo charlie delta",
@@ -92,5 +92,53 @@ describe("pickSampleMoments", () => {
     const m = pickSampleMoments(cues, 1);
     expect(m[0].heard).toContain("near");
     expect(m[0].heard).not.toContain("far");
+  });
+});
+
+describe("pickTimelineMoments", () => {
+  it("returns 6 ascending moments inside [0.12*d, 0.88*d]", () => {
+    const d = 10;
+    const m = pickTimelineMoments(d);
+    expect(m.length).toBe(6);
+    const min = 0.12 * d;
+    const max = 0.88 * d;
+    for (const moment of m) {
+      expect(moment.time).toBeGreaterThanOrEqual(min);
+      expect(moment.time).toBeLessThanOrEqual(max);
+      expect(moment.heard).toBe("");
+    }
+    for (let i = 1; i < m.length; i++) {
+      expect(m[i].time).toBeGreaterThan(m[i - 1].time);
+    }
+  });
+
+  it("returns empty for duration < 3", () => {
+    expect(pickTimelineMoments(2.9)).toEqual([]);
+  });
+});
+
+describe("judgeChangingSubtitles", () => {
+  it("yes for changing subtitle words across frames", () => {
+    const frames = [
+      { heard: "", seen: "alpha bravo charlie delta" },
+      { heard: "", seen: "echo foxtrot golf hotel" },
+      { heard: "", seen: "india juliet kilo lima" },
+      { heard: "", seen: "mike november oscar papa" },
+    ];
+    expect(judgeChangingSubtitles(frames)).toBe("yes");
+  });
+
+  it("no for identical sign/watermark words repeated on every frame", () => {
+    const frames = [
+      { heard: "", seen: "watermark logo" },
+      { heard: "", seen: "watermark logo" },
+      { heard: "", seen: "watermark logo" },
+      { heard: "", seen: "watermark logo" },
+    ];
+    expect(judgeChangingSubtitles(frames)).toBe("no");
+  });
+
+  it("no for empty frames", () => {
+    expect(judgeChangingSubtitles([])).toBe("no");
   });
 });

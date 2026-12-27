@@ -13,7 +13,15 @@ const MAX_WIDTH_CAP = 0.65;
 const CAPTION_HALF_HEIGHT = 0.05;
 
 function isOutside(top: number, bottom: number, left: number, right: number): boolean {
-  return top < TIKTOK_BOX.top - SLACK || bottom > TIKTOK_BOX.bottom + SLACK || left < TIKTOK_BOX.left - SLACK || right > TIKTOK_BOX.right + SLACK;
+  if (top < TIKTOK_BOX.top - SLACK || bottom > TIKTOK_BOX.bottom + SLACK) {
+    return true;
+  }
+  if (bottom > 0.45) {
+    if (left < TIKTOK_BOX.left - SLACK || right > TIKTOK_BOX.right + SLACK) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function truncate(text: string): string {
@@ -98,28 +106,29 @@ export function moveTextIntoBox(draft: VideoProject): boolean {
     const lines = ov.text.split("\n").length;
     const halfHeight = (ov.fontSize * lines) / 2;
     
-    const newMaxWidth = Math.min(ov.maxWidth, MAX_WIDTH_CAP);
-    if (newMaxWidth !== ov.maxWidth) {
-      ov.maxWidth = newMaxWidth;
-      changed = true;
-    }
-
-    const halfWidth = ov.maxWidth / 2;
-    
-    const minX = TIKTOK_BOX.left + halfWidth;
-    const maxX = TIKTOK_BOX.right - halfWidth;
-    const newX = clamp(ov.x, minX, maxX);
-    if (newX !== ov.x) {
-      ov.x = newX;
-      changed = true;
-    }
-
     const minY = TIKTOK_BOX.top + halfHeight;
     const maxY = TIKTOK_BOX.bottom - halfHeight;
     const newY = clamp(ov.y, minY, maxY);
     if (newY !== ov.y) {
       ov.y = newY;
       changed = true;
+    }
+
+    if (newY + halfHeight > 0.45) {
+      const newMaxWidth = Math.min(ov.maxWidth, MAX_WIDTH_CAP);
+      if (newMaxWidth !== ov.maxWidth) {
+        ov.maxWidth = newMaxWidth;
+        changed = true;
+      }
+
+      const halfWidth = ov.maxWidth / 2;
+      const minX = TIKTOK_BOX.left + halfWidth;
+      const maxX = TIKTOK_BOX.right - halfWidth;
+      const newX = clamp(ov.x, minX, maxX);
+      if (newX !== ov.x) {
+        ov.x = newX;
+        changed = true;
+      }
     }
   };
 

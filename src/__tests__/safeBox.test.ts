@@ -155,4 +155,40 @@ describe("safeBox", () => {
     expect(numbers.hidden).toContain("The captions can reach under TikTok's buttons");
     expect(numbers.hidden.some(h => h.includes("Instagram"))).toBe(false);
   });
+
+  it("does not report a wide top banner at y 0.20 and leaves it unchanged", () => {
+    const project = makeProject();
+    const overlay = createTextOverlay("banner", 0, 1);
+    overlay.y = 0.20;
+    overlay.maxWidth = 0.88;
+    overlay.fontSize = 0.04;
+    overlay.text = "Top Banner";
+    project.overlays = [overlay];
+
+    const warnings = textOutsideBox(project);
+    expect(warnings).toEqual([]);
+
+    const initialX = overlay.x;
+    const initialY = overlay.y;
+    const initialMaxWidth = overlay.maxWidth;
+
+    moveTextIntoBox(project);
+
+    expect(overlay.x).toBe(initialX);
+    expect(overlay.y).toBe(initialY);
+    expect(overlay.maxWidth).toBe(initialMaxWidth);
+  });
+
+  it("reports a wide lower banner at y 0.65", () => {
+    const project = makeProject();
+    const overlay = createTextOverlay("banner", 0, 1);
+    overlay.y = 0.65;
+    overlay.maxWidth = 0.88;
+    overlay.fontSize = 0.04;
+    overlay.text = "Lower Banner";
+    project.overlays = [overlay];
+
+    const warnings = textOutsideBox(project);
+    expect(warnings.some(w => w.includes("Lower Banner"))).toBe(true);
+  });
 });

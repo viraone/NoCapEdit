@@ -3,19 +3,26 @@
 import { useState } from "react";
 import { useEditor } from "@/store/editorStore";
 import { isTikTok } from "@/lib/coach/audience";
-import { REMINDERS, tickedFor, setTick, unticked } from "@/lib/coach/tiktokReminders";
+import { REMINDERS, tickedFor, setTick, unticked, visibleReminders } from "@/lib/coach/tiktokReminders";
 import { useReminderBus } from "@/lib/coach/reminderBus";
+import { usePackage } from "@/lib/coach/packageStore";
+import { loadVoice } from "@/lib/coach/postVoice";
 
 export function TikTokReminders({ defaultOpen }: { defaultOpen?: boolean }) {
   const project = useEditor((s) => s.project);
   const [, setTickCounter] = useState(0);
+  const packageProjectId = usePackage((s) => s.projectId);
+  const voiceSpeaker = usePackage((s) => s.voice.speaker);
+  useReminderBus((s) => s.n);
 
   if (!project) return null;
   if (!isTikTok(project)) return null;
 
+  const speaker = packageProjectId === project.id ? voiceSpeaker : loadVoice(project.id).speaker;
   const ticked = tickedFor(project);
-  const remaining = unticked(ticked);
+  const remaining = unticked(ticked, speaker);
   const allConfirmed = remaining === 0;
+  const items = visibleReminders(speaker);
 
   const handleToggle = (id: (typeof REMINDERS)[number]["id"], on: boolean) => {
     setTick(project, id, on);
@@ -41,7 +48,7 @@ export function TikTokReminders({ defaultOpen }: { defaultOpen?: boolean }) {
       </summary>
 
       <div className="mt-2 max-h-[30vh] space-y-2 overflow-y-auto">
-        {REMINDERS.map((r) => (
+        {items.map((r) => (
           <label key={r.id} className="flex items-start gap-3 py-1.5">
             <input
               type="checkbox"

@@ -20,7 +20,12 @@ export function VoiceRow({ project }: { project: VideoProject }) {
   return (
     <div data-voice-row className="space-y-2">
       <div>
-        <label className="text-[12px] text-label-1">Who is talking?</label>
+        <label className="text-[13px] font-semibold text-white">
+          Step 1 — Who is talking?
+          {voice.speaker === null && (
+            <span className="text-coach-warn font-medium ml-1">(pick one first)</span>
+          )}
+        </label>
         <div className="flex gap-4">
           <label className="text-[12px] text-label-1">
             <input
@@ -87,7 +92,7 @@ export function VoiceRow({ project }: { project: VideoProject }) {
       )}
 
       <div>
-        <label className="text-[12px] text-label-1">Product spelled:</label>
+        <label className="text-[12px] text-label-1">Product spelled (optional):</label>
         <input
           type="text"
           value={voice.brand}

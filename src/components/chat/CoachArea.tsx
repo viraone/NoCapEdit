@@ -29,6 +29,7 @@ import type { GradeKey } from "@/lib/coach/reportCard";
 import { isTikTok } from "@/lib/coach/audience";
 import { checkReady, publishLeft, type PublishLeftInput } from "@/lib/coach/publishLeft";
 import { tickedFor, unticked } from "@/lib/coach/tiktokReminders";
+import { loadVoice } from "@/lib/coach/postVoice";
 import { useReminderBus } from "@/lib/coach/reminderBus";
 import { usePosted, postedLabel } from "@/lib/coach/posted";
 import { PlaybookLine } from "./PlaybookLine";
@@ -122,6 +123,7 @@ export function CoachArea() {
   const coverSaved = usePublishProgress((s) => s.coverSaved);
   const packageWritten = usePackage((s) => s.written);
   const packageProjectId = usePackage((s) => s.projectId);
+  const voiceSpeaker = usePackage((s) => s.voice.speaker);
 
   const openProjectId = project?.id ?? null;
   useEffect(() => {
@@ -144,13 +146,14 @@ export function CoachArea() {
 
   const coverFlag = coverSaved[project.id] === true;
   const wordsFlag = packageWritten && packageProjectId === project.id;
+  const speaker = packageProjectId === project.id ? voiceSpeaker : loadVoice(project.id).speaker;
   const leftInput: PublishLeftInput = {
     tiktok,
     cover: coverFlag,
     words: wordsFlag,
     itemsKnown: readyItems !== null,
     warn: readyItems ? readyItems.filter((i) => i.level === "warn").length : 0,
-    untickedReminders: tiktok ? unticked(tickedFor(project)) : 0,
+    untickedReminders: tiktok ? unticked(tickedFor(project), speaker) : 0,
   };
   const checkFlag = checkReady(leftInput);
   const left = publishLeft(leftInput);

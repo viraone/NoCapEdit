@@ -44,6 +44,7 @@ export function PostPackage() {
   }
 
   const tiktok = isTikTok(project);
+  const locked = tiktok && voice.speaker === null;
   const tags = tiktok ? "" : tagLine(rows);
   const finalText = postText(tiktok ? withCredit(caption, voice) : caption, tags, hashtags);
   const isStale = written && project && coachPrint(project) !== print && print !== "";
@@ -92,12 +93,24 @@ export function PostPackage() {
         <button
           type="button"
           data-package-run
-          disabled={view === "asking" || (tiktok && voice.speaker === null)}
+          disabled={view === "asking" || locked}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => usePackage.getState().run()}
-          className="w-full rounded-xl bg-sys-blue px-4 py-3 text-[15px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-50"
+          className={
+            locked
+              ? "w-full rounded-xl border border-coach-line bg-sys-gray4 px-4 py-3 text-[15px] font-medium text-label-3 cursor-not-allowed"
+              : "w-full rounded-xl bg-sys-blue px-4 py-3 text-[15px] font-medium text-white hover:bg-sys-blue/90 disabled:opacity-50"
+          }
         >
-          {view === "asking" ? "Writing..." : written ? "Write again" : "Write the caption and hashtags"}
+          {view === "asking"
+            ? "Writing..."
+            : locked
+              ? "Step 2 — Pick Step 1 above first"
+              : written
+                ? "Write again"
+                : tiktok
+                  ? "Step 2 — Write caption and hashtags"
+                  : "Write the caption and hashtags"}
         </button>
         {tiktok && voice.speaker === null && (
           <p className="text-[13px] font-medium text-coach-warn" data-package-who data-package-who-hint>

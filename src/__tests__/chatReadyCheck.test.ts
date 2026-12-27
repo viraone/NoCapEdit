@@ -98,4 +98,23 @@ describe("readyCheck", () => {
     const items = readyCheck({ ...baseInput, music: "Song", watermarks: "TikTok logo" });
     expect(readySummary(items)).toBe("2 things to fix");
   });
+
+  it("captionPercent null, burnedCaptions true -> ok", () => {
+    const items = readyCheck({ ...baseInput, captionPercent: null, burnedCaptions: true });
+    const captions = items.find((i) => i.id === "captions");
+    expect(captions?.level).toBe("ok");
+    expect(captions?.text).toBe("Burned-in captions seen on the video.");
+  });
+
+  it("tiktok true, duration 42 -> length look", () => {
+    const items = readyCheck({ ...baseInput, tiktok: true, duration: 42 });
+    const length = items.find((i) => i.id === "length");
+    expect(length?.level).toBe("look");
+  });
+
+  it("tiktok true, duration 75 -> length warn", () => {
+    const items = readyCheck({ ...baseInput, tiktok: true, duration: 75 });
+    const length = items.find((i) => i.id === "length");
+    expect(length?.level).toBe("warn");
+  });
 });

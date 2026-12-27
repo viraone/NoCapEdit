@@ -168,4 +168,34 @@ describe("walkTikTok", () => {
     expect(tapped.length).toBe(0);
     expect(typed.length).toBe(0);
   });
+
+  it("case 8: empty caption on Edit screen — taps only Next, lands on Post screen, returns []", async () => {
+    const caption = "";
+    const { phone, tapped, typed, getScreen } = makeFakePhone({});
+
+    const problems = await walkTikTok(phone, caption);
+
+    expect(problems).toEqual([]);
+    expect(tapped.length).toBe(1);
+    expect(tapped[0].text).toBe("Next");
+    expect(tapped.some((n) => n.text === "Post")).toBe(false);
+    expect(tapped.some((n) => n.text === "Drafts")).toBe(false);
+    expect(tapped.some((n) => n.cls === "EditText")).toBe(false);
+    expect(typed.length).toBe(0);
+    const box = getScreen().find((n) => n.cls === "EditText");
+    expect(box).toBeDefined();
+  });
+
+  it("case 9: empty caption already on Post screen — 0 taps, 0 types, returns []", async () => {
+    const caption = "";
+    const { phone, tapped, typed } = makeFakePhone({
+      edit: postScreen(),
+    });
+
+    const problems = await walkTikTok(phone, caption);
+
+    expect(problems).toEqual([]);
+    expect(tapped.length).toBe(0);
+    expect(typed.length).toBe(0);
+  });
 });
