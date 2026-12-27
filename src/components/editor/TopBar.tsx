@@ -51,6 +51,8 @@ export function TopBar() {
   const available = useSyncExternalStore(() => () => {}, chatAvailable, () => false);
   const timelineCollapsed = useEditor((s) => s.timelineCollapsed);
   const setTimelineCollapsed = useEditor((s) => s.setTimelineCollapsed);
+  const panelOpen = useEditor((s) => s.panelOpen);
+  const setPanelOpen = useEditor((s) => s.setPanelOpen);
   const desktopApp = useSyncExternalStore(() => () => {}, inDesktopApp, () => false);
   const sidebarOpen = useProjectsSidebar((s) => s.open);
   const toggleSidebar = useProjectsSidebar((s) => s.toggle);
@@ -265,6 +267,17 @@ export function TopBar() {
       </div>
 
       <div className="ml-auto flex shrink-0 items-center gap-[10px]">
+        <button
+          type="button"
+          onClick={() => setPanelOpen(!panelOpen)}
+          aria-pressed={panelOpen}
+          aria-label={panelOpen ? "Hide tool panel" : "Show tool panel"}
+          title={panelOpen ? "Hide tool panel" : "Show tool panel"}
+          data-tool-panel-toggle
+          className={`card flex h-[38px] w-[38px] shrink-0 items-center justify-center text-label-2 hover:text-white ${panelOpen ? "ring-2 ring-sys-blue" : ""}`}
+        >
+          <PanelLeft size={18} />
+        </button>
         <button
           type="button"
           onClick={() => setTimelineCollapsed(!timelineCollapsed)}

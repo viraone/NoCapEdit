@@ -162,7 +162,7 @@ export function EditorShell() {
   useEffect(() => {
     if (!chatOpen) return;
     const wasOpen = useEditor.getState().panelOpen;
-    setPanelOpen(false);
+    setPanelOpen(false, false);
     const unsub = useEditor.subscribe((s, prev) => {
       if (s.tool !== prev.tool || (!prev.panelOpen && s.panelOpen)) {
         useReelChat.getState().setOpen(false);
@@ -170,7 +170,7 @@ export function EditorShell() {
     });
     return () => {
       unsub();
-      if (!useEditor.getState().panelOpen) setPanelOpen(wasOpen);
+      if (!useEditor.getState().panelOpen) setPanelOpen(wasOpen, false);
     };
   }, [chatOpen, setPanelOpen]);
 

@@ -9,6 +9,7 @@ import { engine } from "@/lib/playback/engine";
 import { sameProject } from "@/lib/utils/same";
 import { nextRetryDelay } from "@/lib/saveRetry";
 import { clampDockHeight, readStoredDockCollapsed, readStoredDockHeight, storeDockCollapsed, storeDockHeight } from "@/components/timeline/dockLayout";
+import { readStoredPanelOpen, storePanelOpen } from "@/components/panels/panelLayout";
 import type { AssetOffline } from "@/lib/storage/assetHandle";
 
 export type ToolId = "clips" | "trim" | "subtitles" | "transcript" | "style" | "text" | "picture" | "music" | "reels" | "tiktok" | "recap" | "post" | "reframe" | "export" | "instagram" | "multiclip";
@@ -92,7 +93,7 @@ export interface EditorState {
   undo(): void;
   redo(): void;
   setTool(tool: ToolId): void;
-  setPanelOpen(open: boolean): void;
+  setPanelOpen(open: boolean, persist?: boolean): void;
   setReelRun(on: boolean): void;
   /** True while a Make reels run must not be left, after saying so; callers then stay where they are. */
   holdForReelRun(): boolean;
@@ -267,7 +268,7 @@ export const useEditor = create<EditorState>()(
     journalFailed: false,
     otherTab: false,
     tool: "clips",
-    panelOpen: true,
+    panelOpen: readStoredPanelOpen(),
     currentTime: 0,
     isPlaying: false,
     selection: null,
@@ -314,7 +315,7 @@ export const useEditor = create<EditorState>()(
         const sourceProject = project.sourceProjectId ? ((await getProject(project.sourceProjectId)) ?? null) : null;
         // The source may have been trimmed since the reel was cut; its ranges follow.
         if (project.reel && sourceProject) project.reel = reelOnSource(project.reel, sourceProject.clips);
-        set({ project, sourceProject, assetUrls, offlineAssets, loading: false, past: [], future: [], currentTime: 0, isPlaying: false, selection: null, clipRun: [], tool: "clips", panelOpen: true });
+        set({ project, sourceProject, assetUrls, offlineAssets, loading: false, past: [], future: [], currentTime: 0, isPlaying: false, selection: null, clipRun: [], tool: "clips", panelOpen: readStoredPanelOpen() });
         return true;
       } catch (e) {
         set({ loading: false, error: e instanceof Error ? e.message : String(e) });
@@ -402,9 +403,13 @@ export const useEditor = create<EditorState>()(
 
     setTool(tool) {
       if (tool !== "reels" && get().holdForReelRun()) return;
+      storePanelOpen(true);
       set({ tool, panelOpen: true });
     },
-    setPanelOpen: (panelOpen) => set({ panelOpen }),
+    setPanelOpen: (panelOpen, persist = true) => {
+      if (persist) storePanelOpen(panelOpen);
+      set({ panelOpen });
+    },
     setReelRun: (reelRun) => set({ reelRun }),
     holdForReelRun() {
       if (!get().reelRun) return false;
@@ -448,6 +453,7 @@ export const useEditor = create<EditorState>()(
     requestReels() {
       // The Reels panel takes it from here: it runs the job, or asks for
       // subtitles first when the project has no captions.
+      storePanelOpen(true);
       set({ tool: "reels", panelOpen: true, reelsRequest: Date.now() });
     },
     requestEdit(sel) {
@@ -460,6 +466,7 @@ export const useEditor = create<EditorState>()(
         tool = kind === "image" || kind === "lottie" ? "picture" : "text";
       } else if (sel.kind === "clip") tool = "trim";
       else if (sel.kind === "voiceover") tool = "music";
+      storePanelOpen(true);
       set({ selection: sel, clipRun: [], tool, panelOpen: true, editRequest: { ...sel, nonce: Date.now() } });
     },
 
