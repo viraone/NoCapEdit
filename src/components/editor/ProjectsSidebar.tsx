@@ -8,6 +8,7 @@ import { useEditor } from "@/store/editorStore";
 import { inDesktopApp } from "@/lib/ai/keyGate";
 import { useProjectsSidebar } from "@/lib/projects/sidebarStore";
 import { ProjectSidebarRow } from "@/components/editor/ProjectSidebarRow";
+import { ImportExportButtons } from "@/components/editor/ImportExportButtons";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { nowMs } from "@/lib/utils/time";
@@ -128,6 +129,9 @@ export function ProjectsSidebar() {
       style={{ fontFamily: "-apple-system, BlinkMacSystemFont, system-ui, sans-serif" }}
       className="flex w-[310px] shrink-0 flex-col overflow-hidden rounded-[14px] border border-[#24262c] bg-[#0d0e10]"
     >
+      <div className="border-b border-[#24262c] pb-2 pl-[57px] pr-2 pt-2">
+        <ImportExportButtons className="w-fit" />
+      </div>
       <div className="p-2">
         <button
           type="button"

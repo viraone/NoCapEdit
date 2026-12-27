@@ -1,5 +1,5 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { AlertTriangle, Lightbulb, X } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
 import { useRecap } from "@/lib/recap/recapStore";
@@ -14,6 +14,9 @@ import { debugFlag } from "@/lib/ffmpeg/loader";
 import { TopBar } from "./TopBar";
 import { EditorChat } from "./EditorChat";
 import { ProjectsSidebar } from "@/components/editor/ProjectsSidebar";
+import { ImportExportButtons } from "@/components/editor/ImportExportButtons";
+import { inDesktopApp } from "@/lib/ai/keyGate";
+import { useProjectsSidebar } from "@/lib/projects/sidebarStore";
 import { InstagramPanel } from "@/components/phone/InstagramPanel";
 import { PhonePanel } from "@/components/phone/PhonePanel";
 import { phoneBridge } from "@/lib/phone/phoneBridge";
@@ -129,6 +132,8 @@ export function EditorShell() {
   const chatBig = useReelChat((s) => s.open && s.expanded);
   const tilesShown = useReelTiles((s) => s.shown);
   const setTilesSlot = useReelTiles((s) => s.setSlot);
+  const desktop = useSyncExternalStore(() => () => {}, inDesktopApp, () => false);
+  const sidebarOpen = useProjectsSidebar((s) => s.open);
   useFitPictureToSong();
   // The desktop app's panel look. Export adds its own and Instagram is drawn that way already.
   const skin = !!phoneBridge() && tool !== "export" && tool !== "instagram";
@@ -377,33 +382,41 @@ export function EditorShell() {
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex min-h-0 flex-1 gap-3">
             {!chatOpen && (
-              <div className="flex shrink-0 gap-3">
-                <ToolRail />
-                {panelOpen && (
-                  /* Keyed by tool so each one opens at its top, not where the last one was scrolled to. */
-                  <aside key={tool} className={cx("rf-panel card relative flex flex-col overflow-y-auto", tool === "recap" ? "w-[32rem]" : "w-[24rem]", skin && "rf-skin", tilesShown && "hidden")}>
-                    <button type="button" data-tool-panel-close aria-label="Close panel" title="Close panel" onClick={() => setPanelOpen(false)} className="sticky top-2 z-20 -mb-9 mr-2 mt-2 grid h-7 w-7 shrink-0 place-items-center self-end rounded-md text-muted hover:bg-white/10 hover:text-white">
-                      <X size={16} />
-                    </button>
-                    {tool === "clips" && <ClipsPanel />}
-                    {tool === "trim" && <TrimPanel />}
-                    {tool === "subtitles" && <SubtitlesPanel />}
-                    {tool === "transcript" && <TranscriptPanel />}
-                    {tool === "style" && <StylePanel />}
-                    {tool === "text" && <TextPanel />}
-                    {tool === "picture" && <PicturePanel />}
-                    {tool === "music" && <MusicPanel />}
-                    {tool === "reels" && <ReelsPanel />}
-                    {tool === "tiktok" && <TikTokReelsPanel />}
-                    {tool === "recap" && <RecapPanel />}
-                    {tool === "post" && <PostPanel />}
-                    {tool === "reframe" && <ReframePanel />}
-                    {tool === "export" && <ExportPanel />}
-                    {tool === "instagram" && <InstagramPanel />}
-                    {tool === "multiclip" && <MultiClipPanel />}
-                  </aside>
+              <div className="flex shrink-0 flex-col gap-2">
+                {!(desktop && sidebarOpen) && (
+                  <ImportExportButtons className={desktop ? "w-fit self-start pl-[58px]" : "w-fit self-start pl-[6px]"} />
                 )}
+                <div className="flex min-h-0 flex-1 gap-3">
+                  <ToolRail />
+                  {panelOpen && (
+                    /* Keyed by tool so each one opens at its top, not where the last one was scrolled to. */
+                    <aside key={tool} className={cx("rf-panel card relative flex flex-col overflow-y-auto", tool === "recap" ? "w-[32rem]" : "w-[24rem]", skin && "rf-skin", tilesShown && "hidden")}>
+                      <button type="button" data-tool-panel-close aria-label="Close panel" title="Close panel" onClick={() => setPanelOpen(false)} className="sticky top-2 z-20 -mb-9 mr-2 mt-2 grid h-7 w-7 shrink-0 place-items-center self-end rounded-md text-muted hover:bg-white/10 hover:text-white">
+                        <X size={16} />
+                      </button>
+                      {tool === "clips" && <ClipsPanel />}
+                      {tool === "trim" && <TrimPanel />}
+                      {tool === "subtitles" && <SubtitlesPanel />}
+                      {tool === "transcript" && <TranscriptPanel />}
+                      {tool === "style" && <StylePanel />}
+                      {tool === "text" && <TextPanel />}
+                      {tool === "picture" && <PicturePanel />}
+                      {tool === "music" && <MusicPanel />}
+                      {tool === "reels" && <ReelsPanel />}
+                      {tool === "tiktok" && <TikTokReelsPanel />}
+                      {tool === "recap" && <RecapPanel />}
+                      {tool === "post" && <PostPanel />}
+                      {tool === "reframe" && <ReframePanel />}
+                      {tool === "export" && <ExportPanel />}
+                      {tool === "instagram" && <InstagramPanel />}
+                      {tool === "multiclip" && <MultiClipPanel />}
+                    </aside>
+                  )}
+                </div>
               </div>
+            )}
+            {chatOpen && !(desktop && sidebarOpen) && (
+              <ImportExportButtons className={desktop ? "w-fit self-start pl-[58px]" : "w-fit self-start pl-[6px]"} />
             )}
             <main className={cx("flex min-w-0 flex-1 flex-col gap-2", (tilesShown || chatBig) && "hidden")}>
               <VideoCanvas />

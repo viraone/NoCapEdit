@@ -4,10 +4,9 @@ import { CHAT_BUTTON_SLOT } from "@/components/chat/ReelChatButton";
 import { TitlePanelButton } from "@/components/chat/TitlePanel";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ChevronDown, Undo2, Redo2, Upload, Share, Pencil, RefreshCw, Clapperboard, ArrowLeft, Check, Loader2, History, AlertTriangle, Mic, MessageSquare, PanelBottom, PanelLeft } from "lucide-react";
+import { ChevronDown, Undo2, Redo2, Pencil, RefreshCw, Clapperboard, ArrowLeft, Check, Loader2, History, AlertTriangle, Mic, MessageSquare, PanelBottom, PanelLeft } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
 import { useMomentActive } from "@/components/timeline/useActiveMoment";
-import { useImportClips } from "@/components/panels/useImportClips";
 import { importVideo, updateProjectThumbnail } from "@/lib/media/import";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -34,9 +33,7 @@ export function TopBar() {
   const momentActive = useMomentActive();
   const saveState = useEditor((s) => s.saveState);
   const journalFailed = useEditor((s) => s.journalFailed);
-  const { undo, redo, update, setTool, saveNow } = useEditor.getState();
-  const { onFiles, busy } = useImportClips();
-  const fileRef = useRef<HTMLInputElement>(null);
+  const { undo, redo, update, saveNow } = useEditor.getState();
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
@@ -268,17 +265,6 @@ export function TopBar() {
       </div>
 
       <div className="ml-auto flex shrink-0 items-center gap-[10px]">
-        <input ref={fileRef} type="file" accept="video/*,image/*" multiple className="hidden" onChange={(e) => {
-          const files = Array.from(e.target.files ?? []);
-          e.target.value = "";
-          if (files.length) onFiles(files);
-        }} />
-        <Button variant="secondary" size="bar" onClick={() => fileRef.current?.click()} disabled={busy}>
-          <Upload size={17} /> Import clips
-        </Button>
-        <Button variant="primary" size="bar" onClick={() => setTool("export")}>
-          <Share size={17} /> Export video
-        </Button>
         <button
           type="button"
           onClick={() => setTimelineCollapsed(!timelineCollapsed)}
