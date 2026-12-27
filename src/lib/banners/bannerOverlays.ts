@@ -1,8 +1,9 @@
-import type { ImageOverlay, TextOverlay } from "@/lib/models/project";
+import type { ImageOverlay, TextOverlay, FontKey } from "@/lib/models/project";
 import { TEXT_FONT_SIZE_RANGE, createImageOverlay, createTextOverlay } from "@/lib/models/project";
 import { computePlacement } from "@/lib/models/placement";
 import { getFormat } from "@/lib/models/formats";
 import { buildSolidPngBytes } from "@/lib/banners/solidPng";
+import { clampBannerCenterY } from "@/lib/banners/bannerLooks";
 import type { FracBox } from "@/lib/watermark/applyMark";
 import { uid } from "@/lib/utils/id";
 
@@ -21,6 +22,14 @@ export interface BannerOverlaySpec {
   sourceHeight: number;
   formatId: string;
   clip?: { zoom: number; pan: { x: number; y: number } };
+  fontFamily?: FontKey;
+  fontSize?: number;
+  variant?: "title" | "banner";
+  boxLook?: "sticker";
+  rotation?: number;
+  uppercase?: boolean;
+  maxWidth?: number;
+  safeTopTikTok?: boolean;
 }
 
 /** Result of building banner overlays: asset id, PNG bytes, and overlay objects. */
@@ -114,23 +123,45 @@ export function buildBannerOverlays(spec: BannerOverlaySpec): BannerOverlayPlan 
     spec.text.split(/\r?\n/).filter((l) => l.trim().length > 0).length,
   );
   const rawFontSize = spec.hasBox ? (ih * 0.65) / lines : (ih * 0.8) / lines;
-  const fontSize = Math.min(
-    Math.min(TEXT_FONT_SIZE_RANGE.max, 0.08),
-    Math.max(Math.max(TEXT_FONT_SIZE_RANGE.min, 0.02), rawFontSize),
-  );
+  let fontSize: number;
+  if (typeof spec.fontSize === "number") {
+    const minFs = Math.max(TEXT_FONT_SIZE_RANGE.min, 0.018);
+    const maxFs = Math.min(TEXT_FONT_SIZE_RANGE.max, 0.09);
+    fontSize = Math.min(maxFs, Math.max(minFs, spec.fontSize));
+  } else {
+    fontSize = Math.min(
+      Math.min(TEXT_FONT_SIZE_RANGE.max, 0.08),
+      Math.max(Math.max(TEXT_FONT_SIZE_RANGE.min, 0.02), rawFontSize),
+    );
+  }
 
-  const textOverlay = createTextOverlay("title", start, end);
+  const variant = spec.variant ?? "title";
+  const textOverlay = createTextOverlay(variant, start, end);
   textOverlay.text = spec.text;
   textOverlay.x = Math.min(0.95, Math.max(0.05, ix + iw / 2));
-  textOverlay.y = Math.min(0.95, Math.max(0.05, iy + ih / 2));
+  
+  const estHeight = Math.max(ih, fontSize * lines * 1.6);
+  const rawCenterY = Math.min(0.95, Math.max(0.05, iy + ih / 2));
+  textOverlay.y = clampBannerCenterY(rawCenterY, estHeight, spec.safeTopTikTok !== false);
+  
   textOverlay.color = spec.textColor;
   textOverlay.background = spec.hasBox ? spec.boxColor : null;
   textOverlay.bold = true;
-  textOverlay.boxLook = undefined;
   textOverlay.layer = "front";
   textOverlay.fontSize = fontSize;
-  textOverlay.maxWidth = Math.min(0.92, Math.max(0.45, iw + 0.04));
   textOverlay.align = "center";
+  
+  textOverlay.fontFamily = spec.fontFamily ?? textOverlay.fontFamily;
+  textOverlay.rotation = spec.rotation ?? 0;
+  textOverlay.uppercase = Boolean(spec.uppercase);
+  
+  if (spec.boxLook === "sticker") {
+    textOverlay.boxLook = "sticker";
+  } else {
+    delete textOverlay.boxLook;
+  }
+  
+  textOverlay.maxWidth = spec.maxWidth ?? Math.min(0.92, Math.max(0.45, iw + 0.04));
 
   return { assetId, pngBytes, coverOverlay, textOverlay };
 }
