@@ -3,7 +3,7 @@
 import { Check } from "lucide-react";
 import { useEditor } from "@/store/editorStore";
 import { usePublishProgress, type PublishStepKey } from "@/lib/coach/publishProgress";
-import { usePackage } from "@/lib/coach/packageStore";
+import { hasPostWords, usePackage } from "@/lib/coach/packageStore";
 import { useReadyItems } from "@/components/chat/useReadyItems";
 import { phoneBridge } from "@/lib/phone/phoneBridge";
 import { useScheduleWindow } from "@/lib/schedule/scheduleStore";
@@ -18,8 +18,8 @@ import { loadVoice } from "@/lib/coach/postVoice";
 export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
   const project = useEditor((s) => s.project);
   const coverSaved = usePublishProgress((s) => s.coverSaved);
-  const written = usePackage((s) => s.written);
   const packageProjectId = usePackage((s) => s.projectId);
+  const caption = usePackage((s) => s.caption);
   const hashtags = usePackage((s) => s.hashtags);
   const voiceSpeaker = usePackage((s) => s.voice.speaker);
   const readyItems = useReadyItems();
@@ -31,7 +31,7 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
   const desktop = phoneBridge() !== null;
   const showTikTok = desktop && tiktok;
   const coverOk = coverSaved[project.id] === true;
-  const wordsOk = written && packageProjectId === project.id;
+  const wordsOk = hasPostWords({ projectId: packageProjectId, caption, hashtags }, project.id);
   const tagCount = wordsOk ? hashtags.split(/\s+/).filter((t) => t.startsWith("#")).length : 0;
   const leftOut = wordsOk && tiktok ? tiktokTags(hashtags).left : [];
   const problems = (readyItems ?? []).filter((i) => i.level !== "ok");

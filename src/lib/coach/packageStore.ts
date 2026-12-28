@@ -128,6 +128,10 @@ export const usePackage = create<PackageState>((set, get) => ({
   },
 
   set(field: "caption" | "hashtags" | "comment", value: string): void {
+    const editorId = useEditor.getState().project?.id;
+    if (editorId && get().projectId !== editorId) {
+      get().open(editorId);
+    }
     set({ [field]: value } as Pick<PackageState, typeof field>);
   },
 
@@ -161,6 +165,15 @@ export const usePackage = create<PackageState>((set, get) => ({
     if (projectId) saveVoice(projectId, voice);
   },
 }));
+
+/** Whether the package holds non-empty post words (caption or hashtags) for `openProjectId`. */
+export function hasPostWords(
+  pkg: { projectId: string | null; caption: string; hashtags: string },
+  openProjectId: string | null,
+): boolean {
+  if (!openProjectId || pkg.projectId !== openProjectId) return false;
+  return pkg.caption.trim() !== "" || pkg.hashtags.trim() !== "";
+}
 
 export function seenFor(project: VideoProject): string {
   const coach = useCoach.getState();

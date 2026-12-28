@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useEditor } from "@/store/editorStore";
-import { usePackage } from "@/lib/coach/packageStore";
+import { hasPostWords, usePackage } from "@/lib/coach/packageStore";
 import { tiktokText } from "@/lib/coach/sendCaption";
 import { phoneBridge, sendToPhone } from "@/lib/phone/phoneBridge";
 import { usePhone } from "@/lib/phone/phoneStore";
@@ -26,7 +26,6 @@ type Status = { text: string; kind: "busy" | "ok" | "error" } | null;
 export function TikTokSend({ onWrite }: { onWrite?: () => void }) {
   const project = useEditor((s) => s.project);
   const done = usePhone((s) => s.lastExport);
-  const written = usePackage((s) => s.written);
   const packageProjectId = usePackage((s) => s.projectId);
   const caption = usePackage((s) => s.caption);
   const hashtags = usePackage((s) => s.hashtags);
@@ -42,7 +41,7 @@ export function TikTokSend({ onWrite }: { onWrite?: () => void }) {
 
   if (!project) return null;
 
-  const wordsOk = written && packageProjectId === project.id;
+  const wordsOk = hasPostWords({ projectId: packageProjectId, caption, hashtags }, project.id);
   const busy = running;
   const text = wordsOk ? tiktokText({ caption, hashtags, voice }) : "";
   const hasDescription = !!text;

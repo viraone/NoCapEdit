@@ -24,7 +24,7 @@ import { SilentPostWarning } from "./SilentPostWarning";
 import { TagSuggestions } from "./TagSuggestions";
 import { usePublishProgress } from "@/lib/coach/publishProgress";
 import { sendCaption } from "@/lib/coach/sendCaption";
-import { usePackage } from "@/lib/coach/packageStore";
+import { hasPostWords, usePackage } from "@/lib/coach/packageStore";
 import { useEditor } from "@/store/editorStore";
 
 /** Seconds the final Instagram screen is shown before Share is tapped, with a button to cancel. */
@@ -103,7 +103,7 @@ export function PostReelDialog({ open, onClose, prepare, onShowPhone, projectSti
     if (usePublishProgress.getState().reelWanted) setMode("reel");
     const project = useEditor.getState().project;
     const pkg = usePackage.getState();
-    if (project && pkg.written && pkg.projectId === project.id) {
+    if (project && hasPostWords(pkg, project.id)) {
       const text = sendCaption({ caption: pkg.caption, hashtags: pkg.hashtags });
       if (text) setCaption((c) => (c.trim() ? c : text));
     }

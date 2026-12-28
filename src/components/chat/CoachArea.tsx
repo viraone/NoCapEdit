@@ -22,7 +22,7 @@ import {
   usePublishProgress,
   type PublishStepKey,
 } from "@/lib/coach/publishProgress";
-import { usePackage } from "@/lib/coach/packageStore";
+import { hasPostWords, usePackage } from "@/lib/coach/packageStore";
 import { useReadyItems } from "./useReadyItems";
 import { ReportCard } from "./ReportCard";
 import type { GradeKey } from "@/lib/coach/reportCard";
@@ -121,7 +121,8 @@ export function CoachArea() {
   };
 
   const coverSaved = usePublishProgress((s) => s.coverSaved);
-  const packageWritten = usePackage((s) => s.written);
+  const packageCaption = usePackage((s) => s.caption);
+  const packageHashtags = usePackage((s) => s.hashtags);
   const packageProjectId = usePackage((s) => s.projectId);
   const voiceSpeaker = usePackage((s) => s.voice.speaker);
 
@@ -145,7 +146,7 @@ export function CoachArea() {
   const currentStage = STAGES.find((s) => s.id === effectiveStage)!;
 
   const coverFlag = coverSaved[project.id] === true;
-  const wordsFlag = packageWritten && packageProjectId === project.id;
+  const wordsFlag = hasPostWords({ projectId: packageProjectId, caption: packageCaption, hashtags: packageHashtags }, project.id);
   const speaker = packageProjectId === project.id ? voiceSpeaker : loadVoice(project.id).speaker;
   const leftInput: PublishLeftInput = {
     tiktok,
