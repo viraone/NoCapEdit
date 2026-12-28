@@ -49,6 +49,32 @@ describe("fixFromQuotes", () => {
     expect(fade("Add music, fading out smoothly over the final 2 seconds.")).toMatchObject({ out: 2 });
     expect(fade("Add some music.")).toBeUndefined();
   });
+
+  it("reads 'final N seconds' after the quoted words on the same line", () => {
+    const ask = 'Add a banner "More cats, more litter box smell?" at the top for the first 5 seconds.\nAdd a banner "Which box do your cats use?" at the top for the final 4 seconds.';
+    const entries = [
+      { type: "add_text", words: "More cats, more litter box smell?", from: "0:00", to: "0:05", where: "top" },
+      { type: "add_text", words: "Which box do your cats use?", from: "0:15", to: "0:19", where: "top" },
+    ];
+    const out = fixFromQuotes(entries, ask) as Record<string, unknown>[];
+    expect(out.filter((e) => e.type === "add_text")).toHaveLength(2);
+    expect(out.find((e) => e.words === "Which box do your cats use?")?.last).toBe(4);
+    expect(out.find((e) => e.words === "More cats, more litter box smell?")?.last).toBeUndefined();
+  });
+
+  it("reads 'last N seconds' after the quoted words", () => {
+    const ask = 'Put "Shop now" on screen for the last 3 seconds';
+    const entries = [{ type: "add_text", words: "Shop now", from: "0:00", to: "0:03", where: "top" }];
+    const out = fixFromQuotes(entries, ask) as Record<string, unknown>[];
+    expect(out.find((e) => e.words === "Shop now")?.last).toBe(3);
+  });
+
+  it("does not read 'final N seconds' after the quoted words when a full stop is in between", () => {
+    const ask = 'Add "Hello" at the top. Then trim the final 4 seconds.';
+    const entries = [{ type: "add_text", words: "Hello", from: "0:00", to: "0:05", where: "top" }];
+    const out = fixFromQuotes(entries, ask) as Record<string, unknown>[];
+    expect(out.find((e) => e.words === "Hello")?.last).toBeUndefined();
+  });
 });
 
 describe("spelling asked once", () => {

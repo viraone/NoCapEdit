@@ -4,9 +4,11 @@ import {
   missedAskFor,
   withMissed,
   withoutStaleChecks,
+  withoutPlannedMusic,
   CHECKING,
   FAILED,
 } from "@/lib/chat/missedCheck";
+import type { MissedItem } from "@/lib/chat/chatBridge";
 
 describe("shouldCheckMissed", () => {
   const longAsk = "x".repeat(400);
@@ -98,6 +100,46 @@ describe("withoutStaleChecks", () => {
     expect(result[0]).not.toBe(thread[0]);
     expect("missed" in result[0]).toBe(false);
     expect(result[1]).toBe(thread[1]);
+  });
+});
+
+describe("withoutPlannedMusic", () => {
+  const musicSteps = [{ summary: "Add music from a file you choose" }];
+  const noMusicSteps = [{ summary: "Mute the video's own sound (every clip)" }];
+
+  const item = (asked: string): MissedItem => ({
+    asked,
+    why: "r",
+  });
+
+  it("drops items that ask only for music when plan has Add music step", () => {
+    const items = [
+      item("add music"),
+      item("And add background music to the video"),
+      item("add a song"),
+    ];
+    const result = withoutPlannedMusic(items, musicSteps);
+    expect(result).toEqual([]);
+  });
+
+  it("keeps items that mention music but ask for more", () => {
+    const items = [
+      item("fade the music out at the end"),
+      item("add music from TikTok's library"),
+      item("caption shadow"),
+    ];
+    const result = withoutPlannedMusic(items, musicSteps);
+    expect(result).toEqual(items);
+  });
+
+  it("keeps all items when plan has no Add music step", () => {
+    const items = [item("add music")];
+    expect(withoutPlannedMusic(items, noMusicSteps)).toEqual(items);
+  });
+
+  it("keeps all items when steps are undefined", () => {
+    const items = [item("add music")];
+    expect(withoutPlannedMusic(items, undefined)).toEqual(items);
   });
 });
 

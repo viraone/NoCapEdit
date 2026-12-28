@@ -55,6 +55,38 @@ export function withoutKept(items: MissedItem[], askText: string): MissedItem[] 
   });
 }
 
+const MUSIC_ONLY_WORDS = new Set([
+  "add",
+  "adding",
+  "and",
+  "some",
+  "the",
+  "a",
+  "background",
+  "music",
+  "song",
+  "it",
+  "to",
+  "video",
+]);
+
+export function withoutPlannedMusic(
+  items: MissedItem[],
+  steps: { summary: string }[] | undefined
+): MissedItem[] {
+  const hasMusicStep = (steps ?? []).some((s) =>
+    s.summary.toLowerCase().startsWith("add music")
+  );
+  if (!hasMusicStep) return items;
+  return items.filter((item) => {
+    const words = (item.asked.toLowerCase().match(/[a-z0-9']+/g) ?? []);
+    const hasMusicOrSong = words.some((w) => w === "music" || w === "song");
+    if (!hasMusicOrSong) return true;
+    const allAllowed = words.every((w) => MUSIC_ONLY_WORDS.has(w));
+    return !allAllowed;
+  });
+}
+
 export function withMissed<T extends { id: number; missed?: MissedState }>(
   thread: T[],
   messageId: number,

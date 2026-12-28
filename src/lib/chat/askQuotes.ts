@@ -4,6 +4,7 @@ type Entry = Record<string, unknown>;
 
 const SPELL = /\bspell\s+["“]([^"”]+)["”]\s*\(never\s+["“]([^"”]+)["”]/gi;
 const LAST = /\b(?:final|last)\s+(\d{1,2})\s+seconds\b[^"“\n]*["“]([^"”\n]+)["”]/gi;
+const LAST_AFTER = /["“]([^"”\n]+)["”][^"“\n.;]*\b(?:final|last)\s+(\d{1,2})\s+seconds\b/gi;
 
 // A "final N seconds" line that asks for words ON the video, not for something to be cut there.
 const SHOWN = /\b(cta|text|title|end ?card|on[- ]screen)\b/i;
@@ -71,5 +72,11 @@ export function fixFromQuotes(entries: unknown[], askText: string): unknown[] {
       list.push({ type: "add_text", words, from: "0:00", to: clock(Number(seconds)), where, last: Number(seconds) });
     }
   }
+
+  for (const match of askText.matchAll(LAST_AFTER)) {
+    const [, words, seconds] = match;
+    list = list.map((e) => (e.type === "add_text" && bare(e.words) === bare(words) ? { ...e, last: Number(seconds) } : e));
+  }
+
   return list;
 }

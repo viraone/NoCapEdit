@@ -65,6 +65,7 @@ Dec 17: 129 tasks here, 67% passed first time, 14% never passed. First-time pass
 - Every app test has a time limit and answers the quit box before closing. `launch` in `reelflowWeb-qa/lib.mjs` does both; a script with its own launch code must too.
 - Run a new test once with a short limit and read the result before running it again.
 - Before installing: check when the next scheduled Story is due, ask the user to quit the app, then install.
+- After a chat update is installed or pushed (since 2026-12-25): refresh the private "AI Chat updates" page, so it shows what is in the app and on the website. `node chat-updates.mjs <this repo>/.claude/chat-updates` in `reelflowWeb-qa` makes the two data files from the history and the "Known and left" lines here; the upload steps and the page's address are in the memory note `chat-updates-page`. A daily job does the same each morning.
 
 ## Who gets what
 - **Studio worker** (free, runs on the Mac Studio, about 35 s plus 45 s per 60 KB of listed files): about two files at a time, with a pattern to copy; split bigger work into several tasks. A test in
