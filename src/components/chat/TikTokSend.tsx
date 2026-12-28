@@ -23,7 +23,7 @@ type Status = { text: string; kind: "busy" | "ok" | "error" } | null;
  * export to the Android emulator and open TikTok on it. The caption is copied to the clipboard
  * first so the user can paste it there; nothing is posted by itself.
  */
-export function TikTokSend() {
+export function TikTokSend({ onWrite }: { onWrite?: () => void }) {
   const project = useEditor((s) => s.project);
   const done = usePhone((s) => s.lastExport);
   const written = usePackage((s) => s.written);
@@ -36,32 +36,36 @@ export function TikTokSend() {
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
   const [phase, setPhase] = useState(0);
+  const [copied, setCopied] = useState(false);
+  const [hasCaption, setHasCaption] = useState(false);
+  const [showWarning, setShowWarning] = useState(false);
 
   if (!project) return null;
 
   const wordsOk = written && packageProjectId === project.id;
   const busy = running;
+  const text = wordsOk ? tiktokText({ caption, hashtags, voice }) : "";
+  const hasDescription = !!text;
 
   const run = async () => {
     if (running) return;
     setRunning(true);
     setPhase(1);
+    setCopied(false);
+    setHasCaption(false);
 
     // a. Copy the caption first, before any await; a failure never stops the send.
     let copied = false;
     let hasCaption = false;
-    let text = "";
-    if (wordsOk) {
-      // TikTok takes 5 hashtags; a sixth would be typed as a plain word.
-      text = tiktokText({ caption, hashtags, voice });
-      if (text) {
-        hasCaption = true;
-        try {
-          await navigator.clipboard.writeText(text);
-          copied = true;
-        } catch {
-          copied = false;
-        }
+    if (wordsOk && text) {
+      hasCaption = true;
+      setHasCaption(true);
+      try {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+        setCopied(true);
+      } catch {
+        copied = false;
       }
     }
 
@@ -159,22 +163,59 @@ export function TikTokSend() {
         data-tiktok-go
         disabled={busy}
         className="w-full rounded-xl bg-white px-4 py-3.5 text-[16px] font-medium text-black disabled:opacity-50"
-        onClick={() => void run()}
+        onClick={() => {
+          if (!hasDescription) {
+            setShowWarning(true);
+            return;
+          }
+          void run();
+        }}
       >
         {label}
       </button>
+      {showWarning && !hasDescription && (
+        <div data-tiktok-nocaption className="rounded-xl border border-coach-line p-3 text-[14px] text-white">
+          <p>No description yet. TikTok will open with an empty box.</p>
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              data-tiktok-write
+              className="min-h-11 flex-1 rounded-xl bg-white px-4 py-2 text-[14px] font-medium text-black"
+              onClick={() => {
+                setShowWarning(false);
+                onWrite?.();
+              }}
+            >
+              Write one
+            </button>
+            <button
+              type="button"
+              data-tiktok-anyway
+              className="min-h-11 flex-1 rounded-xl border border-coach-line px-4 py-2 text-[14px] font-medium text-white"
+              onClick={() => {
+                setShowWarning(false);
+                void run();
+              }}
+            >
+              Send without it
+            </button>
+          </div>
+        </div>
+      )}
       {phase > 0 && (
         <ol data-tiktok-steps className="space-y-1.5">
           {STEPS.map((step, i) => {
             const n = i + 1;
-            const done = phase > n;
+            const isCaptionStep = n === 1;
+            const done = isCaptionStep ? (phase > n && copied) : phase > n;
             const active = phase === n;
+            const displayStep = isCaptionStep && phase > n && !hasCaption ? "No caption to copy" : step;
             return (
               <li key={step} data-tiktok-step={n} className={"flex items-center gap-3 text-[14px] " + (done ? "text-sys-green" : active ? "text-white" : "text-coach-mute")}>
                 <span className={"flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[13px] font-medium " + (done ? "bg-sys-green/20 text-sys-green" : active ? "bg-white text-black" : "bg-white/10 text-coach-mute")}>
                   {done ? "✓" : n}
                 </span>
-                <span>{step}{active && n === 2 && making !== null ? ` · ${making}%` : ""}{active && n === 3 ? ` · ${progress}%` : ""}</span>
+                <span>{displayStep}{active && n === 2 && making !== null ? ` · ${making}%` : ""}{active && n === 3 ? ` · ${progress}%` : ""}</span>
               </li>
             );
           })}

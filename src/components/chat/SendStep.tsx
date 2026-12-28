@@ -157,7 +157,7 @@ export function SendStep({ onGo }: { onGo: (key: PublishStepKey) => void }) {
           Export settings
         </button>
         {showTikTok ? (
-          <TikTokSend />
+          <TikTokSend onWrite={() => onGo("words")} />
         ) : (
           <button
             type="button"
