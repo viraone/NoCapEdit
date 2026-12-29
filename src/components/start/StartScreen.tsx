@@ -33,6 +33,7 @@ import { importVideo, updateProjectThumbnail } from "@/lib/media/import";
 import { isImageFile, toClipFile, STILL_SECONDS } from "@/lib/media/stillVideo";
 import { fitZoom } from "@/lib/models/clipOps";
 import { formatBytes, formatTime } from "@/lib/utils/time";
+import { tiktokVideosBridge } from "@/lib/tiktok/videosBridge";
 import { uid } from "@/lib/utils/id";
 import { ensureCrossOriginIsolation } from "@/lib/coi";
 import { Button } from "@/components/ui/Button";
@@ -168,11 +169,18 @@ export function StartScreen() {
   const [docLink, setDocLink] = useState<string | null>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasted, setPasted] = useState<{ title: string; text: string } | null>(null);
+  const [showTiktokVideos, setShowTiktokVideos] = useState(false);
   const saveFolder = useSaveFolder();
 
   useEffect(() => {
     const coi = ensureCrossOriginIsolation();
     let cancelled = false;
+    const tt = tiktokVideosBridge();
+    if (tt) {
+      void tt.info().then((res) => {
+        if (!cancelled && res.available) setShowTiktokVideos(true);
+      }).catch(() => undefined);
+    }
     // A first visit reloads once; anything picked before that would be thrown away, so lock the screen until then.
     if (coi) {
       void Promise.resolve().then(() => {
@@ -321,6 +329,11 @@ export function StartScreen() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          {showTiktokVideos && (
+            <Link href="/tiktok/" data-tiktok-videos-link className="inline-flex h-12 items-center gap-2 rounded-xl border border-sys-gray4 bg-sys-gray5 px-4 text-[15px] font-medium text-white hover:bg-sys-gray4">
+              <MonitorPlay size={18} /> TikTok videos
+            </Link>
+          )}
           <Link href="/docs/" className="inline-flex h-12 items-center gap-2 rounded-xl px-4 text-[15px] text-label-2 hover:bg-sys-gray4 hover:text-white" title="Step-by-step guide: links, reels, the free Google key">
             <BookOpen size={18} /> How to
           </Link>

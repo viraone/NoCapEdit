@@ -18,6 +18,7 @@ import { registerPhone } from "./phoneHost.mjs";
 import { registerRickshaw } from "./rickshawHost.mjs";
 import { registerPlaybook } from "./playbookHost.mjs";
 import { registerSchedule, scheduleKeepsRunning, scheduleQuitStopped } from "./scheduleHost.mjs";
+import { handleTiktokMediaRequest, isTiktokMediaRequest, registerTiktokVideos } from "./tiktokVideosHost.mjs";
 import { handleStudioRequest, isStudioRequest, registerStudio } from "./studioProxy.mjs";
 import { APP_ORIGIN, APP_SCHEME, allowAppPermission, contentType, fileCandidates, isAppUrl, isExternalUrl, isolationHeaders } from "./lib/appUrl.mjs";
 
@@ -37,6 +38,7 @@ protocol.registerSchemesAsPrivileged([
 /** @param {Request} request */
 async function serveSite(request) {
   if (isAppUrl(request.url) && isStudioRequest(new URL(request.url).pathname)) return handleStudioRequest(request);
+  if (isAppUrl(request.url) && isTiktokMediaRequest(new URL(request.url).pathname)) return handleTiktokMediaRequest(request);
   for (const file of fileCandidates(SITE_ROOT, request.url)) {
     try {
       const info = await fsp.stat(file);
@@ -225,6 +227,7 @@ if (!app.requestSingleInstanceLock()) {
     registerLineup();
     registerRickshaw();
     registerPlaybook();
+    registerTiktokVideos();
     try {
       registerSchedule({ show: showSchedule });
     } catch (error) {

@@ -41,6 +41,12 @@ ipcRenderer.on("schedule:show", () => {
   else scheduleShowWaiting = true;
 });
 
+/** @type {((progress: unknown) => void) | null} */
+let onTiktokProgress = null;
+ipcRenderer.on("tiktokVideos:progress", (_event, progress) => {
+  if (onTiktokProgress) onTiktokProgress(progress);
+});
+
 contextBridge.exposeInMainWorld("nocapDesktop", {
   isDesktop: true,
   // The queue of Stories to post later. The page names no path: files are picked in the Mac's own
@@ -188,6 +194,15 @@ contextBridge.exposeInMainWorld("nocapDesktop", {
     read: (id) => ipcRenderer.invoke("exportFolder:read", id),
     abort: (id) => ipcRenderer.invoke("exportFolder:abort", id),
     reveal: (id) => ipcRenderer.invoke("exportFolder:reveal", id),
+  },
+  // Public TikTok account videos mirror (desktop/tiktokVideosHost.mjs).
+  tiktokVideos: {
+    info: () => ipcRenderer.invoke("tiktokVideos:info"),
+    list: () => ipcRenderer.invoke("tiktokVideos:list"),
+    refresh: () => ipcRenderer.invoke("tiktokVideos:refresh"),
+    onProgress: (fn) => {
+      onTiktokProgress = typeof fn === "function" ? fn : null;
+    },
   },
   ffmpeg: {
     info: () => ipcRenderer.invoke("ffmpeg:info"),
