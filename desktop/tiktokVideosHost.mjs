@@ -2,7 +2,7 @@
 // Reads ~/.config/nocap-edit/tiktok.json, uses /opt/homebrew/bin/yt-dlp cleanly with argument
 // arrays (no shell, no cookies, no login), saves covers and H.264 MP4s locally, and serves
 // them back under app://nocap/tiktok-media/ with cross-origin isolation headers.
-import { app, ipcMain } from "electron";
+import { app, BrowserWindow, ipcMain } from "electron";
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
@@ -17,14 +17,14 @@ import {
   TIKTOK_MEDIA_PREFIX,
   applyPublicList,
   downloadArgs,
-  firstCaptionLine,
   isVideoId,
   itemsForAccount,
   parseAccountConfig,
   parseByteRange,
-  parsePlaylistJson,
+  parsePlaylistResult,
   parseTiktokMediaPath,
   playlistArgs,
+  toVisibleItems,
   ytDlpMissingMessage,
 } from "./lib/tiktokVideos.mjs";
 
@@ -96,27 +96,6 @@ async function existingIds(dir, ext) {
     // directory may not exist yet
   }
   return ids;
-}
-
-/** @param {unknown} items @param {Set<string>} savedIds @param {Set<string>} coverIds */
-function toPageItems(items, savedIds, coverIds) {
-  if (!Array.isArray(items)) return [];
-  const out = [];
-  for (const item of items) {
-    if (!item || typeof item !== "object" || !isVideoId(item.id)) continue;
-    const caption = typeof item.caption === "string" ? item.caption : "";
-    out.push({
-      id: item.id,
-      caption,
-      firstLine: firstCaptionLine(caption),
-      viewCount: typeof item.viewCount === "number" ? item.viewCount : null,
-      timestamp: typeof item.timestamp === "number" ? item.timestamp : 0,
-      removed: !!item.removed,
-      saved: savedIds.has(item.id),
-      hasCover: coverIds.has(item.id),
-    });
-  }
-  return out;
 }
 
 /** @param {{ account: string, updatedAt: number, items: Array<Record<string, unknown>> }} payload */
@@ -211,9 +190,20 @@ async function saveCoverImage(id, coverUrl) {
 
 /** @type {Promise<Record<string, unknown>> | null} */
 let refreshInFlight = null;
+/** @type {{ stage: string, current?: number, total?: number, id?: string } | null} */
+let refreshProgress = null;
 
-/** @param {Electron.WebContents} sender */
-async function runRefresh(sender) {
+/** @param {{ stage: string, current?: number, total?: number, id?: string }} progress */
+function emitProgress(progress) {
+  refreshProgress = progress;
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed() && isAppUrl(win.webContents.getURL())) {
+      win.webContents.send("tiktokVideos:progress", progress);
+    }
+  }
+}
+
+async function runRefresh() {
   const cfg = await readConfig();
   if (!cfg) {
     return { ok: false, error: "TikTok account config was not found on this Mac.", account: null, updatedAt: null, items: [] };
@@ -232,24 +222,20 @@ async function runRefresh(sender) {
       error: ytDlpMissingMessage(bin),
       account: cfg.account,
       updatedAt: scopedUpdatedAt,
-      items: toPageItems(scopedItems, savedBefore, coversBefore),
+      items: toVisibleItems(scopedItems, savedBefore, coversBefore),
     };
   }
 
-  const emitProgress = (/** @type {{ stage: string, current?: number, total?: number, id?: string }} */ progress) => {
-    if (!sender.isDestroyed()) sender.send("tiktokVideos:progress", progress);
-  };
-
   emitProgress({ stage: "listing" });
 
-  let freshItems;
+  let parsed;
   try {
-    const { stdout } = await execFileAsync(
+    const { stdout, stderr } = await execFileAsync(
       bin,
       playlistArgs(cfg.account),
       { maxBuffer: 24 * 1024 * 1024, timeout: 90_000 },
     );
-    freshItems = parsePlaylistJson(stdout, cfg.account);
+    parsed = parsePlaylistResult(stdout, cfg.account, stderr);
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     return {
@@ -257,18 +243,21 @@ async function runRefresh(sender) {
       error: `Could not read public TikTok videos right now. ${detail.split("\n")[0]}`,
       account: cfg.account,
       updatedAt: scopedUpdatedAt,
-      items: toPageItems(scopedItems, savedBefore, coversBefore),
+      items: toVisibleItems(scopedItems, savedBefore, coversBefore),
     };
   }
 
-  const applied = applyPublicList(stored, cfg.account, freshItems, savedBefore);
+  const applied = applyPublicList(stored, cfg.account, parsed.items, savedBefore, {
+    complete: parsed.complete,
+    error: parsed.error,
+  });
   if (!applied.ok) {
     return {
       ok: false,
       error: applied.error,
       account: cfg.account,
       updatedAt: scopedUpdatedAt,
-      items: toPageItems(applied.items, savedBefore, coversBefore),
+      items: toVisibleItems(applied.items, savedBefore, coversBefore),
     };
   }
 
@@ -312,7 +301,7 @@ async function runRefresh(sender) {
 
   const savedAfter = await existingIds(videosDir(), ".mp4");
   const coversAfter = await existingIds(coversDir(), ".jpg");
-  const pageItems = toPageItems(merged, savedAfter, coversAfter);
+  const pageItems = toVisibleItems(merged, savedAfter, coversAfter);
 
   return {
     ok: failed === 0,
@@ -405,7 +394,17 @@ export function registerTiktokVideos() {
   ipcMain.handle("tiktokVideos:list", async (event) => {
     assertOurs(event);
     const cfg = await readConfig();
-    if (!cfg) return { available: false, account: null, updatedAt: null, items: [], ytdlpAvailable: false };
+    if (!cfg) {
+      return {
+        available: false,
+        account: null,
+        updatedAt: null,
+        items: [],
+        ytdlpAvailable: false,
+        refreshing: false,
+        progress: null,
+      };
+    }
     const stored = await readStoredIndex();
     const scopedItems = itemsForAccount(stored, cfg.account);
     const scopedUpdatedAt = stored.account?.toLowerCase() === cfg.account.toLowerCase() ? stored.updatedAt : null;
@@ -416,16 +415,20 @@ export function registerTiktokVideos() {
       available: true,
       account: cfg.account,
       updatedAt: scopedUpdatedAt,
-      items: toPageItems(scopedItems, savedIds, coverIds),
+      items: toVisibleItems(scopedItems, savedIds, coverIds),
       ytdlpAvailable,
+      refreshing: Boolean(refreshInFlight),
+      progress: refreshProgress,
     };
   });
 
   ipcMain.handle("tiktokVideos:refresh", async (event) => {
     assertOurs(event);
     if (!refreshInFlight) {
-      refreshInFlight = runRefresh(event.sender).finally(() => {
+      refreshProgress = { stage: "listing" };
+      refreshInFlight = runRefresh().finally(() => {
         refreshInFlight = null;
+        refreshProgress = null;
       });
     }
     return refreshInFlight;

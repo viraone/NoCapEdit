@@ -23,6 +23,8 @@ export interface TiktokVideosListResult {
   updatedAt: number | null;
   items: TiktokVideoItem[];
   ytdlpAvailable: boolean;
+  refreshing?: boolean;
+  progress?: TiktokVideosProgress | null;
 }
 
 export interface TiktokVideosRefreshResult {

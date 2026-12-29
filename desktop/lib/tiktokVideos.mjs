@@ -127,7 +127,10 @@ export function firstCaptionLine(caption) {
 export function parsePlaylistJson(raw, account) {
   if (!ACCOUNT_RE.test(account)) throw new Error("Invalid TikTok account name.");
   const data = JSON.parse(raw);
-  const entries = Array.isArray(data?.entries) ? data.entries : [];
+  if (!data || typeof data !== "object" || Array.isArray(data) || !Array.isArray(data.entries)) {
+    throw new Error("TikTok video list was incomplete.");
+  }
+  const entries = data.entries;
   /** @type {Map<string, { id: string, url: string, caption: string, viewCount: number | null, timestamp: number, coverUrl: string | null }>} */
   const byId = new Map();
 
@@ -157,6 +160,44 @@ export function parsePlaylistJson(raw, account) {
   }
 
   return sortNewestFirst([...byId.values()]);
+}
+
+/**
+ * Checks whether a `yt-dlp --flat-playlist --dump-single-json` response represents a full,
+ * clean read before allowing missing videos to be marked no longer public.
+ * @param {string} raw
+ * @param {string} account
+ * @param {string} [stderr]
+ * @returns {{ complete: boolean, error: string | null, items: ReturnType<typeof parsePlaylistJson> }}
+ */
+export function parsePlaylistResult(raw, account, stderr = "") {
+  const items = parsePlaylistJson(raw, account);
+  const data = JSON.parse(raw);
+  const entries = data.entries;
+  const hasStderrError = typeof stderr === "string" && /(?:^|\r?\n)\s*ERROR:/i.test(stderr);
+  const hasPartialFlag =
+    data.partial === true ||
+    data.incomplete === true ||
+    data.truncated === true ||
+    data.has_more === true;
+  const missingByCount =
+    typeof data.playlist_count === "number" &&
+    Number.isFinite(data.playlist_count) &&
+    data.playlist_count > entries.length;
+  const hasBrokenEntry = entries.some(
+    (entry) =>
+      entry === null ||
+      (entry && typeof entry === "object" && (typeof entry.error === "string" || entry._type === "error")),
+  );
+
+  if (hasStderrError || hasPartialFlag || missingByCount || hasBrokenEntry) {
+    return {
+      complete: false,
+      error: "Could not read the full TikTok video list right now. Kept your saved videos.",
+      items,
+    };
+  }
+  return { complete: true, error: null, items };
 }
 
 /**
@@ -313,37 +354,54 @@ export function itemsForAccount(stored, account) {
 }
 
 /**
+ * Keeps previously stored items untouched when a read fails, is incomplete, or returns empty.
+ * @param {Array<{ id: string, url: string, caption: string, viewCount: number | null, timestamp: number, removed?: boolean }>} oldItems
+ * @param {Set<string>} savedIds
+ */
+function keepStoredItems(oldItems, savedIds) {
+  return sortNewestFirst(
+    oldItems
+      .filter((it) => it && isVideoId(it.id))
+      .map((it) => ({
+        id: it.id,
+        url: it.url,
+        caption: typeof it.caption === "string" ? it.caption : "",
+        viewCount: typeof it.viewCount === "number" ? it.viewCount : null,
+        timestamp: typeof it.timestamp === "number" ? it.timestamp : 0,
+        removed: !!it.removed,
+        saved: savedIds.has(it.id),
+        coverUrl: null,
+      })),
+  );
+}
+
+/**
  * Applies a fresh public list onto the account's stored items.
- * If TikTok returns an empty list while saved videos exist for this account, keeps the stored
- * list untouched and returns `ok: false` instead of marking everything "Not on TikTok now".
+ * Only a full, non-empty (when items already exist) read may mark missing videos as `removed`.
+ * Failed, incomplete, or empty reads keep stored items untouched and return `ok: false`.
  * @param {{ account?: string | null, items?: unknown[] } | null | undefined} stored
  * @param {string} account
  * @param {Array<{ id: string, url: string, caption: string, viewCount: number | null, timestamp: number, coverUrl?: string | null }>} freshItems
  * @param {Set<string>} savedIds
+ * @param {{ complete?: boolean, error?: string | null }} [options]
  */
-export function applyPublicList(stored, account, freshItems, savedIds) {
+export function applyPublicList(stored, account, freshItems, savedIds, options = {}) {
   const oldItems = itemsForAccount(stored, account);
-  const hasSaved = oldItems.some((it) => it && isVideoId(it.id) && savedIds.has(it.id));
+  const hasKnown = oldItems.some((it) => it && isVideoId(it.id) && (savedIds.has(it.id) || !it.removed));
 
-  if (freshItems.length === 0 && hasSaved) {
-    const kept = sortNewestFirst(
-      oldItems
-        .filter((it) => it && isVideoId(it.id))
-        .map((it) => ({
-          id: it.id,
-          url: it.url,
-          caption: typeof it.caption === "string" ? it.caption : "",
-          viewCount: typeof it.viewCount === "number" ? it.viewCount : null,
-          timestamp: typeof it.timestamp === "number" ? it.timestamp : 0,
-          removed: !!it.removed,
-          saved: savedIds.has(it.id),
-          coverUrl: null,
-        })),
-    );
+  if (options.complete === false) {
+    return {
+      ok: false,
+      error: options.error || "Could not read the full TikTok video list right now. Kept your saved videos.",
+      items: keepStoredItems(oldItems, savedIds),
+    };
+  }
+
+  if (freshItems.length === 0 && hasKnown) {
     return {
       ok: false,
       error: "TikTok returned an empty video list right now. Kept your saved videos.",
-      items: kept,
+      items: keepStoredItems(oldItems, savedIds),
     };
   }
 
@@ -352,4 +410,32 @@ export function applyPublicList(stored, account, freshItems, savedIds) {
     error: null,
     items: mergeCatalog(oldItems, freshItems, savedIds),
   };
+}
+
+/**
+ * Builds UI-visible items from the stored index, omitting any video marked no longer public (`removed`).
+ * Files and index entries for removed videos stay untouched so they return seamlessly if made public again.
+ * @param {unknown} items
+ * @param {Set<string>} savedIds
+ * @param {Set<string>} coverIds
+ */
+export function toVisibleItems(items, savedIds, coverIds) {
+  if (!Array.isArray(items)) return [];
+  const out = [];
+  for (const item of items) {
+    if (!item || typeof item !== "object" || !isVideoId(item.id)) continue;
+    if (item.removed) continue;
+    const caption = typeof item.caption === "string" ? item.caption : "";
+    out.push({
+      id: item.id,
+      caption,
+      firstLine: firstCaptionLine(caption),
+      viewCount: typeof item.viewCount === "number" ? item.viewCount : null,
+      timestamp: typeof item.timestamp === "number" ? item.timestamp : 0,
+      removed: false,
+      saved: savedIds.has(item.id),
+      hasCover: coverIds.has(item.id),
+    });
+  }
+  return out;
 }

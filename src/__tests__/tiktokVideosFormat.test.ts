@@ -19,6 +19,8 @@ describe("tiktok videos formatting", () => {
   it("formats refresh progress messages", () => {
     expect(formatRefreshProgress(null)).toBe("");
     expect(formatRefreshProgress({ stage: "listing" })).toBe("Checking TikTok…");
+    expect(formatRefreshProgress({ stage: "other" })).toBe("Checking TikTok…");
     expect(formatRefreshProgress({ stage: "saving", current: 3, total: 16 })).toBe("Saving 3 of 16");
+    expect(formatRefreshProgress({ stage: "saving", current: 0, total: 0 })).toBe("Checking TikTok…");
   });
 });

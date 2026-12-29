@@ -42,11 +42,6 @@ export function TiktokPlayerModal({
             <span>{formatViews(item.viewCount)}</span>
             <span aria-hidden>·</span>
             <span>{formatPostedDate(item.timestamp)}</span>
-            {item.removed && (
-              <span className="rounded-full bg-amber-500/90 px-2.5 py-0.5 text-xs font-semibold text-black">
-                Not on TikTok now
-              </span>
-            )}
           </div>
           <Button variant="secondary" size="sm" onClick={onClose} data-tiktok-player-close>
             <X size={16} /> Close

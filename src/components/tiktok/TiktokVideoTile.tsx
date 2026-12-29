@@ -38,14 +38,6 @@ export function TiktokVideoTile({
         <span className="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-white opacity-90 transition group-hover:bg-sys-blue">
           <Play size={16} fill="currentColor" />
         </span>
-        {item.removed && (
-          <span
-            data-tiktok-removed
-            className="absolute left-2 top-2 rounded-full bg-amber-500/90 px-2.5 py-0.5 text-xs font-semibold text-black"
-          >
-            Not on TikTok now
-          </span>
-        )}
         {!item.saved && !item.removed && (
           <span className="absolute left-2 top-2 rounded-full bg-black/75 px-2.5 py-0.5 text-xs font-medium text-label-2">
             Not saved yet
