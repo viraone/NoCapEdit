@@ -35,11 +35,18 @@ export interface TiktokVideosRefreshResult {
   items: TiktokVideoItem[];
 }
 
+export interface TiktokVideoDownloadResult {
+  ok: boolean;
+  error: string | null;
+  file: string | null;
+}
+
 export interface TiktokVideosBridge {
   info(): Promise<{ available: boolean; account: string | null }>;
   list(): Promise<TiktokVideosListResult>;
   refresh(): Promise<TiktokVideosRefreshResult>;
   onProgress(fn: ((progress: TiktokVideosProgress) => void) | null): void;
+  download?(id: string): Promise<TiktokVideoDownloadResult>;
 }
 
 const VIDEO_ID_RE = /^\d{1,32}$/;

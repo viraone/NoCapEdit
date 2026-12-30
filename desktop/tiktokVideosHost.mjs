@@ -26,6 +26,7 @@ import {
   playlistArgs,
   toVisibleItems,
   ytDlpMissingMessage,
+  draftFileName,
 } from "./lib/tiktokVideos.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -38,6 +39,7 @@ const tiktokDir = () => path.join(app.getPath("userData"), "tiktok");
 const videosDir = () => path.join(tiktokDir(), "videos");
 const coversDir = () => path.join(tiktokDir(), "covers");
 const indexFile = () => path.join(tiktokDir(), "index.json");
+const draftDir = () => process.env.NOCAP_TIKTOK_DRAFT_DIR ?? path.join(app.getPath("desktop"), "TIK-TOK", "Gemini_Draft");
 
 /** @param {Electron.IpcMainInvokeEvent} event */
 function assertOurs(event) {
@@ -186,6 +188,32 @@ async function saveCoverImage(id, coverUrl) {
     }
   }
   return false;
+}
+
+/** @param {string} id @returns {Promise<{ ok: boolean, error: string | null, file: string | null }>} */
+async function saveToDrafts(id) {
+  try {
+    if (!isVideoId(id)) return { ok: false, error: "Unknown video.", file: null };
+    const cfg = await readConfig();
+    const stored = await readStoredIndex();
+    const item = cfg && itemsForAccount(stored, cfg.account).find((it) => it.id === id);
+    if (!item) return { ok: false, error: "Unknown video.", file: null };
+    const source = path.join(videosDir(), `${id}.mp4`);
+    const st = await fsp.stat(source).catch(() => null);
+    if (!st || !st.isFile() || st.size <= 0) {
+      if (refreshInFlight) return { ok: false, error: "Videos are still saving. Try again in a moment.", file: null };
+      const bin = ytdlpBin();
+      if (!(await hasExecutable(bin))) return { ok: false, error: ytDlpMissingMessage(bin), file: null };
+      await downloadVideo(bin, id, item.url);
+    }
+    const name = draftFileName(item);
+    await fsp.mkdir(draftDir(), { recursive: true });
+    await fsp.copyFile(source, path.join(draftDir(), name));
+    return { ok: true, error: null, file: name };
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    return { ok: false, error: detail.split("\n")[0], file: null };
+  }
 }
 
 /** @type {Promise<Record<string, unknown>> | null} */
@@ -432,5 +460,10 @@ export function registerTiktokVideos() {
       });
     }
     return refreshInFlight;
+  });
+
+  ipcMain.handle("tiktokVideos:download", async (event, id) => {
+    assertOurs(event);
+    return saveToDrafts(id);
   });
 }

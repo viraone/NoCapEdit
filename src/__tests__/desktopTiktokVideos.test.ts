@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyPublicList,
   downloadArgs,
+  draftFileName,
   firstCaptionLine,
   isVideoId,
   itemsForAccount,
@@ -256,6 +257,16 @@ describe("desktop tiktokVideos", () => {
     );
     expect(res.ok).toBe(true);
     expect(res.items.map((x) => x.id)).toEqual(["20"]);
+  });
+
+  it("builds safe draft file names from captions", () => {
+    expect(draftFileName({ id: "731", caption: "Does your house smell like the litter box?\n#cats" })).toBe(
+      "Does your house smell like the litter box [731].mp4",
+    );
+    expect(draftFileName({ id: "731", caption: "" })).toBe("TikTok video [731].mp4");
+    expect(draftFileName({ id: "731", caption: "../a/b: c" })).toBe("ab c [731].mp4");
+    expect(draftFileName({ id: "731", caption: "a".repeat(100) })).toBe("a".repeat(60) + " [731].mp4");
+    expect(() => draftFileName({ id: "../x", caption: "hi" })).toThrow("Unknown video id.");
   });
 });
 

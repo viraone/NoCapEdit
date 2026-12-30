@@ -439,3 +439,15 @@ export function toVisibleItems(items, savedIds, coverIds) {
   }
   return out;
 }
+
+/** File name for a saved copy of one video. @param {{ id: string, caption?: string }} item */
+export function draftFileName(item) {
+  if (!isVideoId(item.id)) throw new Error("Unknown video id.");
+  let title = firstCaptionLine(item.caption ?? "");
+  title = title.replace(/[/\\:*?"<>|#\u0000-\u001f]/g, "");
+  title = title.replace(/\s+/g, " ").trim();
+  title = title.replace(/^\.+/, "").trim();
+  title = title.slice(0, 60).trim();
+  if (!title) title = "TikTok video";
+  return `${title} [${item.id}].mp4`;
+}

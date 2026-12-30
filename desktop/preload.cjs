@@ -200,6 +200,7 @@ contextBridge.exposeInMainWorld("nocapDesktop", {
     info: () => ipcRenderer.invoke("tiktokVideos:info"),
     list: () => ipcRenderer.invoke("tiktokVideos:list"),
     refresh: () => ipcRenderer.invoke("tiktokVideos:refresh"),
+    download: (id) => ipcRenderer.invoke("tiktokVideos:download", id),
     onProgress: (fn) => {
       onTiktokProgress = typeof fn === "function" ? fn : null;
     },
