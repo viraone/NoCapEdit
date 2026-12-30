@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   chooseCoach,
   coachChoices,
@@ -177,5 +177,22 @@ describe("coach choice", () => {
   it("isTikTok: constructor id with nothing saved is false", () => {
     const store = fakeStore();
     expect(isTikTok({ id: "constructor" }, store)).toBe(false);
+  });
+});
+
+describe("isTikTok window guard", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("isTikTok false on the website", () => {
+    vi.stubGlobal("window", {});
+    expect(isTikTok({ id: "a", formatId: "tiktok" }, null)).toBe(false);
+    expect(isTikTok({ id: "a", reel: { platform: "tiktok" } }, null)).toBe(false);
+  });
+
+  it("isTikTok true in the desktop app", () => {
+    vi.stubGlobal("window", { nocapDesktop: {} });
+    expect(isTikTok({ id: "a", formatId: "tiktok" }, null)).toBe(true);
   });
 });

@@ -154,7 +154,7 @@ function ReelChatPanelBody() {
           <Bot size={19} />
         </div>
         <div className="min-w-0 flex-1">
-          <h4 className="text-[15px] text-white">{tiktok ? "TikTok coach" : "Bot Coach"}</h4>
+          <h4 className="text-[15px] text-white">{tiktok ? "TikTok coach" : onWebsite() ? "Instagram coach" : "Bot Coach"}</h4>
           <p className="truncate text-[11px] text-coach-mute">{project.name}</p>
         </div>
         <ModelChip />

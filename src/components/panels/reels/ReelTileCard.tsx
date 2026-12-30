@@ -3,6 +3,7 @@ import { useState } from "react";
 import { AlertTriangle, Clapperboard, FolderOpen, RefreshCw, Share2, Trash2 } from "lucide-react";
 import type { VideoProject } from "@/lib/models/project";
 import { showClock, editedAgo, shortCount, type ReelTileData } from "@/lib/reels/tileData";
+import { onWebsite } from "@/lib/chat/chatBridge";
 
 interface ReelTileCardProps {
   reel: VideoProject;
@@ -37,6 +38,7 @@ export function ReelTileCard({
   const empty = data.empty;
   const title = data.title;
   const posterSrc = poster ?? thumb;
+  const coachLabel = onWebsite() ? "Instagram coach" : "Bot Coach";
 
   const scoreColor =
     data.score !== null
@@ -58,7 +60,7 @@ export function ReelTileCard({
       <button
         type="button"
         data-reel-tile-open
-        aria-label={`Open with Bot Coach: ${title}`}
+        aria-label={`Open with ${coachLabel}: ${title}`}
         onClick={() => onCoach(reel)}
         disabled={empty}
         className="relative block w-full shrink-0 overflow-hidden bg-sys-gray6 aspect-[4/5]"

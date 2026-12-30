@@ -82,6 +82,7 @@ export function isTikTok(
   project: { id: string; formatId?: string; reel?: { platform?: "tiktok" } | null } | null | undefined,
   store: Store | null = defaultStore(),
 ): boolean {
+  if (typeof window !== "undefined" && !window.nocapDesktop) return false;
   if (!project) return false;
   const choices = coachChoices(store);
   if (Object.prototype.hasOwnProperty.call(choices, project.id)) {
