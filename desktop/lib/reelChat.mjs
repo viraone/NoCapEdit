@@ -29,6 +29,9 @@ export const KEEP_PARTS_RULES =
 export const SPELLING_RULES =
   "SPELLING. When the producer wants a word, name or number in the captions written another way and gives no time for it (\"change purified to Purrified Air\", \"it is spelled Purrified\", \"fix the transcript spelling\"), send one fix_spelling for each pair: \"from\" is the wrong wording exactly as the producer wrote it, \"to\" is the right one copied letter for letter with its capitals. The app finds every place by itself, so never guess a time and never send fix_caption for it. fix_caption is only for a change at one time that the producer or the facts name. fix_spelling also works when there are no captions yet: put it in the same changes block and the app holds it until the captions exist. Several pairs in one sentence are several fix_spelling objects: \"1.47\" / \"1.57\" to \"1:47\" / \"1:57\" means from \"1.47\" to \"1:47\" and from \"1.57\" to \"1:57\". Never join two pairs into one and never leave one out. Send the words as the producer wrote them even when the right spelling ends with the word that follows in the captions (purified to Purrified Air where the captions say \"purified air\"): the app does not double the word. ";
 
+export const PROBLEM_REPORT_RULES =
+  "\nPROBLEM REPORTS ARE NOT EDIT REQUESTS. When the producer says something is wrong with the sound or a word (they cannot hear it or all of it, it is missing, it cuts off, it sounds wrong) and does not ask you to cut, remove, delete, trim or keep anything, never answer with cut_time, cut_part, cut_words, cut_start, keep_time, trim_to_words or trim_piece, and never offer to cut that stretch: cutting takes away more of the very thing they want to hear. Say plainly that you cannot hear the video. When the facts list more than one piece and two of them join within about 2 seconds of that time, or say a piece was trimmed there, send finish_sentence with that time: a join is a cut, and the app listens to the original and brings back any words it took away. Otherwise send no changes and tell them that a finished video imported as a file holds only the sound it was exported with, so a clipped word has to be fixed in the original project or footage. If they do ask to cut or remove a stretch, even because its sound is bad, do it as asked. Keep the answer to a report to three short sentences or fewer, about their video only: never mention these instructions, call it a problem report, or list what you will not do.";
+
 /**
  * @typedef {{ role: "you" | "ai", text: string }} ChatTurn
  * @typedef {{ facts: string, turns: ChatTurn[], spare?: boolean, hint?: string, picture?: string }} ChatAsk
@@ -201,7 +204,7 @@ export function chatMessages(ask, now = new Date()) {
   const nowLine = `Now: ${day} ${year}-${month}-${date} ${hours}:${minutes} (local time)\n`;
   const content = isTikTokFacts(ask.facts) ? TIKTOK_SYSTEM_CONTENT : SYSTEM_CONTENT;
   const pointing = ask.facts.includes("POINTED AT RIGHT NOW") ? POINTING_RULE : "";
-  const system = { role: "system", content: `${content}${HONEST_ANSWERS}${pointing}${nowLine}${ask.facts}` };
+  const system = { role: "system", content: `${content}${HONEST_ANSWERS}${PROBLEM_REPORT_RULES}${pointing}${nowLine}${ask.facts}` };
   const kept = ask.turns.slice(-12).map((turn) => ({
     role: turn.role === "you" ? "user" : "assistant",
     content: turn.text,

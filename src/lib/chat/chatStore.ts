@@ -42,6 +42,7 @@ import { shouldCheckMissed, missedAskFor, withoutKept, withoutPlannedMusic, with
 import type { LengthClash } from "@/lib/chat/lengthClash";
 import { clashLine, withTrimStep } from "@/lib/chat/lengthClash";
 import { secondLook } from "@/lib/chat/secondLook";
+import { dropUnaskedCuts } from "@/lib/chat/problemReport";
 
 export interface Proposal {
   changes: PlannedChange[];
@@ -273,18 +274,19 @@ export const useReelChat = create<ReelChatState>((set, get) => ({
       if (requestCounter[projectId] !== reqId) return;
 
       const { text: splitText, raw, broken } = splitReply(answer.reply);
-      const replyText = withoutFakeDone(splitText);
+      const { text: filteredText, raw: filteredRaw } = dropUnaskedCuts(trimmed, splitText, raw);
+      const replyText = withoutFakeDone(filteredText);
       let proposal: Proposal | undefined;
       let plan: WholeEditPlan | undefined;
-      if (raw.length > 0) {
-        plan = planWholeEdit(project, raw, { askText: trimmed, spoken, pointer: pointed, promise: saved?.promise, laughs, laughter: laughterFor(project), coachPick });
+      if (filteredRaw.length > 0) {
+        plan = planWholeEdit(project, filteredRaw, { askText: trimmed, spoken, pointer: pointed, promise: saved?.promise, laughs, laughter: laughterFor(project), coachPick });
         proposal = { changes: plan.changes, refused: plan.refused, steps: plan.steps, needsCaptionsFirst: plan.needsCaptionsFirst, basis: videoPrint(project), lengthClash: plan.lengthClash };
       } else if (broken) {
         proposal = { changes: [], refused: ["Its suggested change could not be read. Ask again."], basis: videoPrint(project) };
       }
 
       let finalAnswer = answer;
-      let finalRaw = raw;
+      let finalRaw = filteredRaw;
       let finalProposal = proposal;
       let finalText = replyText;
 
