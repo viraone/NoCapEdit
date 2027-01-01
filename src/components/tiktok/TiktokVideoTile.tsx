@@ -1,7 +1,9 @@
 "use client";
 import { useState } from "react";
-import { Check, Download, Film, Play } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Check, Download, Film, Pencil, Play } from "lucide-react";
 import { formatPostedDate, formatViews } from "@/lib/tiktok/format";
+import { projectForTiktokVideo } from "@/lib/tiktok/editVideo";
 import { tiktokCoverSrc, tiktokVideosBridge, type TiktokVideoItem } from "@/lib/tiktok/videosBridge";
 
 export function TiktokVideoTile({
@@ -11,9 +13,11 @@ export function TiktokVideoTile({
   item: TiktokVideoItem;
   onSelect: (item: TiktokVideoItem) => void;
 }) {
+  const router = useRouter();
   const coverSrc = item.hasCover ? tiktokCoverSrc(item.id) : null;
   const line = item.firstLine || "(No caption)";
   const [status, setStatus] = useState<"idle" | "busy" | "done">("idle");
+  const [editStatus, setEditStatus] = useState<"idle" | "busy">("idle");
   const [error, setError] = useState<string | null>(null);
 
   const bridge = tiktokVideosBridge();
@@ -34,6 +38,18 @@ export function TiktokVideoTile({
     } catch {
       setStatus("idle");
       setError("Download failed.");
+    }
+  };
+
+  const handleEdit = async () => {
+    setEditStatus("busy");
+    setError(null);
+    try {
+      const id = await projectForTiktokVideo(item);
+      router.push(`/editor?id=${id}`);
+    } catch (e) {
+      setEditStatus("idle");
+      setError(e instanceof Error ? e.message : "Could not open this video.");
     }
   };
 
@@ -80,27 +96,44 @@ export function TiktokVideoTile({
       </button>
 
       {canDownload && (
-        <button
-          type="button"
-          data-tiktok-download={item.id}
-          onClick={handleDownload}
-          disabled={status === "busy"}
-          className="mx-3 mb-3 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-sys-blue px-3 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-        >
-          {status === "idle" && (
-            <>
-              <Download size={16} />
-              <span>Download</span>
-            </>
-          )}
-          {status === "busy" && <span>Downloading…</span>}
-          {status === "done" && (
-            <>
-              <Check size={16} />
-              <span>Downloaded</span>
-            </>
-          )}
-        </button>
+        <div className="mx-3 mb-3 flex gap-2">
+          <button
+            type="button"
+            data-tiktok-download={item.id}
+            onClick={handleDownload}
+            disabled={status === "busy"}
+            className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-sys-blue px-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white whitespace-nowrap"
+          >
+            {status === "idle" && (
+              <>
+                <Download size={16} />
+                <span>Download</span>
+              </>
+            )}
+            {status === "busy" && <span>Downloading…</span>}
+            {status === "done" && (
+              <>
+                <Check size={16} />
+                <span>Downloaded</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            data-tiktok-edit={item.id}
+            onClick={handleEdit}
+            disabled={editStatus === "busy"}
+            className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-white/10 px-2 text-sm font-semibold text-white transition hover:bg-white/20 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white whitespace-nowrap"
+          >
+            {editStatus === "idle" && (
+              <>
+                <Pencil size={16} />
+                <span>Edit</span>
+              </>
+            )}
+            {editStatus === "busy" && <span>Opening…</span>}
+          </button>
+        </div>
       )}
 
       {error && (
