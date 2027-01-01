@@ -17,6 +17,7 @@ import { PlanCard } from "@/components/chat/PlanCard";
 import { DoneCard } from "@/components/chat/DoneCard";
 import { doneInfo } from "@/lib/chat/doneInfo";
 import { useDoneFlash } from "@/lib/chat/doneFlash";
+import { StoryCardLines } from "@/components/chat/StoryCardLines";
 
 export function ChangeCard({ projectId, message }: { projectId: string; message: ChatMessage }) {
   const project = useEditor((s) => s.project);
@@ -201,7 +202,10 @@ export function ChangeCard({ projectId, message }: { projectId: string; message:
           <p className="text-[12px] font-semibold text-white">Suggested changes</p>
           <ul className="ml-4 list-disc text-[12px] text-label-1">
             {proposal.changes.map((c, i) => (
-              <li key={i}>{c.summary}</li>
+              <li key={i}>
+                {c.summary}
+                {c.type === "post_story" && <StoryCardLines words={c.words} song={c.song} />}
+              </li>
             ))}
           </ul>
         </div>

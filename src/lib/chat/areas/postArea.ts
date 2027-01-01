@@ -1,6 +1,7 @@
 import { type VideoProject } from "@/lib/models/project";
 import { type AreaResult } from "@/lib/chat/areas/shared";
 import { isTikTok } from "@/lib/coach/audience";
+import { loadStoryChoices } from "@/lib/phone/storyChoices";
 
 /** Posting from the chat: a Story, now, through the Story window. Nothing here taps the phone. */
 export const POST_TYPES: readonly string[] = ["post_story", "post_reel"];
@@ -52,7 +53,9 @@ export function planPost(project: VideoProject, e: Record<string, unknown>): Are
   const parts = ["POST to Instagram as a Story now, on your real account"];
   if (title) parts.push(`with the song "${title}" by ${artist}`);
   if (words) parts.push(`with the words "${words}"`);
-  const baked = project.music && !title ? " Instagram may silence the music inside this video; name a song to add it from Instagram instead." : "";
+  const saved = loadStoryChoices();
+  const hasSavedSong = saved.musicTitle.trim() !== "" && saved.musicArtist.trim() !== "";
+  const baked = project.music && !title && !hasSavedSong ? " Instagram may silence the music inside this video; name a song to add it from Instagram instead." : "";
   const summary =
     `${parts.join(", ")}. The Story window opens, runs it with your saved link, Highlight and song ` +
     `choices, counts down and shares. Press Stop or Cancel there to hold it.${baked}`;

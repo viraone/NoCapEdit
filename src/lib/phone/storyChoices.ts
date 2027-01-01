@@ -23,6 +23,7 @@ export interface StoryChoices {
 export const STORY_DEFAULTS: StoryChoices = { mute: false, share: true, audience: "story", linkUrl: "", linkLabel: "", linkAt: "bottom", overlayAt: "top", highlight: "", cover: false, addToHighlight: false, musicTitle: "", musicArtist: "" };
 
 const KEY = "reelflow.storyChoices";
+export const STORY_CHOICES_EVENT = "reelflow:storyChoices";
 
 /** Reads saved choices from their stored text; anything missing or wrong falls back to the default. */
 export function parseStoryChoices(text: string | null): StoryChoices {
@@ -65,6 +66,7 @@ export function loadStoryChoices(): StoryChoices {
 export function saveStoryChoices(choices: StoryChoices): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(choices));
+    if (typeof window !== "undefined") window.dispatchEvent(new Event(STORY_CHOICES_EVENT));
   } catch {
     // private window or storage blocked: the choices just are not remembered
   }

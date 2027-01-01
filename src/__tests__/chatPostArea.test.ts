@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createClip, createProject } from "@/lib/models/project";
 import { planPost, applyPost, WORDS_MAX, CAPTION_MAX } from "@/lib/chat/areas/postArea";
 import { useChatPost, isFreshPost, CHAT_POST_FRESH_MS, CHAT_POST_TAKE_MS } from "@/lib/phone/chatPost";
@@ -58,6 +58,26 @@ describe("post_story from the chat", () => {
   it("8. tiktok project is refused", () => {
     const r = planPost({ ...makeProject(), formatId: "tiktok" }, { type: "post_story" });
     expect(r).toEqual({ refused: "This video is set up for TikTok, so the chat does not post it to Instagram." });
+  });
+
+  it("saved song suppresses the silence warning", () => {
+    vi.stubGlobal("localStorage", { getItem: () => JSON.stringify({ musicTitle: "Fly", musicArtist: "Sugar Ray" }) });
+    const p = makeProject();
+    p.music = { assetId: "m", name: "m", duration: 10, volume: 1, fadeIn: 0, fadeOut: 0, startOffset: 0, loop: false };
+    const r = planPost(p, { type: "post_story" });
+    if (!r || !("change" in r)) throw new Error("no change");
+    expect(r.change.summary).not.toContain("may silence");
+    vi.unstubAllGlobals();
+  });
+
+  it("saved title without artist still warns", () => {
+    vi.stubGlobal("localStorage", { getItem: () => JSON.stringify({ musicTitle: "Fly", musicArtist: "" }) });
+    const p = makeProject();
+    p.music = { assetId: "m", name: "m", duration: 10, volume: 1, fadeIn: 0, fadeOut: 0, startOffset: 0, loop: false };
+    const r = planPost(p, { type: "post_story" });
+    if (!r || !("change" in r)) throw new Error("no change");
+    expect(r.change.summary).toContain("may silence");
+    vi.unstubAllGlobals();
   });
 });
 
