@@ -480,8 +480,18 @@ export function planWholeEdit(
 
   // On-screen words go on last: their times are on the finished video, after every cut and speed step.
   const isScreenText = (s: PlanStep): boolean => s.kind === "change" && s.change.type === "add_text";
+  const isCaptionTime = (s: PlanStep): boolean => s.kind === "change" && s.change.type === "caption_time";
+  const hasCaptionFrom = (s: PlanStep): boolean =>
+    s.kind === "change" && s.change.type === "caption_time" && (s.change as { from?: number }).from !== undefined;
 
-  const settled = [...settledRaw.filter((s) => !isScreenText(s)), ...settledRaw.filter(isScreenText)];
+  // Caption times are times on the finished video, so they go after cuts and moves; a caption that is
+  // moved away goes first, so another caption can then be made longer into its place.
+  const others = settledRaw.filter((s) => !isScreenText(s) && !isCaptionTime(s));
+  const addTexts = settledRaw.filter(isScreenText);
+  const captionTimesWithFrom = settledRaw.filter((s) => isCaptionTime(s) && hasCaptionFrom(s));
+  const captionTimesWithoutFrom = settledRaw.filter((s) => isCaptionTime(s) && !hasCaptionFrom(s));
+
+  const settled = [...others, ...addTexts, ...captionTimesWithFrom, ...captionTimesWithoutFrom];
 
   const changes: PlannedChange[] = settled
     .filter((s): s is Extract<PlanStep, { kind: "change" }> => s.kind === "change")

@@ -30,11 +30,14 @@ export const ABILITIES = {
     '{"type":"delete_caption","at":"0:05.6"} deletes the caption line that starts at that time ; ' +
     '{"type":"remove_captions"} deletes all the captions ; ' +
     '{"type":"translate_captions","to":"Spanish"} translates the captions into another language ; ' +
-    '{"type":"original_captions"} shows the original words again after a translation',
+    '{"type":"original_captions"} shows the original words again after a translation ; ' +
+    '{"type":"caption_time","words":"for three cats.","at":"0:10.65","from":"0:10.65","to":"0:12.07"} changes WHEN one caption shows: words and at say which caption (its words and where it starts now), from is its new start, to its new end, leave out the one that stays ; ' +
+    ' For caption_time, upper_time and text_time copy the producer\'s times exactly, never recount them, and list these after any split_piece or move_piece in the same block. ',
   text:
     '{"type":"add_text","words":"SALE TODAY","from":"0:05","to":"0:10"} puts words on screen for that stretch of the video (leave out from and to for the whole video); add "style":"banner" for a banner strip and "where":"top", "middle" or "bottom"; a banner can also have "tag":"Brand name", a small label on its corner (text_look takes "tag" too, and "tag":"" removes it) ; ' +
     '{"type":"text_look","text":"T1","font":"bangers","color":"yellow"} changes how words on screen look; give any of: font (inter, montserrat, bangers, playfair, bebas, courier, marker, grotesk), color, background (a colour or none), size (small, normal, big), bold, italic, uppercase (true or false), animation (none, pop, typewriter, slide, bounce), where (top, middle, bottom) or x and y (0 to 100, percent across and down) ; ' +
     '{"type":"text_time","text":"T1","from":"0:02","to":"0:08"} changes when those words show ; ' +
+    '{"type":"upper_time","piece":"U2","from":"0:12.07"} moves a top-track piece (listed as U1, U2 under "Top-track pieces") so it starts at that time ; ' +
     '{"type":"delete_text","text":"T1"} takes those words off the video ; to cut what is said BETWEEN two lines the producer keeps ("cut after X and jump to Y"), send {"type":"cut_part","about":"…","after":"the line kept before the cut","before":"the line it jumps to"} with both lines copied from their message, and the app removes everything said between them',
   pictures:
     '{"type":"picture_look","picture":"P1","size":20,"where":"top"} changes a picture that is on the video (P1, P2 are the references under "Pictures on screen"); give any of: size (5 to 100, percent of the width), opacity (0 to 100), layer (front or behind), where (top, middle, bottom) or x and y (0 to 100) ; ' +

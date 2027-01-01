@@ -709,6 +709,7 @@ export function planChanges(project: VideoProject, raw: unknown[], opts: { promi
 export function videoPrint(project: VideoProject): string {
   return JSON.stringify({
     clips: project.clips.map((c) => [c.id, c.inPoint, c.outPoint, c.speed, c.audioFx ?? "none", c.transition.type, c.volume, c.zoom, c.pan.x, c.pan.y, c.reframe ? 1 : 0]),
+    uppers: project.uppers?.length ? project.uppers.map((u) => [u.clip.id, u.start, u.clip.inPoint, u.clip.outPoint]) : undefined,
     overlays: project.overlays.map((o) => JSON.stringify(o)),
     cues: project.cues.map((c) => [c.id, c.text, c.start, c.end]),
     music: project.music

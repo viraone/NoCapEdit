@@ -2,6 +2,7 @@ import type { VideoProject } from "@/lib/models/project";
 import { layoutClips, projectDuration } from "@/lib/models/timeline";
 import { isTikTok, TIKTOK_FACTS_LINE } from "@/lib/coach/audience";
 import { screenPictures } from "@/lib/chat/areas/picturesArea";
+import { upperLines } from "@/lib/chat/areas/timingArea";
 
 export function fmtTime(t: number): string {
   const m = Math.floor(t / 60);
@@ -44,6 +45,13 @@ export function reelFacts(project: VideoProject): string {
     blocks.push(`Words on screen:\n${lines.join("\n")}`);
   } else {
     blocks.push("Words on screen: none. There is no text on the video yet, so no T1 exists: set_text cannot be used; use add_title to put words on screen.");
+  }
+
+  // Top-track pieces
+  const uppers = project.uppers ?? [];
+  if (uppers.length) {
+    const lines = upperLines(project);
+    blocks.push(`Top-track pieces (video laid over the main video):\n${lines.join("\n")}`);
   }
 
   // Pictures on screen

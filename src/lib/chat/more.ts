@@ -13,8 +13,9 @@ import { planRun, applyRun, type RunChange, RUN_TYPES, RUN_ACTIONS } from "@/lib
 import { planPick, applyPick, type PickChange, PICK_TYPES, PICK_ACTIONS } from "@/lib/chat/areas/pickArea";
 import { planLook, applyLook, type LookChange, LOOK_TYPES } from "@/lib/chat/areas/lookArea";
 import { planMark, applyMark, type MarkChange, MARK_TYPES, MARK_ACTIONS } from "@/lib/chat/areas/markArea";
+import { planTiming, applyTiming, type TimingChange, TIMING_TYPES } from "@/lib/chat/areas/timingArea";
 
-export type MoreChange = ClipsChange | SoundChange | CaptionsChange | TextChange | PicturesChange | FrameChange | FinishChange | FilesChange | RunChange | PostChange | PickChange | LookChange | MarkChange;
+export type MoreChange = ClipsChange | SoundChange | CaptionsChange | TextChange | PicturesChange | FrameChange | FinishChange | FilesChange | RunChange | PostChange | PickChange | LookChange | MarkChange | TimingChange;
 
 const CLIPS_TYPES: readonly string[] = [
   "join_fade",
@@ -46,6 +47,7 @@ const AREAS: Area[] = [
   { types: POST_TYPES, plan: planPost, apply: (d, c) => applyPost(d, c as PostChange) },
   { types: LOOK_TYPES, plan: planLook, apply: (d, c) => applyLook(d, c as LookChange) },
   { types: MARK_TYPES, plan: planMark, apply: () => applyMark() > 0 },
+  { types: TIMING_TYPES, plan: planTiming, apply: (d, c) => applyTiming(d, c as TimingChange) },
 ];
 
 const ACTION_TYPES: readonly string[] = [...CLIPS_ACTIONS, ...SOUND_ACTIONS, ...CAPTION_ACTIONS, ...PICTURE_ACTIONS, ...FRAME_ACTIONS, ...FINISH_ACTIONS, ...FILE_ACTIONS, ...RUN_ACTIONS, ...POST_ACTIONS, ...PICK_ACTIONS, ...MARK_ACTIONS];
