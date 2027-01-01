@@ -2,6 +2,7 @@ import { webBridge } from "@/lib/ai/webBridge";
 import { useKeyUi } from "@/lib/ai/keyUiStore";
 import { loadKey } from "@/lib/ai/userKey";
 import { companyById } from "@/lib/ai/keyProviders";
+import { loadChatEngine } from "@/lib/chat/chatEngine";
 import type { Scene, Watched } from "@/lib/coach/watchVideo";
 import type { ProductSight } from "@/lib/coach/productFix";
 
@@ -131,9 +132,10 @@ export async function askChat(ask: { facts: string; turns: ChatTurn[]; picture?:
     throw new Error("The AI chat only works in the desktop app.");
   }
   const bridge = getBridge()!;
-  const payload: { facts: string; turns: ChatTurn[]; picture?: string; spare?: boolean; hint?: string } = { ...ask };
+  const payload: { facts: string; turns: ChatTurn[]; picture?: string; spare?: boolean; hint?: string; engine?: "studio" } = { ...ask };
   if (extra?.spare !== undefined) payload.spare = extra.spare;
   if (extra?.hint !== undefined) payload.hint = extra.hint;
+  if (loadChatEngine() === "studio") payload.engine = "studio";
   try {
     return await bridge.chat!(payload, onText);
   } catch (e) {
@@ -243,8 +245,9 @@ export async function askInsights(ask: { jpegs: string[] }): Promise<ShotAnswer>
 export async function askMissed(ask: MissedAsk): Promise<MissedAnswer | null> {
   const bridge = getBridge();
   if (!bridge || typeof bridge.missed !== "function") return null;
+  const payload = loadChatEngine() === "studio" ? { ...ask, engine: "studio" as const } : ask;
   try {
-    const answer = await bridge.missed(ask);
+    const answer = await bridge.missed(payload);
     if (!answer || typeof answer !== "object" || !Array.isArray((answer as MissedAnswer).items)) {
       return null;
     }
@@ -257,8 +260,9 @@ export async function askMissed(ask: MissedAsk): Promise<MissedAnswer | null> {
 export async function askParts(ask: PartsAsk): Promise<PartsAnswer | null> {
   const bridge = getBridge();
   if (!bridge || typeof bridge.parts !== "function") return null;
+  const payload = loadChatEngine() === "studio" ? { ...ask, engine: "studio" as const } : ask;
   try {
-    const answer = await bridge.parts(ask);
+    const answer = await bridge.parts(payload);
     if (!answer || typeof answer !== "object" || !Array.isArray((answer as PartsAnswer).picks) || !Array.isArray((answer as PartsAnswer).none)) {
       return null;
     }

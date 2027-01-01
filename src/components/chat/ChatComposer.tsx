@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Loader2, Box, ArrowUp, Square, ImagePlus, Crosshair } from "lucide-react";
+import { Loader2, ArrowUp, Square, ImagePlus, Crosshair, CirclePlus } from "lucide-react";
 import { imageFromPaste, usePastedPicture } from "@/lib/chat/pastedPicture";
 import { addPictureNow, pickFile } from "@/lib/chat/addFileJob";
 import { videoLength } from "@/lib/chat/areas/shared";
@@ -10,6 +10,7 @@ import { VoiceMicButton } from "@/components/chat/VoiceMicButton";
 import { useVoiceDraft, type VoiceStatus } from "@/lib/chat/voiceInput";
 import { activePointer, pointerChipLabel, useChatPointer, POINTER_MEMORY_MS } from "@/lib/chat/pointer";
 import { nowMs } from "@/lib/utils/time";
+import { ChatEnginePicker } from "@/components/chat/ChatEnginePicker";
 
 function formatElapsed(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -28,10 +29,9 @@ export function ChatComposer(props: {
   queued: string;
   onStop: () => void;
   menu: { label: string; Icon: React.ComponentType<{ className?: string }>; onPick: () => void }[];
-  modelLabel: string;
   inputRef?: React.Ref<HTMLTextAreaElement>;
 }) {
-  const { value, onChange, onSubmit, busy, startedAt, queued, onStop, menu, modelLabel, inputRef } = props;
+  const { value, onChange, onSubmit, busy, startedAt, queued, onStop, menu, inputRef } = props;
   const desktop = useSyncExternalStore(() => () => {}, inDesktopApp, () => false);
   const projectId = useEditor((s) => s.project?.id ?? "");
   const pointing = useChatPointer((s) => s.pointing);
@@ -164,7 +164,7 @@ export function ChatComposer(props: {
       {pointing && !pointed && (
         <div data-point-hint className="mb-1 text-[12px] text-sys-teal">Point mode on: click a title, picture, caption, clip, or time on the timeline.</div>
       )}
-      <div className="rounded-2xl border border-coach-edge bg-[#2c2c2e] px-3 pt-3 pb-2 focus-within:border-coach-blue">
+      <div className="rounded-[12px] border border-white/15 bg-white/[0.07] px-3 pt-3 pb-2 focus-within:border-coach-blue">
         {pasted && (
           <div data-pasted-picture className="mb-2 flex items-center gap-2 rounded-xl bg-white/5 p-1.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -233,7 +233,7 @@ export function ChatComposer(props: {
           }}
           rows={2}
           maxLength={4000}
-          placeholder={busy ? "Working. Your next message will wait in line." : "Ask about this video…"}
+          placeholder={busy ? "Working. Your next message will wait in line." : "Ask AI to change this video…"}
           aria-label="Message to the AI"
           className="w-full resize-none bg-transparent text-[14px] text-white placeholder:text-label-3 focus:outline-none"
         />
@@ -248,7 +248,7 @@ export function ChatComposer(props: {
                 onClick={() => setMenuOpen((o) => !o)}
                 className="flex h-[30px] w-[30px] items-center justify-center rounded-lg text-label-3 hover:bg-[#3a3a3e] hover:text-white"
               >
-                <span className="text-[18px] leading-none">+</span>
+                <CirclePlus size={19} />
               </button>
               {menuOpen && (
                 <div
@@ -275,10 +275,7 @@ export function ChatComposer(props: {
               )}
             </div>
           )}
-          <div className="flex items-center gap-1.5 text-[12px] text-label-3">
-            <Box className="h-3.5 w-3.5" />
-            <span>{modelLabel}</span>
-          </div>
+          <ChatEnginePicker />
           <div className="ml-auto flex items-center gap-2">
             {desktop && (
               <>
@@ -315,7 +312,7 @@ export function ChatComposer(props: {
                 type="button"
                 aria-label="Add to waiting message"
                 onClick={onSubmit}
-                className="flex h-[34px] w-[34px] items-center justify-center rounded-[10px] bg-[#3a3a3e] text-white"
+                className="flex h-[32px] w-[32px] items-center justify-center rounded-full bg-[#3a3a3e] text-white"
               >
                 <ArrowUp size={16} />
               </button>
@@ -328,7 +325,7 @@ export function ChatComposer(props: {
                   if (Date.now() - startedAt < 800) return;
                   onStop();
                 }}
-                className="flex h-[34px] w-[34px] items-center justify-center rounded-[10px] bg-[#3a3a3e] text-white"
+                className="flex h-[32px] w-[32px] items-center justify-center rounded-full bg-[#3a3a3e] text-white"
               >
                 <Square size={14} fill="currentColor" />
               </button>
@@ -338,7 +335,7 @@ export function ChatComposer(props: {
                 aria-label="Send"
                 onClick={onSubmit}
                 disabled={!canSend}
-                className="flex h-[34px] w-[34px] items-center justify-center rounded-[10px] bg-[#3a3a3e] text-white disabled:opacity-50"
+                className="flex h-[32px] w-[32px] items-center justify-center rounded-full bg-white text-black disabled:opacity-40"
               >
                 <ArrowUp size={16} />
               </button>

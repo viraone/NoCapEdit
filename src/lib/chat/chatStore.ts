@@ -116,7 +116,7 @@ const requestCounter: Record<string, number> = {};
 export const useReelChat = create<ReelChatState>((set, get) => ({
   open: false,
   quiet: false,
-  composerOpen: false,
+  composerOpen: true,
   expanded: false,
   threads: {},
   busy: {},

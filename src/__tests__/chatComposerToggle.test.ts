@@ -6,15 +6,16 @@ describe("useReelChat composer toggle", () => {
     useReelChat.setState({ composerOpen: false, prefill: null });
   });
 
-  it("default composerOpen is false", () => {
-    expect(useReelChat.getState().composerOpen).toBe(false);
+  it("default composerOpen is true", () => {
+    expect(useReelChat.getInitialState().composerOpen).toBe(true);
   });
 
-  it("toggleComposer flips it true then false", () => {
-    useReelChat.getState().toggleComposer();
-    expect(useReelChat.getState().composerOpen).toBe(true);
+  it("toggleComposer flips it", () => {
+    useReelChat.getState().setComposerOpen(true);
     useReelChat.getState().toggleComposer();
     expect(useReelChat.getState().composerOpen).toBe(false);
+    useReelChat.getState().toggleComposer();
+    expect(useReelChat.getState().composerOpen).toBe(true);
   });
 
   it("setComposerOpen(true) then (false)", () => {

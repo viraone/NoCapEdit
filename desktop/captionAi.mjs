@@ -594,7 +594,7 @@ async function reelChat(ask, onText) {
     const unseen = ask.picture ? "(DeepSeek answered this one. Your picture is never sent to it, so it was not looked at.)\n\n" : "";
     return { reply: `${unseen}${text}`, by: "DeepSeek" };
   };
-  const studioFirst = Boolean(ask.picture) && ask.spare !== true;
+  const studioFirst = (ask.engine === "studio" || Boolean(ask.picture)) && ask.spare !== true;
   const [first, second] = studioFirst ? [fromStudio, fromDeepseek] : [fromDeepseek, fromStudio];
   try {
     return await first();
@@ -614,7 +614,7 @@ async function reelChat(ask, onText) {
  */
 async function missedAsks(ask) {
   const messages = missedMessages(ask.message, ask.steps, ask.refused);
-  try {
+  const fromDeepseek = async () => {
     const spare = await loadSpare();
     if (!spare) throw new Error("DeepSeek is not set up on this Mac.");
     const request = { ...spareRequest(messages), generationConfig: { temperature: 0.2, maxOutputTokens: MISSED_MAX_TOKENS } };
@@ -622,11 +622,18 @@ async function missedAsks(ask) {
     const items = parseMissed(written);
     if (!items) throw new Error("DeepSeek's list could not be read.");
     return { items, by: "DeepSeek" };
-  } catch {
+  };
+  const fromStudio = async () => {
     const content = await studioChat({ messages, temperature: 0.2, max_tokens: MISSED_MAX_TOKENS }, 60_000);
     const items = parseMissed(content);
     if (!items) throw new Error("The list could not be read.");
     return { items, by: "Mac Studio" };
+  };
+  const [first, second] = ask.engine === "studio" ? [fromStudio, fromDeepseek] : [fromDeepseek, fromStudio];
+  try {
+    return await first();
+  } catch {
+    return await second();
   }
 }
 
@@ -637,7 +644,7 @@ async function missedAsks(ask) {
  */
 async function partsPick(ask) {
   const messages = ask.again ? trimMessages(ask) : partsMessages(ask);
-  try {
+  const fromDeepseek = async () => {
     const spare = await loadSpare();
     if (!spare) throw new Error("DeepSeek is not set up on this Mac.");
     const request = { ...spareRequest(messages), generationConfig: { temperature: 0.2, maxOutputTokens: PARTS_MAX_TOKENS } };
@@ -645,11 +652,18 @@ async function partsPick(ask) {
     const found = parsePartsReply(written, ask.parts.length, ask.sentences.length);
     if (!found) throw new Error("DeepSeek's answer could not be read.");
     return { picks: found.picks, none: found.none, by: "DeepSeek" };
-  } catch {
+  };
+  const fromStudio = async () => {
     const content = await studioChat({ messages, temperature: 0.2, max_tokens: PARTS_MAX_TOKENS }, 60_000);
     const found = parsePartsReply(content, ask.parts.length, ask.sentences.length);
     if (!found) throw new Error("The parts could not be read.");
     return { picks: found.picks, none: found.none, by: "Mac Studio" };
+  };
+  const [first, second] = ask.engine === "studio" ? [fromStudio, fromDeepseek] : [fromDeepseek, fromStudio];
+  try {
+    return await first();
+  } catch {
+    return await second();
   }
 }
 

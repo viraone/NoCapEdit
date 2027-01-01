@@ -1,9 +1,11 @@
 "use client";
 import { CaptionEditBox } from "./CaptionEditBox";
+import { ChatEmptyState } from "./ChatEmptyState";
 import { MeasureWindow } from "./MeasureWindow";
 import ProblemLogButton from "@/components/errors/ProblemLogButton";
 import { useEffect, useRef, useState } from "react";
-import { Bot, LayoutGrid, Quote, Hash, Zap, Flag, Maximize2, Minimize2 } from "lucide-react";
+import { LayoutGrid, Quote, Hash, Zap, Flag, Loader2 } from "lucide-react";
+import { ChatHeader } from "./ChatHeader";
 import { useEditor } from "@/store/editorStore";
 import { useReelChat, type ChatMessage } from "@/lib/chat/chatStore";
 import { ChangeCard } from "@/components/chat/ChangeCard";
@@ -12,11 +14,10 @@ import { CoachSlot } from "./CoachSlot";
 import { AiKeyButton } from "@/components/chat/AiKeyButton";
 import { ChatComposer } from "@/components/chat/ChatComposer";
 import { FileAskBar } from "@/components/chat/FileAskBar";
-import { onWebsite, aiName } from "@/lib/chat/chatBridge";
+import { onWebsite } from "@/lib/chat/chatBridge";
 import { phoneBridge } from "@/lib/phone/phoneBridge";
 import { isTikTok } from "@/lib/coach/audience";
 import { useCoachChoice } from "@/lib/coach/coachChoice";
-import { ModelChip } from "@/components/chat/ModelChip";
 import { withoutReplies, endsWithReply } from "@/lib/coach/replyThread";
 import { AddPieceCard } from "@/components/chat/AddPieceCard";
 import { SuggestReply } from "@/components/chat/SuggestReply";
@@ -67,19 +68,6 @@ function ReelChatPanelBody() {
 
   const visible = withoutReplies(thread).filter((m) => !m.hidden);
   const replying = endsWithReply(thread);
-
-  const modelLabel = (() => {
-    const lastAi = [...thread].reverse().find((m) => m.role === "ai" && m.by);
-    if (lastAi?.by) {
-      const name = lastAi.by;
-      if (name === "Mac Studio" || name === "The Mac Studio") return "Qwen · Mac Studio";
-      return name;
-    }
-    if (!onWebsite()) return "DeepSeek";
-    const name = aiName();
-    if (name === "Mac Studio" || name === "The Mac Studio") return "Qwen · Mac Studio";
-    return name;
-  })();
 
   useEffect(() => {
     if (visible.length === 0 && adds.length === 0) return;
@@ -149,52 +137,35 @@ function ReelChatPanelBody() {
 
   return (
     <section className="card flex min-h-0 min-w-0 flex-1 flex-col bg-coach-bg" data-reel-chat>
-      <div className="flex items-center gap-2 border-b border-coach-line px-3 py-2">
-        <div className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-xl bg-[#1c2c4d] text-[#8fb8ff]">
-          <Bot size={19} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h4 className="text-[15px] text-white">{tiktok ? "TikTok coach" : onWebsite() ? "Instagram coach" : "Bot Coach"}</h4>
-          <p className="truncate text-[11px] text-coach-mute">{project.name}</p>
-        </div>
-        <ModelChip />
-        <AiKeyButton />
-        <button
-          type="button"
-          onClick={toggleExpanded}
-          data-chat-expand
-          aria-pressed={expanded}
-          aria-label={expanded ? "Make the chat smaller" : "Make the chat bigger"}
-          title={expanded ? "Make the chat smaller" : "Make the chat bigger"}
-          className="flex h-[30px] w-[30px] items-center justify-center rounded-lg border border-coach-edge bg-coach-raise text-white"
-        >
-          {expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-        </button>
-        <button
-          type="button"
-          data-chat-clear
-          onClick={() => clear(project.id)}
-          disabled={busy || thread.length === 0}
-          className="rounded-lg border border-coach-edge bg-coach-raise px-2.5 py-1.5 text-[12px] text-white disabled:opacity-50"
-        >
-          Clear
-        </button>
-        {phoneBridge() && project.reel && (
-          <button
-            type="button"
-            onClick={() => {
-              useEditor.getState().setTool("reels");
-              useEditor.getState().setPanelOpen(true);
-              setOpen(false);
-            }}
-            data-reel-chat-reels
-            className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-raise px-2.5 py-1.5 text-[12px] text-white"
-          >
-            <LayoutGrid size={14} />
-            All reels
-          </button>
-        )}
-      </div>
+      <ChatHeader
+        coach={tiktok ? "TikTok coach" : onWebsite() ? "Instagram coach" : "Bot Coach"}
+        projectName={project.name}
+        expanded={expanded}
+        onToggleExpanded={toggleExpanded}
+        onNewChat={() => clear(project.id)}
+        newChatDisabled={busy || thread.length === 0}
+        onClose={() => setOpen(false)}
+        extra={
+          <>
+            <AiKeyButton />
+            {phoneBridge() && project.reel && (
+              <button
+                type="button"
+                onClick={() => {
+                  useEditor.getState().setTool("reels");
+                  useEditor.getState().setPanelOpen(true);
+                  setOpen(false);
+                }}
+                data-reel-chat-reels
+                className="flex items-center gap-1.5 rounded-lg border border-coach-edge bg-coach-raise px-2.5 py-1.5 text-[12px] text-white"
+              >
+                <LayoutGrid size={14} />
+                All reels
+              </button>
+            )}
+          </>
+        }
+      />
 
       <div data-chat-body className={expanded ? "flex min-h-0 flex-1 flex-row" : "flex min-h-0 flex-1 flex-col"}>
       <div data-chat-column className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -203,26 +174,20 @@ function ReelChatPanelBody() {
 
       <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3 text-[13px]" aria-live="polite">
         <div data-coach-slot="list" className="contents" />
-        {visible.length === 0 && (
-          noVideo ? (
-            <div className="space-y-1">
-              <p className="text-white">Add a video first.</p>
-              <p className="text-label-3">Press Import clips, then ask the coach about it.</p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <p className="text-label-3">Ask about this video.</p>
-            </div>
-          )
+        {visible.length === 0 && noVideo && (
+          <div className="space-y-1">
+            <p className="text-white">Add a video first.</p>
+            <p className="text-label-3">Press Import clips, then ask the coach about it.</p>
+          </div>
         )}
         {visible.map((m) =>
           m.role === "you" ? (
-            <p key={m.id} className="ml-6 whitespace-pre-wrap rounded-xl rounded-br-sm bg-sys-blue px-3 py-2 text-right text-white [overflow-wrap:anywhere] select-text">
+            <p key={m.id} className="ml-auto w-fit max-w-[90%] whitespace-pre-wrap rounded-[10px] bg-sys-blue/35 px-3 py-2 text-left text-white [overflow-wrap:anywhere] select-text">
               {m.text}
             </p>
           ) : (
             <div key={m.id} className="mr-6 space-y-1">
-              <p className="whitespace-pre-wrap rounded-xl rounded-bl-sm bg-sys-gray4 px-3 py-2 text-label-1 [overflow-wrap:anywhere] select-text">
+              <p className="whitespace-pre-wrap text-label-1 [overflow-wrap:anywhere] select-text">
                 {boldParts(m.text).map((part, i) =>
                   part.style === "bold" ? (
                     <strong key={i} className="font-semibold text-white">{part.text}</strong>
@@ -273,13 +238,14 @@ function ReelChatPanelBody() {
           </div>
         )}
         {busy && typing ? (
-          <div data-chat-typing className="mr-6 whitespace-pre-wrap rounded-xl rounded-bl-sm bg-sys-gray4 px-3 py-2 text-label-1 [overflow-wrap:anywhere] select-text">
+          <div data-chat-typing className="whitespace-pre-wrap text-label-1 [overflow-wrap:anywhere] select-text">
             {typing}
             <span aria-hidden className="ml-0.5 inline-block h-3 w-1.5 animate-pulse rounded-sm bg-current align-middle opacity-60" />
           </div>
         ) : busy ? (
-          <p data-chat-thinking className="text-label-3">
-            {onWebsite() ? `Thinking… ${aiName()} can take a minute.` : "Thinking… the Mac Studio can take a minute."}
+          <p data-chat-thinking className="flex items-center gap-1.5 text-[12px] text-label-3">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            Working on it…
           </p>
         ) : null}
       </div>
@@ -291,6 +257,9 @@ function ReelChatPanelBody() {
       )}
       {error && <ProblemLogButton className="px-3 pb-1" />}
 
+      {composerOpen && visible.length === 0 && !noVideo && !busy && (
+        <ChatEmptyState onPick={(text) => void doSend(text)} />
+      )}
       {composerOpen && (
         <div className="m-2">
           <FileAskBar />
@@ -301,7 +270,6 @@ function ReelChatPanelBody() {
             busy={busy}
             startedAt={startedAt}
             queued={queued}
-            modelLabel={modelLabel}
             onSubmit={() => {
               if (busy) {
                 useReelChat.getState().queue(project.id, draft);
