@@ -42,6 +42,8 @@ import { FileDrop } from "@/components/ui/FileDrop";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { cx } from "@/lib/utils/cx";
 import { requireKey, inDesktopApp } from "@/lib/ai/keyGate";
+import { ProjectSearchBox } from "@/components/start/ProjectSearchBox";
+import { searchProjects, projectCountLabel } from "@/lib/projects/searchProjects";
 
 function timeAgo(ts: number): string {
   const diff = Date.now() - ts;
@@ -74,6 +76,7 @@ export function StartScreen() {
   const [deletingAll, setDeletingAll] = useState(false);
   const [recording, setRecording] = useState(false);
   const [preparing, setPreparing] = useState(false);
+  const [projectQuery, setProjectQuery] = useState("");
   const backupInputRef = useRef<HTMLInputElement>(null);
   const canRecord = useRecordingSupported();
 
@@ -303,6 +306,9 @@ export function StartScreen() {
     refresh();
   };
 
+  const searching = projectQuery.trim() !== "";
+  const shownProjects = searchProjects(projects, projectQuery);
+
   return (
     <div className="mx-auto flex min-h-screen max-w-7xl flex-col px-8 py-10 text-[15px]">
       {/* Phones get the mobile-lite flow: this editor's import and timeline
@@ -369,17 +375,28 @@ export function StartScreen() {
       <DocumentaryDialog link={docLink} pasted={pasted} onClose={() => { setDocLink(null); setPasted(null); }} onOpenProject={openProject} />
 
       <section className="mt-6">
-        <div className="mb-5 flex items-center justify-between gap-3">
+        <div className="mb-5 flex flex-wrap items-center gap-3">
           <h2 id="projects" className="scroll-mt-6 text-xl font-semibold tracking-tight">Your projects</h2>
+          {projects.length > 0 && <ProjectSearchBox value={projectQuery} onChange={setProjectQuery} />}
           {projects.length > 0 && (
-            <div className="flex items-center gap-3">
-              <span className="text-sm text-label-3">{projects.length} project{projects.length === 1 ? "" : "s"}</span>
-              <Button variant="ghost" size="sm" className="text-sys-red hover:text-red-200" onClick={() => setConfirmDeleteAll(true)} disabled={!!busy} title="Delete every project and its media from this device" data-delete-all>
-                <Trash2 size={13} /> Delete all
-              </Button>
+            <div className="ml-auto flex items-center gap-3">
+              <span className="text-sm text-label-3" aria-live="polite" data-project-count>
+                {projectCountLabel(shownProjects.length, projects.length, searching)}
+              </span>
+              {!searching && (
+                <Button variant="ghost" size="sm" className="text-sys-red hover:text-red-200" onClick={() => setConfirmDeleteAll(true)} disabled={!!busy} title="Delete every project and its media from this device" data-delete-all>
+                  <Trash2 size={13} /> Delete all
+                </Button>
+              )}
             </div>
           )}
         </div>
+        {searching && projects.length > 0 && shownProjects.length === 0 && (
+          <div className="card mb-6 rounded-3xl border-dashed p-10 text-center" data-no-match>
+            <p className="text-lg text-label-3">No projects match “{projectQuery.trim()}”.</p>
+            <Button variant="ghost" className="mt-3 min-h-[44px]" onClick={() => setProjectQuery("")}>Clear search</Button>
+          </div>
+        )}
         {projects.length === 0 && youtube.items.length === 0 ? (
           <p className="card rounded-3xl border-dashed p-14 text-center text-lg text-label-3">No projects yet. Paste a YouTube or Instagram link above, drop a video below, or create a new project.</p>
         ) : (
@@ -430,7 +447,7 @@ export function StartScreen() {
                 </div>
               </div>
             ))}
-            {projects.map((p) => {
+            {shownProjects.map((p) => {
               const fmt = getFormat(p.formatId);
               return (
                 <div key={p.id} className="card group overflow-hidden rounded-3xl transition-all duration-200 hover:-translate-y-1 hover:border-sys-gray2 hover:shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
